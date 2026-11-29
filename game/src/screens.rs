@@ -2903,6 +2903,10 @@ impl SheetItem {
             }
             seen.push(*tr);
             let (mut nm, l) = trait_words(tr);
+            // a mutation of the same name tells it below, level by level
+            if self.carried.iter().any(|(c, _, _)| *c == nm || c.starts_with(&format!("{nm} "))) {
+                continue;
+            }
             let lv = self.t.level(*tr);
             if lv > 1 {
                 nm = format!("{nm} {}", t(&format!("lvl.{}", lv.min(3))));
