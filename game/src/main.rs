@@ -1082,12 +1082,14 @@ mod flow {
                         let list: Vec<Reward> = list.iter().map(|(r, _)| r.clone()).collect();
                         for (i, r) in list.iter().enumerate() {
                             match r {
-                                Reward::Find(_) => {
+                                Reward::Find(offers) => {
                                     g.apply(Act::OpenFind(i));
                                     frame(&mut g);
-                                    // a click on a card under the pause does not reach it
+                                    // a click on a card under the pause does not reach it — the first card, wherever
+                                    // the cards stand (fewer than three stand closer to the middle)
                                     g.overlays.push(crate::game::Overlay::Pause);
-                                    g.ui.mx = 226;
+                                    let n = offers.len() as i32;
+                                    g.ui.mx = (960 - n * 220 - (n - 1) * 34) / 2 + 110;
                                     g.ui.my = 276;
                                     frame(&mut g);
                                     g.ui.mouse_down();
