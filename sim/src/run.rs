@@ -500,8 +500,8 @@ impl Run {
                 }
             }
         }
-        // the swarm's mutations onto every body of it (not the leader); every mutation is a form: the first gives the
-        // bodies its body, every next one its organ on it (drawn as a layer, like a golem's module)
+        // the swarm's mutations onto every body of it (not the leader); in the picture they reshape it: the first its
+        // body, every next one its organ on it (drawn as a layer, like a golem's module)
         if self.class == Class::Swarm {
             let lead = self.is_leader(m);
             let taken: Vec<(&'static data::MutationFind, u8)> =
@@ -1585,13 +1585,9 @@ impl Run {
     }
 }
 
-/// A body of the swarm dressed in its mutations, in the order taken: the first one's form is its body (its name, the
-/// sprites the game draws), every next one an organ on it (`Template::mods`, a layer over the body).
+/// What a body of the swarm looks like — only that: its mutations in the order taken (`Template::mods`); the game
+/// reshapes the bug by the first and grows the others' organs on it. It is still «Особь»: the mutations are mutations.
 pub fn dress(t: &mut Template, taken: impl Iterator<Item = &'static data::MutationFind>) {
-    let mut taken = taken.peekable();
-    if let Some(first) = taken.next() {
-        t.name = first.form.as_str().into();
-    }
     t.mods = taken.map(|mu| (mu.key.clone(), 1)).collect();
 }
 

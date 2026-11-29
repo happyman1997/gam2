@@ -214,9 +214,6 @@ pub struct MutationFind {
     /// The leader's own mutation: it goes onto the leader, not onto the swarm (none in the pools now).
     #[serde(default)]
     pub personal: bool,
-    /// The form it is: the first mutation the swarm takes gives its bodies this body (the name the game draws it by),
-    /// every next one its organ on it.
-    pub form: String,
     pub levels: Vec<Give>,
     /// Its element: three of one in the swarm make a set.
     #[serde(default)]
@@ -496,9 +493,6 @@ pub fn check() -> Result<(), String> {
         }
     }
     for m in &DATA.finds.mutations {
-        if m.form.is_empty() || DATA.finds.mutations.iter().filter(|x| x.form == m.form).count() > 1 {
-            return Err(format!("finds.ron \"{}\": a form of its own, named", m.key));
-        }
         if !DATA.units.contains_key(&m.leader) {
             return Err(format!("finds.ron \"{}\": no leader \"{}\" in units.ron", m.key, m.leader));
         }

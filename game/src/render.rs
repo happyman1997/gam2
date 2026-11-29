@@ -388,18 +388,19 @@ fn sprite_name(rec: &Record, id: usize, pose: Pose, f: i32) -> String {
     match n {
         "Пожиратель" => format!("Пожиратель_{}_{}", rec.state_at(id, f).growth.min(3), p("dead")),
         "Матка" | "Разум улья" | "Чума" | "Личинка" => format!("{n}_{}", p("dead")),
-        "Рабочая" | "Особь" => format!("{}_{}_{}", look(n), id % 4, p("dead")),
+        "Рабочая" | "Особь" => format!("{}_{}_{}", look(n, &info.mods), id % 4, p("dead")),
         "Солдат" => format!("Муравей (солдат)_{}_{}", id % 4, p("dead")),
         // the swarm's forms: four variants of each, the small ones scuttle a frame every count
         _ => format!("{n}_{}_{}", id % 4, p("dead")),
     }
 }
 
-/// Whose sprites a body wears: a plain body of the swarm, before any mutation — a worker ant's; any other its own (a
-/// swarm's body after its first mutation is that mutation's form, baked by tools/sprites/swarm_mutation_parts.py).
-pub fn look(name: &str) -> String {
-    match name {
-        "Рабочая" | "Особь" => "Муравей (рабочая)".to_string(),
+/// Whose sprites a body wears: a bug of the swarm — reshaped by its first mutation (`Особь.<key>`, the others' organs
+/// laid over it; tools/sprites/swarm_mutation_parts.py), or before any a worker ant's; any other body its own.
+pub fn look(name: &str, mods: &[(String, u8)]) -> String {
+    match (name, mods.first()) {
+        ("Особь", Some((first, _))) => format!("Особь.{first}"),
+        ("Рабочая" | "Особь", _) => "Муравей (рабочая)".to_string(),
         _ => name.to_string(),
     }
 }

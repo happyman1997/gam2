@@ -280,17 +280,16 @@ fn the_swarm_mutates_after_every_battle() {
         let other = sim::data::finds().mutations.iter().find(|m| m.leader != own).unwrap().key.clone();
         assert!(!r.mutate(&other), "{other}: another leader's mutation taken by {own}");
     }
-    // every mutation is a form: the first gives the bodies its body, every next one its organ on it
+    // a mutation is a mutation — the body stays «Особь»; in the picture it reshapes the bug (the first) and grows its
+    // organ on it (the next ones): the body carries them, in the order taken
     let mut r = Run::new(Class::Swarm, 1, 4);
     let body = |r: &Run| r.body(r.army.iter().find(|m| !r.is_leader(m)).unwrap());
-    assert_eq!(&*body(&r).name, "Особь");
     assert!(r.mutate("m_psi_echo"));
-    assert_eq!(&*body(&r).name, "Пси-светляк");
     assert!(body(&r).has_ability(|a| matches!(a, sim::model::Ability::Bolt { .. })));
     assert!(r.mutate("wings"));
     assert!(r.mutate("m_psi_echo"));
-    assert_eq!(&*body(&r).name, "Пси-светляк", "a level up changed the body");
-    assert_eq!(body(&r).mods, vec![("wings".to_string(), 1)], "the wings not an organ on the body");
+    assert_eq!(&*body(&r).name, "Особь", "a mutation renamed the body");
+    assert_eq!(body(&r).mods, vec![("m_psi_echo".to_string(), 1), ("wings".to_string(), 1)], "the looks not in the order taken");
     assert!(body(&r).has(sim::model::Trait::Flyer));
     // a battle won: three mutations among the spoils, and the swarm refilled to its limit
     let mut r = Run::new(Class::Swarm, 0, 4);

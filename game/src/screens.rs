@@ -157,7 +157,7 @@ pub fn ability_name(ab: &Ability) -> String {
 /// The portrait of a body for a card: the larger one baked for cards, else its battle sprite twice as large.
 #[allow(clippy::too_many_arguments)]
 fn portrait(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, alpha: f32, flip: bool) {
-    let base = &crate::render::look(&t.name);
+    let base = &crate::render::look(&t.name, &t.mods);
     let key = format!("portrait/{base}");
     if a.sprites.contains_key(&key) {
         ui.sprite_k(cv, a, &key, gx, gy, 1, flip, alpha);
@@ -189,7 +189,7 @@ fn organs(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, key: &str, gx: 
 
 /// A small battle sprite of a body (for a strip of the army, an enemy line-up).
 fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool, dark: bool) {
-    let n = &crate::render::look(&t.name);
+    let n = &crate::render::look(&t.name, &t.mods);
     let tries = [format!("{n}_{}_idle", t.size), format!("{n}_1_idle"), format!("{n}_idle"), "Пожиратель_0_idle".to_string()];
     for k in tries {
         if let Some(s) = a.sprites.get(&k) {

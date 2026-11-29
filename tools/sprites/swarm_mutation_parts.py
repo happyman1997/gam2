@@ -1,14 +1,15 @@
-"""The swarm's mutations are its forms (CONCEPT.md, «Рой — масса и мутации»). The swarm starts as one kind of body —
-the plain ant («Особь», drawn as demo_bake's «Муравей (рабочая)») — and every mutation it takes is a form: the first
-one gives every body of it its body (a spider for the Weaver, a honeypot for the Honey-bearer, a beetle for the
-Guard…), every next one grows its organ on that body (the spider's glands, the honeypot's sack, the beetle's horn, a
-chimera's bones or hand, a mutation's own growth). By the end of a run the swarm is a creature of its own, made of
-what it chose.
+"""How the swarm's mutations look on its bodies (CONCEPT.md, «Рой — масса и мутации»). The swarm is plain bugs
+(«Особь», drawn as demo_bake's «Муравей (рабочая)»); its mutations are mutations — what they do is in the
+simulation — and only in the picture are they forms: the first one the swarm takes reshapes every body of it (a
+spider for Паутина, a honeypot for Медовые соты, a beetle for Стража…), every next one grows its organ on that body
+(the spider's glands, the honeypot's sack, the beetle's horn, a chimera's bones or hand, a mutation's own growth).
+By the end of a run the swarm looks like nothing else, made of what it chose.
 
-What the game draws: each form's body, four variants, in each pose (`<form>_<v>_<pose>`, like any body), and for
-each other mutation of the same leader its organ on that body as a layer of its own (`mod/<form>_<v>_<key>_1_<pose>`):
-the body drawn with the organ and without, alike, and what changed between them (module_overlays.py does the same for
-the golems' modules). The game lays the organs of the swarm's later mutations over the body of its first.
+What the game draws: the body each mutation reshapes a bug into, four variants, in each pose
+(`Особь.<key>_<v>_<pose>`), and for each other mutation of the same leader its organ on that body as a layer of its
+own (`mod/Особь.<key>_<v>_<other>_1_<pose>`): the body drawn with the organ and without, alike, and what changed
+between them (module_overlays.py does the same for the golems' modules). A body carries its mutations in
+`Template::mods`, the first one its shape, the rest its organs.
 
     python3 tools/sprites/swarm_mutation_parts.py          -> game/assets/sprites (bodies, mod/ layers) and assets.json
     python3 tools/sprites/swarm_mutation_parts.py --look   -> out/swarm_mutation_forms.png (each form, then each with
@@ -29,9 +30,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DST = os.path.join(HERE, "..", "..", "game", "assets")
 POSES = ("idle", "attack", "walk0", "walk1", "dead")
 
-# a mutation's key (finds.ron) -> (its form's name, the body plan of swarm1 — None the ant — a chimera's part, a
-# mutation's own growth of swarm_mut); on another form's body the plan comes as its detail (the spider's glands, the
-# wasp's wings, the mantis's scythes…), the chimera's and the growth with it
+# a mutation's key (finds.ron) -> (what it looks like, for the eye only; the body plan of swarm1 — None the ant — a
+# chimera's part, a mutation's own growth of swarm_mut); on a body another mutation shaped, the plan comes as its
+# detail (the spider's glands, the wasp's wings, the mantis's scythes…), the chimera's and the growth with it
 FORMS = {
     # the Mother: a summoner, each form its own part to play
     "m_spinner": ("Ткачиха", "spitter", None, "spinner"),
@@ -71,16 +72,21 @@ def pools():
     """The leaders' pools as finds.ron has them: {leader: [key…]} (an organ goes only on a form of its own leader)."""
     text = open(os.path.join(HERE, "..", "..", "sim", "data", "finds.ron"), encoding="utf-8").read()
     out = {}
-    for key, form, leader in re.findall(r'\(key: "([a-z_]+)", form: "([^"]+)", leader: "([a-z]+)"', text):
-        assert key in FORMS and FORMS[key][0] == form, f"{key}: finds.ron says «{form}», this file {FORMS.get(key)}"
+    for key, leader in re.findall(r'\(key: "([a-z_]+)", leader: "([a-z]+)"', text):
+        assert key in FORMS, f"{key}: finds.ron has it, this file does not draw it"
         out.setdefault(leader, []).append(key)
     assert sum(len(v) for v in out.values()) == len(FORMS), "a form here that finds.ron does not have"
     return out
 
 
 def variant(name, v):
-    """A form's variant as demo_bake makes the bodies: its genes and its hue."""
+    """A body's variant as demo_bake makes the bodies: its genes and its hue."""
     return W.genes_for(700 + v * 13 + len(name)), (-0.12, -0.04, 0.05, 0.12)[v]
+
+
+def shaped(key):
+    """The name the game draws a body by when `key` is the swarm's first mutation."""
+    return f"Особь.{key}"
 
 
 def model(plan, organs, hue, pose, genes):
@@ -167,7 +173,7 @@ def bake():
     bodies = layers = 0
     for leader, keys in pools().items():
         for key in keys:
-            name = FORMS[key][0]
+            name = shaped(key)
             for v in range(4):
                 for pose in POSES:
                     base = build(key, v, pose)
