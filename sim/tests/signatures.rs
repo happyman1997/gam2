@@ -34,8 +34,8 @@ fn the_colossus_hurls_them_into_their_own() {
             let seen = bt.log.as_ref().unwrap().len();
             let done = bt.step().is_some();
             // checked as the round ends — the Colossus walks on after
-            for e in bt.log.as_ref().unwrap()[seen..].to_vec() {
-                if let Event::Thrown { u, t, x, y, .. } = e {
+            for e in &bt.log.as_ref().unwrap()[seen..] {
+                if let Event::Thrown { u, t, x, y, .. } = *e {
                     thrown += 1;
                     // it lands among its own, away from the Colossus
                     let (cx, cy) = (bt.units[u].x, bt.units[u].y);

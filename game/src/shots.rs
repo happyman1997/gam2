@@ -174,7 +174,12 @@ pub fn run(demo: Demo, dir: &str) {
         set(&mut g, Screen::Camp { stage: CampStage::Choose, said: String::new() });
         snap(&mut g, dir, &format!("16_{tag}_camp"), (660, 250));
         set(&mut g, Screen::Camp { stage: CampStage::Pick, said: String::new() });
-        snap(&mut g, dir, &format!("17_{tag}_camp_pick"), (110, 170));
+        // the swarm's Hive: its three mutations, as choosing «Мутация» draws them
+        if cls == Class::Swarm {
+            g.hive = g.run.as_mut().unwrap().camp_mutations();
+        }
+        snap(&mut g, dir, &format!("17_{tag}_camp_pick"), (480, 260));
+        g.hive.clear();
         // the Foundry's workshop: the cells, then a module held over the crucible's rules
         if cls == Class::Foundry {
             let mut r6 = run.clone();
