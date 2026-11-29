@@ -138,6 +138,12 @@ pub struct Give {
     /// More (or less) initiative: who strikes first in a round.
     pub init: i32,
     pub dmg: Option<Dmg>,
+    /// A new kind of armor (a swarm's heavy chitin).
+    pub armor_type: Option<ArmorType>,
+    /// Traits it takes away (the mantis's blades leave no room for the flock).
+    pub remove: Vec<Trait>,
+    /// One more copy of a habit the body has: the habit stronger (a mutation's level — `Template::level`).
+    pub level: Vec<Trait>,
 }
 
 impl Give {
@@ -167,6 +173,22 @@ impl Give {
         if let Some(d) = self.dmg {
             t.dmg = d;
         }
+        if let Some(a) = self.armor_type {
+            t.armor_type = a;
+        }
+        t.traits.retain(|x| !self.remove.contains(x));
+        t.traits.extend(self.level.iter().copied());
+    }
+
+    /// A mutation's next level onto a body that has the ones before: a habit of the same kind with other numbers
+    /// (a stronger venom) takes the place of the old one, the rest as `apply`.
+    pub fn apply_over(&self, t: &mut Template) {
+        for tr in &self.traits {
+            if let Some(old) = t.traits.iter_mut().find(|x| std::mem::discriminant(*x) == std::mem::discriminant(tr)) {
+                *old = *tr;
+            }
+        }
+        self.apply(t);
     }
 }
 
@@ -182,22 +204,52 @@ pub struct ModuleFind {
     pub tag: Option<crate::model::Element>,
 }
 
-/// A mutation of the swarm: the whole breed takes it. An evolution is one form's (`form`, its name) and is bought
-/// with biomass, not found; a mutation of a leader's pool (`leader`, its key in units.ron) comes only with that leader.
+/// A mutation of the swarm (CONCEPT.md, «Рой — масса и мутации»): every body of the swarm takes it, now and in the
+/// brood to come; it comes only with its leader (`leader`, the key in units.ron). Taken again, it goes a level up:
+/// `levels` — what each adds on top of those before (I, II, III).
 #[derive(Clone, Debug, Deserialize)]
 pub struct MutationFind {
     pub key: String,
-    #[serde(default)]
-    pub form: Option<String>,
-    #[serde(default)]
-    pub leader: Option<String>,
+    pub leader: String,
     /// The leader's own mutation (the Devourer mutates itself): it goes onto the leader, not onto the swarm.
     #[serde(default)]
     pub personal: bool,
-    pub give: Give,
-    /// Its element: three of one in the swarm's breed make a set.
+    /// A form's name: the first such mutation the swarm takes gives its bodies that form's look.
+    #[serde(default)]
+    pub look: Option<String>,
+    pub levels: Vec<Give>,
+    /// Its element: three of one in the swarm make a set.
     #[serde(default)]
     pub tag: Option<crate::model::Element>,
+}
+
+impl MutationFind {
+    /// The highest level it goes to.
+    pub fn max(&self) -> u8 {
+        self.levels.len() as u8
+    }
+
+    /// A body with it at `level` (1 — I).
+    pub fn apply(&self, t: &mut Template, level: u8) {
+        for g in self.levels.iter().take(level as usize) {
+            g.apply_over(t);
+        }
+    }
+}
+
+/// A swarm mutation by its key.
+pub fn mutation(key: &str) -> Option<&'static MutationFind> {
+    DATA.finds.mutations.iter().find(|m| m.key == key)
+}
+
+/// A swarm leader's pool (its key in units.ron).
+pub fn pool(leader: &str) -> impl Iterator<Item = &'static MutationFind> + '_ {
+    DATA.finds.mutations.iter().filter(move |m| m.leader == leader)
+}
+
+/// A plain body of the swarm, before any mutation (CONCEPT.md, «Рой — масса и мутации»).
+pub fn osob() -> Template {
+    unit("osob")
 }
 
 /// A leader's growth after a boss (growth.ron): onto the leader, onto the rest of the army, more cells, more bodies.
@@ -242,8 +294,6 @@ pub struct RunRules {
     pub limit_boss: u32,
     pub clutch: usize,
     pub eaten_per_biomass: u32,
-    /// How many mutations the swarm's genome holds.
-    pub genome: usize,
     /// How many enemies the Devourer's swarm must kill in a run before it is fed (Голод).
     pub devourer_fed: u32,
 }
@@ -404,7 +454,7 @@ pub fn check() -> Result<(), String> {
             unit_ok(&format!("armies.ron \"{key}\""), &t)?;
         }
     }
-    let gives = DATA.finds.modules.iter().map(|m| (&m.key, &m.give)).chain(DATA.finds.mutations.iter().map(|m| (&m.key, &m.give)));
+    let gives = DATA.finds.modules.iter().map(|m| (&m.key, &m.give)).chain(DATA.finds.mutations.iter().flat_map(|m| m.levels.iter().map(move |g| (&m.key, g))));
     for (key, g) in gives {
         if let Some(m) = &g.module {
             if !DATA.modules.contains_key(m) {
@@ -446,16 +496,20 @@ pub fn check() -> Result<(), String> {
         }
     }
     for m in &DATA.finds.mutations {
-        if let Some(f) = &m.form {
+        if let Some(f) = &m.look {
             if !DATA.swarm.forms.iter().any(|d| &d.name == f) {
                 return Err(format!("finds.ron \"{}\": no form \"{f}\" in swarm.ron", m.key));
             }
         }
-        if let Some(l) = &m.leader {
-            if !DATA.units.contains_key(l) {
-                return Err(format!("finds.ron \"{}\": no leader \"{l}\" in units.ron", m.key));
-            }
+        if !DATA.units.contains_key(&m.leader) {
+            return Err(format!("finds.ron \"{}\": no leader \"{}\" in units.ron", m.key, m.leader));
         }
+        if m.levels.is_empty() || m.levels.len() > 3 {
+            return Err(format!("finds.ron \"{}\": one to three levels", m.key));
+        }
+        let mut t = osob();
+        m.apply(&mut t, m.max());
+        unit_ok(&format!("finds.ron \"{}\"", m.key), &t)?;
     }
     for m in &DATA.finds.modules {
         for f in &m.frames {

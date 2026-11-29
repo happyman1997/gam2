@@ -1337,12 +1337,17 @@ impl Battle {
         // the Hive Mind's mirage: every second body of the swarm gets a ghost twin beside it
         let mirage: Vec<usize> = (0..self.units.len()).filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Mirage)).collect();
         for (n, i) in mirage.into_iter().enumerate() {
-            if n % 2 != 0 {
+            // every second body (every body from the mutation's second level; at the third the ghosts bite)
+            let lv = self.units[i].t.level(Trait::Mirage);
+            if lv < 2 && n % 2 != 0 {
                 continue;
             }
             let mut ghost = self.units[i].t.clone();
             ghost.traits.retain(|t| matches!(t, Trait::Flyer | Trait::Leap));
-            ghost.traits.extend([Trait::Ghost, Trait::NoAttack, Trait::Mindless]);
+            ghost.traits.extend([Trait::Ghost, Trait::Mindless]);
+            if lv < 3 {
+                ghost.traits.push(Trait::NoAttack);
+            }
             ghost.abilities.clear();
             ghost.hp = 1;
             let (side, x, y) = (self.units[i].side, self.units[i].x, self.units[i].y);
@@ -1429,7 +1434,8 @@ impl Battle {
         }
         // a spinner spins every fourth round: to catch an enemy beside it not in the web yet, or when it has nothing to
         // strike at anyway (a shooter with a target in range shoots, one beside webbed enemies strikes them)
-        if self.units[i].t.has(Trait::Spinner) && round % 4 == 1 {
+        let spin_every = 5u32.saturating_sub(self.units[i].t.level(Trait::Spinner)).max(2);
+        if self.units[i].t.has(Trait::Spinner) && round % spin_every == 1 {
             let adj = self.adjacent_enemies(i);
             let fresh = adj.iter().any(|&j| !self.on_enemy(j, &self.web));
             let idle = adj.is_empty() && (self.units[i].t.range <= 1 || self.ranged_target(i, self.units[i].t.range).is_none());
@@ -1940,15 +1946,15 @@ impl Battle {
     /// Стрекот: every second round an enemy with four or more chirring bodies beside it shakes with their chirr (metal
     /// rings with it) and loses its blow.
     fn resonates(&self, i: usize) -> bool {
-        if !self.round.is_multiple_of(2) {
+        let side = self.units[i].side;
+        let around: Vec<usize> =
+            (0..self.units.len()).filter(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Chirr) && self.dist(i, k) <= 1).collect();
+        // the mutation's higher levels: three are enough; then every round, not every second
+        let lv = around.iter().map(|&k| self.units[k].t.level(Trait::Chirr)).max().unwrap_or(0);
+        if lv < 3 && !self.round.is_multiple_of(2) {
             return false;
         }
-        let side = self.units[i].side;
-        (0..self.units.len())
-            .filter(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Chirr) && self.dist(i, k) <= 1)
-            .take(4)
-            .count()
-            >= 4
+        around.len() >= if lv >= 2 { 3 } else { 4 }
     }
 
     /// Паутина: a web on the unit's cells and every cell round them, the enemy's too (who stands there is stuck).
@@ -2536,10 +2542,11 @@ impl Battle {
         }
         if self.units[t].hp <= 0 {
             // killed by its first wound: every third one still lets a small bud away, with a quarter of the health
-            if self.units[t].t.has(Trait::Buds) && !self.units[t].budded {
+            let lv = self.units[t].t.level(Trait::Buds);
+            if lv > 0 && !self.units[t].budded {
                 let side = self.units[t].side as usize % 2;
                 self.buds[side] += 1;
-                if self.buds[side].is_multiple_of(3) {
+                if self.buds[side].is_multiple_of(4u32.saturating_sub(lv).max(1)) {
                     self.bud(t, self.units[t].t.hp / 4);
                 }
             }
@@ -3133,10 +3140,11 @@ impl Battle {
             }
         }
         // every third midge body that falls crumbles into a cloud, unless it burnt
-        if self.units[t].t.has(Trait::Midges) && self.units[t].burn == 0 {
+        let lv = self.units[t].t.level(Trait::Midges);
+        if lv > 0 && self.units[t].burn == 0 {
             let c = &mut self.clouds[side as usize % 2];
             *c += 1;
-            if c.is_multiple_of(3) {
+            if c.is_multiple_of(4u32.saturating_sub(lv).max(1)) {
                 self.spawn(side, crate::data::unit("moshkara"), x, y);
             }
         }
@@ -3177,11 +3185,13 @@ impl Battle {
         }
         // a mimic swarm takes up the weapon of a machine it sees fall
         self.take_apart(t);
-        // a viviparous body lets out one larva of its own side
-        if self.units[t].t.has(Trait::Viviparous) {
+        // a viviparous body lets out one larva of its own side: every third that falls (every second, every one at
+        // the mutation's higher levels)
+        let lv = self.units[t].t.level(Trait::Viviparous);
+        if lv > 0 {
             let b = &mut self.births[side as usize % 2];
             *b += 1;
-            if b.is_multiple_of(3) {
+            if b.is_multiple_of(4u32.saturating_sub(lv).max(1)) {
                 let mut larva = crate::data::rabochaya();
                 larva.name = "Личинка".into();
                 self.spawn(side, larva, x, y);
@@ -3190,12 +3200,13 @@ impl Battle {
         // an infected machine rises for the puppeteers: larvae work its hull, a quarter of its health left (it falls
         // apart in two rounds, and only then do the larvae come out)
         if let Some(by) = self.units[t].hooked.or(self.units[t].infected) {
-            let puppeteers = self.units.iter().any(|u| u.side == by && u.present() && u.t.has(Trait::Puppeteer));
-            if puppeteers && self.units[t].t.golem && !self.units[t].t.has(Trait::Puppet) {
+            let lv = self.units.iter().filter(|u| u.side == by && u.present()).map(|u| u.t.level(Trait::Puppeteer)).max().unwrap_or(0);
+            if lv > 0 && self.units[t].t.golem && !self.units[t].t.has(Trait::Puppet) {
                 let mut hull = self.units[t].t.clone();
                 hull.traits.push(Trait::Puppet);
                 hull.abilities.clear(); // larvae work the hull and its weapon, not its modules
-                let quarter = (hull.hp / 4).max(1);
+                // a quarter of its health (a half, three quarters at the mutation's higher levels)
+                let quarter = (hull.hp * lv.min(3) as i32 / 4).max(1);
                 if let Some(p) = self.spawn(by, hull, x, y) {
                     self.units[p].hp = quarter;
                     self.units[p].infected = Some(by);
@@ -3205,7 +3216,9 @@ impl Battle {
         }
         // larvae hatch from an infected body
         if let Some(by) = self.units[t].infected {
-            for _ in 0..2 {
+            // two larvae; more where the parasitoid mutation is higher
+            let lv = self.units.iter().filter(|u| u.side == by && u.alive).map(|u| u.t.level(Trait::Infects)).max().unwrap_or(0).max(1);
+            for _ in 0..1 + lv {
                 let mut larva = crate::data::rabochaya();
                 larva.name = "Личинка".into();
                 self.spawn(by, larva, x, y);
@@ -3567,7 +3580,8 @@ impl Battle {
             })
             .collect();
         for i in mending {
-            self.units[i].hp = (self.units[i].hp + 2).min(self.units[i].t.hp);
+            let heal = 1 + self.units[i].t.level(Trait::Honey) as i32;
+            self.units[i].hp = (self.units[i].hp + heal).min(self.units[i].t.hp);
         }
         // a puppet machine falls apart after two rounds
         for i in 0..n {

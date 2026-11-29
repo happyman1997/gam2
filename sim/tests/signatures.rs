@@ -27,13 +27,23 @@ fn log_has(bt: &Battle, f: impl Fn(&Event) -> bool) -> bool {
 #[test]
 fn the_colossus_hurls_them_into_their_own() {
     let mut thrown = 0;
-    for bt in battles(&start_otets(), &army("start_matka"), 10) {
-        for e in bt.log.as_ref().unwrap() {
-            if let Event::Thrown { u, t, x, y, .. } = *e {
-                thrown += 1;
-                // it lands among its own, away from the Colossus
-                let (cx, cy) = (bt.units[u].x, bt.units[u].y);
-                assert!(sim::battle::rect_dist(x, y, bt.units[t].fp(), cx, cy, bt.units[u].fp()) >= 1);
+    for seed in 0..10 {
+        let mut bt = Battle::new(seed).with_log();
+        bt.add_armies(&start_otets(), &army("start_matka"));
+        loop {
+            let seen = bt.log.as_ref().unwrap().len();
+            let done = bt.step().is_some();
+            // checked as the round ends — the Colossus walks on after
+            for e in bt.log.as_ref().unwrap()[seen..].to_vec() {
+                if let Event::Thrown { u, t, x, y, .. } = e {
+                    thrown += 1;
+                    // it lands among its own, away from the Colossus
+                    let (cx, cy) = (bt.units[u].x, bt.units[u].y);
+                    assert!(sim::battle::rect_dist(x, y, bt.units[t].fp(), cx, cy, bt.units[u].fp()) >= 1);
+                }
+            }
+            if done {
+                break;
             }
         }
     }

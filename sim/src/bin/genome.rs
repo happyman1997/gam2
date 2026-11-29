@@ -1,14 +1,14 @@
-//! The genome stand: what each mutation of the swarm (a doctrine on the whole swarm) is worth. The leader's start army
-//! with one mutation against Foundry armies of a growing budget (12 steps from 80, ×1.12 each; 6 armies, 16 seeds
+//! The genome stand: what each mutation of the swarm (on the whole swarm, at its first level; `--max` — at its
+//! highest) is worth. The leader's start army with one mutation against Foundry armies of a growing budget (12 steps from 80, ×1.12 each; 6 armies, 16 seeds
 //! each): the budget it wins half its battles at, and its mean win rate over the whole ladder (a mutation that shows
 //! in the hard fights moves the second more) — each against the army without mutations. A leader's own pool only with
 //! that leader. Changes are printed to the nearest 5 % (the stand's noise is 5–10 %). With `--late`: a swarm of the run's second half (the start's bodies three times over) against armies
 //! from 300 (6 steps, ×1.15; 4 armies, 8 seeds) — a mutation that grows with the swarm shows there, not at the start.
 //! The late swarm's Devourer is fed (the run's kills are behind it), the start's is hungry.
-//! `cargo run --release --bin genome -- <leader 0–3> [--late] [keys…]`
+//! `cargo run --release --bin genome -- <leader 0–3> [--late] [--max] [keys…]`
 
 use rayon::prelude::*;
-use sim::run::{self, Class, Kind, Run, SWARM};
+use sim::run::{self, Class, Kind, Run};
 /// The budget where the army wins half its battles, and its mean win rate over the whole ladder (a mutation that
 /// shows in the hard fights more than at the half moves the second more).
 fn half(me: &[sim::model::Template], enemies: &[(f32, Vec<Vec<sim::model::Template>>)], seeds: u64) -> (f32, f32) {
@@ -60,7 +60,8 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let leader: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
     let late = args.iter().any(|a| a == "--late");
-    let wanted: Vec<&String> = args.iter().skip(2).filter(|a| *a != "--late").collect();
+    let max = args.iter().any(|a| a == "--max");
+    let wanted: Vec<&String> = args.iter().skip(2).filter(|a| !a.starts_with("--")).collect();
     let (steps, from, step, armies, seeds) = if late { (6, 300.0, 1.15f32, 4u64, 8) } else { (12, 80.0, 1.12f32, 6u64, 16) };
     let budgets: Vec<f32> = (0..steps).map(|k| from * step.powi(k)).collect();
     let enemies: Vec<(f32, Vec<Vec<sim::model::Template>>)> = budgets
@@ -71,17 +72,17 @@ fn main() {
     let (h0, m0) = half(&army(&base, late), &enemies, seeds);
     println!("{}: без мутаций {:.0}, побед в среднем {:.2}", base.leader_key(), h0, m0);
     let own = base.leader_key();
-    let keys: Vec<String> = sim::data::finds()
-        .mutations
-        .iter()
-        .filter(|m| m.form.is_none() && m.leader.as_deref().is_none_or(|l| l == own))
-        // only these, if named after the leader: `genome 1 m_strider m_onemind`
+    let keys: Vec<String> = sim::data::pool(own)
+        // only these, if named after the leader: `genome 1 m_strider m_mirage`
         .filter(|m| wanted.is_empty() || wanted.iter().any(|a| **a == m.key))
         .map(|m| m.key.clone())
         .collect();
     for k in keys {
         let mut r = run_of(leader, late);
-        r.breeds.push((SWARM.to_string(), k.clone()));
+        let times = if max { sim::data::mutation(&k).map_or(1, |m| m.max()) } else { 1 };
+        for _ in 0..times {
+            r.mutate(&k);
+        }
         let (h, m) = half(&army(&r, late), &enemies, seeds);
         println!("{k}: {:.0} ({:+}%), побед {:.2} ({:+}%)", h, round5(100.0 * (h / h0 - 1.0)), m, round5(100.0 * (m / m0 - 1.0)));
     }

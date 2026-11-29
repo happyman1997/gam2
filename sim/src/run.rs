@@ -19,7 +19,7 @@ use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
 pub const FIGHTS: u32 = 15;
-/// The «form» a mutation of the whole swarm is kept under (`Run::breeds`).
+/// Where a mutation goes: the whole swarm (`Target::Form(SWARM)` — one target, nothing to pick).
 pub const SWARM: &str = "*";
 pub const BOSS_EVERY: u32 = 5;
 
@@ -165,9 +165,6 @@ pub struct Member {
 pub const MAX_LEVEL: u8 = 3;
 /// Metal a melting costs (CONCEPT.md, «Переплавка»).
 pub const MELT: i32 = 3;
-/// Biomass a form's first evolution costs, and how much more each next one.
-pub const EVO_PRICE: i32 = 8;
-pub const EVO_STEP: i32 = 4;
 
 impl Member {
     /// The level of its `j`-th module (1–3).
@@ -357,11 +354,13 @@ pub struct Run {
     /// The leader's member id: it always comes back from a battle and is never given away.
     pub leader_id: u32,
     pub artifacts: Vec<Artifact>,
-    /// The swarm's mutations: (form, mutation key). A found mutation goes onto the whole swarm — form `SWARM`, every
-    /// body of every form and every brood after; an evolution (bought) onto its own form. (A save from before has
-    /// found ones on a form: they stay there.)
+    /// The swarm's mutations (CONCEPT.md, «Рой — масса и мутации»): (key, level), in the order taken — on every body
+    /// of the swarm and every brood after (a leader's own — the Devourer's — on the leader).
     #[serde(default)]
-    pub breeds: Vec<(String, String)>,
+    pub mutations: Vec<(String, u8)>,
+    /// The swarm's limit grown at the Hive (its rest: a clutch for good).
+    #[serde(default)]
+    pub extra: u32,
     /// How the leader has grown after the bosses (keys of growth.ron).
     #[serde(default)]
     pub growth: Vec<String>,
@@ -401,7 +400,8 @@ impl Run {
             army: vec![],
             next_id: 0,
             leader_id: 0,
-            breeds: vec![],
+            mutations: vec![],
+            extra: 0,
             growth: vec![],
             memory: vec![],
             diet: vec![],
@@ -500,15 +500,19 @@ impl Run {
                 }
             }
         }
-        // the swarm's mutations onto every body of it (not the leader), a form's evolutions onto that form; the
-        // leader's own mutations (the Devourer's) onto the leader alone
+        // the swarm's mutations onto every body of it (not the leader), the leader's own (the Devourer's) onto the
+        // leader alone; the first one of a form gives the bodies its look
         if self.class == Class::Swarm {
             let lead = self.is_leader(m);
-            let form = form_of(&m.t).to_string();
-            for key in self.mutations_of(&form) {
-                if let Some(mu) = finds.mutations.iter().find(|x| &x.key == key).filter(|mu| mu.personal == lead) {
-                    mu.give.apply(&mut t);
+            let mut look = None;
+            for (key, lv) in &self.mutations {
+                if let Some(mu) = data::mutation(key).filter(|mu| mu.personal == lead) {
+                    mu.apply(&mut t, *lv);
+                    look = look.or(mu.look.as_deref());
                 }
+            }
+            if let (Some(l), false) = (look, lead) {
+                t.name = l.into();
             }
         }
         let lead = self.is_leader(m);
@@ -591,10 +595,10 @@ impl Run {
     pub fn limit(&self) -> u32 {
         let r = data::rules();
         let start = r.limit_start.get(self.leader_key()).copied().unwrap_or(100);
-        start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won()
+        start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won() + self.extra
     }
 
-    /// What a body of the swarm costs of its limit: a worker 1, a soldier 3, a giant soldier 6.
+    /// What a body of the swarm costs of its limit: a body 1 (bigger ones — enemies and the balance tools' — 3, 6).
     pub fn points(t: &Template) -> u32 {
         match t.size {
             0 | 1 => 1,
@@ -648,24 +652,28 @@ impl Run {
         eaten
     }
 
-    /// The mutations a form's bodies carry: the whole swarm's, then its own (evolutions).
-    pub fn mutations_of<'a>(&'a self, form: &'a str) -> impl Iterator<Item = &'a String> + 'a {
-        self.breeds.iter().filter(move |(f, _)| f == SWARM || f == form).map(|(_, k)| k)
+    /// The level the swarm has a mutation at (0 — not taken).
+    pub fn mutation_level(&self, key: &str) -> u8 {
+        self.mutations.iter().find(|(k, _)| k == key).map(|(_, lv)| *lv).unwrap_or(0)
     }
 
-    /// The swarm's mutations: what its genome holds.
-    pub fn genome(&self) -> usize {
-        self.breeds.iter().filter(|(f, _)| f == SWARM).count()
+    /// The mutations the swarm can take now: its leader's pool, below their highest level.
+    pub fn mutations_open(&self) -> Vec<&'static data::MutationFind> {
+        data::pool(self.leader_key()).filter(|m| self.mutation_level(&m.key) < m.max()).collect()
     }
 
-    /// Whether the genome holds no more.
-    pub fn genome_full(&self) -> bool {
-        self.genome() >= data::rules().genome
-    }
-
-    /// Whether the whole swarm has a mutation.
-    pub fn has_mutation(&self, key: &str) -> bool {
-        self.breeds.iter().any(|(f, k)| f == SWARM && k == key)
+    /// A mutation taken: the next level of it.
+    pub fn mutate(&mut self, key: &str) -> bool {
+        let Some(m) = data::mutation(key) else { return false };
+        let lv = self.mutation_level(key);
+        if self.class != Class::Swarm || m.leader != self.leader_key() || lv >= m.max() {
+            return false;
+        }
+        match self.mutations.iter_mut().find(|(k, _)| k == key) {
+            Some(x) => x.1 += 1,
+            None => self.mutations.push((key.to_string(), 1)),
+        }
+        true
     }
 
     /// The leader's key in units.ron.
@@ -704,23 +712,8 @@ impl Run {
         (f.frames.is_empty() || f.frames.iter().any(|x| x == frame)) && m.mods.len() < self.cells(m) && !m.mods.iter().any(|x| x == key) && (m.t.golem || !f.frames.is_empty())
     }
 
-    /// The breeds of the army (not the leader), each once.
-    pub fn forms(&self) -> Vec<String> {
-        let mut out: Vec<String> = vec![];
-        for m in &self.army {
-            if self.is_leader(m) {
-                continue;
-            }
-            let f = form_of(&m.t).to_string();
-            if !out.contains(&f) {
-                out.push(f);
-            }
-        }
-        out
-    }
-
-    /// Where a find can go: the golems a module fits; a found mutation the whole swarm (`SWARM`, one target — nothing to
-    /// pick), an evolution its form; none for bodies (they join).
+    /// Where a find can go: the golems a module fits; a mutation the whole swarm (`SWARM`, one target — nothing to
+    /// pick) while it has a level to go; none for bodies (they join).
     /// Whether a module can be raised a level on a member: it is on it, below III (taking it again is the upgrade).
     pub fn raises(&self, i: usize, key: &str) -> bool {
         let m = &self.army[i];
@@ -731,23 +724,13 @@ impl Run {
         match &o.find {
             Find::Units => vec![],
             Find::Module(k) => (0..self.army.len()).filter(|&i| self.fits(i, k) || self.raises(i, k)).map(Target::Member).collect(),
-            Find::Mutation(k) => match data::finds().mutations.iter().find(|m| &m.key == k).and_then(|m| m.form.clone()) {
-                // an evolution: its own form, if the swarm has it and not this one yet
-                Some(only) => self
-                    .forms()
-                    .into_iter()
-                    .filter(|f| *f == only && !self.breeds.iter().any(|(x, y)| x == f && y == k))
-                    .map(Target::Form)
-                    .collect(),
-                // a found mutation: the whole swarm at once, nothing to choose
-                None if !self.has_mutation(k) && !self.genome_full() => vec![Target::Form(SWARM.to_string())],
-                None => vec![],
-            },
+            Find::Mutation(k) if self.mutations_open().iter().any(|m| &m.key == k) => vec![Target::Form(SWARM.to_string())],
+            Find::Mutation(_) => vec![],
         }
     }
 
-    /// A find taken: bodies join; a module goes into a golem's cell; a mutation onto a breed. False if it can't go
-    /// where it was asked.
+    /// A find taken: bodies join; a module goes into a golem's cell; a mutation onto the whole swarm (a level up).
+    /// False if it can't go where it was asked.
     pub fn take_find(&mut self, o: &Offer, to: Option<&Target>) -> bool {
         match (&o.find, to) {
             (Find::Units, _) => {
@@ -768,38 +751,9 @@ impl Run {
                 self.army[*i].put(k.clone(), 1);
                 true
             }
-            (Find::Mutation(k), Some(to @ Target::Form(f))) if self.targets(o).contains(to) => {
-                self.breeds.push((f.clone(), k.clone()));
-                true
-            }
+            (Find::Mutation(k), Some(to @ Target::Form(_))) if self.targets(o).contains(to) => self.mutate(k),
             _ => false,
         }
-    }
-
-    /// A form's evolutions (CONCEPT.md, «Эволюция форм»).
-    pub fn evolutions(form: &str) -> Vec<&'static data::MutationFind> {
-        data::finds().mutations.iter().filter(|m| m.form.as_deref() == Some(form)).collect()
-    }
-
-    /// What the next evolution of a form costs: each one more than the last.
-    pub fn evo_price(&self, form: &str) -> i32 {
-        let had = self.breeds.iter().filter(|(f, k)| f == form && Run::evolutions(form).iter().any(|e| &e.key == k)).count();
-        EVO_PRICE + EVO_STEP * had as i32
-    }
-
-    /// A form evolved: every body of it, now and to come, for biomass.
-    pub fn evolve(&mut self, form: &str, key: &str) -> bool {
-        let price = self.evo_price(form);
-        let ok = self.class == Class::Swarm
-            && self.money >= price
-            && self.forms().iter().any(|f| f == form)
-            && Run::evolutions(form).iter().any(|e| e.key == key)
-            && !self.breeds.iter().any(|(f, k)| f == form && k == key);
-        if ok {
-            self.money -= price;
-            self.breeds.push((form.to_string(), key.to_string()));
-        }
-        ok
     }
 
     /// The workshop at the camp: a module moved from one golem to another (free) — where it fits, a cell free.
@@ -955,6 +909,13 @@ impl Run {
             let lead = army.iter().position(|t| t.has(Trait::Leader)).or_else(|| (0..army.len()).max_by_key(|&i| army[i].size)).unwrap_or(0);
             let mut leader = army.remove(lead);
             leader.traits.push(Trait::Boss);
+            // a swarm boss's bodies carry the mutations of its own pool
+            if self.class.other() == Class::Swarm {
+                let body = self.enemy_body(Some(k));
+                for t in army.iter_mut().filter(|t| *t.name == *"Особь") {
+                    *t = body.clone();
+                }
+            }
             let mut small: Vec<Template> = vec![];
             for t in army {
                 if t.size <= 2 {
@@ -1036,21 +997,18 @@ impl Run {
         (with(lo), key)
     }
 
-    /// Additions to an enemy army, one step each, mostly small: for the swarm a flock of a form (workers, now and
-    /// then a soldier), for the Foundry a golem of the pool with a module of its kind.
+    /// Additions to an enemy army, one step each, mostly small: for the swarm three of its bodies, for the Foundry a
+    /// golem of the pool with a module of its kind.
     fn ladder(&mut self, kind: Kind, n: usize) -> Vec<Vec<Template>> {
         let mut out = vec![];
         let elite = kind != Kind::Fight;
         match self.class.other() {
+            // the swarm the Foundry meets is a swarm as the player's is: bodies of one kind with the mutations a
+            // swarm has by this point of a run
             Class::Swarm => {
-                let forms = data::FORMS;
-                let main = forms[self.roll(forms.len())];
-                for k in 0..n {
-                    let soldier = (elite && k % 3 == 2) || k % 5 == 4;
-                    let form = if k % 2 == 0 { Form::Ant } else if self.roll(3) == 0 { forms[self.roll(forms.len())] } else { main };
-                    let c = if soldier { Caste::Soldier } else { Caste::Worker };
-                    let count = if soldier { 1 } else { 3 };
-                    out.push((0..count).map(|_| data::swarm(c, form)).collect());
+                let body = self.enemy_body(None);
+                for _ in 0..n {
+                    out.push(vec![body.clone(), body.clone(), body.clone()]);
                 }
             }
             Class::Foundry => {
@@ -1061,6 +1019,36 @@ impl Run {
             }
         }
         out
+    }
+
+    /// A body of an enemy swarm (`leader`'s, a random swarm leader's if none): as many mutations of its pool as the
+    /// player has won battles, at random — the swarm grows through a run as the player's would.
+    fn enemy_body(&mut self, leader: Option<&str>) -> Template {
+        let key = match leader {
+            Some(k) => k.to_string(),
+            None => Class::Swarm.leaders()[self.roll(4)].to_string(),
+        };
+        let pool: Vec<&data::MutationFind> = data::pool(&key).filter(|m| !m.personal).collect();
+        let mut levels: Vec<u8> = vec![0; pool.len()];
+        for _ in 0..self.fight {
+            let open: Vec<usize> = (0..pool.len()).filter(|&i| levels[i] < pool[i].max()).collect();
+            if open.is_empty() {
+                break;
+            }
+            levels[open[self.roll(open.len())]] += 1;
+        }
+        let mut t = data::osob();
+        let mut look = None;
+        for (m, &lv) in pool.iter().zip(&levels) {
+            if lv > 0 {
+                m.apply(&mut t, lv);
+                look = look.or(m.look.as_deref());
+            }
+        }
+        if let Some(l) = look {
+            t.name = l.into();
+        }
+        t
     }
 
     /// A golem of the pool, maybe a module of its kind on it.
@@ -1189,14 +1177,14 @@ impl Run {
         match self.class {
             Class::Foundry if self.broken() > 0 => rewards.push(Reward::Repair(2 * self.broken() as i32)),
             Class::Swarm => {
-                // everything hatches (CONCEPT.md, «Выводок»): the fallen again, of their own kind, and clutches of
-                // workers past the limit — the swarm overflows it and eats the extra (a body is nothing, the limit and
-                // the breed are everything)
-                let mut brood: Vec<Template> = fell.clone();
+                // everything hatches (CONCEPT.md, «Рой — масса и мутации»): the fallen again and new bodies past the
+                // limit — the swarm overflows it and eats the extra (a body is nothing, the limit and the mutations
+                // are everything)
+                let mut brood: Vec<Template> = fell.iter().map(|_| data::osob()).collect();
                 let mut pts: u32 = self.points_used() + brood.iter().map(Self::points).sum::<u32>();
                 let want = self.limit() + data::rules().clutch as u32;
                 while pts < want {
-                    brood.push(data::swarm(Caste::Worker, Form::Ant));
+                    brood.push(data::osob());
                     pts += 1;
                 }
                 rewards.push(Reward::Brood(brood));
@@ -1209,8 +1197,11 @@ impl Run {
                 rewards.push(Reward::Growth(g));
             }
         }
+        // a find: three to choose from (the swarm: three mutations of its pool — none when all are at their highest)
         let find = self.find(3, node.kind == Kind::Boss || node.danger >= 2);
-        rewards.push(Reward::Find(find));
+        if !find.is_empty() {
+            rewards.push(Reward::Find(find));
+        }
         if node.kind != Kind::Fight {
             rewards.push(Reward::Artifact(self.new_artifact()));
         }
@@ -1220,8 +1211,8 @@ impl Run {
         rewards
     }
 
-    /// How many finds of element `e` the army has: the Foundry's modules on its golems, the swarm's mutations and
-    /// evolutions on its breed (each once).
+    /// How many finds of element `e` the army has: the Foundry's modules on its golems, the swarm's mutations (each
+    /// once, whatever its level).
     pub fn set_count(&self, e: Element) -> usize {
         let f = data::finds();
         match self.class {
@@ -1231,7 +1222,7 @@ impl Run {
                 .flat_map(|m| m.mods.iter())
                 .filter(|k| f.modules.iter().any(|x| &x.key == *k && x.tag == Some(e)))
                 .count(),
-            Class::Swarm => self.breeds.iter().filter(|(_, k)| f.mutations.iter().any(|x| &x.key == k && x.tag == Some(e))).count(),
+            Class::Swarm => self.mutations.iter().filter(|(k, _)| f.mutations.iter().any(|x| x.key == *k && x.tag == Some(e))).count(),
         }
     }
 
@@ -1317,16 +1308,22 @@ impl Run {
     /// somewhere to put it) for every two of three, bodies for the rest.
     pub fn find(&mut self, n: usize, rare: bool) -> Vec<Offer> {
         let mut out: Vec<Offer> = vec![];
+        // the swarm finds only mutations: three of its leader's pool, each a level up of one taken or a new one
+        if self.class == Class::Swarm {
+            let mut open: Vec<String> = self.mutations_open().iter().map(|m| m.key.clone()).collect();
+            while out.len() < n && !open.is_empty() {
+                let k = open.remove(self.roll(open.len()));
+                let price = 9 + self.roll(5) as i32;
+                out.push(Offer { key: k.clone(), units: vec![], price, find: Find::Mutation(k) });
+            }
+            return out;
+        }
         let mut guard = 0;
         while out.len() < n && guard < 60 {
             guard += 1;
-            // bodies only if the Foundry's leadership has room for the cheapest golem; the swarm finds a mutation
-            // seldom — one, after an elite or a boss — and bodies of its forms otherwise
+            // bodies only if the Foundry's leadership has room for the cheapest golem
             let room = self.class == Class::Swarm || self.lead_cap() >= self.lead_used() + 3;
-            let want_part = match self.class {
-                Class::Foundry => out.len() % 3 != 2 || !room,
-                Class::Swarm => rare && out.is_empty(),
-            };
+            let want_part = out.len() % 3 != 2 || !room;
             // a part, if there is a new one to offer; else bodies
             let part = if want_part { self.part().filter(|p| out.iter().all(|x| x.key != p.key)) } else { None };
             let o = part.unwrap_or_else(|| self.offer(rare));
@@ -1351,16 +1348,9 @@ impl Run {
                 Some(Offer { key: k.clone(), units: vec![], price: 10 + self.roll(5) as i32, find: Find::Module(k) })
             }
             Class::Swarm => {
-                let leader = self.leader_key();
-                // the common pool and the leader's own; evolutions are bought, not found
-                let fit: Vec<&str> = finds
-                    .mutations
-                    .iter()
-                    .filter(|m| m.form.is_none() && m.leader.as_deref().is_none_or(|l| l == leader))
-                    .filter(|m| !self.has_mutation(&m.key))
-                    .map(|m| m.key.as_str())
-                    .collect();
-                if fit.is_empty() || self.genome_full() {
+                // the leader's own pool, a level up of one taken or a new one
+                let fit: Vec<&str> = self.mutations_open().iter().map(|m| m.key.as_str()).collect();
+                if fit.is_empty() {
                     return None;
                 }
                 let k = fit[self.roll(fit.len())].to_string();
@@ -1381,14 +1371,11 @@ impl Run {
                 let price = 8 + g.size as i32 + g.abilities.len() as i32 * 2;
                 Offer { key, units: vec![g], price, find: Find::Units }
             }
+            // the swarm: a clutch of bodies (past the limit they are eaten — biomass back)
             Class::Swarm => {
-                let form = data::FORMS[self.roll(data::FORMS.len())];
-                let soldier = rare || self.roll(3) == 0;
-                let (c, n) = if soldier { (Caste::Soldier, 1 + self.roll(2)) } else { (Caste::Worker, 3 + self.roll(3)) };
-                let units: Vec<Template> = (0..n).map(|_| data::swarm(c, form)).collect();
-                let key = format!("{form:?}.{}", if soldier { "soldier" } else { "worker" });
-                let price = units.len() as i32 * if soldier { 4 } else { 2 };
-                Offer { key, units, price, find: Find::Units }
+                let n = 4 + self.roll(3);
+                let units: Vec<Template> = (0..n).map(|_| data::osob()).collect();
+                Offer { key: "osob".to_string(), units, price: n as i32 * 2, find: Find::Units }
             }
         }
     }
@@ -1399,10 +1386,10 @@ impl Run {
             if offers.len() >= 4 {
                 break;
             }
-            // the Foundry's modules in the last two places; the Hive sells one mutation at most
+            // the Foundry's modules in the last two places; the swarm's trader sells mutations, and a clutch last
             let wants = match self.class {
                 Class::Foundry => offers.len() >= 2,
-                Class::Swarm => offers.len() == 2,
+                Class::Swarm => offers.len() < 3,
             };
             let part = if wants { self.part().filter(|p| offers.iter().all(|(x, _)| x.key != p.key)) } else { None };
             let o = part.unwrap_or_else(|| self.offer(false));
@@ -1469,14 +1456,15 @@ impl Run {
             Class::Foundry => self.army.iter_mut().for_each(|m| m.broken = false),
             Class::Swarm => {
                 for _ in 0..4 {
-                    self.add(data::swarm(Caste::Worker, Form::Ant));
+                    self.add(data::osob());
                 }
                 self.trim();
             }
         }
     }
 
-    /// The camp's first choice: rest — every broken golem mended (Foundry), a clutch of workers hatched (swarm).
+    /// The camp's first choice: rest — every broken golem mended (Foundry), the Hive's clutch (swarm): the limit
+    /// grows for good and the bodies hatch.
     pub fn camp_rest(&mut self) -> usize {
         match self.class {
             Class::Foundry => {
@@ -1486,8 +1474,9 @@ impl Run {
             }
             Class::Swarm => {
                 let n = 4 + self.fight as usize / 3;
+                self.extra += n as u32;
                 for _ in 0..n {
-                    self.add(data::swarm(Caste::Worker, Form::Ant));
+                    self.add(data::osob());
                 }
                 self.trim();
                 n
@@ -1495,8 +1484,12 @@ impl Run {
         }
     }
 
-    /// The camp's second choice: temper one golem (+a quarter of its health, +1 to its blow) / breed a form (all of
-    /// that name +2 health, +1 to the blow).
+    /// The Hive's second choice: a mutation, one of three of the leader's pool (the game shows them, `take_find`).
+    pub fn camp_mutations(&mut self) -> Vec<Offer> {
+        self.find(3, false)
+    }
+
+    /// The camp's second choice for the Foundry: temper one golem (+a quarter of its health, +1 to its blow).
     pub fn camp_upgrade(&mut self, member: usize) {
         let name = self.army[member].t.name.clone();
         let one = self.class == Class::Foundry;
@@ -1564,10 +1557,15 @@ impl Run {
                     Some(g) => self.add(g),
                     None => self.earn(10),
                 },
+                // the swarm: a stray mutation of its leader's pool, or biomass when there is none left
                 Class::Swarm => {
-                    let form = data::FORMS[self.roll(data::FORMS.len())];
-                    self.add(data::swarm(Caste::Soldier, form));
-                    self.trim();
+                    let open: Vec<String> = self.mutations_open().iter().map(|m| m.key.clone()).collect();
+                    if open.is_empty() {
+                        self.earn(10);
+                    } else {
+                        let k = open[self.roll(open.len())].clone();
+                        self.mutate(&k);
+                    }
                 }
             },
             Effect::Feast => {

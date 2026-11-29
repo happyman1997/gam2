@@ -32,39 +32,12 @@
         (unit: "zodchiy"),
     ],
 
-    // ---- Рой — толпа: предел роя 100 очков (run.ron; рабочая 1, солдат 3) и лидер; те же пропорции форм, что в
-    // концепте, только тел втрое больше
-    "start_matka": [
-        (swarm: (Worker, Ant), count: 40),
-        (swarm: (Worker, Wasp), count: 11),
-        (swarm: (Worker, Scorpion), count: 10),
-        (swarm: (Soldier, Ant), count: 6),
-        (swarm: (Soldier, Beetle), count: 3),
-        (swarm: (Soldier, Isopod), count: 4),
-        (unit: "matka"),
-    ],
-    "start_razum": [
-        (swarm: (Worker, Ant), count: 30),
-        (swarm: (Worker, Firefly), count: 10),
-        (swarm: (Soldier, Ant), count: 10),
-        (swarm: (Soldier, Mantis), count: 7),
-        (swarm: (Soldier, Scorpion), count: 3),
-        (unit: "razum"),
-    ],
-    // Пожиратель: муравьи и кузнечики, а против брони — жуки (дробящий укус): без них Страж один держит весь рой
-    "start_pozhiratel": [
-        (swarm: (Worker, Ant), count: 64),
-        (swarm: (Worker, Grasshopper), count: 12),
-        (swarm: (Soldier, Beetle), count: 8),
-        (unit: "pozhiratel"),
-    ],
-    "start_kukushka": [
-        (swarm: (Worker, Ant), count: 50),
-        (swarm: (Worker, Scorpion), count: 10),
-        (swarm: (Worker, Barrel), count: 10),
-        (swarm: (Soldier, Ant), count: 10),
-        (unit: "kukushka"),
-    ],
+    // ---- Рой — толпа одинаковых особей (CONCEPT.md, «Рой — масса и мутации»): 100 особей и лидер; предел у
+    // лидеров разный (run.ron), разницу дозаполнит выводок после первой победы; всё остальное дают мутации
+    "start_matka": [(unit: "osob", count: 100), (unit: "matka")],
+    "start_razum": [(unit: "osob", count: 100), (unit: "razum")],
+    "start_pozhiratel": [(unit: "osob", count: 100), (unit: "pozhiratel")],
+    "start_kukushka": [(unit: "osob", count: 100), (unit: "kukushka")],
 
     // ---- Для проверок баланса
     "swarm_start": [(unit: "rabochaya", count: 20), (unit: "soldat", count: 4)],

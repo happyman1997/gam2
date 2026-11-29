@@ -93,15 +93,6 @@ fn play(class: Class, leader: usize, seed: u64, takes: bool) -> Out {
                         }
                     }
                 }
-                if takes {
-                    for f in r.forms() {
-                        if let Some(e) = Run::evolutions(&f).iter().find(|e| !r.breeds.iter().any(|(x, k)| *x == f && k == &e.key)) {
-                            if r.evolve(&f, &e.key) {
-                                break;
-                            }
-                        }
-                    }
-                }
                 r.fork();
             }
             Kind::Merchant => {

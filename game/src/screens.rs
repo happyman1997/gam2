@@ -45,9 +45,6 @@ pub enum Act {
     ArmyScroll(i32),
     /// The picked body's sheet scrolled (lines).
     SheetScroll(i32),
-    /// The swarm's evolutions opened; a form evolved: (form, evolution).
-    Evolution,
-    Evolve(String, String),
     /// A cell of a golem clicked in the workshop: (member, cell).
     Socket(usize, usize),
     Pick(usize, Option<usize>),
@@ -160,7 +157,7 @@ pub fn ability_name(ab: &Ability) -> String {
 /// The portrait of a body for a card: the larger one baked for cards, else its battle sprite twice as large.
 #[allow(clippy::too_many_arguments)]
 fn portrait(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, alpha: f32, flip: bool) {
-    let base = t.name.as_ref();
+    let base = &crate::render::look(&t.name);
     let key = format!("portrait/{base}");
     if a.sprites.contains_key(&key) {
         ui.sprite_k(cv, a, &key, gx, gy, 1, flip, alpha);
@@ -178,7 +175,7 @@ fn portrait(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: 
 
 /// A small battle sprite of a body (for a strip of the army, an enemy line-up).
 fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool, dark: bool) {
-    let n = t.name.as_ref();
+    let n = &crate::render::look(&t.name);
     let tries = [format!("{n}_{}_idle", t.size), format!("{n}_1_idle"), format!("{n}_idle"), "Пожиратель_0_idle".to_string()];
     for k in tries {
         if let Some(s) = a.sprites.get(&k) {
@@ -332,14 +329,19 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
     ui.icon(cv, a, &icon, disc.0 - 32, disc.1 - 32, 4, if on { 1.0 } else { 0.45 });
     let font = &a.fonts["text16"];
     let mut y = r.y + r.h / 2 + 38;
-    let name = t(&format!("find.{key}"));
+    // a mutation: the level it goes to («Крылья II»), what that level adds
+    let (lv, max) = match &o.find {
+        Find::Mutation(k) => (run.mutation_level(k) + 1, sim::data::mutation(k).map_or(1, |m| m.max())),
+        _ => (1, 1),
+    };
+    let name = if max > 1 { format!("{} {}", t(&format!("find.{key}")), t(&format!("lvl.{}", lv.min(max)))) } else { t(&format!("find.{key}")) };
     let title_col = if cls == Class::Foundry { [255, 214, 150] } else { ACID2 };
     for l in font.wrap(&name, r.w - 16) {
         font.draw(cv, &l, r.cx(), y, if on { title_col } else { MUTED }, Some(EDGE), Align::Center, 1.0);
         y += 18;
     }
-    // a mutation tells how full the genome is: it holds a few, and they are offered seldom
-    let genome = tf("find.genome", &[("n", &run.genome()), ("max", &sim::data::rules().genome)]);
+    // a mutation tells its level of how many
+    let genome = tf("find.level", &[("n", &t(&format!("lvl.{}", lv.min(max)))), ("max", &t(&format!("lvl.{max}")))]);
     // its element and how near the set is: «огонь 2/3»
     let tag = match &o.find {
         Find::Module(k) => sim::data::finds().modules.iter().find(|m| &m.key == k).and_then(|m| m.tag),
@@ -350,7 +352,6 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
     let kind = match &o.find {
         Find::Module(k) => format!("{} · {}{set}", t("find.module"), module_for(k)),
         Find::Mutation(k) if sim::data::finds().mutations.iter().any(|m| &m.key == k && m.personal) => format!("{} · {genome}{set}", t("find.personal")),
-        Find::Mutation(k) if sim::data::finds().mutations.iter().any(|m| &m.key == k && m.leader.is_some()) => format!("{} · {genome}{set}", t("find.pool")),
         _ => format!("{} · {genome}{set}", t("find.mutation")),
     };
     for l in font.wrap(&kind, r.w - 16).into_iter().take(2) {
@@ -358,7 +359,11 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
         y += 18;
     }
     y += 4;
-    let line = if room { t(&format!("find.{key}.l")) } else { t("target.none") };
+    let line = match lv {
+        _ if !room => t("target.none"),
+        1 => t(&format!("find.{key}.l")),
+        n => t(&format!("find.{key}.l{n}")),
+    };
     for l in font.wrap(&line, r.w - 16).into_iter().take(3) {
         if y + 16 > r.y + r.h - 4 {
             break;
@@ -455,8 +460,8 @@ fn marks(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, r: Rect, m: &sim::r
             }
         }
         Class::Swarm => {
-            let f = form_of(&m.t);
-            icons.extend(run.mutations_of(f).map(|k| format!("swarm/{k}")));
+            let lead = run.is_leader(m);
+            icons.extend(run.mutations.iter().filter(|(k, _)| sim::data::mutation(k).is_some_and(|mu| mu.personal == lead)).map(|(k, _)| format!("swarm/{k}")));
         }
     }
     let n = (icons.len() + empty) as i32;
@@ -751,7 +756,7 @@ impl Game {
                 }
                 Screen::Shop(shop) => run.and_then(|r| shop_screen(ui, cv, a, r, shop)),
                 Screen::Event { id, done } => run.and_then(|r| event(ui, cv, a, r, *id, done)),
-                Screen::Camp { stage, said } => run.and_then(|r| camp(ui, cv, a, r, *stage, said)),
+                Screen::Camp { stage, said } => run.and_then(|r| camp(ui, cv, a, r, *stage, said, &self.hive)),
                 Screen::End { victory } => run.and_then(|r| end(ui, cv, a, r, *victory)),
             }
             .or(act);
@@ -807,7 +812,6 @@ impl Game {
                 Overlay::Help => help(ui, cv, a, cls, help_tab),
                 Overlay::Hint(h) => hint(ui, cv, a, cls, h),
                 Overlay::About => about(ui, cv, a, cls),
-                Overlay::Evolution => self.run.as_ref().and_then(|r| evolution(ui, cv, a, r)),
             };
             if r.is_some() {
                 act = r;
@@ -929,17 +933,6 @@ impl Game {
                     Ask::Surrender => self.surrender(),
                     Ask::ToMenu => self.back_to_menu(),
                     Ask::Quit => self.quit = true,
-                }
-            }
-            Act::Evolution => {
-                self.overlays.push(Overlay::Evolution);
-                self.ui.opened = self.ui.t;
-            }
-            Act::Evolve(form, key) => {
-                if let Some(run) = &mut self.run {
-                    if run.evolve(&form, &key) {
-                        self.demo.ui_sound("heal");
-                    }
                 }
             }
             Act::Quit => self.quit = true,
@@ -1084,6 +1077,10 @@ impl Game {
             Act::CampUp => {
                 if let Screen::Camp { stage, .. } = &mut self.screen {
                     *stage = CampStage::Pick;
+                    // the swarm's Hive draws its three mutations once
+                    if let Some(run) = self.run.as_mut().filter(|r| r.class == Class::Swarm && self.hive.is_empty()) {
+                        self.hive = run.camp_mutations();
+                    }
                 }
             }
             Act::CampBack => {
@@ -1132,9 +1129,20 @@ impl Game {
             }
             Act::CampPick(m) => {
                 if let (Some(run), Screen::Camp { stage, said }) = (&mut self.run, &mut self.screen) {
-                    let name = run.army[m].t.name.to_string();
-                    run.camp_upgrade(m);
-                    *said = tf("camp.done.up", &[("name", &name)]);
+                    if run.class == Class::Swarm {
+                        // the Hive's mutation taken, onto the whole swarm
+                        let Some(o) = self.hive.get(m).cloned() else { return };
+                        if !run.take_find(&o, Some(&sim::run::Target::Form(sim::run::SWARM.to_string()))) {
+                            return;
+                        }
+                        self.hive.clear();
+                        *said = tf("camp.done.up.s", &[("name", &t(&format!("find.{}", o.key)))]);
+                        self.demo.ui_sound("heal");
+                    } else {
+                        let name = run.army[m].t.name.to_string();
+                        run.camp_upgrade(m);
+                        *said = tf("camp.done.up", &[("name", &name)]);
+                    }
                     *stage = CampStage::Done;
                 }
             }
@@ -1676,10 +1684,6 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
     if ui.action(cv, a, cls, "next", 652, 478, &t("rewards.next"), true) || ui.key(Key::Enter) {
         act = Some(Act::LeaveRewards);
     }
-    // the swarm spends its biomass on its forms right here, as the brood hatches
-    if cls == Class::Swarm && pick.is_none() && ui.minor(cv, a, cls, "evo", 300, 484, &t("evo.open"), true) {
-        act = Some(Act::Evolution);
-    }
     // the find: three cards over the screen, or none
     if let Some(i) = pick {
         ui.blocked = outer;
@@ -2032,7 +2036,7 @@ fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &O
 
 // ---------------------------------------------------------------- the camp
 
-fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, said: &str) -> Option<Act> {
+fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, said: &str, hive: &[Offer]) -> Option<Act> {
     let cls = run.class;
     let c = ci(cls);
     // the fire low in the middle
@@ -2051,7 +2055,8 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
             ];
             for (i, (title, line, icon)) in opts.iter().enumerate() {
                 let r = Rect::new(150 + i as i32 * 360, 96 + ui.rise(i), 300, 300);
-                let on = !(i == 0 && cls == Class::Foundry && run.broken() == 0);
+                // the Foundry rests only with something broken; the swarm mutates only with something left to take
+                let on = !(i == 0 && cls == Class::Foundry && run.broken() == 0) && !(i == 1 && cls == Class::Swarm && run.mutations_open().is_empty());
                 let (_, k, hit) = ui.card(cv, a, cls, &format!("camp{i}"), r, if i == 0 { "hi" } else { "rare" }, on);
                 let r = r.shift(0, -(k * 4.0).round() as i32);
                 cv.glow(r.cx() as f32, (r.y + 100) as f32, 70.0, g, 0.15 + 0.2 * k);
@@ -2074,19 +2079,31 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
                     act = Some(if i == 0 { Act::CampRest } else { Act::CampUp });
                 }
             }
-            // the Foundry's workshop, the swarm's evolutions: the choice above still there after them
+            // the Foundry's workshop: the choice above still there after it
             if cls == Class::Foundry {
                 let any = run.army.iter().any(|m| !m.mods.is_empty());
                 if ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), any) {
                     act = Some(Act::Workshop);
                 }
-            } else if ui.minor(cv, a, cls, "evo", 14, 484, &t("evo.open"), true) {
-                act = Some(Act::Evolution);
             }
         }
         CampStage::Workshop { held } => {
             if let Some(x) = workshop(ui, cv, a, run, held) {
                 act = Some(x);
+            }
+        }
+        // the Hive: three mutations of the leader's pool, one taken
+        CampStage::Pick if cls == Class::Swarm => {
+            heading(cv, a, &t("camp.pick.s"), 480, 60, 16, cols(cls), Align::Center);
+            if ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true) {
+                act = Some(Act::CampBack);
+            }
+            for (i, o) in hive.iter().enumerate() {
+                let r = Rect::new(480 + ((i as f32 - (hive.len() as f32 - 1.0) / 2.0) * 232.0) as i32 - 110, 90 + ui.rise(i), 220, 340);
+                let (_, hit) = offer_card(ui, cv, a, run, &format!("hive{i}"), r, o, "normal", true);
+                if hit || ui.key(Key::Digit(i as u8 + 1)) {
+                    act = Some(Act::CampPick(i));
+                }
             }
         }
         CampStage::Pick => {
@@ -2126,9 +2143,6 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
             }
             if cls == Class::Foundry && ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), run.army.iter().any(|m| !m.mods.is_empty())) {
                 act = Some(Act::Workshop);
-            }
-            if cls == Class::Swarm && ui.minor(cv, a, cls, "evo", 14, 484, &t("evo.open"), true) {
-                act = Some(Act::Evolution);
             }
         }
     }
@@ -2239,84 +2253,6 @@ fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(us
     // the module held follows the mouse
     if let Some(k) = &held_key {
         ui.icon(cv, a, &format!("module/{k}"), ui.mx - 16, ui.my - 16, 2, 0.85);
-    }
-    if let Some(lines) = tip {
-        ui.tooltip(lines);
-    }
-    act
-}
-
-/// The swarm's evolutions: each form of the army with its own, what the next costs; one clicked is bought (the whole
-/// breed, the brood to come too).
-fn evolution(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
-    let cls = run.class;
-    let r = Rect::new(40, 24, 880, 492);
-    plate(ui, cv, a, cls, r);
-    heading(cv, a, &t("evo.title"), 480, r.y + 12, 24, cols(cls), Align::Center);
-    text(cv, a, &t("evo.sub"), 480, r.y + 44, MUTED, Align::Center);
-    let mut act = None;
-    let forms: Vec<String> = run.forms().into_iter().filter(|f| !Run::evolutions(f).is_empty()).collect();
-    // every form that has evolutions gets its row (eight at most): lower rows when there are more than five
-    let compact = forms.len() > 5;
-    let (step, th) = if compact { (44, 40) } else { (62, 52) };
-    if forms.is_empty() {
-        text(cv, a, &t("evo.none"), 480, r.y + 140, PALE, Align::Center);
-    }
-    let font = &a.fonts["text16"];
-    let mut tip = None;
-    for (i, form) in forms.iter().enumerate().take(8) {
-        let y = r.y + 70 + i as i32 * step + ui.rise_from(ui.opened, i);
-        // the form: a body of it, its name, what its next evolution costs
-        if let Some(m) = run.army.iter().find(|m| form_of(&m.t) == form && !run.is_leader(m)) {
-            let mut pic = Image::clear(60, th + 4);
-            small(&mut pic, a, &m.t, 30, th - 2, false, false);
-            cv.blit(&pic, r.x + 24, y - 2, false, 1.0);
-        }
-        font.draw(cv, form, r.x + 92, y + if compact { 2 } else { 6 }, ACID2, Some(EDGE), Align::Left, 1.0);
-        let price = run.evo_price(form);
-        let can_pay = run.money >= price;
-        let (py, ik) = if compact { (y + 21, 1) } else { (y + 30, 2) };
-        ui.icon(cv, a, currency_icon(cls), r.x + 92, py, ik, 1.0);
-        a.fonts["title16"].draw(cv, &price.to_string(), r.x + 100 + 8 * ik, py, if can_pay { GOLD } else { RED }, Some(EDGE), Align::Left, 1.0);
-        for (j, e) in Run::evolutions(form).iter().enumerate() {
-            let tile = Rect::new(r.x + 200 + j as i32 * 222, y, 212, th);
-            let taken = run.breeds.iter().any(|(f, k)| f == form && k == &e.key);
-            let on = !taken && can_pay;
-            let (over, k) = ui.hot(&format!("evo{i}_{j}"), tile);
-            let rim: [u8; 4] = if taken {
-                [255, 200, 90, 255]
-            } else if over && on {
-                [170, 240, 90, 255]
-            } else {
-                [96, 80, 110, 255]
-            };
-            cv.fill(tile.x - 1, tile.y - 1, tile.w + 2, tile.h + 2, rim);
-            cv.fill(tile.x, tile.y, tile.w, tile.h, if taken { [40, 32, 18, 255] } else { [18, 14, 22, 255] });
-            if on {
-                cv.glow(tile.x as f32 + 26.0, tile.cy() as f32, 30.0, [150, 230, 70], 0.1 + 0.2 * k);
-            }
-            ui.icon(cv, a, &format!("swarm/{}", e.key), tile.x + 8, tile.y + (th - 32) / 2, 2, if taken || on { 1.0 } else { 0.45 });
-            let name = t(&format!("find.{}", e.key));
-            let lines = font.wrap(&name, tile.w - 56);
-            let rows = if compact { 1 } else { 2 };
-            let mut ly = tile.y + if lines.len() > 1 && !compact { 2 } else { (th - 16) / 2 - 2 };
-            for l in lines.iter().take(rows) {
-                font.draw(cv, l, tile.x + 48, ly, if taken { GOLD } else if on { INK } else { MUTED }, Some(EDGE), Align::Left, 1.0);
-                ly += 18;
-            }
-            if taken && !compact {
-                font.draw(cv, &t("evo.taken"), tile.x + tile.w - 8, tile.y + tile.h - 20, GOLD, Some(EDGE), Align::Right, 1.0);
-            }
-            if over {
-                tip = Some(vec![(name, GOLD), (t(&format!("find.{}.l", e.key)), BLUE)]);
-            }
-            if on && ui.clicked(tile) {
-                act = Some(Act::Evolve(form.clone(), e.key.clone()));
-            }
-        }
-    }
-    if ui.minor(cv, a, cls, "evoback", 410, 474, &t("back"), true) {
-        act = Some(Act::CloseOverlay);
     }
     if let Some(lines) = tip {
         ui.tooltip(lines);
@@ -2917,8 +2853,18 @@ impl SheetItem {
         for ab in &self.t.abilities {
             lines.push((ability_name(ab), ability_line(ab), None));
         }
+        // a habit the body has more than once (a swarm mutation's level) — once, with its level
+        let mut seen: Vec<sim::model::Trait> = vec![];
         for tr in &self.t.traits {
-            let (nm, l) = trait_words(tr);
+            if seen.contains(tr) {
+                continue;
+            }
+            seen.push(*tr);
+            let (mut nm, l) = trait_words(tr);
+            let lv = self.t.level(*tr);
+            if lv > 1 {
+                nm = format!("{nm} {}", t(&format!("lvl.{}", lv.min(3))));
+            }
             lines.push((nm, l, None));
         }
         lines.extend(self.carried.iter().cloned());
@@ -2972,7 +2918,7 @@ pub fn army_items(run: &Run) -> Vec<SheetItem> {
         .collect()
 }
 
-/// What a member carries: its modules (with levels) or its breed's mutations.
+/// What a member carries: its modules (with levels) or the swarm's mutations (with levels).
 pub fn sheet_lines(run: &Run, m: &sim::run::Member) -> Vec<(String, String, Option<String>)> {
     let mut lines = vec![];
     if run.class == Class::Foundry {
@@ -2981,9 +2927,13 @@ pub fn sheet_lines(run: &Run, m: &sim::run::Member) -> Vec<(String, String, Opti
             lines.push((format!("{} {lv}", t(&format!("find.{k}"))), t(&format!("find.{k}.l")), Some(format!("module/{k}"))));
         }
     } else {
-        let f = form_of(&m.t);
-        for k in run.mutations_of(f) {
-            lines.push((t(&format!("find.{k}")), t(&format!("find.{k}.l")), Some(format!("swarm/{k}"))));
+        // the swarm's mutations, each at its level: what every level up to it adds
+        let lead = run.is_leader(m);
+        for (k, lv) in &run.mutations {
+            let Some(mu) = sim::data::mutation(k).filter(|mu| mu.personal == lead) else { continue };
+            let name = if mu.max() > 1 { format!("{} {}", t(&format!("find.{k}")), t(&format!("lvl.{lv}"))) } else { t(&format!("find.{k}")) };
+            let what: Vec<String> = (1..=*lv).map(|n| if n == 1 { t(&format!("find.{k}.l")) } else { t(&format!("find.{k}.l{n}")) }).collect();
+            lines.push((name, what.join(" · "), Some(format!("swarm/{k}"))));
         }
     }
     lines

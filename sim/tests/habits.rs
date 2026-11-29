@@ -48,7 +48,18 @@ fn every_habit_does_something() {
         a
     };
     let bugs = || {
-        let mut b = army("start_matka");
+        // a mixed swarm (the Mother's old start: forms side by side, so a habit of one meets the others)
+        let mut b = vec![matka()];
+        for (c, f, n) in [
+            (Caste::Worker, Form::Ant, 40),
+            (Caste::Worker, Form::Wasp, 11),
+            (Caste::Worker, Form::Scorpion, 10),
+            (Caste::Soldier, Form::Ant, 6),
+            (Caste::Soldier, Form::Beetle, 3),
+            (Caste::Soldier, Form::Isopod, 4),
+        ] {
+            b.extend((0..n).map(|_| swarm(c, f)));
+        }
         b.extend([pozhiratel(), razum(), kukushka()]);
         b.extend((0..6).map(|_| swarm(Caste::Soldier, Form::Beetle)));
         b.extend((0..6).map(|_| swarm(Caste::Worker, Form::Scorpion)));

@@ -116,23 +116,6 @@ pub fn run(demo: Demo, dir: &str) {
         g.summary = Some(crate::game::Summary { rounds: 11, kills: 9, lost: vec![(first.clone(), 2, cls == Class::Foundry)], best: Some((first, 4)) });
         set(&mut g, Screen::Rewards { list: list.clone(), pick: None });
         snap(&mut g, dir, &format!("11_{tag}_rewards"), (480, 200));
-        // the swarm's evolutions over its spoils: one taken already, the rest for biomass
-        if cls == Class::Swarm {
-            let mut r7 = r2.clone();
-            r7.money = 200;
-            if let Some(f) = r7.forms().into_iter().find(|f| !Run::evolutions(f).is_empty()) {
-                let k = Run::evolutions(&f)[0].key.clone();
-                r7.evolve(&f, &k);
-            }
-            r7.money = 14;
-            g.run = Some(r7);
-            set(&mut g, Screen::Rewards { list: list.clone(), pick: None });
-            g.overlays.push(Overlay::Evolution);
-            g.ui.opened = g.ui.t;
-            snap(&mut g, dir, &format!("11c_{tag}_evolution"), (520, 140));
-            g.overlays.clear();
-            g.run = Some(r2.clone());
-        }
         set(&mut g, Screen::Rewards { list: list.clone(), pick: Some(find) });
         snap(&mut g, dir, &format!("12_{tag}_find"), (480, 280));
         // a module or a mutation of the find being given its place
@@ -249,9 +232,9 @@ pub fn run(demo: Demo, dir: &str) {
         snap(&mut g, dir, &format!("28_{tag}_alt"), (0, 0));
         g.ui.alt = false;
     }
-    // crowded: a workshop of twelve golems, the evolutions of every form
+    // crowded: a workshop of twelve golems
     {
-        use sim::data::{self, Caste, FORMS};
+        use sim::data;
         use sim::run::{Find, Offer};
         let mut run = Run::new(Class::Foundry, 3, 5);
         let golems = vec![data::strazh(), data::orudie(), data::mudrets(), data::gorn(), data::mekhanik(), data::strazh(), data::orudie(), data::kamenshchik()];
@@ -261,16 +244,6 @@ pub fn run(demo: Demo, dir: &str) {
         set(&mut g, Screen::Camp { stage: CampStage::Workshop { held: None }, said: String::new() });
         g.ui.opened = g.ui.t;
         snap(&mut g, dir, "40_f_workshop_full", (0, 0));
-        let mut run = Run::new(Class::Swarm, 0, 5);
-        let bodies = FORMS.iter().map(|f| data::swarm(Caste::Worker, *f)).collect();
-        run.recruit(&Offer { key: "ant".into(), units: bodies, price: 0, find: Find::Units });
-        run.money = 30;
-        g.run = Some(run);
-        set(&mut g, Screen::Rewards { list: vec![], pick: None });
-        g.overlays.push(Overlay::Evolution);
-        g.ui.opened = g.ui.t;
-        snap(&mut g, dir, "41_s_evolution_full", (0, 0));
-        g.overlays.clear();
     }
     set(&mut g, Screen::Menu);
     g.overlays.push(Overlay::About);
@@ -304,27 +277,27 @@ pub fn run(demo: Demo, dir: &str) {
     snap_battle(&mut g, dir, "52_battle_hundreds", rec, 60.0, 0);
     // the swarm's doctrines on the field: the web it spins, the honey of its fallen, the midge clouds they become
     let mut r = Run::new(Class::Swarm, 0, 5);
-    for k in ["m_spinner", "m_honey", "m_midge"] {
-        r.breeds.push((sim::run::SWARM.to_string(), k.to_string()));
+    for k in ["m_spinner", "m_honey"] {
+        r.mutate(k);
     }
     let foe = Run::new(Class::Swarm, 0, 513).enemy_of(Kind::Fight, 150.0).0;
     let rec = crate::playback::record_of(11, &foe, &r.fighters().0);
     snap_battle(&mut g, dir, "53_battle_doctrines", rec, 6.0 * crate::playback::FR as f32 + 22.0, 2);
     // the Hive Mind's mirage (ghost twins) and the Plague's puppets (fallen golems worked by larvae)
     let mut r = Run::new(Class::Swarm, 1, 5);
-    r.breeds.push((sim::run::SWARM.to_string(), "m_mirage".to_string()));
+    r.mutate("m_mirage");
     let rec = crate::playback::record_of(11, &foe, &r.fighters().0);
     snap_battle(&mut g, dir, "54_battle_mirage", rec, crate::playback::FR as f32 + 8.0, 1);
     let mut r = Run::new(Class::Swarm, 3, 5);
-    r.breeds.push((sim::run::SWARM.to_string(), "m_puppet".to_string()));
+    r.mutate("m_puppet");
     let rec = crate::playback::record_of(11, &foe, &r.fighters().0);
     let rise = rec.rounds.iter().position(|rd| rd.events.iter().any(|e| matches!(e, sim::Event::Summon { u } if rec.units[*u].puppet))).unwrap_or(5);
     snap_battle(&mut g, dir, "55_battle_puppet", rec, (rise as f32 + 1.0) * crate::playback::FR as f32 + 22.0, 2);
-    // what is on the bodies: the Plague's swarm with webs and midges against forges — fire on the burning, the
+    // what is on the bodies: the Plague's swarm with midges and stings against forges — fire on the burning, the
     // glyphs of the infected, the webbed, the blinded, the marked over their heads; the round with the most kinds
     let mut r = Run::new(Class::Swarm, 3, 5);
-    for k in ["m_spinner", "m_midge"] {
-        r.breeds.push((sim::run::SWARM.to_string(), k.to_string()));
+    for k in ["m_midge", "stinger"] {
+        r.mutate(k);
     }
     let forges: Vec<_> = (0..10).map(|k| [data::gorn(), data::gorn(), data::strazh(), data::mudrets(), data::orudie()][k % 5].clone()).collect();
     let mut rec = crate::playback::record_of(17, &forges, &r.fighters().0);

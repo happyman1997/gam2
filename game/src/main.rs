@@ -400,37 +400,33 @@ mod flow {
         assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Done, .. }));
     }
 
-    /// The swarm's evolutions from its spoils, by the mouse: the first evolution of the first form bought for its
-    /// biomass, a second click on it does nothing.
+    /// The swarm's Hive by the mouse: the mutation chosen, three cards of the leader's pool, the first clicked — the
+    /// whole swarm has it, the camp done.
     #[test]
-    fn evolution_by_the_mouse() {
-        use sim::run::{Run, EVO_PRICE};
+    fn the_hive_mutates_by_the_mouse() {
+        use crate::game::CampStage;
+        use sim::run::Run;
         let mut g = Game::new(crate::Demo::new(184).unwrap());
-        let mut run = Run::new(Class::Swarm, 0, 4);
-        run.money = 50;
-        let form = run.forms().into_iter().find(|f| !Run::evolutions(f).is_empty()).expect("a form with evolutions");
-        let key = Run::evolutions(&form)[0].key.clone();
-        g.run = Some(run);
-        g.screen = Screen::Rewards { list: vec![], pick: None };
+        g.run = Some(Run::new(Class::Swarm, 1, 4));
+        g.screen = Screen::Camp { stage: CampStage::Choose, said: String::new() };
         frame(&mut g);
-        g.apply(Act::Evolution);
+        g.apply(Act::CampUp);
+        assert_eq!(g.hive.len(), 3, "not three mutations at the Hive");
+        let key = g.hive[0].key.clone();
         for _ in 0..14 {
             frame(&mut g);
         }
-        // the first tile of the first row, as the overlay lays them out
-        for _ in 0..2 {
-            g.ui.mx = 40 + 200 + 106;
-            g.ui.my = 24 + 70 + 26;
-            frame(&mut g);
-            g.ui.mouse_down();
-            g.ui.mouse_up();
-            frame(&mut g);
-        }
+        // the first card, as the Hive lays them out
+        g.ui.mx = 480 - 232 - 110 + 110;
+        g.ui.my = 90 + 170;
+        frame(&mut g);
+        g.ui.mouse_down();
+        g.ui.mouse_up();
+        frame(&mut g);
         let r = g.run.as_ref().unwrap();
-        assert!(r.breeds.contains(&(form.clone(), key.clone())), "{form}: {key} not bought");
-        assert_eq!(r.money, 50 - EVO_PRICE, "bought twice, or not paid");
-        g.apply(Act::CloseOverlay);
-        assert!(g.overlays.is_empty());
+        assert_eq!(r.mutation_level(&key), 1, "{key} not taken");
+        assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Done, .. }));
+        assert!(g.hive.is_empty());
     }
 
     /// A monkey at the keyboard and the mouse: random clicks all over the screen, random keys, battles wound to their
@@ -528,7 +524,7 @@ mod flow {
     #[test]
     #[ignore]
     fn random_player() {
-        use crate::game::{CampStage, Overlay};
+        use crate::game::CampStage;
         use sim::run::{Run, MAX_LEVEL};
         let tmp = std::env::temp_dir().join(format!("gam2-player-{}", std::process::id()));
         std::env::set_var("APPDATA", &tmp);
@@ -601,9 +597,6 @@ mod flow {
                                         frame(&mut g);
                                     }
                                 }
-                                if cls == Class::Swarm && rnd(2) == 0 {
-                                    evolve(&mut g, &mut rnd);
-                                }
                                 g.apply(Act::LeaveRewards);
                             }
                             Screen::Shop(shop) => {
@@ -643,8 +636,6 @@ mod flow {
                                     }
                                     g.apply(Act::CampBack);
                                     assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Choose, .. }));
-                                } else if rnd(2) == 0 {
-                                    evolve(&mut g, &mut rnd);
                                 }
                                 frame(&mut g);
                                 if rnd(2) == 0 && (cls == Class::Swarm || g.run.as_ref().unwrap().broken() > 0) {
@@ -652,7 +643,8 @@ mod flow {
                                 } else {
                                     g.apply(Act::CampUp);
                                     frame(&mut g);
-                                    let n = g.run.as_ref().unwrap().army.len();
+                                    // the swarm picks one of the Hive's mutations, the Foundry a golem
+                                    let n = if cls == Class::Swarm { g.hive.len().max(1) } else { g.run.as_ref().unwrap().army.len() };
                                     g.apply(Act::CampPick(rnd(n)));
                                 }
                                 frame(&mut g);
@@ -666,28 +658,12 @@ mod flow {
                     }
                     let r = g.run.as_ref().unwrap();
                     eprintln!("{cls:?} leader {leader} seed {seed}: {} after {} battles, army {}, growth {:?}", if r.over == Some(true) { "won" } else { "lost" }, r.stats.won, r.army.len(), r.growth);
-                    assert!(g.overlays.is_empty() || matches!(g.overlays[..], [Overlay::Evolution]), "overlays left: {}", g.overlays.len());
+                    assert!(g.overlays.is_empty(), "overlays left: {}", g.overlays.len());
                 }
             }
         }
         let _ = std::fs::remove_dir_all(&tmp);
 
-        // the swarm's evolutions: the overlay opened, an evolution clicked at random (a form, one of its own), closed
-        fn evolve(g: &mut Game, rnd: &mut impl FnMut(usize) -> usize) {
-            g.apply(Act::Evolution);
-            frame(g);
-            let r = g.run.as_ref().unwrap();
-            let forms: Vec<String> = r.forms().into_iter().filter(|f| !Run::evolutions(f).is_empty()).collect();
-            if !forms.is_empty() {
-                let f = forms[rnd(forms.len())].clone();
-                let e = Run::evolutions(&f);
-                let k = e[rnd(e.len())].key.clone();
-                g.apply(Act::Evolve(f, k));
-                frame(g);
-            }
-            g.apply(Act::CloseOverlay);
-            frame(g);
-        }
     }
 
     /// First-time hints: one comes up over a screen it has, Enter (or Esc) puts it away for good, and with the hints
@@ -1178,7 +1154,7 @@ mod flow {
             }
             assert!(seen.contains("end"), "{cls:?}: the run did not end: {seen:?}");
             let r = g.run.as_ref().unwrap();
-            eprintln!("  modules {}, breeds {}", r.army.iter().map(|m| m.mods.len()).sum::<usize>(), r.breeds.len());
+            eprintln!("  modules {}, mutations {:?}", r.army.iter().map(|m| m.mods.len()).sum::<usize>(), r.mutations);
             // a run left for the menu and taken up again, then given up
             g.apply(Act::StartRun(cls, leader));
             settle(&mut g);

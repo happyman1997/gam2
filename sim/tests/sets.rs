@@ -27,12 +27,14 @@ fn three_finds_of_an_element_make_a_set() {
     }
     assert_eq!(r.set_count(Element::Iron), SET_NEED);
     assert!(lead(&r).has(Trait::Set { e: Element::Iron }), "three iron modules and no iron set");
-    // the swarm: its breed's mutations and evolutions
+    // the swarm: its mutations (each once, whatever its level) — the Mother's nest
     let mut s = Run::new(Class::Swarm, 0, 3);
-    for k in ["m_flight", "evo_flyer", "evo_dive"] {
-        s.breeds.push(("*".into(), k.into()));
+    for k in ["m_vivi", "m_vivi", "m_bud", "m_honey"] {
+        assert!(s.mutate(k));
     }
-    assert_eq!(s.set_count(Element::Wing), 3);
+    assert_eq!(s.set_count(Element::Nest), 3);
+    let lead = |r: &Run| r.body(r.army.iter().find(|m| r.is_leader(m)).unwrap());
+    assert!(lead(&s).has(Trait::Set { e: Element::Nest }), "three nest mutations and no nest set");
 }
 
 #[test]

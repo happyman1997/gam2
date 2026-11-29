@@ -249,9 +249,9 @@ fn the_mirage_takes_the_blows() {
 /// beside it.
 #[test]
 fn the_devourer_grows_a_third_stage() {
-    use sim::run::{Class, Run, SWARM};
+    use sim::run::{Class, Run};
     let mut r = Run::new(Class::Swarm, 2, 1);
-    r.breeds.push((SWARM.to_string(), "m_third".to_string()));
+    assert!(r.mutate("m_third"));
     let lead = r.army.iter().position(|m| r.is_leader(m)).unwrap();
     let body = r.army.iter().position(|m| !r.is_leader(m)).unwrap();
     assert!(r.body(&r.army[lead]).has(Trait::ThirdStage), "the Devourer did not mutate");

@@ -193,6 +193,24 @@
         traits: [FireResist75, Leader],
         abilities: [Blueprint(n: 8)],
     ),
+    // ---- Рой: особь — рой из одинаковых особей, всё остальное дают мутации (CONCEPT.md, «Рой — масса и мутации»)
+    "osob": (
+        name: "Особь",
+        size: 1,
+        hp: 6,
+        die: 3,
+        bonus: 0,
+        dmg: Pierce,
+        init: 5,
+        armor: 0,
+        morale: 6,
+        speed: 3,
+        range: 1,
+        armor_type: Chitin,
+        golem: false,
+        traits: [Staya, Devour],
+        abilities: [],
+    ),
     // ---- Рой: простые особи вне каст и форм (старые пробы и личинка)
     "rabochaya": (
         name: "Рабочая",

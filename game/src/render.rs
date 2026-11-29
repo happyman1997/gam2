@@ -388,10 +388,22 @@ fn sprite_name(rec: &Record, id: usize, pose: Pose, f: i32) -> String {
     match n {
         "Пожиратель" => format!("Пожиратель_{}_{}", rec.state_at(id, f).growth.min(3), p("dead")),
         "Матка" | "Разум улья" | "Чума" | "Личинка" => format!("{n}_{}", p("dead")),
-        "Рабочая" => format!("Муравей (рабочая)_{}_{}", id % 4, p("dead")),
+        "Рабочая" | "Особь" | "Муравей" | "Оса" | "Скорпион" | "Бочонок" | "Жук" | "Мокрица" | "Кузнечик" | "Богомол" | "Светляк" | "Паук-плевун" => {
+            format!("{}_{}_{}", look(n), id % 4, p("dead"))
+        }
         "Солдат" => format!("Муравей (солдат)_{}_{}", id % 4, p("dead")),
         // the swarm's forms: four variants of each, the small ones scuttle a frame every count
         _ => format!("{n}_{}_{}", id % 4, p("dead")),
+    }
+}
+
+/// Whose sprites a body of the swarm wears: a plain body — a worker ant's; one with a form-mutation's look (its name
+/// is the form's) — that form's worker's; any other body its own.
+pub fn look(name: &str) -> String {
+    match name {
+        "Рабочая" | "Особь" => "Муравей (рабочая)".to_string(),
+        "Муравей" | "Оса" | "Скорпион" | "Бочонок" | "Жук" | "Мокрица" | "Кузнечик" | "Богомол" | "Светляк" | "Паук-плевун" => format!("{name} (рабочая)"),
+        _ => name.to_string(),
     }
 }
 

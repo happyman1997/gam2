@@ -24,7 +24,9 @@ fn play_run(class: Class, leader: usize, seed: u64) -> (Run, f64) {
                 for rw in &rewards {
                     match rw {
                         Reward::Find(offers) => {
-                            assert_eq!(offers.len(), 3);
+                            // up to three to choose from (fewer when little is left: the swarm's pool late in a run, a
+                            // Father of the Colossus with two modules that fit)
+                            assert!((1..=3).contains(&offers.len()), "{} finds", offers.len());
                             // the first find that can go somewhere: bodies join, a part onto its first target
                             for o in offers {
                                 let to = r.targets(o).into_iter().next();
@@ -43,14 +45,6 @@ fn play_run(class: Class, leader: usize, seed: u64) -> (Run, f64) {
                             if r.can_take(other) {
                                 r.take(other)
                             }
-                        }
-                    }
-                }
-                // the swarm: an evolution for the first form that has one left, when the biomass is there
-                for f in r.forms() {
-                    if let Some(e) = Run::evolutions(&f).iter().find(|e| !r.breeds.iter().any(|(x, k)| *x == f && k == &e.key)) {
-                        if r.evolve(&f, &e.key) {
-                            break;
                         }
                     }
                 }
@@ -88,7 +82,7 @@ fn runs_end() {
         for leader in 0..4 {
             let (r, fork) = play_run(class, leader, 11 + leader as u64);
             let mods: usize = r.army.iter().map(|m| m.mods.len()).sum();
-            eprintln!("  modules on golems {mods}, breeds mutated {}, leader grown {:?}", r.breeds.len(), r.growth);
+            eprintln!("  modules on golems {mods}, swarm mutations {:?}, leader grown {:?}", r.mutations, r.growth);
             eprintln!(
                 "{class:?} {}: {} after {} battles, army {}, money {}, artifacts {}, slowest fork {:.2} s",
                 class.leaders()[leader],
@@ -240,66 +234,68 @@ fn modules_level_move_and_melt() {
     assert!(!r.can_melt(mech, 0, mech, 0));
 }
 
-/// The swarm: evolutions are a form's own and bought with biomass, dearer each time, never found; a leader's own
-/// mutations come only with that leader, the common ones with any; a mutation is offered seldom — one among the finds
-/// after an elite or a boss, none among the ordinary ones, none once the genome is full.
+/// The swarm (CONCEPT.md, «Рой — масса и мутации»): one kind of body; after every battle won, three mutations of its
+/// leader's own pool — no other leader's, no common pool; one taken again goes a level up, to its highest and no more;
+/// every body of the swarm carries them, the first form-mutation gives it that form's look.
 #[test]
-fn evolutions_and_leader_pools() {
-    use sim::run::{Find, Offer, Target, EVO_PRICE, EVO_STEP, SWARM};
-    // every leader of the swarm: what its finds offer, over many
-    let mut seen: Vec<Vec<String>> = vec![];
+fn the_swarm_mutates_after_every_battle() {
+    use sim::run::{Find, Offer, Target, SWARM};
     for leader in 0..4 {
         let mut r = Run::new(Class::Swarm, leader, 4);
+        let own = r.leader_key().to_string();
+        let names: Vec<String> = r.army.iter().filter(|m| !r.is_leader(m)).map(|m| r.body(m).name.to_string()).collect();
+        assert!(names.iter().all(|n| n == "Особь"), "{own}: the swarm starts as bodies of one kind: {names:?}");
+        // what its finds offer, over many: its own pool only, three at a time, all of them in time
         let mut keys = vec![];
-        for _ in 0..200 {
-            assert!(r.find(3, false).iter().all(|o| !matches!(o.find, Find::Mutation(_))), "a mutation among the ordinary finds");
-            let rare = r.find(3, true);
-            assert!(rare.iter().filter(|o| matches!(o.find, Find::Mutation(_))).count() <= 1, "more than one mutation in a find");
-            for o in rare {
-                if let Find::Mutation(k) = o.find {
-                    keys.push(k);
-                }
+        for _ in 0..100 {
+            let f = r.find(3, false);
+            assert_eq!(f.len(), 3, "{own}: not three mutations to choose from");
+            for o in f {
+                let Find::Mutation(k) = o.find else { panic!("{own}: bodies among the swarm's finds") };
+                assert_eq!(sim::data::mutation(&k).unwrap().leader, own, "{k}: another leader's mutation with {own}");
+                keys.push(k);
             }
         }
         keys.sort();
         keys.dedup();
-        let own = r.leader_key().to_string();
-        for k in &keys {
-            let m = sim::data::finds().mutations.iter().find(|m| &m.key == k).unwrap();
-            assert!(m.form.is_none(), "{k}: an evolution offered as a find");
-            assert!(m.leader.as_deref().is_none_or(|l| l == own), "{k}: another leader's mutation with {own}");
+        assert_eq!(keys.len(), sim::data::pool(&own).count(), "{own}: some of its pool never offered");
+        // taken again — the next level, up to the highest; then it is offered no more
+        let k = sim::data::pool(&own).find(|m| m.max() == 3 && !m.personal).unwrap().key.clone();
+        let o = Offer { key: k.clone(), units: vec![], price: 0, find: Find::Mutation(k.clone()) };
+        let to = Target::Form(SWARM.to_string());
+        for lv in 1..=3 {
+            assert!(r.take_find(&o, Some(&to)), "{k}: level {lv} not taken");
+            assert_eq!(r.mutation_level(&k), lv);
         }
-        assert!(keys.iter().any(|k| sim::data::finds().mutations.iter().any(|m| &m.key == k && m.leader.as_deref() == Some(own.as_str()))), "{own}: its own pool never offered");
-        // the genome full: no mutation is offered, found or sold, and none can be taken
-        let full = sim::data::rules().genome;
-        for k in keys.iter().take(full) {
-            r.breeds.push((SWARM.to_string(), k.clone()));
+        assert!(!r.take_find(&o, Some(&to)), "{k}: a fourth level");
+        for _ in 0..30 {
+            assert!(r.find(3, false).iter().all(|o| o.key != k), "{k}: offered at its highest level");
         }
-        assert!(r.genome_full());
-        for _ in 0..50 {
-            assert!(r.find(3, true).iter().all(|o| !matches!(o.find, Find::Mutation(_))), "a mutation offered to a full genome");
-            assert!(r.shop().offers.iter().all(|(o, _)| !matches!(o.find, Find::Mutation(_))), "a mutation sold to a full genome");
-        }
-        let more = Offer { key: keys[full].clone(), units: vec![], price: 0, find: Find::Mutation(keys[full].clone()) };
-        assert!(!r.take_find(&more, Some(&Target::Form(SWARM.to_string()))), "a fifth mutation taken");
-        seen.push(keys);
+        // every body carries it
+        let body = r.army.iter().find(|m| !r.is_leader(m)).unwrap();
+        let mut want = sim::data::osob();
+        sim::data::mutation(&k).unwrap().apply(&mut want, 3);
+        assert_eq!(r.body(body).traits, want.traits, "{k}: the body does not carry its three levels");
+        // another leader's mutation: not taken
+        let other = sim::data::finds().mutations.iter().find(|m| m.leader != own).unwrap().key.clone();
+        assert!(!r.mutate(&other), "{other}: another leader's mutation taken by {own}");
     }
-    // evolutions: the ant's, bought dearer each time; another form's not for the ant; no biomass, no evolution
+    // a form-mutation gives the bodies its look: the Hive Mind's wings — wasps
+    let mut r = Run::new(Class::Swarm, 1, 4);
+    assert!(r.mutate("wings"));
+    let body = r.army.iter().find(|m| !r.is_leader(m)).unwrap();
+    assert_eq!(&*r.body(body).name, "Оса");
+    assert!(r.body(body).has(sim::model::Trait::Flyer));
+    // a battle won: three mutations among the spoils, and the swarm refilled to its limit
     let mut r = Run::new(Class::Swarm, 0, 4);
-    let ant = "Муравей";
-    assert!(r.forms().iter().any(|f| f == ant));
-    r.money = 100;
-    assert_eq!(r.evo_price(ant), EVO_PRICE);
-    assert!(!r.evolve(ant, "evo_syringe"), "a wasp's evolution on the ant");
-    assert!(r.evolve(ant, "evo_formic"));
-    assert!(!r.evolve(ant, "evo_formic"), "the same evolution twice");
-    assert_eq!(r.money, 100 - EVO_PRICE);
-    assert_eq!(r.evo_price(ant), EVO_PRICE + EVO_STEP);
-    // the ants are acid now, in battle
-    let m = r.army.iter().find(|m| sim::run::form_of(&m.t) == ant && !r.is_leader(m)).unwrap();
-    assert_eq!(r.body(m).dmg, sim::model::Dmg::Acid);
-    r.money = EVO_PRICE + EVO_STEP - 1;
-    assert!(!r.evolve(ant, "evo_phalanx"), "an evolution without the biomass for it");
+    let node = r.path[0].clone();
+    let res = sim::run::BattleResult { won: true, dead: vec![1, 2, 3], kills: 5, foe_kills: vec![], eaten: vec![] };
+    let spoils = r.after_battle(&node, &res);
+    assert!(spoils.iter().any(|x| matches!(x, Reward::Find(f) if f.len() == 3 && f.iter().all(|o| matches!(o.find, Find::Mutation(_))))), "no mutation to choose after a battle won");
+    for x in &spoils {
+        r.take(x);
+    }
+    assert_eq!(r.points_used(), r.limit(), "the swarm not refilled to its limit");
 }
 
 /// «Ещё ячейка» of the Father of the Colossus is his alone; «Ещё аугмент» of the Inventor is every golem's.
@@ -354,9 +350,9 @@ fn leadership_and_the_limit() {
     assert_eq!(s.limit(), start);
     assert_eq!(s.points_used(), start, "the Brood Mother's start is not her limit");
     let money = s.money;
-    // twelve scorpion workers: twelve of the commonest workers (ants) eaten to make room, paid as biomass
+    // twelve bodies more: twelve eaten to make room (the youngest), paid as biomass
     let scorpions = Offer { key: "x".into(), units: (0..12).map(|_| data::swarm(data::Caste::Worker, data::Form::Scorpion)).collect(), price: 0, find: run::Find::Units };
-    let ants = |r: &Run| r.army.iter().filter(|m| &*m.t.name == "Муравей (рабочая)").count();
+    let ants = |r: &Run| r.army.iter().filter(|m| &*m.t.name == "Особь").count();
     let before = ants(&s);
     assert!(s.take_find(&scorpions, None));
     assert_eq!(s.points_used(), start);

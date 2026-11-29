@@ -573,6 +573,11 @@ impl Template {
         self.traits.contains(&t)
     }
 
+    /// How strong a habit is: the copies of it the body has (a swarm mutation's level), 0 without it.
+    pub fn level(&self, t: Trait) -> u32 {
+        self.traits.iter().filter(|x| **x == t).count() as u32
+    }
+
     /// Whether it counts as its side's army: a midge cloud, a ghost of a mirage, a puppet machine and a wall do not (a side of
     /// them alone has lost; they are not counted as fallen).
     pub fn is_army(&self) -> bool {

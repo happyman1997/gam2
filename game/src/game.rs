@@ -174,8 +174,6 @@ pub enum Overlay {
     Settings,
     Army,
     About,
-    /// The swarm's evolutions of its forms, for biomass (from the spoils and the Hive).
-    Evolution,
     /// A roster to look at (an enemy, a recruit, a leader's start, the battle's fighters): `Game::inspect`.
     Inspect,
     /// The help: the keys, the battle, the run, the icons (`Game::help_tab`).
@@ -210,6 +208,8 @@ pub struct Game {
     pub screen: Screen,
     pub overlays: Vec<Overlay>,
     pub run: Option<Run>,
+    /// The Hive's three mutations, drawn when the swarm chose them at its camp (CONCEPT.md, «Улей»).
+    pub hive: Vec<sim::run::Offer>,
     pub settings: Settings,
     /// How dark the picture is (a dip between screens), and the screen to go to at the bottom of the dip.
     pub(crate) fade: f32,
@@ -274,6 +274,7 @@ impl Game {
             field_mouse: None,
             battle_bodies: vec![],
             summary: None,
+            hive: vec![],
             help_tab: 0,
             sheet_top: 0,
             saved,
@@ -403,6 +404,7 @@ impl Game {
             run::Kind::Camp => Screen::Camp { stage: CampStage::Choose, said: String::new() },
             _ => Screen::Battle { node },
         };
+        self.hive.clear();
         self.go(s);
     }
 
