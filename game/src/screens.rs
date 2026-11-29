@@ -351,8 +351,9 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
     let set = tag.map(|e| format!(" · {} {}/{}", t(&format!("set.{}.tag", e.key())), run.set_count(e).min(sim::run::SET_NEED), sim::run::SET_NEED)).unwrap_or_default();
     let kind = match &o.find {
         Find::Module(k) => format!("{} · {}{set}", t("find.module"), module_for(k)),
-        Find::Mutation(k) if sim::data::finds().mutations.iter().any(|m| &m.key == k && m.personal) => format!("{} · {genome}{set}", t("find.personal")),
-        _ => format!("{} · {genome}{set}", t("find.mutation")),
+        // a mutation: its level and its element, short — the card's room is for what it does (the leader's own says so)
+        Find::Mutation(k) if sim::data::finds().mutations.iter().any(|m| &m.key == k && m.personal) => format!("{} · {genome}", t("find.personal")),
+        _ => format!("{genome}{set}"),
     };
     for l in font.wrap(&kind, r.w - 16).into_iter().take(2) {
         font.draw(cv, &l, r.cx(), y, if on { MUTED } else { PALE }, Some(EDGE), Align::Center, 1.0);
