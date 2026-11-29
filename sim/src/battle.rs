@@ -2210,7 +2210,7 @@ impl Battle {
         let probivnoy = self.units[i].t.has(Trait::Probivnoy);
         let tj = &self.units[j];
         // the Devourer at its third stage, the Colossus's size: the blow tramples every enemy of size 5 or less beside it
-        let colossal = self.units[i].t.has(Trait::ThirdStage) && self.units[i].growth >= 3;
+        let colossal = (self.units[i].t.has(Trait::ThirdStage) || (self.units[i].t.has(Trait::Grows) && self.side_level(self.units[i].side, Trait::ThirdStage) > 0)) && self.units[i].growth >= 3;
         // a flyer is not trampled: it is over the blow, not under the foot
         let victims: Vec<usize> = if colossal {
             let mut v = vec![j];
@@ -2341,7 +2341,8 @@ impl Battle {
             }
         }
         // Живой щит: a body of the Mother's beside her takes the blow meant for her
-        if self.units[t].t.has(Trait::Escort) {
+        let guarded = self.units[t].t.has(Trait::Grows) && self.units[t].t.has(Trait::Leader) && self.side_level(self.units[t].side, Trait::Bodyguard) > 0;
+        if self.units[t].t.has(Trait::Escort) || guarded {
             let side = self.units[t].side;
             if let Some(k) = (0..self.units.len())
                 .filter(|&k| {
@@ -2464,6 +2465,18 @@ impl Battle {
         // Плющит броню (наковальня, рвущие челюсти)
         if d > 0 && self.units[a].t.has(Trait::Crush) {
             self.corrode(t);
+        }
+        // Пиявки: a bite that got through feeds the Devourer
+        let leech = self.units[a].t.level(Trait::Leech) as i32;
+        if d > 0 && leech > 0 && self.units[t].side != self.units[a].side {
+            let side = self.units[a].side;
+            if let Some(dv) = (0..self.units.len()).find(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Grows) && self.units[k].t.has(Trait::Leader)) {
+                let amount = leech.min(self.units[dv].t.hp - self.units[dv].hp);
+                if amount > 0 {
+                    self.units[dv].hp += amount;
+                    self.ev(Event::Heal { u: a, t: dv, amount });
+                }
+            }
         }
         // Бугристые надкрылья: a blow the shell stopped whole glances off into another enemy beside it
         if h.melee && d == 0 && raw > 0 && self.units[t].t.has(Trait::Ricochet) {
@@ -3106,6 +3119,8 @@ impl Battle {
     /// twice, or thrice with its third stage.
     fn eat(&mut self, a: usize) {
         let round = self.round;
+        // Третья ступень: his own, or his swarm's for him
+        let third = self.units[a].t.has(Trait::ThirdStage) || (self.units[a].t.has(Trait::Grows) && self.side_level(self.units[a].side, Trait::ThirdStage) > 0);
         let u = &mut self.units[a];
         u.last_meal = round;
         if u.t.has(Trait::Devour) {
@@ -3113,7 +3128,7 @@ impl Battle {
         }
         u.meals += 1;
         // the third stage: grows on every meal, not every second, and one stage further
-        let (stages, every) = if u.t.has(Trait::ThirdStage) { (3, 1) } else { (2, 2) };
+        let (stages, every) = if third { (3, 1) } else { (2, 2) };
         if u.t.has(Trait::Grows) && u.t.has(Trait::Leader) && u.meals.is_multiple_of(every) && u.growth < stages {
             u.growth += 1;
             let gain = u.t.hp / 2;
@@ -3280,7 +3295,7 @@ impl Battle {
             }
         }
         // Желудок роя: a body of the Devourer's falls — he takes its life
-        let lv = self.units[t].t.level(Trait::Stomach) as i32;
+        let lv = 2 * self.units[t].t.level(Trait::Stomach) as i32;
         if lv > 0 {
             if let Some(d) = (0..self.units.len()).find(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Grows) && self.units[k].t.has(Trait::Leader)) {
                 let amount = lv.min(self.units[d].t.hp - self.units[d].hp);
@@ -3442,7 +3457,8 @@ impl Battle {
             }
         }
         for i in 0..self.units.len() {
-            if self.units[i].present() && self.units[i].t.has(Trait::Regen) && self.units[i].hp < self.units[i].t.hp {
+            let guarded = self.units[i].t.has(Trait::Grows) && self.units[i].t.has(Trait::Leader) && self.side_level(self.units[i].side, Trait::Bodyguard) >= 2;
+            if self.units[i].present() && (self.units[i].t.has(Trait::Regen) || guarded) && self.units[i].hp < self.units[i].t.hp {
                 self.units[i].hp = (self.units[i].hp + 2).min(self.units[i].t.hp);
             }
         }

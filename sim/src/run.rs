@@ -500,19 +500,17 @@ impl Run {
                 }
             }
         }
-        // the swarm's mutations onto every body of it (not the leader), the leader's own (the Devourer's) onto the
-        // leader alone; the first one of a form gives the bodies its look
+        // the swarm's mutations onto every body of it (not the leader); every mutation is a form: the first gives the
+        // bodies its body, every next one its organ on it (drawn as a layer, like a golem's module)
         if self.class == Class::Swarm {
             let lead = self.is_leader(m);
-            let mut look = None;
-            for (key, lv) in &self.mutations {
-                if let Some(mu) = data::mutation(key).filter(|mu| mu.personal == lead) {
-                    mu.apply(&mut t, *lv);
-                    look = look.or(mu.look.as_deref());
-                }
+            let taken: Vec<(&'static data::MutationFind, u8)> =
+                self.mutations.iter().filter_map(|(key, lv)| data::mutation(key).filter(|mu| mu.personal == lead).map(|mu| (mu, *lv))).collect();
+            for (mu, lv) in &taken {
+                mu.apply(&mut t, *lv);
             }
-            if let (Some(l), false) = (look, lead) {
-                t.name = l.into();
+            if !lead {
+                dress(&mut t, taken.iter().map(|(mu, _)| *mu));
             }
         }
         let lead = self.is_leader(m);
@@ -1038,16 +1036,12 @@ impl Run {
             levels[open[self.roll(open.len())]] += 1;
         }
         let mut t = data::osob();
-        let mut look = None;
         for (m, &lv) in pool.iter().zip(&levels) {
             if lv > 0 {
                 m.apply(&mut t, lv);
-                look = look.or(m.look.as_deref());
             }
         }
-        if let Some(l) = look {
-            t.name = l.into();
-        }
+        dress(&mut t, pool.iter().zip(&levels).filter(|(_, &lv)| lv > 0).map(|(m, _)| *m));
         t
     }
 
@@ -1589,6 +1583,16 @@ impl Run {
             _ => true,
         }
     }
+}
+
+/// A body of the swarm dressed in its mutations, in the order taken: the first one's form is its body (its name, the
+/// sprites the game draws), every next one an organ on it (`Template::mods`, a layer over the body).
+pub fn dress(t: &mut Template, taken: impl Iterator<Item = &'static data::MutationFind>) {
+    let mut taken = taken.peekable();
+    if let Some(first) = taken.next() {
+        t.name = first.form.as_str().into();
+    }
+    t.mods = taken.map(|mu| (mu.key.clone(), 1)).collect();
 }
 
 /// Plays a battle of the run out (no log): the result for `after_battle`.

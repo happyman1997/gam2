@@ -280,16 +280,18 @@ fn the_swarm_mutates_after_every_battle() {
         let other = sim::data::finds().mutations.iter().find(|m| m.leader != own).unwrap().key.clone();
         assert!(!r.mutate(&other), "{other}: another leader's mutation taken by {own}");
     }
-    // a mutation with a look gives the bodies its form: the Hive Mind's psi bolts — fireflies that cast
+    // every mutation is a form: the first gives the bodies its body, every next one its organ on it
     let mut r = Run::new(Class::Swarm, 1, 4);
+    let body = |r: &Run| r.body(r.army.iter().find(|m| !r.is_leader(m)).unwrap());
+    assert_eq!(&*body(&r).name, "Особь");
     assert!(r.mutate("m_psi_echo"));
-    let body = r.army.iter().find(|m| !r.is_leader(m)).unwrap();
-    assert_eq!(&*r.body(body).name, "Светляк");
-    assert!(r.body(body).has_ability(|a| matches!(a, sim::model::Ability::Bolt { .. })));
-    // a leader's own mutation goes onto the leader: the Hive Mind swaps sooner
-    assert!(r.mutate("m_psi_relay"));
-    let lead = r.army.iter().find(|m| r.is_leader(m)).unwrap();
-    assert!(r.body(lead).has_ability(|a| *a == sim::model::Ability::Swap { every: 3 }));
+    assert_eq!(&*body(&r).name, "Пси-светляк");
+    assert!(body(&r).has_ability(|a| matches!(a, sim::model::Ability::Bolt { .. })));
+    assert!(r.mutate("wings"));
+    assert!(r.mutate("m_psi_echo"));
+    assert_eq!(&*body(&r).name, "Пси-светляк", "a level up changed the body");
+    assert_eq!(body(&r).mods, vec![("wings".to_string(), 1)], "the wings not an organ on the body");
+    assert!(body(&r).has(sim::model::Trait::Flyer));
     // a battle won: three mutations among the spoils, and the swarm refilled to its limit
     let mut r = Run::new(Class::Swarm, 0, 4);
     let node = r.path[0].clone();

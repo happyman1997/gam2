@@ -44,7 +44,7 @@ fn every_habit_does_something() {
     // (Носители: their own test below — with the Plague standing, the infection runs anyway)
     let swarm_ = [
         Reach, Splash, Ricochet, Bulwark, Escort, Rally, MindWard, AcidBlood, PlagueBlood, Cocoon, Ambush, Ripen, Heirs, Foundlings, DeathCry,
-        Muddle, PsiWard, Tribute, Sacrifice, Stomach, Pack, Rot, Rust, Spores, Undying,
+        Muddle, PsiWard, Tribute, Sacrifice, Stomach, Pack, Rot, Rust, Spores, Undying, Leech, Bodyguard,
     ];
     let golems = || {
         let mut a = start_zodchiy();

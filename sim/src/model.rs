@@ -187,8 +187,9 @@ pub enum Trait {
     Mirage,
     /// A ghost of the Hive Mind's mirage: does not strike, melts away at the first blow, no army.
     Ghost,
-    /// Третья ступень (the Devourer's own mutation): it grows on every meal, not every second, and thrice, not twice;
-    /// at the third stage its every blow tramples all enemies of size 5 or less beside it.
+    /// Третья ступень (the Devourer's — on him, or on the bodies of his swarm for him): he grows on every meal, not
+    /// every second, and thrice, not twice; at the third stage his every blow tramples all enemies of size 5 or less
+    /// beside him.
     ThirdStage,
     /// The Devourer at the start of a run (Голод): `left` more enemies for the swarm to kill this run before it is fed;
     /// till then it starves from the 2nd round without a meal and loses a fifth of its health a round (fed: from the
@@ -339,6 +340,11 @@ pub enum Trait {
     Undying,
     /// A body of the Plague's that has risen once: it does not rise again.
     Husk,
+    /// Пиявки (the Devourer's): a bite of it that gets through mends the Devourer a level of health.
+    Leech,
+    /// Телохранители (the Devourer's): a blow at the Devourer is taken by a body of his beside him; at the second level
+    /// he mends 2 a round.
+    Bodyguard,
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the

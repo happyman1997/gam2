@@ -167,9 +167,23 @@ fn portrait(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: 
     for k in tries {
         if a.sprites.contains_key(&k) {
             let big = a.sprites[&k].img.h > 60;
-            ui.sprite_k(cv, a, &k, gx, gy, if big { 1 } else { 2 }, flip, alpha);
+            let scale = if big { 1 } else { 2 };
+            ui.sprite_k(cv, a, &k, gx, gy, scale, flip, alpha);
+            organs(ui, cv, a, t, &k, gx, gy, scale, flip, alpha);
             return;
         }
+    }
+}
+
+/// A swarm body's organs — its later mutations, each a layer (sprites/mod/…) — over its sprite `key` (…_idle).
+#[allow(clippy::too_many_arguments)]
+fn organs(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, key: &str, gx: i32, gy: i32, scale: i32, flip: bool, alpha: f32) {
+    if t.golem || t.mods.is_empty() {
+        return;
+    }
+    let Some(prefix) = key.strip_suffix("_idle") else { return };
+    for (m, lvl) in &t.mods {
+        ui.sprite_k(cv, a, &format!("mod/{prefix}_{m}_{lvl}_idle"), gx, gy, scale, flip, alpha);
     }
 }
 
@@ -180,11 +194,20 @@ fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool,
     for k in tries {
         if let Some(s) = a.sprites.get(&k) {
             let ox = if flip { s.img.w - 1 - s.ox } else { s.ox };
-            if dark {
-                cv.blit_shade(&s.img, gx - ox, gy - s.oy, flip, 0.45, 0.8);
-            } else {
-                cv.blit(&s.img, gx - ox, gy - s.oy, flip, 1.0);
+            // a swarm body's organs over it, as in battle
+            let layers: Vec<&crate::assets::Sprite> = match k.strip_suffix("_idle") {
+                Some(prefix) if !t.golem => t.mods.iter().filter_map(|(m, lvl)| a.sprites.get(&format!("mod/{prefix}_{m}_{lvl}_idle"))).collect(),
+                _ => vec![],
+            };
+            for img in std::iter::once(s).chain(layers) {
+                let ox = if flip { img.img.w - 1 - img.ox } else { img.ox };
+                if dark {
+                    cv.blit_shade(&img.img, gx - ox, gy - img.oy, flip, 0.45, 0.8);
+                } else {
+                    cv.blit(&img.img, gx - ox, gy - img.oy, flip, 1.0);
+                }
             }
+            let _ = ox;
             return;
         }
     }
@@ -2799,6 +2822,8 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Carriers => n("tr.carriers", "tr.carriers.l"),
         T::Undying => n("tr.undying", "tr.undying.l"),
         T::Husk => n("tr.husk", "tr.husk.l"),
+        T::Leech => n("tr.leech", "tr.leech.l"),
+        T::Bodyguard => n("tr.bodyguard", "tr.bodyguard.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))

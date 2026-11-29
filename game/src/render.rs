@@ -388,21 +388,18 @@ fn sprite_name(rec: &Record, id: usize, pose: Pose, f: i32) -> String {
     match n {
         "Пожиратель" => format!("Пожиратель_{}_{}", rec.state_at(id, f).growth.min(3), p("dead")),
         "Матка" | "Разум улья" | "Чума" | "Личинка" => format!("{n}_{}", p("dead")),
-        "Рабочая" | "Особь" | "Муравей" | "Оса" | "Скорпион" | "Бочонок" | "Жук" | "Мокрица" | "Кузнечик" | "Богомол" | "Светляк" | "Паук-плевун" => {
-            format!("{}_{}_{}", look(n), id % 4, p("dead"))
-        }
+        "Рабочая" | "Особь" => format!("{}_{}_{}", look(n), id % 4, p("dead")),
         "Солдат" => format!("Муравей (солдат)_{}_{}", id % 4, p("dead")),
         // the swarm's forms: four variants of each, the small ones scuttle a frame every count
         _ => format!("{n}_{}_{}", id % 4, p("dead")),
     }
 }
 
-/// Whose sprites a body of the swarm wears: a plain body — a worker ant's; one with a form-mutation's look (its name
-/// is the form's) — that form's worker's; any other body its own.
+/// Whose sprites a body wears: a plain body of the swarm, before any mutation — a worker ant's; any other its own (a
+/// swarm's body after its first mutation is that mutation's form, baked by tools/sprites/swarm_mutation_parts.py).
 pub fn look(name: &str) -> String {
     match name {
         "Рабочая" | "Особь" => "Муравей (рабочая)".to_string(),
-        "Муравей" | "Оса" | "Скорпион" | "Бочонок" | "Жук" | "Мокрица" | "Кузнечик" | "Богомол" | "Светляк" | "Паук-плевун" => format!("{name} (рабочая)"),
         _ => name.to_string(),
     }
 }
@@ -1024,9 +1021,10 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         let flip = info.side == 1;
         let ox = if flip { spr.img.w - 1 - spr.ox } else { spr.ox };
         let (sx, sy) = ((x + anim.dx).round() as i32 - ox, (y + anim.dy).round() as i32 - spr.oy);
-        // the modules on a golem, each a layer over its body in the same pose (sprites/mod/…), drawn as the body is
+        // the modules on a golem, the organs of a swarm's later mutations on its body: each a layer over the body in the
+        // same pose (sprites/mod/…), drawn as the body is
         let mods: Vec<(&crate::assets::Sprite, i32, i32)> = match name.rsplit_once('_') {
-            Some((prefix, pose)) if info.machine && !info.mods.is_empty() => info
+            Some((prefix, pose)) if !info.mods.is_empty() => info
                 .mods
                 .iter()
                 .filter_map(|(key, lvl)| a.sprites.get(&format!("mod/{prefix}_{key}_{lvl}_{pose}")))

@@ -280,9 +280,10 @@ pub fn run(demo: Demo, dir: &str) {
     let golems: Vec<_> = (0..60).map(|k| [data::strazh(), data::mudrets(), data::gorn(), data::orudie(), data::mekhanik()][k % 5].clone()).collect();
     let rec = crate::playback::record_of(7, &golems, &swarm);
     snap_battle(&mut g, dir, "52_battle_hundreds", rec, 60.0, 0);
-    // the Mother's summons on the field: midge clouds of her fallen, larvae out of them and behind the enemy's lines
+    // the Mother's swarm on the field: weavers (her first form) with the live-born's and the foundling's organs on them —
+    // webs, larvae out of the fallen and behind the enemy's lines
     let mut r = Run::new(Class::Swarm, 0, 5);
-    for k in ["m_midge", "m_vivi", "m_nest"] {
+    for k in ["m_spinner", "m_vivi", "m_nest"] {
         r.mutate(k);
     }
     let foe = Run::new(Class::Swarm, 0, 513).enemy_of(Kind::Fight, 150.0).0;
