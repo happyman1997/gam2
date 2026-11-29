@@ -41,7 +41,11 @@ fn every_habit_does_something() {
         Regen,
     ];
     // (Отрыжка: its own test below — the Devourer seldom digests a whole meal in a battle of starts)
-    let swarm_ = [Reach, Splash, Ricochet, Bulwark, Escort, Rally, MindWard, AcidBlood, PlagueBlood, Cocoon, Ambush];
+    // (Носители: their own test below — with the Plague standing, the infection runs anyway)
+    let swarm_ = [
+        Reach, Splash, Ricochet, Bulwark, Escort, Rally, MindWard, AcidBlood, PlagueBlood, Cocoon, Ambush, Ripen, Heirs, Foundlings, DeathCry,
+        Muddle, PsiWard, Tribute, Sacrifice, Stomach, Pack, Rot, Rust, Spores, Undying,
+    ];
     let golems = || {
         let mut a = start_zodchiy();
         a.extend([strazh(), mudrets(), orudie(), gorn(), otets_kolossa(), izobretatel(), manyak()]);
@@ -189,4 +193,112 @@ fn the_devourer_belches_acid_over_them() {
         bt.step();
     }
     assert!(bt.log.as_ref().unwrap().iter().any(|e| matches!(e, Event::Hit { a, t, .. } if *a == d && *t == g)), "no belch reached the Guard");
+}
+
+#[test]
+fn the_plague_s_carriers_spread_it_without_her() {
+    // an infected golem among golems, no Plague: without carriers it stays one
+    let spread = |carriers: bool| {
+        let mut n = 0;
+        for seed in 0..10 {
+            let mut bt = Battle::new(seed);
+            let mut bug = still(osob());
+            if carriers {
+                bug.traits.push(Trait::Carriers);
+            }
+            bt.place(1, bug, 30, 2);
+            let mut first = None;
+            for y in [8, 10, 12, 14] {
+                let g = bt.place(0, still(strazh()), 8, y);
+                bt.units[g].hp = 999;
+                first.get_or_insert(g);
+            }
+            bt.units[first.unwrap()].infected = Some(1);
+            for _ in 0..6 {
+                bt.step();
+            }
+            n += bt.units.iter().filter(|u| u.side == 0 && u.infected == Some(1)).count();
+        }
+        n
+    };
+    assert!(spread(true) > spread(false), "the carriers spread nothing: {} with, {} without", spread(true), spread(false));
+}
+
+#[test]
+fn the_mother_s_foundlings_hatch_behind_the_enemy() {
+    let mut bt = Battle::new(3).with_log();
+    let mut bug = still(osob());
+    bug.traits.extend([Trait::Foundlings, Trait::Foundlings]);
+    bt.place(1, bug, 40, 10);
+    for y in [6, 10, 14] {
+        bt.place(0, still(strazh()), 4, y);
+    }
+    bt.step();
+    // four larvae, all of them on the enemy's side of the field
+    let larvae: Vec<_> = bt.units.iter().filter(|u| u.side == 1 && &*u.t.name == "Личинка").collect();
+    assert_eq!(larvae.len(), 4, "not four foundlings");
+    assert!(larvae.iter().all(|u| u.x < 12), "a foundling not behind the enemy's lines");
+}
+
+#[test]
+fn heirs_are_born_with_the_swarm_s_habits() {
+    let mut bt = Battle::new(3);
+    let mut bug = still(osob());
+    bug.traits.extend([Trait::Foundlings, Trait::Heirs, Trait::Muddle]);
+    bt.place(1, bug, 40, 10);
+    bt.place(0, still(strazh()), 4, 10);
+    bt.step();
+    let larva = bt.units.iter().find(|u| &*u.t.name == "Личинка").expect("no larva");
+    assert!(larva.t.has(Trait::Muddle), "the larva without the swarm's habits");
+}
+
+#[test]
+fn a_muddled_golem_strikes_its_own() {
+    let mut bt = Battle::new(5).with_log();
+    let g = bt.place(0, still(strazh()), 10, 10);
+    let h = bt.place(0, still(strazh()), 10, 12);
+    for u in [g, h] {
+        bt.units[u].hp = 999;
+    }
+    let mut bug = still(osob());
+    bug.traits.extend([Trait::Muddle, Trait::Muddle, Trait::Muddle]);
+    bug.die = 30;
+    let b = bt.place(1, bug, 12, 10);
+    bt.units[b].hp = 999;
+    for _ in 0..4 {
+        bt.step();
+    }
+    let log = bt.log.as_ref().unwrap();
+    assert!(log.iter().any(|e| matches!(e, Event::Muddled { .. })), "no golem muddled");
+    assert!(log.iter().any(|e| matches!(*e, Event::Hit { a, t, .. } if (a, t) == (g, h) || (a, t) == (h, g))), "a muddled golem did not strike its own");
+}
+
+#[test]
+fn the_devourer_s_swarm_feeds_him() {
+    // Желудок роя: his bodies fall, he mends
+    let mut bt = Battle::new(2).with_log();
+    let d = bt.place(1, still(pozhiratel()), 40, 10);
+    bt.units[d].hp = 10;
+    let mut bug = still(osob());
+    bug.traits.push(Trait::Stomach);
+    let b = bt.place(1, bug, 12, 10);
+    bt.units[b].hp = 1;
+    bt.place(0, still(strazh()), 10, 10);
+    for _ in 0..3 {
+        bt.step();
+    }
+    // (he starves between meals: the mend is what the log shows, not his health)
+    let fed = |bt: &Battle| bt.log.as_ref().unwrap().iter().any(|e| matches!(*e, Event::Heal { t, .. } if t == d));
+    assert!(fed(&bt), "the fallen body did not feed him");
+    // Жертвенность: wounded, he eats one of his own beside him
+    let mut bt = Battle::new(2).with_log();
+    let d = bt.place(1, still(pozhiratel()), 20, 10);
+    bt.units[d].hp = 20;
+    let mut bug = still(osob());
+    bug.traits.push(Trait::Sacrifice);
+    let b = bt.place(1, bug, 19, 10);
+    bt.place(0, still(strazh()), 2, 2);
+    bt.step();
+    assert!(!bt.units[b].alive, "he did not eat his own");
+    assert!(bt.log.as_ref().unwrap().iter().any(|e| matches!(*e, Event::Heal { t, .. } if t == d)), "eating his own did not mend him");
 }

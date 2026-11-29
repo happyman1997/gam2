@@ -892,6 +892,8 @@ mod flow {
             Trait::Banner, Trait::Chalice, Trait::Crush, Trait::Bell, Trait::LoadedDice, Trait::Hourglass, Trait::Flare, Trait::ShedPlates,
             Trait::Chain, Trait::Whirl, Trait::Rubble, Trait::Lob, Trait::Escort, Trait::Rally, Trait::MindWard, Trait::Belch,
             Trait::AcidBlood, Trait::PlagueBlood, Trait::Cocoon, Trait::Shockwave, Trait::Ambush, Trait::Regen,
+            Trait::Ripen, Trait::Heirs, Trait::Foundlings, Trait::DeathCry, Trait::Muddle, Trait::PsiWard, Trait::Tribute, Trait::Sacrifice,
+            Trait::Stomach, Trait::Pack, Trait::Rot, Trait::Rust, Trait::Spores, Trait::Carriers, Trait::Undying, Trait::Husk,
         ];
         for tr in &traits {
             let (n, l) = trait_words(tr);

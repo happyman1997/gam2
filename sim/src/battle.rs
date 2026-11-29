@@ -177,6 +177,8 @@ pub struct Unit {
     pub glued_until: u32,
     /// Has split once already (Почкование): a body buds only the first time it is wounded.
     pub budded: bool,
+    /// Помутнение: till this round it strikes its own.
+    pub muddled: u32,
     /// Half torn out of the enemy's web: the next action frees it.
     pub struggling: bool,
     /// Marked by a puppeteer's blow (Кукловод): falling, it rises for that side.
@@ -269,6 +271,8 @@ pub enum Event {
     Banner { u: usize },
     /// Колокол тревоги: `u` rings.
     Bell { u: usize },
+    /// Помутнение: `t` strikes its own (or no one) this round.
+    Muddled { t: usize },
 }
 
 /// What goes off in an `Event::Cast`.
@@ -421,6 +425,8 @@ pub struct Battle {
     clouds: [u32; 2],
     /// Budding bodies killed by their first wound, per side: every third lets a bud away.
     buds: [u32; 2],
+    /// Восставшие: how many bodies of each side with the mutation have fallen.
+    risen: [u32; 2],
     /// What each side's mimics have taken up from the last machine they broke (Мимикрия): one of `MIMIC_*`.
     mimicry: [u8; 2],
     /// The web on each cell: the side that spun it, -1 none (Паутина).
@@ -469,6 +475,7 @@ impl Battle {
             births: [0, 0],
             clouds: [0, 0],
             buds: [0, 0],
+            risen: [0, 0],
             mimicry: [0, 0],
             web: vec![-1; n],
             honey: vec![-1; n],
@@ -714,6 +721,7 @@ impl Battle {
             overloaded: 0,
             glued_until: 0,
             budded: false,
+            muddled: 0,
             struggling: false,
             hooked: None,
             belly: None,
@@ -882,6 +890,20 @@ impl Battle {
     fn movement(&mut self) {
         self.garrison = [self.garrisoned(0), self.garrisoned(1)];
         if self.round == 1 {
+            // Подкидыши: larvae hatch behind the enemy's lines — beside its rearmost body
+            for side in 0..2u8 {
+                let n = 2 * self.side_level(side, Trait::Foundlings);
+                let rear = (0..self.units.len())
+                    .filter(|&j| self.units[j].side != side && self.units[j].present() && !self.is_wall(j))
+                    .max_by_key(|&j| if side == 0 { self.units[j].x } else { -self.units[j].x });
+                if let (true, Some(j)) = (n > 0, rear) {
+                    let (x, y) = (self.units[j].x, self.units[j].y);
+                    for _ in 0..n {
+                        let larva = self.larva(side);
+                        self.spawn(side, larva, x, y);
+                    }
+                }
+            }
             for i in 0..self.units.len() {
                 if self.units[i].present() && self.units[i].t.has(Trait::Leap) {
                     self.leap(i);
@@ -1394,6 +1416,17 @@ impl Battle {
                 if self.resonates(i) {
                     continue; // the swarm's chirr shakes it: no blow this round
                 }
+                if self.units[i].muddled >= self.round {
+                    // Помутнение: it strikes one of its own beside it — or, none beside, stands lost
+                    let own = (0..self.units.len()).find(|&k| k != i && self.units[k].side == self.units[i].side && self.units[k].present() && !self.is_wall(k) && self.dist(i, k) <= 1);
+                    self.ev(Event::Muddled { t: i });
+                    if let Some(k) = own {
+                        let (die, bonus, dmg) = (self.units[i].t.die, self.units[i].t.bonus, self.units[i].t.dmg);
+                        let raw = self.rng.damage(die, bonus);
+                        hits.push(Hit { attacker: i, target: k, raw, dmg, melee: true, ..Default::default() });
+                    }
+                    continue;
+                }
                 if self.on_enemy(i, &self.web) {
                     // stuck in the enemy's web: two actions go on tearing free
                     if !self.units[i].struggling {
@@ -1562,8 +1595,7 @@ impl Battle {
                         None => (self.units[i].side, self.units[i].x, self.units[i].y),
                     };
                     for _ in 0..n {
-                        let mut larva = crate::data::rabochaya();
-                        larva.name = "Личинка".into();
+                        let larva = self.larva(side);
                         self.spawn(side, larva, x, y);
                     }
                 }
@@ -2136,6 +2168,10 @@ impl Battle {
             return;
         }
         let Some(j) = self.melee_target(i) else { return };
+        // Свора: the Devourer's prey is his whole swarm's
+        if self.units[i].t.has(Trait::Grows) && self.units[i].t.has(Trait::Leader) && self.side_level(self.units[i].side, Trait::Pack) > 0 {
+            self.mark[self.units[i].side as usize] = Some(j);
+        }
         self.melee_blow(i, j, hits);
         // Пила-вихрь: the saw goes round — every enemy beside him
         if self.units[i].t.has(Trait::Whirl) {
@@ -2448,6 +2484,17 @@ impl Battle {
                 self.units[a].stunned = true;
                 self.ev(Event::Stun { t: a });
             }
+            // Пси-щит: one time in three (in two, every time)
+            let lv = self.units[t].t.level(Trait::PsiWard);
+            if lv > 0 && !self.units[a].stunned && self.rng.die(4u32.saturating_sub(lv).max(1)) == 1 {
+                self.units[a].stunned = true;
+                self.ev(Event::Stun { t: a });
+            }
+        }
+        // Помутнение: a blow that got through muddles, one time in three (in two, every time)
+        let lv = self.units[a].t.level(Trait::Muddle);
+        if d > 0 && lv > 0 && self.units[t].hp > 0 && self.units[t].side != self.units[a].side && self.rng.die(4u32.saturating_sub(lv).max(1)) == 1 {
+            self.units[t].muddled = self.round + 1;
         }
         // Кислотная кровь: whoever strikes it close is splashed
         if h.melee && self.units[t].t.has(Trait::AcidBlood) && self.units[a].present() {
@@ -2507,6 +2554,15 @@ impl Battle {
             self.units[t].rewound = true;
             self.units[t].hp = self.units[t].hp_round;
             self.ev(Event::Rewind { t });
+        }
+        // Предсмертный крик: whoever kills it takes its cry into its mind, through any armor
+        let cry = self.units[t].t.level(Trait::DeathCry) as i32;
+        if self.units[t].hp <= 0 && cry > 0 && self.units[a].present() && self.units[a].side != self.units[t].side {
+            self.units[a].hp -= cry;
+            self.ev(Event::Hit { a: t, t: a, dmg: cry });
+            if self.units[a].hp <= 0 {
+                self.kill(a);
+            }
         }
         // Чумная кровь: whoever kills a body of the Plague's close is infected
         if self.units[t].hp <= 0 && h.melee && self.units[a].present() && self.units[a].infected.is_none() {
@@ -3154,7 +3210,8 @@ impl Battle {
             self.trophy(t);
             let eaters: Vec<usize> = (0..self.units.len())
                 .filter(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Grows) && self.units[k].t.has(Trait::Leader))
-                .filter(|&k| self.dist(k, t) <= 1)
+                // Подношение: what his swarm kills farther off is brought to him
+                .filter(|&k| self.dist(k, t) <= 1 + self.side_level(self.units[k].side, Trait::Tribute) as i32)
                 .collect();
             for k in eaters {
                 self.ev(Event::Cast { u: k, kind: Cast::Devour, t });
@@ -3192,8 +3249,7 @@ impl Battle {
             let b = &mut self.births[side as usize % 2];
             *b += 1;
             if b.is_multiple_of(4u32.saturating_sub(lv).max(1)) {
-                let mut larva = crate::data::rabochaya();
-                larva.name = "Личинка".into();
+                let larva = self.larva(side);
                 self.spawn(side, larva, x, y);
             }
         }
@@ -3219,9 +3275,46 @@ impl Battle {
             // two larvae; more where the parasitoid mutation is higher
             let lv = self.units.iter().filter(|u| u.side == by && u.alive).map(|u| u.t.level(Trait::Infects)).max().unwrap_or(0).max(1);
             for _ in 0..1 + lv {
-                let mut larva = crate::data::rabochaya();
-                larva.name = "Личинка".into();
+                let larva = self.larva(by);
                 self.spawn(by, larva, x, y);
+            }
+        }
+        // Желудок роя: a body of the Devourer's falls — he takes its life
+        let lv = self.units[t].t.level(Trait::Stomach) as i32;
+        if lv > 0 {
+            if let Some(d) = (0..self.units.len()).find(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Grows) && self.units[k].t.has(Trait::Leader)) {
+                let amount = lv.min(self.units[d].t.hp - self.units[d].hp);
+                if amount > 0 {
+                    self.units[d].hp += amount;
+                    self.ev(Event::Heal { u: t, t: d, amount });
+                }
+            }
+        }
+        // Споры: falling, it bursts — enemies within a level of cells are infected
+        let lv = self.units[t].t.level(Trait::Spores) as i32;
+        if lv > 0 {
+            let near: Vec<usize> = (0..self.units.len())
+                .filter(|&v| self.units[v].side != side && self.units[v].present() && self.units[v].t.is_army() && self.units[v].infected.is_none())
+                .filter(|&v| rect_dist(x, y, footprint(size), self.units[v].x, self.units[v].y, self.units[v].fp()) <= lv)
+                .collect();
+            for v in near {
+                self.units[v].infected = Some(side);
+                self.ev(Event::Cast { u: t, kind: Cast::Contagion, t: v });
+            }
+        }
+        // Восставшие: every third body that falls (second, every) rises once, with half its health
+        let lv = self.units[t].t.level(Trait::Undying);
+        if lv > 0 && !self.units[t].t.has(Trait::Husk) && self.units[t].burn == 0 {
+            let r = &mut self.risen[side as usize % 2];
+            *r += 1;
+            if r.is_multiple_of(4u32.saturating_sub(lv).max(1)) {
+                let mut husk = self.units[t].t.clone();
+                husk.traits.retain(|x| *x != Trait::Undying);
+                husk.traits.push(Trait::Husk);
+                let half = (husk.hp / 2).max(1);
+                if let Some(h) = self.spawn(side, husk, x, y) {
+                    self.units[h].hp = half;
+                }
             }
         }
         // a swarm without its leader panics
@@ -3277,7 +3370,77 @@ impl Battle {
     }
 
     /// The habits that go off at the round's end: a body that mends itself, the bell ringing.
+    /// How strong a habit is on `side`: its highest level on a body standing there.
+    fn side_level(&self, side: u8, x: Trait) -> u32 {
+        self.units.iter().filter(|u| u.side == side && u.present()).map(|u| u.t.level(x)).max().unwrap_or(0)
+    }
+
+    /// A larva of `side`: a plain one, or — Наследие — with the swarm's habits, its whole body, or adult at once.
+    fn larva(&self, side: u8) -> Template {
+        let mut larva = crate::data::rabochaya();
+        larva.name = "Личинка".into();
+        let heir = (0..self.units.len())
+            .filter(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Heirs) && !self.units[k].t.has(Trait::Leader))
+            .max_by_key(|&k| self.units[k].t.level(Trait::Heirs));
+        let Some(k) = heir else { return larva };
+        let body = self.units[k].t.clone();
+        match body.level(Trait::Heirs) {
+            1 => {
+                larva.traits = body.traits;
+                larva
+            }
+            2 => Template { name: "Личинка".into(), ..body },
+            _ => body,
+        }
+    }
+
     fn habits(&mut self) {
+        for side in 0..2u8 {
+            // Гниль: the infected rot, through any armor
+            let rot = self.side_level(side, Trait::Rot) as i32;
+            // Ржа: infected machines rust, a point of armor every third round (second, every)
+            let rust = self.side_level(side, Trait::Rust);
+            let rusts = rust > 0 && self.round.is_multiple_of(4u32.saturating_sub(rust).max(1));
+            if rot > 0 || rusts {
+                let sick: Vec<usize> = (0..self.units.len()).filter(|&j| self.units[j].side != side && self.units[j].present() && self.units[j].infected == Some(side)).collect();
+                for j in sick {
+                    if rusts && self.units[j].t.golem && self.units[j].armor > 0 {
+                        self.units[j].armor -= 1;
+                        self.ev(Event::Cast { u: j, kind: Cast::Contagion, t: j });
+                    }
+                    if rot > 0 {
+                        self.units[j].hp -= rot;
+                        self.ev(Event::Nature { t: j, dmg: rot });
+                        if self.units[j].hp <= 0 {
+                            self.kill(j);
+                        }
+                    }
+                }
+            }
+            // Жертвенность: the Devourer wounded eats one of his own beside him
+            let lv = self.side_level(side, Trait::Sacrifice);
+            if lv > 0 {
+                let devourer = (0..self.units.len()).find(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Grows) && self.units[k].t.has(Trait::Leader));
+                if let Some(d) = devourer {
+                    let (hp, full) = (self.units[d].hp, self.units[d].t.hp);
+                    let hurt = if lv >= 2 { hp * 4 < full * 3 } else { hp * 2 < full };
+                    let food = (0..self.units.len())
+                        .find(|&k| k != d && self.units[k].side == side && self.units[k].present() && self.units[k].t.is_army() && !self.units[k].t.has(Trait::Leader) && self.dist(d, k) <= 1);
+                    if let (true, Some(k)) = (hurt, food) {
+                        self.ev(Event::Cast { u: d, kind: Cast::Devour, t: k });
+                        self.kill(k);
+                        if lv >= 3 {
+                            // a meal: he grows on it as on any
+                            self.eat(d);
+                        } else {
+                            let amount = (full / 4).max(1).min(full - self.units[d].hp);
+                            self.units[d].hp += amount;
+                            self.ev(Event::Heal { u: d, t: d, amount });
+                        }
+                    }
+                }
+            }
+        }
         for i in 0..self.units.len() {
             if self.units[i].present() && self.units[i].t.has(Trait::Regen) && self.units[i].hp < self.units[i].t.hp {
                 self.units[i].hp = (self.units[i].hp + 2).min(self.units[i].t.hp);
@@ -3437,12 +3600,19 @@ impl Battle {
     /// Эпидемия: while the Plague stands, each infected enemy passes it on to one of its own beside it, one time in three.
     fn contagion(&mut self) {
         for side in 0..2u8 {
-            if !self.units.iter().any(|u| u.side == side && u.present() && u.t.has(Trait::Contagion)) {
+            // Носители: the infection runs without the Plague too, one time in three — in two, every round
+            let lv = self.side_level(side, Trait::Carriers);
+            if lv == 0 && !self.units.iter().any(|u| u.side == side && u.present() && u.t.has(Trait::Contagion)) {
                 continue;
             }
+            let chance = match lv {
+                0 | 1 => 3,
+                2 => 2,
+                _ => 1,
+            };
             let carriers: Vec<usize> = (0..self.units.len()).filter(|&j| self.units[j].side != side && self.units[j].present() && self.units[j].infected == Some(side)).collect();
             for c in carriers {
-                if self.rng.die(3) != 1 {
+                if self.rng.die(chance) != 1 {
                     continue;
                 }
                 let cs = self.units[c].side;
@@ -3477,11 +3647,13 @@ impl Battle {
                 }
             }
             let Some(best) = tally.iter().max_by_key(|e| (e.1, Reverse(e.2))).map(|e| e.2) else { continue };
+            let ripen = self.side_level(side, Trait::Ripen).min(2);
             let larvae: Vec<usize> = (0..self.units.len())
                 .filter(|&k| {
                     let u = &self.units[k];
-                    // in slime — the nest the swarm's dead make — a larva ripens a round sooner
-                    let ripe = if self.cells_of(k).any(|c| self.ground[c] == GOO) { 2 } else { 3 };
+                    // in slime — the nest the swarm's dead make — a larva ripens a round sooner; Скороспелки, sooner still
+                    let ripe: u32 = if self.cells_of(k).any(|c| self.ground[c] == GOO) { 2 } else { 3 };
+                    let ripe = ripe.saturating_sub(ripen).max(1);
                     u.side == side && u.present() && u.t.name == "Личинка" && self.round >= u.born + ripe
                 })
                 .collect();
@@ -3562,8 +3734,7 @@ impl Battle {
         if self.round.is_multiple_of(3) {
             let hosts: Vec<(usize, u8)> = (0..n).filter(|&i| self.units[i].present()).filter_map(|i| self.units[i].infected.map(|by| (i, by))).collect();
             for (i, by) in hosts {
-                let mut larva = crate::data::rabochaya();
-                larva.name = "Личинка".into();
+                let larva = self.larva(by);
                 let (x, y) = (self.units[i].x, self.units[i].y);
                 self.spawn(by, larva, x, y);
             }

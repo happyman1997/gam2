@@ -779,6 +779,11 @@ impl Record {
                             end: i32::MAX,
                         });
                     }
+                    // Помутнение: a word over the muddled
+                    Event::Muddled { t } => {
+                        let (x, y) = at(t);
+                        nums.push(Number { text: t_("num.muddled"), style: NumStyle::Status, x, y, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
+                    }
                     // Колокол: a ring of sound round the leader
                     Event::Bell { u } => {
                         let (x, y) = at(u);

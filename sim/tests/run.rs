@@ -280,12 +280,16 @@ fn the_swarm_mutates_after_every_battle() {
         let other = sim::data::finds().mutations.iter().find(|m| m.leader != own).unwrap().key.clone();
         assert!(!r.mutate(&other), "{other}: another leader's mutation taken by {own}");
     }
-    // a form-mutation gives the bodies its look: the Hive Mind's wings — wasps
+    // a mutation with a look gives the bodies its form: the Hive Mind's psi bolts — fireflies that cast
     let mut r = Run::new(Class::Swarm, 1, 4);
-    assert!(r.mutate("wings"));
+    assert!(r.mutate("m_psi_echo"));
     let body = r.army.iter().find(|m| !r.is_leader(m)).unwrap();
-    assert_eq!(&*r.body(body).name, "Оса");
-    assert!(r.body(body).has(sim::model::Trait::Flyer));
+    assert_eq!(&*r.body(body).name, "Светляк");
+    assert!(r.body(body).has_ability(|a| matches!(a, sim::model::Ability::Bolt { .. })));
+    // a leader's own mutation goes onto the leader: the Hive Mind swaps sooner
+    assert!(r.mutate("m_psi_relay"));
+    let lead = r.army.iter().find(|m| r.is_leader(m)).unwrap();
+    assert!(r.body(lead).has_ability(|a| *a == sim::model::Ability::Swap { every: 3 }));
     // a battle won: three mutations among the spoils, and the swarm refilled to its limit
     let mut r = Run::new(Class::Swarm, 0, 4);
     let node = r.path[0].clone();

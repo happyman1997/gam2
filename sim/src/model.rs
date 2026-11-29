@@ -302,6 +302,43 @@ pub enum Trait {
     Ambush,
     /// Mends 2 a round (the Devourer who ate Mechanics).
     Regen,
+    // ---- the swarm's mutations by its leader (CONCEPT.md, «Рой — масса и мутации»); a habit's level is its copies
+    // on the body (`Template::level`)
+    /// Скороспелки (the Mother's): her larvae pupate a round sooner (two at the second level).
+    Ripen,
+    /// Наследие (the Mother's): the side's larvae are born with the swarm's habits; at the second level its whole body,
+    /// at the third — adult at once.
+    Heirs,
+    /// Подкидыши (the Mother's): as the battle begins, two larvae a level hatch behind the enemy's lines.
+    Foundlings,
+    /// Предсмертный крик (the Hive Mind's): who kills it takes a level of harm into its mind, through any armor.
+    DeathCry,
+    /// Помутнение (the Hive Mind's): a blow of it that gets through muddles the target one time in three (in two, every
+    /// time): next round it strikes one of its own beside it, or no one.
+    Muddle,
+    /// Пси-щит (the Hive Mind's): who strikes it close loses its next blow, one time in three (in two, every time).
+    PsiWard,
+    /// Подношение (the Devourer's): enemies the swarm kills a level of cells farther from him are his meals too.
+    Tribute,
+    /// Жертвенность (the Devourer's): the Devourer wounded below half (three quarters at the second level) eats one of
+    /// his own beside him every round; at the third it is a meal he grows on.
+    Sacrifice,
+    /// Желудок роя (the Devourer's): a body of his that falls mends him a level of health.
+    Stomach,
+    /// Свора (the Devourer's): the enemy he strikes is the one his whole swarm goes for.
+    Pack,
+    /// Гниль (the Plague's): every enemy her swarm has infected loses a level of health a round, through any armor.
+    Rot,
+    /// Ржа (the Plague's): every machine her swarm has infected loses a point of armor every third round (second, every).
+    Rust,
+    /// Споры (the Plague's): falling, it bursts with spores — enemies within a level of cells are infected.
+    Spores,
+    /// Носители (the Plague's): the infection runs among the enemy without the Plague too, and faster at higher levels.
+    Carriers,
+    /// Восставшие (the Plague's): every third body that falls (second, every) rises once with half its health.
+    Undying,
+    /// A body of the Plague's that has risen once: it does not rise again.
+    Husk,
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the

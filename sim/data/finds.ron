@@ -35,21 +35,13 @@
     ],
     // Мутации роя (CONCEPT.md, «Рой — масса и мутации»): рой — одинаковые особи; после каждой победы — выбор одной
     // мутации из трёх, она ложится на всю особь, сейчас и в будущем выводке. Общего пула нет: у каждого лидера свой
-    // (leader — его ключ в units.ron). Взятая снова — следующий уровень (levels: I, II, III — что добавляет каждый,
+    // (leader — его ключ в units.ron): Матка — призыватель, Разум улья — псайкер, Пожиратель — всё для себя, Чума —
+    // эпидемия. Взятая снова — следующий уровень (levels: I, II, III — что добавляет каждый,
     // поверх прежних; level — ещё одна копия повадки: повадка сильнее, как написано у неё в бою). look — имя формы:
     // первая взятая такая мутация меняет вид особи. personal — мутирует сам лидер, не рой. key — имя значка в атласе
     // и ключ слов. tag — стихия для сетов.
     mutations: [
-        // ---- Матка: число и порода
-        // Сомкнутый строй: с тремя своими рядом бьёт сильнее → строй закрывает Матку → щит из тел от стрелков
-        (key: "evo_phalanx", leader: "matka", look: "Муравей", tag: Shell, levels: [
-            (traits: [Stroy]), (traits: [Zaslon]), (traits: [TowerShield]),
-        ]),
-        // Колючий панцирь: тяжёлый хитин, шипы, сворачивается; медленнее → шипы длиннее → свёрнутая притягивает удары
-        (key: "quills", leader: "matka", look: "Мокрица", tag: Shell, levels: [
-            (armor_type: HeavyChitin, speed: -1, traits: [CurlUp, Thorns(die: 2)]), (traits: [Thorns(die: 3)]),
-            (traits: [Bulwark]),
-        ]),
+        // ---- Матка: призыватель — рой рождает рой
         // Живородящая: каждая третья павшая выпускает личинку → каждая вторая → каждая
         (key: "m_vivi", leader: "matka", tag: Nest, levels: [
             (traits: [Viviparous]), (level: [Viviparous]), (level: [Viviparous]),
@@ -58,86 +50,113 @@
         (key: "m_bud", leader: "matka", tag: Nest, levels: [
             (traits: [Buds]), (level: [Buds]), (level: [Buds]),
         ]),
-        // Медовые соты: раненые рядом со своими заживают по 2 в ход (→ 3 → 4), павшие заливают мёдом
-        (key: "m_honey", leader: "matka", tag: Nest, levels: [
-            (traits: [Honey]), (level: [Honey]), (level: [Honey]),
+        // Мошкара: каждая третья павшая — облако мошки → каждая вторая → каждая
+        (key: "m_midge", leader: "matka", tag: Wing, levels: [
+            (traits: [Midges]), (level: [Midges]), (level: [Midges]),
         ]),
-        // Паутина: сеть раз в 4 хода → в 3 → в 2
-        (key: "m_spinner", leader: "matka", tag: Nest, levels: [
-            (traits: [Spinner]), (level: [Spinner]), (level: [Spinner]),
+        // Подкидыши: в начале боя две личинки вылупляются за строем врага → четыре → шесть
+        (key: "m_nest", leader: "matka", tag: Nest, levels: [
+            (traits: [Foundlings]), (level: [Foundlings]), (level: [Foundlings]),
+        ]),
+        // Наследие: личинки рождаются с повадками роя → с его телом → сразу взрослыми
+        (key: "m_heir", leader: "matka", tag: Nest, levels: [
+            (traits: [Heirs]), (level: [Heirs]), (level: [Heirs]),
+        ]),
+        // Скороспелки: личинки окукливаются на ход раньше → на два
+        (key: "m_nurse", leader: "matka", tag: Nest, levels: [
+            (traits: [Ripen]), (level: [Ripen]),
+        ]),
+        // Плодовитость (мутирует сама Матка): кладёт раз в 2 хода три личинки → четыре
+        (key: "m_royal", leader: "matka", personal: true, levels: [
+            (better: [Brood(every: 2, n: 3)]), (better: [Brood(every: 2, n: 4)]),
         ]),
 
-        // ---- Разум улья: рой, который думает
-        // Крылья: летает, быстрее → пикирует → жалит
-        (key: "wings", leader: "razum", look: "Оса", tag: Wing, levels: [
-            (speed: 1, traits: [Flyer]), (traits: [Charge]), (traits: [Venom(die: 4)]),
+        // ---- Разум улья: псайкер — рой колдует
+        // Пси-стрела: раз в 3 хода разряд мысли на 3 клетки (1–3, молния) → раз в 2 хода → 1–5
+        (key: "m_psi_echo", leader: "razum", look: "Светляк", tag: Wing, levels: [
+            (abilities: [Bolt(every: 3, die: 3, bonus: 0, dmg: Shock, range: 3)]),
+            (better: [Bolt(every: 2, die: 3, bonus: 0, dmg: Shock, range: 3)]),
+            (better: [Bolt(every: 2, die: 5, bonus: 0, dmg: Shock, range: 3)]),
         ]),
-        // Светляки: светится — стрелки бьют её первой; раз в 3 хода вспышка слепит врагов рядом → в 2 → каждый ход
-        (key: "firefly", leader: "razum", look: "Светляк", tag: Wing, levels: [
-            (traits: [Glow], abilities: [Flash(every: 3)]), (better: [Flash(every: 2)]), (better: [Flash(every: 1)]),
+        // Предсмертный крик: кто её убил, получает 1 мимо брони → 2 → 3
+        (key: "m_psi_last", leader: "razum", tag: Shell, levels: [
+            (traits: [DeathCry]), (level: [DeathCry]), (level: [DeathCry]),
+        ]),
+        // Помутнение: пробивший укус путает врага раз из трёх — он бьёт своего → раз из двух → всегда
+        (key: "m_psi_whisper", leader: "razum", tag: Shell, levels: [
+            (traits: [Muddle]), (level: [Muddle]), (level: [Muddle]),
+        ]),
+        // Пси-щит: кто бьёт её вплотную, раз из трёх теряет удар → раз из двух → всегда
+        (key: "m_psi_gland", leader: "razum", tag: Shell, levels: [
+            (traits: [PsiWard]), (level: [PsiWard]), (level: [PsiWard]),
+        ]),
+        // Мираж: у каждой второй — призрачный двойник → у каждой → двойники кусают
+        (key: "m_mirage", leader: "razum", tag: Wing, levels: [
+            (traits: [Mirage]), (level: [Mirage]), (level: [Mirage]),
         ]),
         // Стрекот: враг, обсаженный четырьмя, раз в 2 хода не бьёт → хватит трёх → каждый ход
         (key: "m_strider", leader: "razum", tag: Wing, levels: [
             (traits: [Chirr]), (level: [Chirr]), (level: [Chirr]),
         ]),
-        // Мираж: у каждой второй — призрачный двойник → у каждой → двойники кусают
-        (key: "m_mirage", leader: "razum", levels: [
-            (traits: [Mirage]), (level: [Mirage]), (level: [Mirage]),
+        // Ретранслятор (мутирует сам Разум): Подмена раз в 3 хода, Метка каждый ход → Подмена раз в 2
+        (key: "m_psi_relay", leader: "razum", personal: true, levels: [
+            (better: [Swap(every: 3), Mark(every: 1)]), (better: [Swap(every: 2)]),
         ]),
-        // Плевок: плюётся кислотой на 3 клетки, вблизи только кусает → плевок едче → ещё едче
-        (key: "spitter", leader: "razum", look: "Паук-плевун", tag: Venom, levels: [
-            (range: 2, traits: [Spitter], abilities: [Spit(every: 2, die: 4)]), (better: [Spit(every: 2, die: 6)]),
-            (better: [Spit(every: 2, die: 8)]),
-        ]),
-        // Мимикрия: рой перенимает оружие последней разломанной машины
-        (key: "m_mimic", leader: "razum", tag: Shell, levels: [(traits: [Mimic])]),
-        // Сухой хитин: павшие оставляют корку, а не слизь — по ней не бежит молния
-        (key: "m_dry", leader: "razum", tag: Shell, levels: [(traits: [DryChitin])]),
 
-        // ---- Пожиратель: зверь, который растёт
-        // Третья ступень: мутирует сам Пожиратель (personal)
+        // ---- Пожиратель: всё для себя — рой его еда, щит и загонщик
+        // Третья ступень: растёт с каждым съеденным и трижды; на третьей ступени топчет соседей
         (key: "m_third", leader: "pozhiratel", personal: true, levels: [(traits: [ThirdStage])]),
-        // Таран: дробящий укус, тяжёлый хитин, первый удар с разгона; медленнее → рикошет от панциря → летает
-        (key: "horn", leader: "pozhiratel", look: "Жук", tag: Shell, levels: [
-            (dmg: Blunt, armor_type: HeavyChitin, speed: -1, traits: [Charge]), (traits: [Ricochet]), (traits: [Flyer]),
+        // Ненасытный: глотает раз в 2 хода → каждый ход
+        (key: "m_hungry", leader: "pozhiratel", personal: true, levels: [
+            (better: [Swallow(every: 2)]), (better: [Swallow(every: 1)]),
         ]),
-        // Серпы: рубящий, два удара в ход, раньше всех; без стаи → достаёт того, кто за целью → рубит всех рядом
-        (key: "scythes", leader: "pozhiratel", look: "Богомол", tag: Shell, levels: [
-            (dmg: Slash, init: 2, remove: [Staya], traits: [TwinBlades]), (traits: [Reach]), (traits: [Whirl]),
+        // Свита: удар по нему принимает особь рядом → и он заживает по 2 в ход
+        (key: "m_bodyguard", leader: "pozhiratel", personal: true, levels: [
+            (traits: [Escort]), (traits: [Regen]),
         ]),
-        // Кислотные жвалы: укус кислотой (снимает броню) → каждый прокус сминает броню → пробивает половину брони
-        (key: "evo_formic", leader: "pozhiratel", tag: Venom, levels: [
-            (dmg: Acid), (traits: [Crush]), (traits: [Probivnoy]),
+        // Подношение: враг, убитый роем в 2 клетках от него, — его еда → в 3 → в 4
+        (key: "m_table", leader: "pozhiratel", look: "Жук", tag: Nest, levels: [
+            (traits: [Tribute]), (level: [Tribute]), (level: [Tribute]),
         ]),
-        // Пир: убийство лечит своих рядом → особи заживают → первый смертельный удар оставляет с 1
-        (key: "m_sated", leader: "pozhiratel", tag: Nest, levels: [
-            (traits: [Chalice]), (traits: [Regen]), (traits: [Stubborn]),
+        // Жертвенность: раненый ниже половины, съедает свою особь рядом каждый ход → ниже трёх четвертей → и растёт
+        (key: "m_gnaw", leader: "pozhiratel", tag: Nest, levels: [
+            (traits: [Sacrifice]), (level: [Sacrifice]), (level: [Sacrifice]),
         ]),
-        // Прыжок: в первый ход перескакивает строй в тыл врага
-        (key: "jumper", leader: "pozhiratel", look: "Кузнечик", tag: Wing, levels: [(traits: [Leap])]),
+        // Желудок роя: павшая особь лечит его на 1 → 2 → 3
+        (key: "m_essence", leader: "pozhiratel", tag: Nest, levels: [
+            (traits: [Stomach]), (level: [Stomach]), (level: [Stomach]),
+        ]),
+        // Свора: на кого бросился он, на того бросается весь рой
+        (key: "m_frenzy", leader: "pozhiratel", tag: Wing, levels: [(traits: [Pack])]),
 
-        // ---- Чума: рой растёт за счёт врага
-        // Жало: яд 1–4, медленнее → яд 1–6 и достаёт того, кто за целью → яд 1–8
-        (key: "stinger", leader: "kukushka", look: "Скорпион", tag: Venom, levels: [
-            (speed: -1, traits: [Venom(die: 4)]), (traits: [Venom(die: 6), Reach]), (traits: [Venom(die: 8)]),
-        ]),
+        // ---- Чума: эпидемия — враг сам становится болезнью
         // Паразитоид: заражает и машины; из павшего заражённого — две личинки → три → четыре
         (key: "m_parasitoid", leader: "kukushka", tag: Venom, levels: [
             (traits: [Infects]), (level: [Infects]), (level: [Infects]),
+        ]),
+        // Споры: гибнет — заражает врагов рядом → в 2 клетках → в 3
+        (key: "m_spores", leader: "kukushka", look: "Бочонок", tag: Venom, levels: [
+            (traits: [Spores]), (level: [Spores]), (level: [Spores]),
+        ]),
+        // Носители: зараза ходит по врагу и без Чумы → чаще → каждый ход
+        (key: "m_call", leader: "kukushka", tag: Venom, levels: [
+            (traits: [Carriers]), (level: [Carriers]), (level: [Carriers]),
+        ]),
+        // Гниль: заражённые теряют 1 здоровья в ход мимо брони → 2 → 3
+        (key: "m_blister", leader: "kukushka", tag: Venom, levels: [
+            (traits: [Rot]), (level: [Rot]), (level: [Rot]),
+        ]),
+        // Ржа: заражённая машина теряет 1 брони раз в 3 хода → раз в 2 → каждый ход
+        (key: "m_mutagen", leader: "kukushka", tag: Venom, levels: [
+            (traits: [Rust]), (level: [Rust]), (level: [Rust]),
         ]),
         // Кукловод: павшая зацепленная машина встаёт за рой с четвертью здоровья → с половиной → с тремя четвертями
         (key: "m_puppet", leader: "kukushka", tag: Venom, levels: [
             (traits: [Puppeteer]), (level: [Puppeteer]), (level: [Puppeteer]),
         ]),
-        // Мошкара: каждая третья павшая — облако мошки → каждая вторая → каждая
-        (key: "m_midge", leader: "kukushka", tag: Venom, levels: [
-            (traits: [Midges]), (level: [Midges]), (level: [Midges]),
+        // Восставшие: каждая третья павшая встаёт снова с половиной здоровья → каждая вторая → каждая
+        (key: "bones", leader: "kukushka", tag: Shell, levels: [
+            (traits: [Undying]), (level: [Undying]), (level: [Undying]),
         ]),
-        // Кислотный мешок: гибнет — лопается кислотой 1–4 на всех рядом → 1–6 → кто бьёт её вплотную, обожжён кислотой
-        (key: "m_exploder", leader: "kukushka", look: "Бочонок", tag: Venom, levels: [
-            (traits: [BurstAcid(die: 4)]), (traits: [BurstAcid(die: 6)]), (traits: [AcidBlood]),
-        ]),
-        // Чумная кровь: кто вплотную убьёт особь, заражён
-        (key: "m_blister", leader: "kukushka", tag: Venom, levels: [(traits: [PlagueBlood])]),
     ],
 )

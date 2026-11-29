@@ -280,9 +280,9 @@ pub fn run(demo: Demo, dir: &str) {
     let golems: Vec<_> = (0..60).map(|k| [data::strazh(), data::mudrets(), data::gorn(), data::orudie(), data::mekhanik()][k % 5].clone()).collect();
     let rec = crate::playback::record_of(7, &golems, &swarm);
     snap_battle(&mut g, dir, "52_battle_hundreds", rec, 60.0, 0);
-    // the swarm's doctrines on the field: the web it spins, the honey of its fallen, the midge clouds they become
+    // the Mother's summons on the field: midge clouds of her fallen, larvae out of them and behind the enemy's lines
     let mut r = Run::new(Class::Swarm, 0, 5);
-    for k in ["m_spinner", "m_honey"] {
+    for k in ["m_midge", "m_vivi", "m_nest"] {
         r.mutate(k);
     }
     let foe = Run::new(Class::Swarm, 0, 513).enemy_of(Kind::Fight, 150.0).0;
@@ -298,10 +298,10 @@ pub fn run(demo: Demo, dir: &str) {
     let rec = crate::playback::record_of(11, &foe, &r.fighters().0);
     let rise = rec.rounds.iter().position(|rd| rd.events.iter().any(|e| matches!(e, sim::Event::Summon { u } if rec.units[*u].puppet))).unwrap_or(5);
     snap_battle(&mut g, dir, "55_battle_puppet", rec, (rise as f32 + 1.0) * crate::playback::FR as f32 + 22.0, 2);
-    // what is on the bodies: the Plague's swarm with midges and stings against forges — fire on the burning, the
+    // what is on the bodies: the Plague's swarm with spores, rot and carriers against forges — fire on the burning, the
     // glyphs of the infected, the webbed, the blinded, the marked over their heads; the round with the most kinds
     let mut r = Run::new(Class::Swarm, 3, 5);
-    for k in ["m_midge", "stinger"] {
+    for k in ["m_spores", "m_blister", "m_call"] {
         r.mutate(k);
     }
     let forges: Vec<_> = (0..10).map(|k| [data::gorn(), data::gorn(), data::strazh(), data::mudrets(), data::orudie()][k % 5].clone()).collect();

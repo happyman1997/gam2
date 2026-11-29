@@ -2782,6 +2782,22 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Shockwave => n("tr.shockwave", "tr.shockwave.l"),
         T::Ambush => n("tr.ambush", "tr.ambush.l"),
         T::Regen => n("tr.regen", "tr.regen.l"),
+        T::Ripen => n("tr.ripen", "tr.ripen.l"),
+        T::Heirs => n("tr.heirs", "tr.heirs.l"),
+        T::Foundlings => n("tr.foundlings", "tr.foundlings.l"),
+        T::DeathCry => n("tr.deathcry", "tr.deathcry.l"),
+        T::Muddle => n("tr.muddle", "tr.muddle.l"),
+        T::PsiWard => n("tr.psiward", "tr.psiward.l"),
+        T::Tribute => n("tr.tribute", "tr.tribute.l"),
+        T::Sacrifice => n("tr.sacrifice", "tr.sacrifice.l"),
+        T::Stomach => n("tr.stomach", "tr.stomach.l"),
+        T::Pack => n("tr.pack", "tr.pack.l"),
+        T::Rot => n("tr.rot", "tr.rot.l"),
+        T::Rust => n("tr.rust", "tr.rust.l"),
+        T::Spores => n("tr.spores", "tr.spores.l"),
+        T::Carriers => n("tr.carriers", "tr.carriers.l"),
+        T::Undying => n("tr.undying", "tr.undying.l"),
+        T::Husk => n("tr.husk", "tr.husk.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))
