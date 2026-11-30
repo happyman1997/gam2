@@ -140,8 +140,9 @@ def scenes():
     p.glow(66, 106, 40, (150, 230, 70), 0.25)
     for x, y in ((52, 104), (62, 110), (70, 103), (80, 111), (46, 112), (90, 105), (58, 98), (72, 114)):
         egg(p, x, y)
-    for x, y, fl in ((104, 118, False), (30, 120, True), (116, 110, False)):
-        p.put(SL.build("личинка", "walk0", 1.5), x, y, flip=fl)
+    import swarm_bugs as SB
+    for x, y, fl, pose in ((104, 118, False, "walk0"), (30, 120, True, "walk1"), (118, 110, False, "attack")):
+        p.put(SB.larva_sprite(pose), x, y, flip=fl)
     out["camp_rest_1"] = p
     # Мутация: one bug in the middle, mutated (a spider of the Mother with her silk, the golden shield and the
     # buds on it), lit; the plain ones of the swarm round it, dim (swarm_bugs.py)

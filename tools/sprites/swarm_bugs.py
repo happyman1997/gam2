@@ -1249,6 +1249,61 @@ def dead(p, bare=None):
     return q
 
 
+GRUB_HEAD = ramp("#140c0a", "#2c1a12", "#4a2e1e", "#6e4a30", "#b08a62")
+
+
+def larva(pose="idle"):
+    """A larva: a pale fat grub of six segments, each a lit bead cutting a seam into the one behind it, a dark
+    shining head with bone jaws in front, three stubs of legs under the front. It crawls in a wave (bunched with a
+    hump, then stretched), rears up to bite in the attack, and dies curled into a ring, grey."""
+    r = Rig("base", "dead" if pose == "dead" else pose, 0)
+    # the segments from the tail to the head: (x, y, rx, ry) about the ground point
+    rx = (2.0, 2.5, 2.9, 3.1, 3.1, 2.9)
+    ry = (2.0, 2.6, 3.0, 3.3, 3.3, 3.0)
+    if pose == "dead":
+        # a ring: the tail curled round under the head
+        pts = [(GX - 1 + 5.4 * math.cos(a), GY - 5.2 + 4.0 * math.sin(a)) for a in (1.9, 2.8, 3.7, 4.6, 5.5, 0.4)]
+        rx = tuple(a * 0.78 for a in rx)
+        ry = tuple(b * 0.78 for b in ry)
+    else:
+        sp = {"walk0": 2.2, "walk1": 2.8}.get(pose, 2.5)                # bunched, stretched
+        x0 = GX - 7 + (1 if pose == "walk0" else (-1 if pose == "walk1" else 0))
+        pts = []
+        for i in range(6):
+            hump = 1.6 * math.sin(math.pi * i / 5) if pose == "walk0" else 0.3 * math.sin(math.pi * i / 5)
+            y = GY - ry[i] - 0.2 - hump                                  # the belly on the ground
+            if pose == "attack" and i >= 3:
+                y -= (i - 2) * 1.7                                      # the front reared up
+            pts.append((x0 + i * sp, y))
+    for i, ((x, y), a, b) in enumerate(zip(pts, rx, ry)):
+        r.blob(20 + i, x, y, a, b, 0.0, CREAM, seam=0.36, bands=(-0.35, 0.15, 0.55, 0.9))
+        # the dark line of the gut showing through the top of the middle segments
+        if 1 <= i <= 4 and pose != "dead":
+            r.dots(20.5 + i, [(x - 0.5, y - b + 1.5, CREAM[1])])
+    hx, hy = pts[-1]
+    if pose == "dead":
+        hx, hy = pts[-1][0] + 1.0, pts[-1][1] + 1.5
+    else:
+        hx, hy = hx + 3.0, hy - (1.0 if pose == "attack" else 0.3)
+    r.blob(40, hx, hy, 2.6 if pose != "dead" else 2.1, 2.4 if pose != "dead" else 2.0, 0.0, GRUB_HEAD, seam=0.5, bands=(-0.4, 0.15, 0.55, 0.85))
+    o = 1.5 if pose == "attack" else 0.0
+    if pose != "dead":
+        r.line(46, [(hx + 2, hy - 0.5 - o), (hx + 4, hy + 0.5 - o), (hx + 4.5, hy + 1.5 - o)], 1, BONE, 3, seam=0.0)
+        r.line(44, [(hx + 2, hy + 1.2), (hx + 3.5, hy + 2.2 + o), (hx + 3.5, hy + 3 + o)], 1, BONE, 2, seam=0.0)
+        for i in (3, 4, 5):                                             # the stubby legs
+            x, y = pts[i]
+            if y + ry[i] < GY - 0.8:
+                r.line(10, [(x, y + ry[i] - 0.5), (x + 0.5, min(GY, y + ry[i] + 1.5))], 1, GRUB_HEAD, 2, seam=0.0)
+    r.dots(92, [(hx + 0.5, hy - 1, EYE[3]), (hx + 1.5, hy - 1, EYE[4])])
+    p = r.draw()
+    outline(p)
+    rim(p, "#fff4dc", 0.35)
+    if pose == "dead":
+        grey = p.rgb.mean(axis=2, keepdims=True)
+        p.rgb = (p.rgb * 0.7 + grey * 0.3) * 0.72
+    return p
+
+
 class Sprite:
     """A drawn bug as the scene builders take a sprite (rgb, a, w, h, ox, oy), blown up k times pixel for pixel."""
 
@@ -1261,6 +1316,10 @@ class Sprite:
 
 def sprite(key=None, pose="idle", v=0, organs=(), k=1):
     return Sprite(bug(key, pose, v, organs), k)
+
+
+def larva_sprite(pose="idle", k=1):
+    return Sprite(larva(pose), k)
 
 
 # ---- the look sheet -----------------------------------------------------------------------------------------------
@@ -1325,14 +1384,19 @@ def leader_rows(leader):
 if __name__ == "__main__":
     import sys
     from paths import out
-    if "poses" in sys.argv:
+    if "larva" in sys.argv:
+        rows = [[(f"Личинка {p_}", larva(p_)) for p_ in ("idle", "walk0", "walk1", "attack", "dead")],
+                [("Особь", bug(None)), ("Паутина", bug("m_spinner")), ("Подкидыши", bug("m_nest"))]]
+        print(look(rows, out("swarm_larva.png"), K=5))
+    elif "poses" in sys.argv:
         keys = sys.argv[sys.argv.index("poses") + 1:] or [None, "m_spinner", "scythes", "wings", "horn", "m_call"]
         keys = [None if k == "base" else k for k in keys]
         rows = [[(f"{k} {pose}", bug(k, pose)) for pose in ("idle", "walk0", "walk1", "attack", "dead")] for k in keys]
         print(look(rows, out("swarm_bugs_poses.png"), K=3))
     else:
         which = [a for a in sys.argv[1:]] or ["matka", "razum", "pozhiratel", "kukushka"]
-        rows = [[("Особь", bug(None))] + [(f"Особь {p_}", bug(None, p_, 1)) for p_ in ("walk0", "attack", "dead")]]
+        rows = [[("Особь", bug(None))] + [(f"Особь {p_}", bug(None, p_, 1)) for p_ in ("walk0", "attack", "dead")]
+                + [(f"Личинка {p_}", larva(p_)) for p_ in ("idle", "walk0", "walk1", "attack", "dead")][:3]]
         for ld in which:
             rows += leader_rows(ld)
         print(look(rows, out("swarm_bugs.png"), K=3))

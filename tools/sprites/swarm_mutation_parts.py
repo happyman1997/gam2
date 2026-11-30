@@ -6,7 +6,7 @@ the honey comb, the golden shield, a cricket's leg, a horn, a hunk of meat…). 
 swarm_bugs.py.
 
 What the game draws:
-- the plain bug, four variants, in each pose: `Муравей (рабочая)_<v>_<pose>`;
+- the plain bug, four variants, in each pose: `Муравей (рабочая)_<v>_<pose>`; the larva: `Личинка_<pose>`;
 - the body each mutation reshapes a bug into: `Особь.<key>_<v>_<pose>`;
 - for each other mutation of the same leader, its organ on that body as a layer of its own
   (`mod/Особь.<key>_<v>_<other>_1_<pose>`): the body drawn with the organ and without, and what changed between
@@ -82,6 +82,9 @@ def bake():
     for v in range(4):
         for pose in POSES:
             save(f"Муравей (рабочая)_{v}_{pose}", *crop(B.bug(None, pose, v)))
+    # the larva, the swarm's summoned grub
+    for pose in POSES:
+        save(f"Личинка_{pose}", *crop(B.larva(pose)))
     old = sprites.pop("portrait/Муравей (рабочая)", None)
     if old:
         f = os.path.join(DST, old["file"])

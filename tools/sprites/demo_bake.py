@@ -108,8 +108,8 @@ def units():
         for pose in ("idle", "attack", "walk0", "walk1"):
             save_sprite(f"Пожиратель_{stage}_{pose}", SL.build("Пожиратель", pose, 1.0, stage=stage))
         save_sprite(f"Пожиратель_{stage}_dead", flip_dead(SL.build("Пожиратель", "idle", 1.0, stage=stage), 0.3))
-    for name in SWARM_LEADERS + ["личинка"]:
-        key = "Личинка" if name == "личинка" else name
+    for name in SWARM_LEADERS:              # the larva: swarm_mutation_parts.py (swarm_bugs.py)
+        key = name
         for pose in ("idle", "attack", "walk0", "walk1"):
             save_sprite(f"{key}_{pose}", SL.build(name, pose, 1.0))
         save_sprite(f"{key}_dead", flip_dead(SL.build(name, "idle", 1.0), 0.3))
