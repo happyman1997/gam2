@@ -193,21 +193,11 @@ def module_fx(manifest):
                                                    fps=meta["fps"] / step)
 
 
-def devourer_third(manifest):
-    """The Devourer grown thrice (its own mutation, Третья ступень), in each pose, as demo_bake bakes the others."""
-    import demo_bake as DB
-    import swarm_leaders as SL
-    from swarm_menus import flip_dead
-    DB.MANIFEST["sprites"] = manifest.setdefault("sprites", {})
-    for pose in ("idle", "attack", "walk0", "walk1"):
-        DB.save_sprite(f"Пожиратель_3_{pose}", SL.build("Пожиратель", pose, 1.0, stage=3))
-    DB.save_sprite("Пожиратель_3_dead", flip_dead(SL.build("Пожиратель", "idle", 1.0, stage=3), 0.3))
-
-
 def bake(manifest):
     import camp_scenes
     camp_scenes.bake(manifest, DST)
-    devourer_third(manifest)
+    import swarm_mutation_parts                     # the swarm's bugs, larva, leaders (swarm_bugs.py)
+    swarm_mutation_parts.bake_into(manifest)
     grounds()
     status(manifest)
     flames(manifest)

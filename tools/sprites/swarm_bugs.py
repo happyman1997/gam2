@@ -58,6 +58,25 @@ L = L / np.linalg.norm(L)
 YY, XX = np.mgrid[0:H, 0:W] + 0.5
 
 
+class canvas:
+    """`with canvas(w, h, gx, gy):` — draw on a canvas of another size (a leader is far bigger than a bug)."""
+
+    def __init__(self, w, h, gx, gy):
+        self.new = (w, h, gx, gy)
+
+    def __enter__(self):
+        global W, H, GX, GY, YY, XX
+        self.old = (W, H, GX, GY)
+        W, H, GX, GY = self.new
+        YY, XX = np.mgrid[0:H, 0:W] + 0.5
+        return self
+
+    def __exit__(self, *exc):
+        global W, H, GX, GY, YY, XX
+        W, H, GX, GY = self.old
+        YY, XX = np.mgrid[0:H, 0:W] + 0.5
+
+
 class Pic:
     """The bug being drawn: its colours and what it covers."""
 

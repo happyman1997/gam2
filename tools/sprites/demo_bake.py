@@ -15,7 +15,6 @@ import battle as BT
 import frames as F
 import leaders_h as LH
 import swarm1 as W
-import swarm_leaders as SL
 import swarm_ui as UI
 import swarm_hud as SH
 import pxfx
@@ -52,7 +51,6 @@ FOUNDRY = [("Страж", 6), ("Страж", 5), ("Мудрец", 5), ("Мудр
 OWN_K = {"Каменщик": 0.85, "Отец колосса": 3.2, "Изобретатель": 1.05, "Маньяк": 1.3, "Зодчий": 1.05}
 # the swarm's forms: the trait that makes each (swarm1.PLANS), the ant has none
 FORMS = [("Муравей", ())] + [(nm, (tr,)) for tr, nm in W.PLANS.items()]
-SWARM_LEADERS = ["Матка", "Разум улья", "Чума"]
 
 
 def foundry_spec(name):
@@ -104,15 +102,7 @@ def units():
                 for pose in ("idle", "attack", "walk0", "walk1"):          # walk: the two tripods of legs in turn
                     save_sprite(f"{full}_{v}_{pose}", W.build(traits, hue, pose, soldier, k=1.0, genes=W.genes_for(seed)))
                 save_sprite(f"{full}_{v}_dead", flip_dead(W.build(traits, hue, "idle", soldier, k=1.0, genes=W.genes_for(seed)), 0.3))
-    for stage in range(4):                   # the fourth: its own mutation, Третья ступень
-        for pose in ("idle", "attack", "walk0", "walk1"):
-            save_sprite(f"Пожиратель_{stage}_{pose}", SL.build("Пожиратель", pose, 1.0, stage=stage))
-        save_sprite(f"Пожиратель_{stage}_dead", flip_dead(SL.build("Пожиратель", "idle", 1.0, stage=stage), 0.3))
-    for name in SWARM_LEADERS:              # the larva: swarm_mutation_parts.py (swarm_bugs.py)
-        key = name
-        for pose in ("idle", "attack", "walk0", "walk1"):
-            save_sprite(f"{key}_{pose}", SL.build(name, pose, 1.0))
-        save_sprite(f"{key}_dead", flip_dead(SL.build(name, "idle", 1.0), 0.3))
+    # the swarm's leaders and its larva: battle_bake.py -> swarm_mutation_parts.py (swarm_leaders_flat.py)
 
 
 # the game's battlefield (sim/src/battle.rs W, H, ZONE; game/src/playback.rs X0, Y0): 1920x1080 art pixels
@@ -240,10 +230,7 @@ def portraits():
             if (name, caste) == ("Муравей", "рабочая"):
                 continue                     # drawn by its battle sprite, as every bug of the swarm is
             save_sprite(f"portrait/{name} ({caste})", W.build(traits, 0.0, "idle", soldier, k=k, genes=W.genes_for(31 + len(name))))
-    for name in ["Матка", "Разум улья", "Пожиратель", "Чума"]:
-        spr = SL.build(name, "idle", 1.0)
-        kk = min(2.2, 180 / spr.w, 110 / spr.h)
-        save_sprite(f"portrait/{name}", SL.build(name, "idle", kk))
+    # the swarm's leaders' portraits: swarm_leaders_flat.py
 
 
 def main():

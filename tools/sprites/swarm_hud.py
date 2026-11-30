@@ -1265,9 +1265,8 @@ def bug_card(sc, cx, y0, name, sel, seed):
     w = UI.text_width(ep, "title", 16)
     epithet(sc, ep, cx - w / 2, y0 + 62, ecol, seed=seed + 3, px=16, curls=False)
     # the leader on the elytra
-    spr = SL.build(name, "idle", 1.0)
-    kk = min(2.2, 158 / spr.w, 176 / spr.h)
-    lead = SL.build(name, "idle", kk)
+    import swarm_leaders_flat as LF                              # the leader as the game draws it, blown up whole
+    lead = LF.sprite(name, "idle", fit=(168, 176))
     if not sel:
         import swarm_effects as E
         lead = E.lit(lead, (20, 30, 16), 0.25)

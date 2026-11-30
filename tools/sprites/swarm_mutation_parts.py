@@ -6,7 +6,9 @@ the honey comb, the golden shield, a cricket's leg, a horn, a hunk of meat…). 
 swarm_bugs.py.
 
 What the game draws:
-- the plain bug, four variants, in each pose: `Муравей (рабочая)_<v>_<pose>`; the larva: `Личинка_<pose>`;
+- the plain bug, four variants, in each pose: `Муравей (рабочая)_<v>_<pose>`; the larva: `Личинка_<pose>`; the
+  leaders (swarm_leaders_flat.py): `Матка_<pose>`, `Разум улья_<pose>`, `Чума_<pose>`, `Пожиратель_<stage>_<pose>`
+  and `portrait/<leader>`;
 - the body each mutation reshapes a bug into: `Особь.<key>_<v>_<pose>`;
 - for each other mutation of the same leader, its organ on that body as a layer of its own
   (`mod/Особь.<key>_<v>_<other>_1_<pose>`): the body drawn with the organ and without, and what changed between
@@ -14,6 +16,7 @@ What the game draws:
   the first one its shape, the rest its organs.
 
     python3 tools/sprites/swarm_mutation_parts.py          -> game/assets/sprites (bodies, mod/ layers) and assets.json
+(battle_bake.py runs the same after demo_bake.py's full bake)
 """
 import json
 import os
@@ -63,11 +66,12 @@ def crop(p):
     return rgba, int(B.GX - x0), int(B.GY - y0)
 
 
-def bake():
-    path = os.path.join(DST, "assets.json")
-    manifest = json.load(open(path, encoding="utf-8"))
-    sprites = manifest["sprites"]
+def bake_into(manifest):
+    """Every sprite of the swarm's bugs into `manifest` (and the files): the plain bug, the larva, the bodies, the
+    organ layers, the leaders and their portraits."""
+    sprites = manifest.setdefault("sprites", {})
     os.makedirs(os.path.join(DST, "sprites", "mod"), exist_ok=True)
+    os.makedirs(os.path.join(DST, "sprites", "portrait"), exist_ok=True)
 
     def save(nm, rgba, ox, oy):
         Image.fromarray(rgba, "RGBA").save(os.path.join(DST, "sprites", nm + ".png"))
@@ -106,8 +110,16 @@ def bake():
                         if got is not None:
                             save(f"mod/{name}_{v}_{other}_1_{pose}", *got)
                             layers += 1
+    import swarm_leaders_flat
+    leaders = swarm_leaders_flat.bake_into(save)
+    print(f"swarm: {bodies} bodies, {layers} layers, {leaders} leader sprites")
+
+
+def bake():
+    path = os.path.join(DST, "assets.json")
+    manifest = json.load(open(path, encoding="utf-8"))
+    bake_into(manifest)
     json.dump(manifest, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"{bodies} bodies, {layers} layers")
 
 
 if __name__ == "__main__":

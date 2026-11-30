@@ -134,14 +134,15 @@ def scenes():
     out["camp_up_0"] = p
     # the swarm's Кладка: the Mother over her clutch, larvae wriggling out of it
     p = Pic()
-    p.shadow(176, 116, 56, 8)
-    mother = SL.build("Матка", "idle", 0.66)
-    p.put(mother, 252 - (mother.w - mother.ox), 116, flip=True)
+    import swarm_leaders_flat as LF
+    p.shadow(184, 116, 74, 8)
+    mother = LF.sprite("Матка", "idle")
+    p.put(mother, 255 - mother.ox, 116, flip=True)             # turned to her clutch, her whole sack in view
     p.glow(66, 106, 40, (150, 230, 70), 0.25)
     for x, y in ((52, 104), (62, 110), (70, 103), (80, 111), (46, 112), (90, 105), (58, 98), (72, 114)):
         egg(p, x, y)
     import swarm_bugs as SB
-    for x, y, fl, pose in ((104, 118, False, "walk0"), (30, 120, True, "walk1"), (118, 110, False, "attack")):
+    for x, y, fl, pose in ((92, 118, False, "walk0"), (24, 120, True, "walk1"), (100, 108, False, "attack")):
         p.put(SB.larva_sprite(pose), x, y, flip=fl)
     out["camp_rest_1"] = p
     # Мутация: one bug in the middle, mutated (a spider of the Mother with her silk, the golden shield and the
