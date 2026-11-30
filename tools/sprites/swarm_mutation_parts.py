@@ -6,7 +6,8 @@ the honey comb, the golden shield, a cricket's leg, a horn, a hunk of meat…). 
 swarm_bugs.py.
 
 What the game draws:
-- the plain bug, four variants, in each pose: `Муравей (рабочая)_<v>_<pose>`; the larva: `Личинка_<pose>`; the
+- the plain bug, four variants, in each pose: `Муравей (рабочая)_<v>_<pose>`, the soldier caste the same way
+  (`Муравей (солдат)_<v>_<pose>`); the larva: `Личинка_<pose>`; the
   leaders (swarm_leaders_flat.py): `Матка_<pose>`, `Разум улья_<pose>`, `Чума_<pose>`, `Пожиратель_<stage>_<pose>`
   and `portrait/<leader>`;
 - the body each mutation reshapes a bug into: `Особь.<key>_<v>_<pose>`;
@@ -86,6 +87,16 @@ def bake_into(manifest):
     for v in range(4):
         for pose in POSES:
             save(f"Муравей (рабочая)_{v}_{pose}", *crop(B.bug(None, pose, v)))
+    # the soldier caste (the «Солдат», size 2)
+    for v in range(4):
+        for pose in POSES:
+            save(f"Муравей (солдат)_{v}_{pose}", *crop(B.bug(None, pose, v, caste="soldier")))
+    # the forms and castes of the old swarm (3D, swarm1.py): nothing in the game draws them any more
+    keep = ("Муравей (рабочая)_", "Муравей (солдат)_")
+    for nm in [k for k in sprites if ("(рабочая)" in k or "(солдат)" in k) and not k.startswith(keep)]:
+        f = os.path.join(DST, sprites.pop(nm)["file"])
+        if os.path.exists(f):
+            os.remove(f)
     # the larva, the swarm's summoned grub
     for pose in POSES:
         save(f"Личинка_{pose}", *crop(B.larva(pose)))

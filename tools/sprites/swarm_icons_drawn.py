@@ -1682,6 +1682,8 @@ def atlas():
     import json
     from PIL import Image
     idx_path, png_path = IC.SW_INDEX, IC.SW_ASSET
+    from swarm_mut_icons import MUT                        # the mutations' icons, drawn to match the new bugs
+    NEW.update(MUT)
     old = json.load(open(idx_path))["icons"]
     W = 1 + max(v["cell"][0] for v in old.values())
     H = 1 + max(v["cell"][1] for v in old.values())

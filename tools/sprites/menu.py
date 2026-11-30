@@ -6,7 +6,7 @@
                it says so); the menu is the Foundry's console: the big lever for a new run, push-buttons for the rest;
   class pick — the screen split down the middle: the Foundry's half in forge iron (its leader in a furnace arch,
                a golem by it, «мало, но каждый силён»), the swarm's in its own chitin and wax (the Queen, its
-               brood, «масса и селекция»); the chosen half bright and the other dimmed; each its own button.
+               bugs, «масса и мутации»); the chosen half bright and the other dimmed; each its own button.
 
     python3 tools/sprites/menu.py   -> out/menu_main.png, out/menu_class.png
 """
@@ -115,11 +115,11 @@ def main_menu(frame=0, ret=False):
     sc.glow(800, 300, 140, hexc("#7ac83a"), 0.3)
     rim = hole & ~(np.roll(hole, 3, 0) & np.roll(hole, -3, 0) & np.roll(hole, 3, 1) & np.roll(hole, -3, 1))
     sc.rgb[rim] = hexc("#3a3436")
-    for j, (bx, by, tr, kk) in enumerate(((800, 250, ("wings",), 1.4), (850, 330, (), 1.3), (770, 320, ("horn",), 1.6),
-                                         (830, 400, ("stinger",), 1.7), (740, 420, ("acid",), 1.8), (690, 380, (), 1.9),
-                                         (880, 430, ("scythes",), 1.5), (660, 300, ("stinger",), 1.6))):
+    import swarm_bugs as SB
+    for j, (bx, by, key) in enumerate(((800, 250, "wings"), (850, 330, None), (770, 320, "horn"), (830, 400, "m_spinner"),
+                                       (740, 420, "m_honey"), (690, 380, None), (880, 430, "scythes"), (660, 300, "m_call"))):
         pose = "attack" if (j + frame // 4) % 3 == 0 else "idle"             # snapping as they come through
-        SH.put(sc, SH.bug(tr, pose, kk, 300 + j), bx + int(2 * np.sin(frame * 0.5 + j)), by, 10)
+        SH.put(sc, SB.sprite(key, pose, j % 4), bx + int(2 * np.sin(frame * 0.5 + j)), by, 10)
     g = F.build("Страж", "idle", k=F.FRAMES["Страж"][0] * 1.5)                # a Guard standing before the fire
     sc.blit(g, int(560 - g.ox), int(420 - g.oy))
     sc.rgb[410:416, 220:620] = hexc("#24222a")
@@ -143,9 +143,9 @@ def main_menu(frame=0, ret=False):
 
 
 # the swarm's crowd before the brood chamber on the class pick: (traits, x, y, scale)
-CROWD = ((("stinger",), 560, 300, 0.9), (("wings",), 596, 262, 0.85), ((), 612, 304, 0.9), (("horn",), 650, 300, 1.0),
-         (("acid",), 580, 286, 0.8), (("scythes",), 880, 302, 1.0), ((), 846, 296, 0.85), (("stinger",), 906, 280, 0.85),
-         (("wings",), 868, 252, 0.8), (("jumper",), 812, 304, 0.9), ((), 690, 306, 0.8), (("acid",), 902, 306, 0.8))
+# the Mother's swarm before her chamber: plain bugs and the bodies her mutations make (swarm_bugs.py)
+CROWD = (("m_spinner", 560, 300), ("m_guard", 600, 270), (None, 616, 304), ("m_honey", 656, 298), ("scythes", 880, 300),
+         (None, 846, 294), ("m_nest", 906, 282), ("m_vivi", 868, 262), (None, 818, 306), ("m_bud", 700, 306))
 
 
 def swarm_half(sc, frame=0):
@@ -153,11 +153,13 @@ def swarm_half(sc, frame=0):
     crowding the floor before it, a bug or two snapping in turn."""
     UI.plate(sc, 498, 56, 944, 420, antennae=True)
     hive_mouth(sc, 721, 190, 96, 300, frame)
-    q = SH.leader("Матка", "idle", 1.15)
-    SH.put(sc, q, 740, 296, 30)
-    for j, (tr, x, y, kk) in enumerate(sorted(CROWD, key=lambda c: c[2])):
+    import swarm_bugs as SB
+    import swarm_leaders_flat as LF
+    q = LF.sprite("Матка", "idle")
+    SH.put(sc, q, 746, 296, 30)
+    for j, (key, x, y) in enumerate(sorted(CROWD, key=lambda c: c[2])):
         pose = "attack" if (j + frame // 2) % 5 == 0 else "idle"
-        SH.put(sc, SH.bug(tr, pose, kk, 50 + j), x, y, 8)
+        SH.put(sc, SB.sprite(key, pose, j % 4), x, y, 8)
 
 
 def class_pick(chosen="foundry", ret=False, frame=0):

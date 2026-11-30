@@ -2000,7 +2000,7 @@ fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cls: Class, r
             sc.glow(w as f32 / 2.0, floor as f32, 60.0, [200, 160, 110], 0.2);
             let name = match cls {
                 Class::Foundry => "Механик_3_idle",
-                Class::Swarm => "Оса (рабочая)_1_idle",
+                Class::Swarm => "Особь.wings_1_idle",
             };
             body(&mut sc, name, w / 2, floor + 6, true);
         }

@@ -364,7 +364,7 @@ def menace_eyes(r):
 
 def ant(r, gaster=(6.6, 5.0), gang=-0.25, grmp=None, glift=0, gsegs=(-0.15, 0.3), head=(4.4, 3.8), hrmp=None,
         thorax=(4.2, 2.9), jaw="ant", feel="elbow", legw=(2, 1), knees=None, feet=None, eyes=True, waist=True,
-        gx=None, gy=None):
+        gx=None, gy=None, tdx=0.0, hdx=0.0, hdy=0.0):
     """The plain bug and everything built like it: a big drooping abdomen, a waist, a short thorax, a round head with
     mandibles, three pairs of legs splayed under it."""
     a = r.attack
@@ -373,8 +373,8 @@ def ant(r, gaster=(6.6, 5.0), gang=-0.25, grmp=None, glift=0, gsegs=(-0.15, 0.3)
     gy = (34.0 if gy is None else gy) + bob - (1 if a else 0)
     gang = gang - (0.25 if a else 0.0)
     grx, gry = gaster
-    tx, ty = 26.5 + dx, 33.2 + bob
-    hx, hy = 33.2 + dx + (1 if a else 0), 31.0 + bob + (2 if a else 0)
+    tx, ty = 26.5 + dx + tdx, 33.2 + bob
+    hx, hy = 33.2 + dx + (1 if a else 0) + hdx, 31.0 + bob + (2 if a else 0) + hdy
     r.gaster = (gx, gy, grx, gry, gang)
     r.thorax = (tx, ty, thorax[0], thorax[1], -0.35)
     r.head = (hx, hy, head[0], head[1], 0.1)
@@ -1230,18 +1230,30 @@ def variant(ch, v):
     return out
 
 
-def bug(key=None, pose="idle", v=0, organs=()):
+def soldier(r):
+    """The swarm's soldier caste (size 2): a worker grown heavy — a great square head, jaws to match, a thick
+    chest, legs three pixels thick."""
+    ant(r, gaster=(7.6, 5.8), gang=-0.2, gx=13.5, gy=33.5, head=(6.2, 5.3), thorax=(5.0, 3.5), jaw="big", tdx=0.5,
+        hdx=2.0, hdy=-1.0, legw=(3, 2), knees=[(4.5, 0.5), (0.5, 2.6), (-4.5, 1.2)], feet=[8.0, -2.0, -10.0])
+    hx, hy, hrx, hry, _ = r.head
+    # a ridge of armour over the brow
+    r.blob(43, hx - 0.5, hy - hry + 1.5, hrx * 0.8, 1.6, 0.1, lift=1, seam=0.4)
+
+
+def bug(key=None, pose="idle", v=0, organs=(), caste="worker"):
     """A bug of the swarm in a pose: shaped by the mutation `key` (None — the plain Особь), the organs of the
     mutations `organs` on it. Returns a Pic with its outline and rim; dead — on its back, gone grey."""
     if pose == "dead":
         # turned over by the bare body's lowest pixel, so an organ's layer lies where it lay on the body
-        return dead(bug(key, "curled", v, organs), bug(key, "curled", v))
+        return dead(bug(key, "curled", v, organs, caste), bug(key, "curled", v, caste=caste))
     if pose == "curled":
         pose = "dead"
     leader = LEADER_OF.get(key, "base")
     r = Rig(leader, pose, v)
     r.ch = variant(CHITIN[leader], v)
-    if key is None:
+    if caste == "soldier":
+        soldier(r)
+    elif key is None:
         ant(r)
     else:
         PLANS[key](r)
@@ -1331,6 +1343,7 @@ class Sprite:
         self.a = np.repeat(np.repeat(p.a, k, axis=0), k, axis=1)
         self.h, self.w = self.a.shape
         self.ox, self.oy = GX * k + k // 2, GY * k + k - 1
+        self.emit, self.smokes = [], []
 
 
 def sprite(key=None, pose="idle", v=0, organs=(), k=1):
@@ -1403,7 +1416,11 @@ def leader_rows(leader):
 if __name__ == "__main__":
     import sys
     from paths import out
-    if "larva" in sys.argv:
+    if "soldier" in sys.argv:
+        rows = [[(f"Солдат {p_}", bug(None, p_, 0, caste="soldier")) for p_ in ("idle", "walk0", "walk1", "attack", "dead")],
+                [("Особь", bug(None))]]
+        print(look(rows, out("swarm_soldier.png"), K=4))
+    elif "larva" in sys.argv:
         rows = [[(f"Личинка {p_}", larva(p_)) for p_ in ("idle", "walk0", "walk1", "attack", "dead")],
                 [("Особь", bug(None)), ("Паутина", bug("m_spinner")), ("Подкидыши", bug("m_nest"))]]
         print(look(rows, out("swarm_larva.png"), K=5))

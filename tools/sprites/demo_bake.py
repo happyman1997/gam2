@@ -14,7 +14,6 @@ from kit import Scene, hexc
 import battle as BT
 import frames as F
 import leaders_h as LH
-import swarm1 as W
 import swarm_ui as UI
 import swarm_hud as SH
 import pxfx
@@ -50,7 +49,6 @@ FOUNDRY = [("Страж", 6), ("Страж", 5), ("Мудрец", 5), ("Мудр
            ("Маньяк", 4), ("Зодчий", 4)]
 OWN_K = {"Каменщик": 0.85, "Отец колосса": 3.2, "Изобретатель": 1.05, "Маньяк": 1.3, "Зодчий": 1.05}
 # the swarm's forms: the trait that makes each (swarm1.PLANS), the ant has none
-FORMS = [("Муравей", ())] + [(nm, (tr,)) for tr, nm in W.PLANS.items()]
 
 
 def foundry_spec(name):
@@ -91,17 +89,8 @@ def units():
             for i in range(4):
                 S["poses"][f"walk{i}"] = LH.GH.walk_pose(S, i)
                 save_sprite(f"{key}_walk{i}", foundry_build(name, f"walk{i}", k))
-    for name, traits in FORMS:
-        for caste, soldier in (("рабочая", False), ("солдат", True)):
-            full = f"{name} ({caste})"
-            if full == "Муравей (рабочая)":
-                continue                     # the plain bug of the swarm: swarm_mutation_parts.py (swarm_bugs.py)
-            for v in range(4):
-                seed = 700 + v * 13 + len(full)
-                hue = (-0.12, -0.04, 0.05, 0.12)[v]
-                for pose in ("idle", "attack", "walk0", "walk1"):          # walk: the two tripods of legs in turn
-                    save_sprite(f"{full}_{v}_{pose}", W.build(traits, hue, pose, soldier, k=1.0, genes=W.genes_for(seed)))
-                save_sprite(f"{full}_{v}_dead", flip_dead(W.build(traits, hue, "idle", soldier, k=1.0, genes=W.genes_for(seed)), 0.3))
+    # the swarm's bugs — the worker, the soldier, the bodies of its mutations: battle_bake.py ->
+    # swarm_mutation_parts.py (swarm_bugs.py)
     # the swarm's leaders and its larva: battle_bake.py -> swarm_mutation_parts.py (swarm_leaders_flat.py)
 
 
@@ -225,11 +214,6 @@ def portraits():
     for name, kind, k in (("Отец колосса", "colossus", 1.5), ("Изобретатель", "inventor", 2.6), ("Маньяк", "maniac", 2.2),
                           ("Зодчий", "zodchiy", 2.1)):
         save_sprite(f"portrait/{name}", FH.leader_sprite(kind, k))
-    for name, traits in FORMS:
-        for caste, soldier, k in (("рабочая", False, 4.2), ("солдат", True, 3.2)):
-            if (name, caste) == ("Муравей", "рабочая"):
-                continue                     # drawn by its battle sprite, as every bug of the swarm is
-            save_sprite(f"portrait/{name} ({caste})", W.build(traits, 0.0, "idle", soldier, k=k, genes=W.genes_for(31 + len(name))))
     # the swarm's leaders' portraits: swarm_leaders_flat.py
 
 
