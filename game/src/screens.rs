@@ -1351,8 +1351,10 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
                 let ecol = [[230, 190, 80], [190, 150, 240], [230, 70, 50], [120, 210, 90]][i];
                 heading(cv, a, &name.to_uppercase(), cx, 100, 16, if sel { (ACID2, [90, 150, 40]) } else { (INK, [120, 110, 130]) }, Align::Center);
                 text(cv, a, &epi, cx, 122, ecol, Align::Center);
-                let mut y = 352;
-                for l in a.fonts["text16"].wrap(&rule, 176) {
+                // a third line starts the rule a line higher: it must end above the light at the card's foot
+                let lines = a.fonts["text16"].wrap(&rule, 176);
+                let mut y = 352 - 18 * (lines.len() as i32 - 2).max(0);
+                for l in lines {
                     text(cv, a, &l, cx, y, if sel { ACID2 } else { MUTED }, Align::Center);
                     y += 18;
                 }

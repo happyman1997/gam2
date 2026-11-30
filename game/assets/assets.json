@@ -3304,9 +3304,9 @@
   },
   "mod/Особь.m_spinner_0_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_spinner_0_m_honey_1_idle.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_0_m_guard_1_idle": {
@@ -3353,9 +3353,9 @@
   },
   "mod/Особь.m_spinner_0_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_spinner_0_m_honey_1_attack.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 17,
+   "ox": 18,
    "oy": 28
   },
   "mod/Особь.m_spinner_0_m_guard_1_attack": {
@@ -3402,9 +3402,9 @@
   },
   "mod/Особь.m_spinner_0_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_spinner_0_m_honey_1_walk0.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_0_m_guard_1_walk0": {
@@ -3451,9 +3451,9 @@
   },
   "mod/Особь.m_spinner_0_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_spinner_0_m_honey_1_walk1.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 28
   },
   "mod/Особь.m_spinner_0_m_guard_1_walk1": {
@@ -3500,9 +3500,9 @@
   },
   "mod/Особь.m_spinner_0_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_spinner_0_m_honey_1_dead.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 3
   },
   "mod/Особь.m_spinner_0_m_guard_1_dead": {
@@ -3549,9 +3549,9 @@
   },
   "mod/Особь.m_spinner_1_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_spinner_1_m_honey_1_idle.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_1_m_guard_1_idle": {
@@ -3598,9 +3598,9 @@
   },
   "mod/Особь.m_spinner_1_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_spinner_1_m_honey_1_attack.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 17,
+   "ox": 18,
    "oy": 28
   },
   "mod/Особь.m_spinner_1_m_guard_1_attack": {
@@ -3647,9 +3647,9 @@
   },
   "mod/Особь.m_spinner_1_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_spinner_1_m_honey_1_walk0.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_1_m_guard_1_walk0": {
@@ -3696,9 +3696,9 @@
   },
   "mod/Особь.m_spinner_1_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_spinner_1_m_honey_1_walk1.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 28
   },
   "mod/Особь.m_spinner_1_m_guard_1_walk1": {
@@ -3745,9 +3745,9 @@
   },
   "mod/Особь.m_spinner_1_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_spinner_1_m_honey_1_dead.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 3
   },
   "mod/Особь.m_spinner_1_m_guard_1_dead": {
@@ -3794,9 +3794,9 @@
   },
   "mod/Особь.m_spinner_2_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_spinner_2_m_honey_1_idle.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_2_m_guard_1_idle": {
@@ -3843,9 +3843,9 @@
   },
   "mod/Особь.m_spinner_2_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_spinner_2_m_honey_1_attack.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 17,
+   "ox": 18,
    "oy": 28
   },
   "mod/Особь.m_spinner_2_m_guard_1_attack": {
@@ -3892,9 +3892,9 @@
   },
   "mod/Особь.m_spinner_2_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_spinner_2_m_honey_1_walk0.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_2_m_guard_1_walk0": {
@@ -3941,9 +3941,9 @@
   },
   "mod/Особь.m_spinner_2_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_spinner_2_m_honey_1_walk1.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 28
   },
   "mod/Особь.m_spinner_2_m_guard_1_walk1": {
@@ -3990,9 +3990,9 @@
   },
   "mod/Особь.m_spinner_2_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_spinner_2_m_honey_1_dead.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 3
   },
   "mod/Особь.m_spinner_2_m_guard_1_dead": {
@@ -4039,9 +4039,9 @@
   },
   "mod/Особь.m_spinner_3_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_spinner_3_m_honey_1_idle.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_3_m_guard_1_idle": {
@@ -4088,9 +4088,9 @@
   },
   "mod/Особь.m_spinner_3_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_spinner_3_m_honey_1_attack.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 17,
+   "ox": 18,
    "oy": 28
   },
   "mod/Особь.m_spinner_3_m_guard_1_attack": {
@@ -4137,9 +4137,9 @@
   },
   "mod/Особь.m_spinner_3_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_spinner_3_m_honey_1_walk0.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 27
   },
   "mod/Особь.m_spinner_3_m_guard_1_walk0": {
@@ -4186,9 +4186,9 @@
   },
   "mod/Особь.m_spinner_3_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_spinner_3_m_honey_1_walk1.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 28
   },
   "mod/Особь.m_spinner_3_m_guard_1_walk1": {
@@ -4235,9 +4235,9 @@
   },
   "mod/Особь.m_spinner_3_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_spinner_3_m_honey_1_dead.png",
-   "w": 13,
+   "w": 12,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 3
   },
   "mod/Особь.m_spinner_3_m_guard_1_dead": {
@@ -6252,8 +6252,8 @@
   "mod/Особь.m_bud_0_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_bud_0_m_honey_1_idle.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_0_m_guard_1_idle": {
@@ -6350,8 +6350,8 @@
   "mod/Особь.m_bud_0_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_bud_0_m_honey_1_walk0.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_0_m_guard_1_walk0": {
@@ -6399,8 +6399,8 @@
   "mod/Особь.m_bud_0_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_bud_0_m_honey_1_walk1.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 24
   },
   "mod/Особь.m_bud_0_m_guard_1_walk1": {
@@ -6448,9 +6448,9 @@
   "mod/Особь.m_bud_0_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_bud_0_m_honey_1_dead.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
-   "oy": 8
+   "h": 11,
+   "ox": 19,
+   "oy": 9
   },
   "mod/Особь.m_bud_0_m_guard_1_dead": {
    "file": "sprites/mod/Особь.m_bud_0_m_guard_1_dead.png",
@@ -6497,8 +6497,8 @@
   "mod/Особь.m_bud_1_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_bud_1_m_honey_1_idle.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_1_m_guard_1_idle": {
@@ -6595,8 +6595,8 @@
   "mod/Особь.m_bud_1_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_bud_1_m_honey_1_walk0.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_1_m_guard_1_walk0": {
@@ -6644,8 +6644,8 @@
   "mod/Особь.m_bud_1_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_bud_1_m_honey_1_walk1.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 24
   },
   "mod/Особь.m_bud_1_m_guard_1_walk1": {
@@ -6693,9 +6693,9 @@
   "mod/Особь.m_bud_1_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_bud_1_m_honey_1_dead.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
-   "oy": 8
+   "h": 11,
+   "ox": 19,
+   "oy": 9
   },
   "mod/Особь.m_bud_1_m_guard_1_dead": {
    "file": "sprites/mod/Особь.m_bud_1_m_guard_1_dead.png",
@@ -6742,8 +6742,8 @@
   "mod/Особь.m_bud_2_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_bud_2_m_honey_1_idle.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_2_m_guard_1_idle": {
@@ -6840,8 +6840,8 @@
   "mod/Особь.m_bud_2_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_bud_2_m_honey_1_walk0.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_2_m_guard_1_walk0": {
@@ -6889,8 +6889,8 @@
   "mod/Особь.m_bud_2_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_bud_2_m_honey_1_walk1.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 24
   },
   "mod/Особь.m_bud_2_m_guard_1_walk1": {
@@ -6938,9 +6938,9 @@
   "mod/Особь.m_bud_2_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_bud_2_m_honey_1_dead.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
-   "oy": 8
+   "h": 11,
+   "ox": 19,
+   "oy": 9
   },
   "mod/Особь.m_bud_2_m_guard_1_dead": {
    "file": "sprites/mod/Особь.m_bud_2_m_guard_1_dead.png",
@@ -6987,8 +6987,8 @@
   "mod/Особь.m_bud_3_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_bud_3_m_honey_1_idle.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_3_m_guard_1_idle": {
@@ -7085,8 +7085,8 @@
   "mod/Особь.m_bud_3_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_bud_3_m_honey_1_walk0.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 23
   },
   "mod/Особь.m_bud_3_m_guard_1_walk0": {
@@ -7134,8 +7134,8 @@
   "mod/Особь.m_bud_3_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_bud_3_m_honey_1_walk1.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
+   "h": 11,
+   "ox": 19,
    "oy": 24
   },
   "mod/Особь.m_bud_3_m_guard_1_walk1": {
@@ -7183,9 +7183,9 @@
   "mod/Особь.m_bud_3_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_bud_3_m_honey_1_dead.png",
    "w": 12,
-   "h": 10,
-   "ox": 18,
-   "oy": 8
+   "h": 11,
+   "ox": 19,
+   "oy": 9
   },
   "mod/Особь.m_bud_3_m_guard_1_dead": {
    "file": "sprites/mod/Особь.m_bud_3_m_guard_1_dead.png",
@@ -7231,9 +7231,9 @@
   },
   "mod/Особь.m_nest_0_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_nest_0_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_0_m_guard_1_idle": {
@@ -7280,9 +7280,9 @@
   },
   "mod/Особь.m_nest_0_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_nest_0_m_honey_1_attack.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_0_m_guard_1_attack": {
@@ -7329,9 +7329,9 @@
   },
   "mod/Особь.m_nest_0_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_nest_0_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_0_m_guard_1_walk0": {
@@ -7378,9 +7378,9 @@
   },
   "mod/Особь.m_nest_0_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_nest_0_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_0_m_guard_1_walk1": {
@@ -7427,9 +7427,9 @@
   },
   "mod/Особь.m_nest_0_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_nest_0_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 7
   },
   "mod/Особь.m_nest_0_m_guard_1_dead": {
@@ -7476,9 +7476,9 @@
   },
   "mod/Особь.m_nest_1_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_nest_1_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_1_m_guard_1_idle": {
@@ -7525,9 +7525,9 @@
   },
   "mod/Особь.m_nest_1_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_nest_1_m_honey_1_attack.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_1_m_guard_1_attack": {
@@ -7574,9 +7574,9 @@
   },
   "mod/Особь.m_nest_1_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_nest_1_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_1_m_guard_1_walk0": {
@@ -7623,9 +7623,9 @@
   },
   "mod/Особь.m_nest_1_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_nest_1_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_1_m_guard_1_walk1": {
@@ -7672,9 +7672,9 @@
   },
   "mod/Особь.m_nest_1_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_nest_1_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 7
   },
   "mod/Особь.m_nest_1_m_guard_1_dead": {
@@ -7721,9 +7721,9 @@
   },
   "mod/Особь.m_nest_2_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_nest_2_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_2_m_guard_1_idle": {
@@ -7770,9 +7770,9 @@
   },
   "mod/Особь.m_nest_2_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_nest_2_m_honey_1_attack.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_2_m_guard_1_attack": {
@@ -7819,9 +7819,9 @@
   },
   "mod/Особь.m_nest_2_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_nest_2_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_2_m_guard_1_walk0": {
@@ -7868,9 +7868,9 @@
   },
   "mod/Особь.m_nest_2_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_nest_2_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_2_m_guard_1_walk1": {
@@ -7917,9 +7917,9 @@
   },
   "mod/Особь.m_nest_2_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_nest_2_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 7
   },
   "mod/Особь.m_nest_2_m_guard_1_dead": {
@@ -7966,9 +7966,9 @@
   },
   "mod/Особь.m_nest_3_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_nest_3_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_3_m_guard_1_idle": {
@@ -8015,9 +8015,9 @@
   },
   "mod/Особь.m_nest_3_m_honey_1_attack": {
    "file": "sprites/mod/Особь.m_nest_3_m_honey_1_attack.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_3_m_guard_1_attack": {
@@ -8064,9 +8064,9 @@
   },
   "mod/Особь.m_nest_3_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_nest_3_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 20
   },
   "mod/Особь.m_nest_3_m_guard_1_walk0": {
@@ -8113,9 +8113,9 @@
   },
   "mod/Особь.m_nest_3_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_nest_3_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 21
   },
   "mod/Особь.m_nest_3_m_guard_1_walk1": {
@@ -8162,9 +8162,9 @@
   },
   "mod/Особь.m_nest_3_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_nest_3_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 18,
+   "ox": 19,
    "oy": 7
   },
   "mod/Особь.m_nest_3_m_guard_1_dead": {
@@ -8213,7 +8213,7 @@
    "file": "sprites/mod/Особь.scythes_0_m_honey_1_idle.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_0_m_guard_1_idle": {
@@ -8262,7 +8262,7 @@
    "file": "sprites/mod/Особь.scythes_0_m_honey_1_attack.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_0_m_guard_1_attack": {
@@ -8311,7 +8311,7 @@
    "file": "sprites/mod/Особь.scythes_0_m_honey_1_walk0.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_0_m_guard_1_walk0": {
@@ -8360,7 +8360,7 @@
    "file": "sprites/mod/Особь.scythes_0_m_honey_1_walk1.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 19
   },
   "mod/Особь.scythes_0_m_guard_1_walk1": {
@@ -8409,7 +8409,7 @@
    "file": "sprites/mod/Особь.scythes_0_m_honey_1_dead.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 23
   },
   "mod/Особь.scythes_0_m_guard_1_dead": {
@@ -8458,7 +8458,7 @@
    "file": "sprites/mod/Особь.scythes_1_m_honey_1_idle.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_1_m_guard_1_idle": {
@@ -8507,7 +8507,7 @@
    "file": "sprites/mod/Особь.scythes_1_m_honey_1_attack.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_1_m_guard_1_attack": {
@@ -8556,7 +8556,7 @@
    "file": "sprites/mod/Особь.scythes_1_m_honey_1_walk0.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_1_m_guard_1_walk0": {
@@ -8605,7 +8605,7 @@
    "file": "sprites/mod/Особь.scythes_1_m_honey_1_walk1.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 19
   },
   "mod/Особь.scythes_1_m_guard_1_walk1": {
@@ -8654,7 +8654,7 @@
    "file": "sprites/mod/Особь.scythes_1_m_honey_1_dead.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 23
   },
   "mod/Особь.scythes_1_m_guard_1_dead": {
@@ -8703,7 +8703,7 @@
    "file": "sprites/mod/Особь.scythes_2_m_honey_1_idle.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_2_m_guard_1_idle": {
@@ -8752,7 +8752,7 @@
    "file": "sprites/mod/Особь.scythes_2_m_honey_1_attack.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_2_m_guard_1_attack": {
@@ -8801,7 +8801,7 @@
    "file": "sprites/mod/Особь.scythes_2_m_honey_1_walk0.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_2_m_guard_1_walk0": {
@@ -8850,7 +8850,7 @@
    "file": "sprites/mod/Особь.scythes_2_m_honey_1_walk1.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 19
   },
   "mod/Особь.scythes_2_m_guard_1_walk1": {
@@ -8899,7 +8899,7 @@
    "file": "sprites/mod/Особь.scythes_2_m_honey_1_dead.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 23
   },
   "mod/Особь.scythes_2_m_guard_1_dead": {
@@ -8948,7 +8948,7 @@
    "file": "sprites/mod/Особь.scythes_3_m_honey_1_idle.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_3_m_guard_1_idle": {
@@ -8997,7 +8997,7 @@
    "file": "sprites/mod/Особь.scythes_3_m_honey_1_attack.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_3_m_guard_1_attack": {
@@ -9046,7 +9046,7 @@
    "file": "sprites/mod/Особь.scythes_3_m_honey_1_walk0.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 18
   },
   "mod/Особь.scythes_3_m_guard_1_walk0": {
@@ -9095,7 +9095,7 @@
    "file": "sprites/mod/Особь.scythes_3_m_honey_1_walk1.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 19
   },
   "mod/Особь.scythes_3_m_guard_1_walk1": {
@@ -9144,7 +9144,7 @@
    "file": "sprites/mod/Особь.scythes_3_m_honey_1_dead.png",
    "w": 12,
    "h": 9,
-   "ox": 20,
+   "ox": 21,
    "oy": 23
   },
   "mod/Особь.scythes_3_m_guard_1_dead": {
@@ -9191,9 +9191,9 @@
   },
   "mod/Особь.m_vivi_0_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_vivi_0_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_0_m_guard_1_idle": {
@@ -9242,7 +9242,7 @@
    "file": "sprites/mod/Особь.m_vivi_0_m_honey_1_attack.png",
    "w": 12,
    "h": 10,
-   "ox": 21,
+   "ox": 22,
    "oy": 23
   },
   "mod/Особь.m_vivi_0_m_guard_1_attack": {
@@ -9289,9 +9289,9 @@
   },
   "mod/Особь.m_vivi_0_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_vivi_0_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_0_m_guard_1_walk0": {
@@ -9338,9 +9338,9 @@
   },
   "mod/Особь.m_vivi_0_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_vivi_0_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 23
   },
   "mod/Особь.m_vivi_0_m_guard_1_walk1": {
@@ -9387,9 +9387,9 @@
   },
   "mod/Особь.m_vivi_0_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_vivi_0_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 11
   },
   "mod/Особь.m_vivi_0_m_guard_1_dead": {
@@ -9436,9 +9436,9 @@
   },
   "mod/Особь.m_vivi_1_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_vivi_1_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_1_m_guard_1_idle": {
@@ -9487,7 +9487,7 @@
    "file": "sprites/mod/Особь.m_vivi_1_m_honey_1_attack.png",
    "w": 12,
    "h": 10,
-   "ox": 21,
+   "ox": 22,
    "oy": 23
   },
   "mod/Особь.m_vivi_1_m_guard_1_attack": {
@@ -9534,9 +9534,9 @@
   },
   "mod/Особь.m_vivi_1_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_vivi_1_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_1_m_guard_1_walk0": {
@@ -9583,9 +9583,9 @@
   },
   "mod/Особь.m_vivi_1_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_vivi_1_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 23
   },
   "mod/Особь.m_vivi_1_m_guard_1_walk1": {
@@ -9632,9 +9632,9 @@
   },
   "mod/Особь.m_vivi_1_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_vivi_1_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 11
   },
   "mod/Особь.m_vivi_1_m_guard_1_dead": {
@@ -9681,9 +9681,9 @@
   },
   "mod/Особь.m_vivi_2_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_vivi_2_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_2_m_guard_1_idle": {
@@ -9732,7 +9732,7 @@
    "file": "sprites/mod/Особь.m_vivi_2_m_honey_1_attack.png",
    "w": 12,
    "h": 10,
-   "ox": 21,
+   "ox": 22,
    "oy": 23
   },
   "mod/Особь.m_vivi_2_m_guard_1_attack": {
@@ -9779,9 +9779,9 @@
   },
   "mod/Особь.m_vivi_2_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_vivi_2_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_2_m_guard_1_walk0": {
@@ -9828,9 +9828,9 @@
   },
   "mod/Особь.m_vivi_2_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_vivi_2_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 23
   },
   "mod/Особь.m_vivi_2_m_guard_1_walk1": {
@@ -9877,9 +9877,9 @@
   },
   "mod/Особь.m_vivi_2_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_vivi_2_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 11
   },
   "mod/Особь.m_vivi_2_m_guard_1_dead": {
@@ -9926,9 +9926,9 @@
   },
   "mod/Особь.m_vivi_3_m_honey_1_idle": {
    "file": "sprites/mod/Особь.m_vivi_3_m_honey_1_idle.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_3_m_guard_1_idle": {
@@ -9977,7 +9977,7 @@
    "file": "sprites/mod/Особь.m_vivi_3_m_honey_1_attack.png",
    "w": 12,
    "h": 10,
-   "ox": 21,
+   "ox": 22,
    "oy": 23
   },
   "mod/Особь.m_vivi_3_m_guard_1_attack": {
@@ -10024,9 +10024,9 @@
   },
   "mod/Особь.m_vivi_3_m_honey_1_walk0": {
    "file": "sprites/mod/Особь.m_vivi_3_m_honey_1_walk0.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 22
   },
   "mod/Особь.m_vivi_3_m_guard_1_walk0": {
@@ -10073,9 +10073,9 @@
   },
   "mod/Особь.m_vivi_3_m_honey_1_walk1": {
    "file": "sprites/mod/Особь.m_vivi_3_m_honey_1_walk1.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 23
   },
   "mod/Особь.m_vivi_3_m_guard_1_walk1": {
@@ -10122,9 +10122,9 @@
   },
   "mod/Особь.m_vivi_3_m_honey_1_dead": {
    "file": "sprites/mod/Особь.m_vivi_3_m_honey_1_dead.png",
-   "w": 12,
+   "w": 13,
    "h": 9,
-   "ox": 22,
+   "ox": 23,
    "oy": 11
   },
   "mod/Особь.m_vivi_3_m_guard_1_dead": {
@@ -10165,9 +10165,9 @@
   "mod/Особь.m_psi_echo_0_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_0_wings_1_idle.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_0_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_psi_whisper_1_idle.png",
@@ -10187,8 +10187,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_0_m_mirage_1_idle.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_0_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_strider_1_idle.png",
@@ -10214,9 +10214,9 @@
   "mod/Особь.m_psi_echo_0_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_0_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_echo_0_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_psi_whisper_1_attack.png",
@@ -10236,14 +10236,14 @@
    "file": "sprites/mod/Особь.m_psi_echo_0_m_mirage_1_attack.png",
    "w": 32,
    "h": 9,
-   "ox": 25,
-   "oy": 24
+   "ox": 24,
+   "oy": 26
   },
   "mod/Особь.m_psi_echo_0_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "mod/Особь.m_psi_echo_0_m_psi_last_1_attack": {
@@ -10263,9 +10263,9 @@
   "mod/Особь.m_psi_echo_0_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_0_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_echo_0_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_psi_whisper_1_walk0.png",
@@ -10285,8 +10285,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_0_m_mirage_1_walk0.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_0_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_strider_1_walk0.png",
@@ -10312,9 +10312,9 @@
   "mod/Особь.m_psi_echo_0_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_0_wings_1_walk1.png",
    "w": 21,
-   "h": 14,
+   "h": 15,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_0_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_psi_whisper_1_walk1.png",
@@ -10334,8 +10334,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_0_m_mirage_1_walk1.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 23
+   "ox": 27,
+   "oy": 25
   },
   "mod/Особь.m_psi_echo_0_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_0_m_strider_1_walk1.png",
@@ -10361,7 +10361,7 @@
   "mod/Особь.m_psi_echo_0_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_echo_0_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -10403,9 +10403,9 @@
   "mod/Особь.m_psi_echo_1_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_1_wings_1_idle.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_1_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_psi_whisper_1_idle.png",
@@ -10425,8 +10425,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_1_m_mirage_1_idle.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_1_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_strider_1_idle.png",
@@ -10452,9 +10452,9 @@
   "mod/Особь.m_psi_echo_1_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_1_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_echo_1_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_psi_whisper_1_attack.png",
@@ -10474,14 +10474,14 @@
    "file": "sprites/mod/Особь.m_psi_echo_1_m_mirage_1_attack.png",
    "w": 32,
    "h": 9,
-   "ox": 25,
-   "oy": 24
+   "ox": 24,
+   "oy": 26
   },
   "mod/Особь.m_psi_echo_1_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "mod/Особь.m_psi_echo_1_m_psi_last_1_attack": {
@@ -10501,9 +10501,9 @@
   "mod/Особь.m_psi_echo_1_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_1_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_echo_1_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_psi_whisper_1_walk0.png",
@@ -10523,8 +10523,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_1_m_mirage_1_walk0.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_1_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_strider_1_walk0.png",
@@ -10550,9 +10550,9 @@
   "mod/Особь.m_psi_echo_1_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_1_wings_1_walk1.png",
    "w": 21,
-   "h": 14,
+   "h": 15,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_1_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_psi_whisper_1_walk1.png",
@@ -10572,8 +10572,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_1_m_mirage_1_walk1.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 23
+   "ox": 27,
+   "oy": 25
   },
   "mod/Особь.m_psi_echo_1_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_1_m_strider_1_walk1.png",
@@ -10599,7 +10599,7 @@
   "mod/Особь.m_psi_echo_1_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_echo_1_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -10641,9 +10641,9 @@
   "mod/Особь.m_psi_echo_2_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_2_wings_1_idle.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_2_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_psi_whisper_1_idle.png",
@@ -10663,8 +10663,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_2_m_mirage_1_idle.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_2_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_strider_1_idle.png",
@@ -10690,9 +10690,9 @@
   "mod/Особь.m_psi_echo_2_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_2_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_echo_2_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_psi_whisper_1_attack.png",
@@ -10712,14 +10712,14 @@
    "file": "sprites/mod/Особь.m_psi_echo_2_m_mirage_1_attack.png",
    "w": 32,
    "h": 9,
-   "ox": 25,
-   "oy": 24
+   "ox": 24,
+   "oy": 26
   },
   "mod/Особь.m_psi_echo_2_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "mod/Особь.m_psi_echo_2_m_psi_last_1_attack": {
@@ -10739,9 +10739,9 @@
   "mod/Особь.m_psi_echo_2_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_2_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_echo_2_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_psi_whisper_1_walk0.png",
@@ -10761,8 +10761,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_2_m_mirage_1_walk0.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_2_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_strider_1_walk0.png",
@@ -10788,9 +10788,9 @@
   "mod/Особь.m_psi_echo_2_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_2_wings_1_walk1.png",
    "w": 21,
-   "h": 14,
+   "h": 15,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_2_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_psi_whisper_1_walk1.png",
@@ -10810,8 +10810,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_2_m_mirage_1_walk1.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 23
+   "ox": 27,
+   "oy": 25
   },
   "mod/Особь.m_psi_echo_2_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_2_m_strider_1_walk1.png",
@@ -10837,7 +10837,7 @@
   "mod/Особь.m_psi_echo_2_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_echo_2_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -10879,9 +10879,9 @@
   "mod/Особь.m_psi_echo_3_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_3_wings_1_idle.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_3_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_psi_whisper_1_idle.png",
@@ -10901,8 +10901,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_3_m_mirage_1_idle.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_3_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_strider_1_idle.png",
@@ -10928,9 +10928,9 @@
   "mod/Особь.m_psi_echo_3_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_3_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_echo_3_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_psi_whisper_1_attack.png",
@@ -10950,14 +10950,14 @@
    "file": "sprites/mod/Особь.m_psi_echo_3_m_mirage_1_attack.png",
    "w": 32,
    "h": 9,
-   "ox": 25,
-   "oy": 24
+   "ox": 24,
+   "oy": 26
   },
   "mod/Особь.m_psi_echo_3_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "mod/Особь.m_psi_echo_3_m_psi_last_1_attack": {
@@ -10977,9 +10977,9 @@
   "mod/Особь.m_psi_echo_3_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_3_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_echo_3_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_psi_whisper_1_walk0.png",
@@ -10999,8 +10999,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_3_m_mirage_1_walk0.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 22
+   "ox": 27,
+   "oy": 24
   },
   "mod/Особь.m_psi_echo_3_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_strider_1_walk0.png",
@@ -11026,9 +11026,9 @@
   "mod/Особь.m_psi_echo_3_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_3_wings_1_walk1.png",
    "w": 21,
-   "h": 14,
+   "h": 15,
    "ox": 17,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_echo_3_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_psi_whisper_1_walk1.png",
@@ -11048,8 +11048,8 @@
    "file": "sprites/mod/Особь.m_psi_echo_3_m_mirage_1_walk1.png",
    "w": 32,
    "h": 12,
-   "ox": 28,
-   "oy": 23
+   "ox": 27,
+   "oy": 25
   },
   "mod/Особь.m_psi_echo_3_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_echo_3_m_strider_1_walk1.png",
@@ -11075,7 +11075,7 @@
   "mod/Особь.m_psi_echo_3_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_echo_3_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -11110,9 +11110,9 @@
   "Особь.wings_0_idle": {
    "file": "sprites/Особь.wings_0_idle.png",
    "w": 36,
-   "h": 27,
+   "h": 28,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_0_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.wings_0_m_psi_echo_1_idle.png",
@@ -11137,17 +11137,17 @@
   },
   "mod/Особь.wings_0_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.wings_0_m_mirage_1_idle.png",
-   "w": 17,
-   "h": 18,
-   "ox": 26,
-   "oy": 33
+   "w": 28,
+   "h": 20,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_0_m_strider_1_idle": {
    "file": "sprites/mod/Особь.wings_0_m_strider_1_idle.png",
    "w": 15,
-   "h": 29,
+   "h": 30,
    "ox": 19,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.wings_0_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.wings_0_m_psi_last_1_idle.png",
@@ -11159,9 +11159,9 @@
   "Особь.wings_0_attack": {
    "file": "sprites/Особь.wings_0_attack.png",
    "w": 35,
-   "h": 28,
+   "h": 29,
    "ox": 21,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.wings_0_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.wings_0_m_psi_echo_1_attack.png",
@@ -11186,17 +11186,17 @@
   },
   "mod/Особь.wings_0_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.wings_0_m_mirage_1_attack.png",
-   "w": 17,
-   "h": 15,
-   "ox": 23,
-   "oy": 34
+   "w": 28,
+   "h": 16,
+   "ox": 22,
+   "oy": 37
   },
   "mod/Особь.wings_0_m_strider_1_attack": {
    "file": "sprites/mod/Особь.wings_0_m_strider_1_attack.png",
-   "w": 19,
-   "h": 23,
-   "ox": 18,
-   "oy": 21
+   "w": 18,
+   "h": 22,
+   "ox": 17,
+   "oy": 20
   },
   "mod/Особь.wings_0_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.wings_0_m_psi_last_1_attack.png",
@@ -11208,9 +11208,9 @@
   "Особь.wings_0_walk0": {
    "file": "sprites/Особь.wings_0_walk0.png",
    "w": 37,
-   "h": 29,
+   "h": 30,
    "ox": 25,
-   "oy": 36
+   "oy": 37
   },
   "mod/Особь.wings_0_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.wings_0_m_psi_echo_1_walk0.png",
@@ -11235,10 +11235,10 @@
   },
   "mod/Особь.wings_0_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.wings_0_m_mirage_1_walk0.png",
-   "w": 17,
-   "h": 20,
-   "ox": 26,
-   "oy": 35
+   "w": 28,
+   "h": 23,
+   "ox": 25,
+   "oy": 39
   },
   "mod/Особь.wings_0_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.wings_0_m_strider_1_walk0.png",
@@ -11257,9 +11257,9 @@
   "Особь.wings_0_walk1": {
    "file": "sprites/Особь.wings_0_walk1.png",
    "w": 36,
-   "h": 26,
+   "h": 27,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_0_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.wings_0_m_psi_echo_1_walk1.png",
@@ -11284,17 +11284,17 @@
   },
   "mod/Особь.wings_0_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.wings_0_m_mirage_1_walk1.png",
-   "w": 17,
-   "h": 17,
-   "ox": 26,
-   "oy": 33
+   "w": 29,
+   "h": 19,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_0_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.wings_0_m_strider_1_walk1.png",
    "w": 15,
-   "h": 32,
+   "h": 30,
    "ox": 19,
-   "oy": 30
+   "oy": 28
   },
   "mod/Особь.wings_0_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.wings_0_m_psi_last_1_walk1.png",
@@ -11306,51 +11306,51 @@
   "Особь.wings_0_dead": {
    "file": "sprites/Особь.wings_0_dead.png",
    "w": 36,
-   "h": 24,
+   "h": 25,
    "ox": 25,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.wings_0_m_psi_echo_1_dead": {
    "file": "sprites/mod/Особь.wings_0_m_psi_echo_1_dead.png",
    "w": 9,
    "h": 9,
    "ox": 26,
-   "oy": 20
+   "oy": 21
   },
   "mod/Особь.wings_0_m_psi_whisper_1_dead": {
    "file": "sprites/mod/Особь.wings_0_m_psi_whisper_1_dead.png",
    "w": 9,
    "h": 8,
    "ox": 1,
-   "oy": 12
+   "oy": 13
   },
   "mod/Особь.wings_0_m_psi_gland_1_dead": {
    "file": "sprites/mod/Особь.wings_0_m_psi_gland_1_dead.png",
    "w": 8,
    "h": 16,
    "ox": -7,
-   "oy": 19
+   "oy": 20
   },
   "mod/Особь.wings_0_m_strider_1_dead": {
    "file": "sprites/mod/Особь.wings_0_m_strider_1_dead.png",
    "w": 15,
-   "h": 25,
+   "h": 26,
    "ox": 19,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.wings_0_m_psi_last_1_dead": {
    "file": "sprites/mod/Особь.wings_0_m_psi_last_1_dead.png",
    "w": 9,
    "h": 11,
    "ox": 18,
-   "oy": 21
+   "oy": 22
   },
   "Особь.wings_1_idle": {
    "file": "sprites/Особь.wings_1_idle.png",
    "w": 36,
-   "h": 27,
+   "h": 28,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_1_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.wings_1_m_psi_echo_1_idle.png",
@@ -11375,17 +11375,17 @@
   },
   "mod/Особь.wings_1_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.wings_1_m_mirage_1_idle.png",
-   "w": 17,
-   "h": 18,
-   "ox": 26,
-   "oy": 33
+   "w": 28,
+   "h": 20,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_1_m_strider_1_idle": {
    "file": "sprites/mod/Особь.wings_1_m_strider_1_idle.png",
    "w": 15,
-   "h": 29,
+   "h": 30,
    "ox": 19,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.wings_1_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.wings_1_m_psi_last_1_idle.png",
@@ -11397,9 +11397,9 @@
   "Особь.wings_1_attack": {
    "file": "sprites/Особь.wings_1_attack.png",
    "w": 35,
-   "h": 28,
+   "h": 29,
    "ox": 21,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.wings_1_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.wings_1_m_psi_echo_1_attack.png",
@@ -11424,17 +11424,17 @@
   },
   "mod/Особь.wings_1_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.wings_1_m_mirage_1_attack.png",
-   "w": 17,
-   "h": 15,
-   "ox": 23,
-   "oy": 34
+   "w": 28,
+   "h": 16,
+   "ox": 22,
+   "oy": 37
   },
   "mod/Особь.wings_1_m_strider_1_attack": {
    "file": "sprites/mod/Особь.wings_1_m_strider_1_attack.png",
-   "w": 19,
-   "h": 23,
-   "ox": 18,
-   "oy": 21
+   "w": 18,
+   "h": 22,
+   "ox": 17,
+   "oy": 20
   },
   "mod/Особь.wings_1_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.wings_1_m_psi_last_1_attack.png",
@@ -11446,9 +11446,9 @@
   "Особь.wings_1_walk0": {
    "file": "sprites/Особь.wings_1_walk0.png",
    "w": 37,
-   "h": 29,
+   "h": 30,
    "ox": 25,
-   "oy": 36
+   "oy": 37
   },
   "mod/Особь.wings_1_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.wings_1_m_psi_echo_1_walk0.png",
@@ -11473,10 +11473,10 @@
   },
   "mod/Особь.wings_1_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.wings_1_m_mirage_1_walk0.png",
-   "w": 17,
-   "h": 20,
-   "ox": 26,
-   "oy": 35
+   "w": 28,
+   "h": 23,
+   "ox": 25,
+   "oy": 39
   },
   "mod/Особь.wings_1_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.wings_1_m_strider_1_walk0.png",
@@ -11495,9 +11495,9 @@
   "Особь.wings_1_walk1": {
    "file": "sprites/Особь.wings_1_walk1.png",
    "w": 36,
-   "h": 26,
+   "h": 27,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_1_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.wings_1_m_psi_echo_1_walk1.png",
@@ -11522,17 +11522,17 @@
   },
   "mod/Особь.wings_1_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.wings_1_m_mirage_1_walk1.png",
-   "w": 17,
-   "h": 17,
-   "ox": 26,
-   "oy": 33
+   "w": 29,
+   "h": 19,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_1_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.wings_1_m_strider_1_walk1.png",
    "w": 15,
-   "h": 32,
+   "h": 30,
    "ox": 19,
-   "oy": 30
+   "oy": 28
   },
   "mod/Особь.wings_1_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.wings_1_m_psi_last_1_walk1.png",
@@ -11544,51 +11544,51 @@
   "Особь.wings_1_dead": {
    "file": "sprites/Особь.wings_1_dead.png",
    "w": 36,
-   "h": 24,
+   "h": 25,
    "ox": 25,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.wings_1_m_psi_echo_1_dead": {
    "file": "sprites/mod/Особь.wings_1_m_psi_echo_1_dead.png",
    "w": 9,
    "h": 9,
    "ox": 26,
-   "oy": 20
+   "oy": 21
   },
   "mod/Особь.wings_1_m_psi_whisper_1_dead": {
    "file": "sprites/mod/Особь.wings_1_m_psi_whisper_1_dead.png",
    "w": 9,
    "h": 8,
    "ox": 1,
-   "oy": 12
+   "oy": 13
   },
   "mod/Особь.wings_1_m_psi_gland_1_dead": {
    "file": "sprites/mod/Особь.wings_1_m_psi_gland_1_dead.png",
    "w": 8,
    "h": 16,
    "ox": -7,
-   "oy": 19
+   "oy": 20
   },
   "mod/Особь.wings_1_m_strider_1_dead": {
    "file": "sprites/mod/Особь.wings_1_m_strider_1_dead.png",
    "w": 15,
-   "h": 25,
+   "h": 26,
    "ox": 19,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.wings_1_m_psi_last_1_dead": {
    "file": "sprites/mod/Особь.wings_1_m_psi_last_1_dead.png",
    "w": 10,
    "h": 11,
    "ox": 18,
-   "oy": 21
+   "oy": 22
   },
   "Особь.wings_2_idle": {
    "file": "sprites/Особь.wings_2_idle.png",
    "w": 36,
-   "h": 27,
+   "h": 28,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_2_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.wings_2_m_psi_echo_1_idle.png",
@@ -11613,17 +11613,17 @@
   },
   "mod/Особь.wings_2_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.wings_2_m_mirage_1_idle.png",
-   "w": 17,
-   "h": 18,
-   "ox": 26,
-   "oy": 33
+   "w": 28,
+   "h": 20,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_2_m_strider_1_idle": {
    "file": "sprites/mod/Особь.wings_2_m_strider_1_idle.png",
    "w": 15,
-   "h": 29,
+   "h": 30,
    "ox": 19,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.wings_2_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.wings_2_m_psi_last_1_idle.png",
@@ -11635,9 +11635,9 @@
   "Особь.wings_2_attack": {
    "file": "sprites/Особь.wings_2_attack.png",
    "w": 35,
-   "h": 28,
+   "h": 29,
    "ox": 21,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.wings_2_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.wings_2_m_psi_echo_1_attack.png",
@@ -11662,17 +11662,17 @@
   },
   "mod/Особь.wings_2_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.wings_2_m_mirage_1_attack.png",
-   "w": 17,
-   "h": 15,
-   "ox": 23,
-   "oy": 34
+   "w": 28,
+   "h": 16,
+   "ox": 22,
+   "oy": 37
   },
   "mod/Особь.wings_2_m_strider_1_attack": {
    "file": "sprites/mod/Особь.wings_2_m_strider_1_attack.png",
-   "w": 19,
-   "h": 23,
-   "ox": 18,
-   "oy": 21
+   "w": 18,
+   "h": 22,
+   "ox": 17,
+   "oy": 20
   },
   "mod/Особь.wings_2_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.wings_2_m_psi_last_1_attack.png",
@@ -11684,9 +11684,9 @@
   "Особь.wings_2_walk0": {
    "file": "sprites/Особь.wings_2_walk0.png",
    "w": 37,
-   "h": 29,
+   "h": 30,
    "ox": 25,
-   "oy": 36
+   "oy": 37
   },
   "mod/Особь.wings_2_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.wings_2_m_psi_echo_1_walk0.png",
@@ -11711,10 +11711,10 @@
   },
   "mod/Особь.wings_2_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.wings_2_m_mirage_1_walk0.png",
-   "w": 17,
-   "h": 20,
-   "ox": 26,
-   "oy": 35
+   "w": 28,
+   "h": 23,
+   "ox": 25,
+   "oy": 39
   },
   "mod/Особь.wings_2_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.wings_2_m_strider_1_walk0.png",
@@ -11733,9 +11733,9 @@
   "Особь.wings_2_walk1": {
    "file": "sprites/Особь.wings_2_walk1.png",
    "w": 36,
-   "h": 26,
+   "h": 27,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_2_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.wings_2_m_psi_echo_1_walk1.png",
@@ -11760,17 +11760,17 @@
   },
   "mod/Особь.wings_2_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.wings_2_m_mirage_1_walk1.png",
-   "w": 17,
-   "h": 17,
-   "ox": 26,
-   "oy": 33
+   "w": 29,
+   "h": 19,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_2_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.wings_2_m_strider_1_walk1.png",
    "w": 15,
-   "h": 32,
+   "h": 30,
    "ox": 19,
-   "oy": 30
+   "oy": 28
   },
   "mod/Особь.wings_2_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.wings_2_m_psi_last_1_walk1.png",
@@ -11782,51 +11782,51 @@
   "Особь.wings_2_dead": {
    "file": "sprites/Особь.wings_2_dead.png",
    "w": 36,
-   "h": 24,
+   "h": 25,
    "ox": 25,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.wings_2_m_psi_echo_1_dead": {
    "file": "sprites/mod/Особь.wings_2_m_psi_echo_1_dead.png",
    "w": 9,
    "h": 9,
    "ox": 26,
-   "oy": 20
+   "oy": 21
   },
   "mod/Особь.wings_2_m_psi_whisper_1_dead": {
    "file": "sprites/mod/Особь.wings_2_m_psi_whisper_1_dead.png",
    "w": 9,
    "h": 8,
    "ox": 1,
-   "oy": 12
+   "oy": 13
   },
   "mod/Особь.wings_2_m_psi_gland_1_dead": {
    "file": "sprites/mod/Особь.wings_2_m_psi_gland_1_dead.png",
    "w": 8,
    "h": 16,
    "ox": -7,
-   "oy": 19
+   "oy": 20
   },
   "mod/Особь.wings_2_m_strider_1_dead": {
    "file": "sprites/mod/Особь.wings_2_m_strider_1_dead.png",
    "w": 15,
-   "h": 25,
+   "h": 26,
    "ox": 19,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.wings_2_m_psi_last_1_dead": {
    "file": "sprites/mod/Особь.wings_2_m_psi_last_1_dead.png",
    "w": 9,
    "h": 11,
    "ox": 18,
-   "oy": 21
+   "oy": 22
   },
   "Особь.wings_3_idle": {
    "file": "sprites/Особь.wings_3_idle.png",
    "w": 36,
-   "h": 27,
+   "h": 28,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_3_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.wings_3_m_psi_echo_1_idle.png",
@@ -11851,17 +11851,17 @@
   },
   "mod/Особь.wings_3_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.wings_3_m_mirage_1_idle.png",
-   "w": 17,
-   "h": 18,
-   "ox": 26,
-   "oy": 33
+   "w": 28,
+   "h": 20,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_3_m_strider_1_idle": {
    "file": "sprites/mod/Особь.wings_3_m_strider_1_idle.png",
    "w": 15,
-   "h": 29,
+   "h": 30,
    "ox": 19,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.wings_3_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.wings_3_m_psi_last_1_idle.png",
@@ -11873,9 +11873,9 @@
   "Особь.wings_3_attack": {
    "file": "sprites/Особь.wings_3_attack.png",
    "w": 35,
-   "h": 28,
+   "h": 29,
    "ox": 21,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.wings_3_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.wings_3_m_psi_echo_1_attack.png",
@@ -11900,17 +11900,17 @@
   },
   "mod/Особь.wings_3_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.wings_3_m_mirage_1_attack.png",
-   "w": 17,
-   "h": 15,
-   "ox": 23,
-   "oy": 34
+   "w": 28,
+   "h": 16,
+   "ox": 22,
+   "oy": 37
   },
   "mod/Особь.wings_3_m_strider_1_attack": {
    "file": "sprites/mod/Особь.wings_3_m_strider_1_attack.png",
-   "w": 19,
-   "h": 23,
-   "ox": 18,
-   "oy": 21
+   "w": 18,
+   "h": 22,
+   "ox": 17,
+   "oy": 20
   },
   "mod/Особь.wings_3_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.wings_3_m_psi_last_1_attack.png",
@@ -11922,9 +11922,9 @@
   "Особь.wings_3_walk0": {
    "file": "sprites/Особь.wings_3_walk0.png",
    "w": 37,
-   "h": 29,
+   "h": 30,
    "ox": 25,
-   "oy": 36
+   "oy": 37
   },
   "mod/Особь.wings_3_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.wings_3_m_psi_echo_1_walk0.png",
@@ -11949,10 +11949,10 @@
   },
   "mod/Особь.wings_3_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.wings_3_m_mirage_1_walk0.png",
-   "w": 17,
-   "h": 20,
-   "ox": 26,
-   "oy": 35
+   "w": 28,
+   "h": 23,
+   "ox": 25,
+   "oy": 39
   },
   "mod/Особь.wings_3_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.wings_3_m_strider_1_walk0.png",
@@ -11971,9 +11971,9 @@
   "Особь.wings_3_walk1": {
    "file": "sprites/Особь.wings_3_walk1.png",
    "w": 36,
-   "h": 26,
+   "h": 27,
    "ox": 25,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.wings_3_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.wings_3_m_psi_echo_1_walk1.png",
@@ -11998,17 +11998,17 @@
   },
   "mod/Особь.wings_3_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.wings_3_m_mirage_1_walk1.png",
-   "w": 17,
-   "h": 17,
-   "ox": 26,
-   "oy": 33
+   "w": 29,
+   "h": 19,
+   "ox": 25,
+   "oy": 36
   },
   "mod/Особь.wings_3_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.wings_3_m_strider_1_walk1.png",
    "w": 15,
-   "h": 32,
+   "h": 30,
    "ox": 19,
-   "oy": 30
+   "oy": 28
   },
   "mod/Особь.wings_3_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.wings_3_m_psi_last_1_walk1.png",
@@ -12020,44 +12020,44 @@
   "Особь.wings_3_dead": {
    "file": "sprites/Особь.wings_3_dead.png",
    "w": 36,
-   "h": 24,
+   "h": 25,
    "ox": 25,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.wings_3_m_psi_echo_1_dead": {
    "file": "sprites/mod/Особь.wings_3_m_psi_echo_1_dead.png",
    "w": 9,
    "h": 9,
    "ox": 26,
-   "oy": 20
+   "oy": 21
   },
   "mod/Особь.wings_3_m_psi_whisper_1_dead": {
    "file": "sprites/mod/Особь.wings_3_m_psi_whisper_1_dead.png",
    "w": 9,
    "h": 8,
    "ox": 1,
-   "oy": 12
+   "oy": 13
   },
   "mod/Особь.wings_3_m_psi_gland_1_dead": {
    "file": "sprites/mod/Особь.wings_3_m_psi_gland_1_dead.png",
    "w": 8,
    "h": 16,
    "ox": -7,
-   "oy": 19
+   "oy": 20
   },
   "mod/Особь.wings_3_m_strider_1_dead": {
    "file": "sprites/mod/Особь.wings_3_m_strider_1_dead.png",
    "w": 15,
-   "h": 25,
+   "h": 26,
    "ox": 19,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.wings_3_m_psi_last_1_dead": {
    "file": "sprites/mod/Особь.wings_3_m_psi_last_1_dead.png",
    "w": 9,
    "h": 11,
    "ox": 18,
-   "oy": 21
+   "oy": 22
   },
   "Особь.m_psi_whisper_0_idle": {
    "file": "sprites/Особь.m_psi_whisper_0_idle.png",
@@ -12076,9 +12076,9 @@
   "mod/Особь.m_psi_whisper_0_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_wings_1_idle.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_0_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_psi_gland_1_idle.png",
@@ -12089,10 +12089,10 @@
   },
   "mod/Особь.m_psi_whisper_0_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_0_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_strider_1_idle.png",
@@ -12125,9 +12125,9 @@
   "mod/Особь.m_psi_whisper_0_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_wings_1_attack.png",
    "w": 17,
-   "h": 17,
+   "h": 18,
    "ox": 13,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_0_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_psi_gland_1_attack.png",
@@ -12138,16 +12138,16 @@
   },
   "mod/Особь.m_psi_whisper_0_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_mirage_1_attack.png",
-   "w": 31,
-   "h": 16,
-   "ox": 21,
-   "oy": 26
+   "w": 34,
+   "h": 15,
+   "ox": 20,
+   "oy": 28
   },
   "mod/Особь.m_psi_whisper_0_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_strider_1_attack.png",
-   "w": 20,
+   "w": 19,
    "h": 19,
-   "ox": 18,
+   "ox": 17,
    "oy": 17
   },
   "mod/Особь.m_psi_whisper_0_m_psi_last_1_attack": {
@@ -12174,9 +12174,9 @@
   "mod/Особь.m_psi_whisper_0_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_wings_1_walk0.png",
    "w": 17,
-   "h": 18,
+   "h": 19,
    "ox": 16,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_whisper_0_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_psi_gland_1_walk0.png",
@@ -12187,10 +12187,10 @@
   },
   "mod/Особь.m_psi_whisper_0_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_0_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_strider_1_walk0.png",
@@ -12223,9 +12223,9 @@
   "mod/Особь.m_psi_whisper_0_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_wings_1_walk1.png",
    "w": 17,
-   "h": 15,
+   "h": 16,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_0_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_psi_gland_1_walk1.png",
@@ -12236,10 +12236,10 @@
   },
   "mod/Особь.m_psi_whisper_0_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 29
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_0_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_m_strider_1_walk1.png",
@@ -12272,7 +12272,7 @@
   "mod/Особь.m_psi_whisper_0_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_whisper_0_wings_1_dead.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
    "oy": 13
   },
@@ -12314,9 +12314,9 @@
   "mod/Особь.m_psi_whisper_1_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_wings_1_idle.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_1_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_psi_gland_1_idle.png",
@@ -12327,10 +12327,10 @@
   },
   "mod/Особь.m_psi_whisper_1_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_1_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_strider_1_idle.png",
@@ -12363,9 +12363,9 @@
   "mod/Особь.m_psi_whisper_1_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_wings_1_attack.png",
    "w": 17,
-   "h": 17,
+   "h": 18,
    "ox": 13,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_1_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_psi_gland_1_attack.png",
@@ -12376,16 +12376,16 @@
   },
   "mod/Особь.m_psi_whisper_1_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_mirage_1_attack.png",
-   "w": 31,
-   "h": 16,
-   "ox": 21,
-   "oy": 26
+   "w": 34,
+   "h": 15,
+   "ox": 20,
+   "oy": 28
   },
   "mod/Особь.m_psi_whisper_1_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_strider_1_attack.png",
-   "w": 20,
+   "w": 19,
    "h": 19,
-   "ox": 18,
+   "ox": 17,
    "oy": 17
   },
   "mod/Особь.m_psi_whisper_1_m_psi_last_1_attack": {
@@ -12412,9 +12412,9 @@
   "mod/Особь.m_psi_whisper_1_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_wings_1_walk0.png",
    "w": 17,
-   "h": 18,
+   "h": 19,
    "ox": 16,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_whisper_1_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_psi_gland_1_walk0.png",
@@ -12425,10 +12425,10 @@
   },
   "mod/Особь.m_psi_whisper_1_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_1_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_strider_1_walk0.png",
@@ -12461,9 +12461,9 @@
   "mod/Особь.m_psi_whisper_1_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_wings_1_walk1.png",
    "w": 17,
-   "h": 15,
+   "h": 16,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_1_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_psi_gland_1_walk1.png",
@@ -12474,10 +12474,10 @@
   },
   "mod/Особь.m_psi_whisper_1_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 29
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_1_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_m_strider_1_walk1.png",
@@ -12510,7 +12510,7 @@
   "mod/Особь.m_psi_whisper_1_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_whisper_1_wings_1_dead.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
    "oy": 13
   },
@@ -12552,9 +12552,9 @@
   "mod/Особь.m_psi_whisper_2_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_wings_1_idle.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_2_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_psi_gland_1_idle.png",
@@ -12565,10 +12565,10 @@
   },
   "mod/Особь.m_psi_whisper_2_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_2_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_strider_1_idle.png",
@@ -12601,9 +12601,9 @@
   "mod/Особь.m_psi_whisper_2_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_wings_1_attack.png",
    "w": 17,
-   "h": 17,
+   "h": 18,
    "ox": 13,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_2_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_psi_gland_1_attack.png",
@@ -12614,16 +12614,16 @@
   },
   "mod/Особь.m_psi_whisper_2_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_mirage_1_attack.png",
-   "w": 31,
-   "h": 16,
-   "ox": 21,
-   "oy": 26
+   "w": 34,
+   "h": 15,
+   "ox": 20,
+   "oy": 28
   },
   "mod/Особь.m_psi_whisper_2_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_strider_1_attack.png",
-   "w": 20,
+   "w": 19,
    "h": 19,
-   "ox": 18,
+   "ox": 17,
    "oy": 17
   },
   "mod/Особь.m_psi_whisper_2_m_psi_last_1_attack": {
@@ -12650,9 +12650,9 @@
   "mod/Особь.m_psi_whisper_2_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_wings_1_walk0.png",
    "w": 17,
-   "h": 18,
+   "h": 19,
    "ox": 16,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_whisper_2_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_psi_gland_1_walk0.png",
@@ -12663,10 +12663,10 @@
   },
   "mod/Особь.m_psi_whisper_2_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_2_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_strider_1_walk0.png",
@@ -12699,9 +12699,9 @@
   "mod/Особь.m_psi_whisper_2_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_wings_1_walk1.png",
    "w": 17,
-   "h": 15,
+   "h": 16,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_2_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_psi_gland_1_walk1.png",
@@ -12712,10 +12712,10 @@
   },
   "mod/Особь.m_psi_whisper_2_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 29
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_2_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_m_strider_1_walk1.png",
@@ -12748,7 +12748,7 @@
   "mod/Особь.m_psi_whisper_2_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_whisper_2_wings_1_dead.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
    "oy": 13
   },
@@ -12790,9 +12790,9 @@
   "mod/Особь.m_psi_whisper_3_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_wings_1_idle.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_3_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_psi_gland_1_idle.png",
@@ -12803,10 +12803,10 @@
   },
   "mod/Особь.m_psi_whisper_3_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_3_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_strider_1_idle.png",
@@ -12839,9 +12839,9 @@
   "mod/Особь.m_psi_whisper_3_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_wings_1_attack.png",
    "w": 17,
-   "h": 17,
+   "h": 18,
    "ox": 13,
-   "oy": 30
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_3_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_psi_gland_1_attack.png",
@@ -12852,16 +12852,16 @@
   },
   "mod/Особь.m_psi_whisper_3_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_mirage_1_attack.png",
-   "w": 31,
-   "h": 16,
-   "ox": 21,
-   "oy": 26
+   "w": 34,
+   "h": 15,
+   "ox": 20,
+   "oy": 28
   },
   "mod/Особь.m_psi_whisper_3_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_strider_1_attack.png",
-   "w": 20,
+   "w": 19,
    "h": 19,
-   "ox": 18,
+   "ox": 17,
    "oy": 17
   },
   "mod/Особь.m_psi_whisper_3_m_psi_last_1_attack": {
@@ -12888,9 +12888,9 @@
   "mod/Особь.m_psi_whisper_3_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_wings_1_walk0.png",
    "w": 17,
-   "h": 18,
+   "h": 19,
    "ox": 16,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_whisper_3_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_psi_gland_1_walk0.png",
@@ -12901,10 +12901,10 @@
   },
   "mod/Особь.m_psi_whisper_3_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 28
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_3_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_strider_1_walk0.png",
@@ -12937,9 +12937,9 @@
   "mod/Особь.m_psi_whisper_3_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_wings_1_walk1.png",
    "w": 17,
-   "h": 15,
+   "h": 16,
    "ox": 16,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_psi_whisper_3_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_psi_gland_1_walk1.png",
@@ -12950,10 +12950,10 @@
   },
   "mod/Особь.m_psi_whisper_3_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 18,
-   "ox": 23,
-   "oy": 29
+   "w": 32,
+   "h": 17,
+   "ox": 22,
+   "oy": 31
   },
   "mod/Особь.m_psi_whisper_3_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_m_strider_1_walk1.png",
@@ -12986,7 +12986,7 @@
   "mod/Особь.m_psi_whisper_3_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_whisper_3_wings_1_dead.png",
    "w": 17,
-   "h": 16,
+   "h": 17,
    "ox": 16,
    "oy": 13
   },
@@ -13027,10 +13027,10 @@
   },
   "mod/Особь.m_psi_gland_0_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_0_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_0_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_psi_whisper_1_idle.png",
@@ -13041,10 +13041,10 @@
   },
   "mod/Особь.m_psi_gland_0_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_mirage_1_idle.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_0_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_strider_1_idle.png",
@@ -13076,10 +13076,10 @@
   },
   "mod/Особь.m_psi_gland_0_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_0_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_psi_gland_0_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_psi_whisper_1_attack.png",
@@ -13090,17 +13090,17 @@
   },
   "mod/Особь.m_psi_gland_0_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_mirage_1_attack.png",
-   "w": 34,
-   "h": 12,
-   "ox": 20,
-   "oy": 18
+   "w": 33,
+   "h": 16,
+   "ox": 19,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_0_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_strider_1_attack.png",
    "w": 19,
-   "h": 13,
-   "ox": 28,
-   "oy": 11
+   "h": 12,
+   "ox": 27,
+   "oy": 10
   },
   "mod/Особь.m_psi_gland_0_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_psi_last_1_attack.png",
@@ -13125,10 +13125,10 @@
   },
   "mod/Особь.m_psi_gland_0_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_0_wings_1_walk0.png",
-   "w": 20,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_psi_gland_0_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_psi_whisper_1_walk0.png",
@@ -13139,10 +13139,10 @@
   },
   "mod/Особь.m_psi_gland_0_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_mirage_1_walk0.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_0_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_strider_1_walk0.png",
@@ -13174,10 +13174,10 @@
   },
   "mod/Особь.m_psi_gland_0_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_0_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_0_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_psi_whisper_1_walk1.png",
@@ -13188,10 +13188,10 @@
   },
   "mod/Особь.m_psi_gland_0_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_mirage_1_walk1.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 19
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_psi_gland_0_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_0_m_strider_1_walk1.png",
@@ -13223,7 +13223,7 @@
   },
   "mod/Особь.m_psi_gland_0_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_gland_0_wings_1_dead.png",
-   "w": 20,
+   "w": 19,
    "h": 56,
    "ox": 17,
    "oy": 47
@@ -13265,10 +13265,10 @@
   },
   "mod/Особь.m_psi_gland_1_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_1_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_1_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_psi_whisper_1_idle.png",
@@ -13279,10 +13279,10 @@
   },
   "mod/Особь.m_psi_gland_1_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_mirage_1_idle.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_1_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_strider_1_idle.png",
@@ -13314,10 +13314,10 @@
   },
   "mod/Особь.m_psi_gland_1_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_1_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_psi_gland_1_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_psi_whisper_1_attack.png",
@@ -13328,17 +13328,17 @@
   },
   "mod/Особь.m_psi_gland_1_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_mirage_1_attack.png",
-   "w": 34,
-   "h": 12,
-   "ox": 20,
-   "oy": 18
+   "w": 33,
+   "h": 16,
+   "ox": 19,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_1_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_strider_1_attack.png",
    "w": 19,
-   "h": 13,
-   "ox": 28,
-   "oy": 11
+   "h": 12,
+   "ox": 27,
+   "oy": 10
   },
   "mod/Особь.m_psi_gland_1_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_psi_last_1_attack.png",
@@ -13363,10 +13363,10 @@
   },
   "mod/Особь.m_psi_gland_1_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_1_wings_1_walk0.png",
-   "w": 20,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_psi_gland_1_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_psi_whisper_1_walk0.png",
@@ -13377,10 +13377,10 @@
   },
   "mod/Особь.m_psi_gland_1_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_mirage_1_walk0.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_1_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_strider_1_walk0.png",
@@ -13412,10 +13412,10 @@
   },
   "mod/Особь.m_psi_gland_1_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_1_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_1_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_psi_whisper_1_walk1.png",
@@ -13426,10 +13426,10 @@
   },
   "mod/Особь.m_psi_gland_1_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_mirage_1_walk1.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 19
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_psi_gland_1_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_1_m_strider_1_walk1.png",
@@ -13461,7 +13461,7 @@
   },
   "mod/Особь.m_psi_gland_1_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_gland_1_wings_1_dead.png",
-   "w": 20,
+   "w": 19,
    "h": 56,
    "ox": 17,
    "oy": 47
@@ -13503,10 +13503,10 @@
   },
   "mod/Особь.m_psi_gland_2_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_2_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_2_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_psi_whisper_1_idle.png",
@@ -13517,10 +13517,10 @@
   },
   "mod/Особь.m_psi_gland_2_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_mirage_1_idle.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_2_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_strider_1_idle.png",
@@ -13552,10 +13552,10 @@
   },
   "mod/Особь.m_psi_gland_2_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_2_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_psi_gland_2_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_psi_whisper_1_attack.png",
@@ -13566,17 +13566,17 @@
   },
   "mod/Особь.m_psi_gland_2_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_mirage_1_attack.png",
-   "w": 34,
-   "h": 12,
-   "ox": 20,
-   "oy": 18
+   "w": 33,
+   "h": 16,
+   "ox": 19,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_2_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_strider_1_attack.png",
    "w": 19,
-   "h": 13,
-   "ox": 28,
-   "oy": 11
+   "h": 12,
+   "ox": 27,
+   "oy": 10
   },
   "mod/Особь.m_psi_gland_2_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_psi_last_1_attack.png",
@@ -13601,10 +13601,10 @@
   },
   "mod/Особь.m_psi_gland_2_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_2_wings_1_walk0.png",
-   "w": 20,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_psi_gland_2_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_psi_whisper_1_walk0.png",
@@ -13615,10 +13615,10 @@
   },
   "mod/Особь.m_psi_gland_2_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_mirage_1_walk0.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_2_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_strider_1_walk0.png",
@@ -13650,10 +13650,10 @@
   },
   "mod/Особь.m_psi_gland_2_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_2_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_2_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_psi_whisper_1_walk1.png",
@@ -13664,10 +13664,10 @@
   },
   "mod/Особь.m_psi_gland_2_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_mirage_1_walk1.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 19
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_psi_gland_2_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_2_m_strider_1_walk1.png",
@@ -13699,7 +13699,7 @@
   },
   "mod/Особь.m_psi_gland_2_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_gland_2_wings_1_dead.png",
-   "w": 20,
+   "w": 19,
    "h": 56,
    "ox": 17,
    "oy": 47
@@ -13741,10 +13741,10 @@
   },
   "mod/Особь.m_psi_gland_3_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_3_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_3_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_psi_whisper_1_idle.png",
@@ -13755,10 +13755,10 @@
   },
   "mod/Особь.m_psi_gland_3_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_mirage_1_idle.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_3_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_strider_1_idle.png",
@@ -13790,10 +13790,10 @@
   },
   "mod/Особь.m_psi_gland_3_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_3_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_psi_gland_3_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_psi_whisper_1_attack.png",
@@ -13804,17 +13804,17 @@
   },
   "mod/Особь.m_psi_gland_3_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_mirage_1_attack.png",
-   "w": 34,
-   "h": 12,
-   "ox": 20,
-   "oy": 18
+   "w": 33,
+   "h": 16,
+   "ox": 19,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_3_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_strider_1_attack.png",
    "w": 19,
-   "h": 13,
-   "ox": 28,
-   "oy": 11
+   "h": 12,
+   "ox": 27,
+   "oy": 10
   },
   "mod/Особь.m_psi_gland_3_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_psi_last_1_attack.png",
@@ -13839,10 +13839,10 @@
   },
   "mod/Особь.m_psi_gland_3_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_3_wings_1_walk0.png",
-   "w": 20,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_psi_gland_3_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_psi_whisper_1_walk0.png",
@@ -13853,10 +13853,10 @@
   },
   "mod/Особь.m_psi_gland_3_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_mirage_1_walk0.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 18
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 20
   },
   "mod/Особь.m_psi_gland_3_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_strider_1_walk0.png",
@@ -13888,10 +13888,10 @@
   },
   "mod/Особь.m_psi_gland_3_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_3_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 26
+   "oy": 27
   },
   "mod/Особь.m_psi_gland_3_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_psi_whisper_1_walk1.png",
@@ -13902,10 +13902,10 @@
   },
   "mod/Особь.m_psi_gland_3_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_mirage_1_walk1.png",
-   "w": 33,
-   "h": 12,
-   "ox": 23,
-   "oy": 19
+   "w": 32,
+   "h": 13,
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_psi_gland_3_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_gland_3_m_strider_1_walk1.png",
@@ -13937,7 +13937,7 @@
   },
   "mod/Особь.m_psi_gland_3_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_gland_3_wings_1_dead.png",
-   "w": 20,
+   "w": 19,
    "h": 56,
    "ox": 17,
    "oy": 47
@@ -13965,45 +13965,45 @@
   },
   "Особь.m_mirage_0_idle": {
    "file": "sprites/Особь.m_mirage_0_idle.png",
-   "w": 35,
-   "h": 28,
-   "ox": 24,
-   "oy": 26
+   "w": 34,
+   "h": 30,
+   "ox": 23,
+   "oy": 28
   },
   "mod/Особь.m_mirage_0_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_echo_1_idle.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_0_wings_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_0_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 17,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_0_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_whisper_1_idle.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 25
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 27
   },
   "mod/Особь.m_mirage_0_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_gland_1_idle.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -5,
-   "oy": 24
+   "oy": 28
   },
   "mod/Особь.m_mirage_0_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_0_m_strider_1_idle.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_0_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_last_1_idle.png",
@@ -14014,44 +14014,44 @@
   },
   "Особь.m_mirage_0_attack": {
    "file": "sprites/Особь.m_mirage_0_attack.png",
-   "w": 35,
-   "h": 29,
-   "ox": 21,
-   "oy": 27
+   "w": 34,
+   "h": 31,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_mirage_0_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_echo_1_attack.png",
-   "w": 14,
-   "h": 11,
-   "ox": 23,
-   "oy": 24
+   "w": 13,
+   "h": 13,
+   "ox": 22,
+   "oy": 26
   },
   "mod/Особь.m_mirage_0_wings_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_0_wings_1_attack.png",
    "w": 21,
-   "h": 16,
-   "ox": 15,
-   "oy": 31
+   "h": 18,
+   "ox": 14,
+   "oy": 33
   },
   "mod/Особь.m_mirage_0_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_whisper_1_attack.png",
-   "w": 11,
-   "h": 9,
-   "ox": -1,
-   "oy": 24
+   "w": 12,
+   "h": 11,
+   "ox": 0,
+   "oy": 26
   },
   "mod/Особь.m_mirage_0_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_gland_1_attack.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -9,
-   "oy": 23
+   "oy": 27
   },
   "mod/Особь.m_mirage_0_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_0_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 17,
-   "ox": 18,
+   "ox": 17,
    "oy": 15
   },
   "mod/Особь.m_mirage_0_m_psi_last_1_attack": {
@@ -14063,45 +14063,45 @@
   },
   "Особь.m_mirage_0_walk0": {
    "file": "sprites/Особь.m_mirage_0_walk0.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_0_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_echo_1_walk0.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_0_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_0_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
-   "ox": 18,
-   "oy": 32
+   "h": 20,
+   "ox": 17,
+   "oy": 35
   },
   "mod/Особь.m_mirage_0_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_whisper_1_walk0.png",
    "w": 12,
-   "h": 9,
+   "h": 11,
    "ox": 3,
-   "oy": 25
+   "oy": 27
   },
   "mod/Особь.m_mirage_0_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_gland_1_walk0.png",
    "w": 10,
-   "h": 16,
+   "h": 19,
    "ox": -5,
-   "oy": 25
+   "oy": 28
   },
   "mod/Особь.m_mirage_0_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_0_m_strider_1_walk0.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_0_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_last_1_walk0.png",
@@ -14112,45 +14112,45 @@
   },
   "Особь.m_mirage_0_walk1": {
    "file": "sprites/Особь.m_mirage_0_walk1.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_0_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_echo_1_walk1.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 19
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 20
   },
   "mod/Особь.m_mirage_0_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_0_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 16,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_0_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_whisper_1_walk1.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 26
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 28
   },
   "mod/Особь.m_mirage_0_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_gland_1_walk1.png",
-   "w": 9,
-   "h": 17,
-   "ox": -6,
-   "oy": 25
+   "w": 10,
+   "h": 21,
+   "ox": -5,
+   "oy": 29
   },
   "mod/Особь.m_mirage_0_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_0_m_strider_1_walk1.png",
-   "w": 17,
-   "h": 31,
-   "ox": 21,
-   "oy": 29
+   "w": 16,
+   "h": 33,
+   "ox": 20,
+   "oy": 31
   },
   "mod/Особь.m_mirage_0_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_0_m_psi_last_1_walk1.png",
@@ -14176,7 +14176,7 @@
   "mod/Особь.m_mirage_0_wings_1_dead": {
    "file": "sprites/mod/Особь.m_mirage_0_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -14210,45 +14210,45 @@
   },
   "Особь.m_mirage_1_idle": {
    "file": "sprites/Особь.m_mirage_1_idle.png",
-   "w": 35,
-   "h": 28,
-   "ox": 24,
-   "oy": 26
+   "w": 34,
+   "h": 30,
+   "ox": 23,
+   "oy": 28
   },
   "mod/Особь.m_mirage_1_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_echo_1_idle.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_1_wings_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_1_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 17,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_1_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_whisper_1_idle.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 25
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 27
   },
   "mod/Особь.m_mirage_1_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_gland_1_idle.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -5,
-   "oy": 24
+   "oy": 28
   },
   "mod/Особь.m_mirage_1_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_1_m_strider_1_idle.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_1_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_last_1_idle.png",
@@ -14259,44 +14259,44 @@
   },
   "Особь.m_mirage_1_attack": {
    "file": "sprites/Особь.m_mirage_1_attack.png",
-   "w": 35,
-   "h": 29,
-   "ox": 21,
-   "oy": 27
+   "w": 34,
+   "h": 31,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_mirage_1_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_echo_1_attack.png",
-   "w": 14,
-   "h": 11,
-   "ox": 23,
-   "oy": 24
+   "w": 13,
+   "h": 13,
+   "ox": 22,
+   "oy": 26
   },
   "mod/Особь.m_mirage_1_wings_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_1_wings_1_attack.png",
    "w": 21,
-   "h": 16,
-   "ox": 15,
-   "oy": 31
+   "h": 18,
+   "ox": 14,
+   "oy": 33
   },
   "mod/Особь.m_mirage_1_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_whisper_1_attack.png",
-   "w": 11,
-   "h": 9,
-   "ox": -1,
-   "oy": 24
+   "w": 12,
+   "h": 11,
+   "ox": 0,
+   "oy": 26
   },
   "mod/Особь.m_mirage_1_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_gland_1_attack.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -9,
-   "oy": 23
+   "oy": 27
   },
   "mod/Особь.m_mirage_1_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_1_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 17,
-   "ox": 18,
+   "ox": 17,
    "oy": 15
   },
   "mod/Особь.m_mirage_1_m_psi_last_1_attack": {
@@ -14308,45 +14308,45 @@
   },
   "Особь.m_mirage_1_walk0": {
    "file": "sprites/Особь.m_mirage_1_walk0.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_1_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_echo_1_walk0.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_1_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_1_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
-   "ox": 18,
-   "oy": 32
+   "h": 20,
+   "ox": 17,
+   "oy": 35
   },
   "mod/Особь.m_mirage_1_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_whisper_1_walk0.png",
    "w": 12,
-   "h": 9,
+   "h": 11,
    "ox": 3,
-   "oy": 25
+   "oy": 27
   },
   "mod/Особь.m_mirage_1_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_gland_1_walk0.png",
    "w": 10,
-   "h": 16,
+   "h": 19,
    "ox": -5,
-   "oy": 25
+   "oy": 28
   },
   "mod/Особь.m_mirage_1_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_1_m_strider_1_walk0.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_1_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_last_1_walk0.png",
@@ -14357,45 +14357,45 @@
   },
   "Особь.m_mirage_1_walk1": {
    "file": "sprites/Особь.m_mirage_1_walk1.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_1_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_echo_1_walk1.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 19
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 20
   },
   "mod/Особь.m_mirage_1_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_1_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 16,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_1_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_whisper_1_walk1.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 26
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 28
   },
   "mod/Особь.m_mirage_1_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_gland_1_walk1.png",
-   "w": 9,
-   "h": 17,
-   "ox": -6,
-   "oy": 25
+   "w": 10,
+   "h": 21,
+   "ox": -5,
+   "oy": 29
   },
   "mod/Особь.m_mirage_1_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_1_m_strider_1_walk1.png",
-   "w": 17,
-   "h": 31,
-   "ox": 21,
-   "oy": 29
+   "w": 16,
+   "h": 33,
+   "ox": 20,
+   "oy": 31
   },
   "mod/Особь.m_mirage_1_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_1_m_psi_last_1_walk1.png",
@@ -14421,7 +14421,7 @@
   "mod/Особь.m_mirage_1_wings_1_dead": {
    "file": "sprites/mod/Особь.m_mirage_1_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -14455,45 +14455,45 @@
   },
   "Особь.m_mirage_2_idle": {
    "file": "sprites/Особь.m_mirage_2_idle.png",
-   "w": 35,
-   "h": 28,
-   "ox": 24,
-   "oy": 26
+   "w": 34,
+   "h": 30,
+   "ox": 23,
+   "oy": 28
   },
   "mod/Особь.m_mirage_2_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_echo_1_idle.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_2_wings_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_2_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 17,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_2_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_whisper_1_idle.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 25
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 27
   },
   "mod/Особь.m_mirage_2_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_gland_1_idle.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -5,
-   "oy": 24
+   "oy": 28
   },
   "mod/Особь.m_mirage_2_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_2_m_strider_1_idle.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_2_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_last_1_idle.png",
@@ -14504,44 +14504,44 @@
   },
   "Особь.m_mirage_2_attack": {
    "file": "sprites/Особь.m_mirage_2_attack.png",
-   "w": 35,
-   "h": 29,
-   "ox": 21,
-   "oy": 27
+   "w": 34,
+   "h": 31,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_mirage_2_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_echo_1_attack.png",
-   "w": 14,
-   "h": 11,
-   "ox": 23,
-   "oy": 24
+   "w": 13,
+   "h": 13,
+   "ox": 22,
+   "oy": 26
   },
   "mod/Особь.m_mirage_2_wings_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_2_wings_1_attack.png",
    "w": 21,
-   "h": 16,
-   "ox": 15,
-   "oy": 31
+   "h": 18,
+   "ox": 14,
+   "oy": 33
   },
   "mod/Особь.m_mirage_2_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_whisper_1_attack.png",
-   "w": 11,
-   "h": 9,
-   "ox": -1,
-   "oy": 24
+   "w": 12,
+   "h": 11,
+   "ox": 0,
+   "oy": 26
   },
   "mod/Особь.m_mirage_2_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_gland_1_attack.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -9,
-   "oy": 23
+   "oy": 27
   },
   "mod/Особь.m_mirage_2_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_2_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 17,
-   "ox": 18,
+   "ox": 17,
    "oy": 15
   },
   "mod/Особь.m_mirage_2_m_psi_last_1_attack": {
@@ -14553,45 +14553,45 @@
   },
   "Особь.m_mirage_2_walk0": {
    "file": "sprites/Особь.m_mirage_2_walk0.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_2_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_echo_1_walk0.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_2_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_2_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
-   "ox": 18,
-   "oy": 32
+   "h": 20,
+   "ox": 17,
+   "oy": 35
   },
   "mod/Особь.m_mirage_2_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_whisper_1_walk0.png",
    "w": 12,
-   "h": 9,
+   "h": 11,
    "ox": 3,
-   "oy": 25
+   "oy": 27
   },
   "mod/Особь.m_mirage_2_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_gland_1_walk0.png",
    "w": 10,
-   "h": 16,
+   "h": 19,
    "ox": -5,
-   "oy": 25
+   "oy": 28
   },
   "mod/Особь.m_mirage_2_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_2_m_strider_1_walk0.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_2_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_last_1_walk0.png",
@@ -14602,45 +14602,45 @@
   },
   "Особь.m_mirage_2_walk1": {
    "file": "sprites/Особь.m_mirage_2_walk1.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_2_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_echo_1_walk1.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 19
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 20
   },
   "mod/Особь.m_mirage_2_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_2_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 16,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_2_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_whisper_1_walk1.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 26
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 28
   },
   "mod/Особь.m_mirage_2_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_gland_1_walk1.png",
-   "w": 9,
-   "h": 17,
-   "ox": -6,
-   "oy": 25
+   "w": 10,
+   "h": 21,
+   "ox": -5,
+   "oy": 29
   },
   "mod/Особь.m_mirage_2_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_2_m_strider_1_walk1.png",
-   "w": 17,
-   "h": 31,
-   "ox": 21,
-   "oy": 29
+   "w": 16,
+   "h": 33,
+   "ox": 20,
+   "oy": 31
   },
   "mod/Особь.m_mirage_2_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_2_m_psi_last_1_walk1.png",
@@ -14666,7 +14666,7 @@
   "mod/Особь.m_mirage_2_wings_1_dead": {
    "file": "sprites/mod/Особь.m_mirage_2_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -14700,45 +14700,45 @@
   },
   "Особь.m_mirage_3_idle": {
    "file": "sprites/Особь.m_mirage_3_idle.png",
-   "w": 35,
-   "h": 28,
-   "ox": 24,
-   "oy": 26
+   "w": 34,
+   "h": 30,
+   "ox": 23,
+   "oy": 28
   },
   "mod/Особь.m_mirage_3_m_psi_echo_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_echo_1_idle.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_3_wings_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_3_wings_1_idle.png",
-   "w": 20,
-   "h": 15,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 17,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_3_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_whisper_1_idle.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 25
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 27
   },
   "mod/Особь.m_mirage_3_m_psi_gland_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_gland_1_idle.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -5,
-   "oy": 24
+   "oy": 28
   },
   "mod/Особь.m_mirage_3_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_3_m_strider_1_idle.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_3_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_last_1_idle.png",
@@ -14749,44 +14749,44 @@
   },
   "Особь.m_mirage_3_attack": {
    "file": "sprites/Особь.m_mirage_3_attack.png",
-   "w": 35,
-   "h": 29,
-   "ox": 21,
-   "oy": 27
+   "w": 34,
+   "h": 31,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_mirage_3_m_psi_echo_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_echo_1_attack.png",
-   "w": 14,
-   "h": 11,
-   "ox": 23,
-   "oy": 24
+   "w": 13,
+   "h": 13,
+   "ox": 22,
+   "oy": 26
   },
   "mod/Особь.m_mirage_3_wings_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_3_wings_1_attack.png",
    "w": 21,
-   "h": 16,
-   "ox": 15,
-   "oy": 31
+   "h": 18,
+   "ox": 14,
+   "oy": 33
   },
   "mod/Особь.m_mirage_3_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_whisper_1_attack.png",
-   "w": 11,
-   "h": 9,
-   "ox": -1,
-   "oy": 24
+   "w": 12,
+   "h": 11,
+   "ox": 0,
+   "oy": 26
   },
   "mod/Особь.m_mirage_3_m_psi_gland_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_gland_1_attack.png",
    "w": 10,
-   "h": 15,
+   "h": 19,
    "ox": -9,
-   "oy": 23
+   "oy": 27
   },
   "mod/Особь.m_mirage_3_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_mirage_3_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 17,
-   "ox": 18,
+   "ox": 17,
    "oy": 15
   },
   "mod/Особь.m_mirage_3_m_psi_last_1_attack": {
@@ -14798,45 +14798,45 @@
   },
   "Особь.m_mirage_3_walk0": {
    "file": "sprites/Особь.m_mirage_3_walk0.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_3_m_psi_echo_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_echo_1_walk0.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 18
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 19
   },
   "mod/Особь.m_mirage_3_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_3_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
-   "ox": 18,
-   "oy": 32
+   "h": 20,
+   "ox": 17,
+   "oy": 35
   },
   "mod/Особь.m_mirage_3_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_whisper_1_walk0.png",
    "w": 12,
-   "h": 9,
+   "h": 11,
    "ox": 3,
-   "oy": 25
+   "oy": 27
   },
   "mod/Особь.m_mirage_3_m_psi_gland_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_gland_1_walk0.png",
    "w": 10,
-   "h": 16,
+   "h": 19,
    "ox": -5,
-   "oy": 25
+   "oy": 28
   },
   "mod/Особь.m_mirage_3_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_3_m_strider_1_walk0.png",
-   "w": 17,
-   "h": 30,
-   "ox": 21,
-   "oy": 28
+   "w": 16,
+   "h": 32,
+   "ox": 20,
+   "oy": 30
   },
   "mod/Особь.m_mirage_3_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_last_1_walk0.png",
@@ -14847,45 +14847,45 @@
   },
   "Особь.m_mirage_3_walk1": {
    "file": "sprites/Особь.m_mirage_3_walk1.png",
-   "w": 36,
-   "h": 29,
-   "ox": 24,
-   "oy": 27
+   "w": 35,
+   "h": 31,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_mirage_3_m_psi_echo_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_echo_1_walk1.png",
-   "w": 14,
-   "h": 9,
-   "ox": 26,
-   "oy": 19
+   "w": 13,
+   "h": 10,
+   "ox": 25,
+   "oy": 20
   },
   "mod/Особь.m_mirage_3_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_3_wings_1_walk1.png",
-   "w": 20,
-   "h": 14,
-   "ox": 18,
-   "oy": 30
+   "w": 21,
+   "h": 16,
+   "ox": 17,
+   "oy": 32
   },
   "mod/Особь.m_mirage_3_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_whisper_1_walk1.png",
-   "w": 12,
-   "h": 9,
-   "ox": 3,
-   "oy": 26
+   "w": 13,
+   "h": 11,
+   "ox": 4,
+   "oy": 28
   },
   "mod/Особь.m_mirage_3_m_psi_gland_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_gland_1_walk1.png",
-   "w": 9,
-   "h": 17,
-   "ox": -6,
-   "oy": 25
+   "w": 10,
+   "h": 21,
+   "ox": -5,
+   "oy": 29
   },
   "mod/Особь.m_mirage_3_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_3_m_strider_1_walk1.png",
-   "w": 17,
-   "h": 31,
-   "ox": 21,
-   "oy": 29
+   "w": 16,
+   "h": 33,
+   "ox": 20,
+   "oy": 31
   },
   "mod/Особь.m_mirage_3_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_mirage_3_m_psi_last_1_walk1.png",
@@ -14911,7 +14911,7 @@
   "mod/Особь.m_mirage_3_wings_1_dead": {
    "file": "sprites/mod/Особь.m_mirage_3_wings_1_dead.png",
    "w": 21,
-   "h": 15,
+   "h": 16,
    "ox": 17,
    "oy": 9
   },
@@ -14959,10 +14959,10 @@
   },
   "mod/Особь.m_strider_0_wings_1_idle": {
    "file": "sprites/mod/Особь.m_strider_0_wings_1_idle.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_0_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_whisper_1_idle.png",
@@ -14980,10 +14980,10 @@
   },
   "mod/Особь.m_strider_0_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_strider_0_m_mirage_1_idle.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_0_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_last_1_idle.png",
@@ -15009,9 +15009,9 @@
   "mod/Особь.m_strider_0_wings_1_attack": {
    "file": "sprites/mod/Особь.m_strider_0_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_strider_0_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_whisper_1_attack.png",
@@ -15029,10 +15029,10 @@
   },
   "mod/Особь.m_strider_0_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_strider_0_m_mirage_1_attack.png",
-   "w": 30,
+   "w": 29,
    "h": 10,
-   "ox": 23,
-   "oy": 19
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_strider_0_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_last_1_attack.png",
@@ -15058,9 +15058,9 @@
   "mod/Особь.m_strider_0_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_0_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_strider_0_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_whisper_1_walk0.png",
@@ -15078,10 +15078,10 @@
   },
   "mod/Особь.m_strider_0_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_0_m_mirage_1_walk0.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_0_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_last_1_walk0.png",
@@ -15106,10 +15106,10 @@
   },
   "mod/Особь.m_strider_0_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_0_wings_1_walk1.png",
-   "w": 21,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_0_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_whisper_1_walk1.png",
@@ -15127,10 +15127,10 @@
   },
   "mod/Особь.m_strider_0_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_0_m_mirage_1_walk1.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 26
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 28
   },
   "mod/Особь.m_strider_0_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_0_m_psi_last_1_walk1.png",
@@ -15155,8 +15155,8 @@
   },
   "mod/Особь.m_strider_0_wings_1_dead": {
    "file": "sprites/mod/Особь.m_strider_0_wings_1_dead.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 12
   },
@@ -15197,10 +15197,10 @@
   },
   "mod/Особь.m_strider_1_wings_1_idle": {
    "file": "sprites/mod/Особь.m_strider_1_wings_1_idle.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_1_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_whisper_1_idle.png",
@@ -15218,10 +15218,10 @@
   },
   "mod/Особь.m_strider_1_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_strider_1_m_mirage_1_idle.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_1_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_last_1_idle.png",
@@ -15247,9 +15247,9 @@
   "mod/Особь.m_strider_1_wings_1_attack": {
    "file": "sprites/mod/Особь.m_strider_1_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_strider_1_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_whisper_1_attack.png",
@@ -15267,10 +15267,10 @@
   },
   "mod/Особь.m_strider_1_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_strider_1_m_mirage_1_attack.png",
-   "w": 30,
+   "w": 29,
    "h": 10,
-   "ox": 23,
-   "oy": 19
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_strider_1_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_last_1_attack.png",
@@ -15296,9 +15296,9 @@
   "mod/Особь.m_strider_1_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_1_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_strider_1_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_whisper_1_walk0.png",
@@ -15316,10 +15316,10 @@
   },
   "mod/Особь.m_strider_1_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_1_m_mirage_1_walk0.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_1_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_last_1_walk0.png",
@@ -15344,10 +15344,10 @@
   },
   "mod/Особь.m_strider_1_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_1_wings_1_walk1.png",
-   "w": 21,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_1_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_whisper_1_walk1.png",
@@ -15365,10 +15365,10 @@
   },
   "mod/Особь.m_strider_1_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_1_m_mirage_1_walk1.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 26
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 28
   },
   "mod/Особь.m_strider_1_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_1_m_psi_last_1_walk1.png",
@@ -15393,8 +15393,8 @@
   },
   "mod/Особь.m_strider_1_wings_1_dead": {
    "file": "sprites/mod/Особь.m_strider_1_wings_1_dead.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 12
   },
@@ -15435,10 +15435,10 @@
   },
   "mod/Особь.m_strider_2_wings_1_idle": {
    "file": "sprites/mod/Особь.m_strider_2_wings_1_idle.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_2_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_whisper_1_idle.png",
@@ -15456,10 +15456,10 @@
   },
   "mod/Особь.m_strider_2_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_strider_2_m_mirage_1_idle.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_2_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_last_1_idle.png",
@@ -15485,9 +15485,9 @@
   "mod/Особь.m_strider_2_wings_1_attack": {
    "file": "sprites/mod/Особь.m_strider_2_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_strider_2_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_whisper_1_attack.png",
@@ -15505,10 +15505,10 @@
   },
   "mod/Особь.m_strider_2_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_strider_2_m_mirage_1_attack.png",
-   "w": 30,
+   "w": 29,
    "h": 10,
-   "ox": 23,
-   "oy": 19
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_strider_2_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_last_1_attack.png",
@@ -15534,9 +15534,9 @@
   "mod/Особь.m_strider_2_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_2_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_strider_2_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_whisper_1_walk0.png",
@@ -15554,10 +15554,10 @@
   },
   "mod/Особь.m_strider_2_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_2_m_mirage_1_walk0.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_2_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_last_1_walk0.png",
@@ -15582,10 +15582,10 @@
   },
   "mod/Особь.m_strider_2_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_2_wings_1_walk1.png",
-   "w": 21,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_2_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_whisper_1_walk1.png",
@@ -15603,10 +15603,10 @@
   },
   "mod/Особь.m_strider_2_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_2_m_mirage_1_walk1.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 26
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 28
   },
   "mod/Особь.m_strider_2_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_2_m_psi_last_1_walk1.png",
@@ -15631,8 +15631,8 @@
   },
   "mod/Особь.m_strider_2_wings_1_dead": {
    "file": "sprites/mod/Особь.m_strider_2_wings_1_dead.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 12
   },
@@ -15673,10 +15673,10 @@
   },
   "mod/Особь.m_strider_3_wings_1_idle": {
    "file": "sprites/mod/Особь.m_strider_3_wings_1_idle.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_3_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_whisper_1_idle.png",
@@ -15694,10 +15694,10 @@
   },
   "mod/Особь.m_strider_3_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_strider_3_m_mirage_1_idle.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_3_m_psi_last_1_idle": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_last_1_idle.png",
@@ -15723,9 +15723,9 @@
   "mod/Особь.m_strider_3_wings_1_attack": {
    "file": "sprites/mod/Особь.m_strider_3_wings_1_attack.png",
    "w": 21,
-   "h": 16,
+   "h": 17,
    "ox": 14,
-   "oy": 28
+   "oy": 29
   },
   "mod/Особь.m_strider_3_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_whisper_1_attack.png",
@@ -15743,10 +15743,10 @@
   },
   "mod/Особь.m_strider_3_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_strider_3_m_mirage_1_attack.png",
-   "w": 30,
+   "w": 29,
    "h": 10,
-   "ox": 23,
-   "oy": 19
+   "ox": 22,
+   "oy": 21
   },
   "mod/Особь.m_strider_3_m_psi_last_1_attack": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_last_1_attack.png",
@@ -15772,9 +15772,9 @@
   "mod/Особь.m_strider_3_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_3_wings_1_walk0.png",
    "w": 21,
-   "h": 17,
+   "h": 18,
    "ox": 17,
-   "oy": 29
+   "oy": 30
   },
   "mod/Особь.m_strider_3_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_whisper_1_walk0.png",
@@ -15792,10 +15792,10 @@
   },
   "mod/Особь.m_strider_3_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_3_m_mirage_1_walk0.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 25
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 27
   },
   "mod/Особь.m_strider_3_m_psi_last_1_walk0": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_last_1_walk0.png",
@@ -15820,10 +15820,10 @@
   },
   "mod/Особь.m_strider_3_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_3_wings_1_walk1.png",
-   "w": 21,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 27
+   "oy": 28
   },
   "mod/Особь.m_strider_3_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_whisper_1_walk1.png",
@@ -15841,10 +15841,10 @@
   },
   "mod/Особь.m_strider_3_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_3_m_mirage_1_walk1.png",
-   "w": 27,
-   "h": 18,
-   "ox": 23,
-   "oy": 26
+   "w": 26,
+   "h": 17,
+   "ox": 22,
+   "oy": 28
   },
   "mod/Особь.m_strider_3_m_psi_last_1_walk1": {
    "file": "sprites/mod/Особь.m_strider_3_m_psi_last_1_walk1.png",
@@ -15869,8 +15869,8 @@
   },
   "mod/Особь.m_strider_3_wings_1_dead": {
    "file": "sprites/mod/Особь.m_strider_3_wings_1_dead.png",
-   "w": 21,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 12
   },
@@ -15911,10 +15911,10 @@
   },
   "mod/Особь.m_psi_last_0_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_0_wings_1_idle.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_0_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_psi_whisper_1_idle.png",
@@ -15932,10 +15932,10 @@
   },
   "mod/Особь.m_psi_last_0_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 16,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 15,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_0_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_strider_1_idle.png",
@@ -15960,10 +15960,10 @@
   },
   "mod/Особь.m_psi_last_0_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_0_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_last_0_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_psi_whisper_1_attack.png",
@@ -15981,16 +15981,16 @@
   },
   "mod/Особь.m_psi_last_0_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_mirage_1_attack.png",
-   "w": 29,
-   "h": 17,
-   "ox": 21,
-   "oy": 27
+   "w": 28,
+   "h": 13,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_0_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "Особь.m_psi_last_0_walk0": {
@@ -16009,10 +16009,10 @@
   },
   "mod/Особь.m_psi_last_0_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_0_wings_1_walk0.png",
-   "w": 22,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_psi_last_0_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_psi_whisper_1_walk0.png",
@@ -16030,10 +16030,10 @@
   },
   "mod/Особь.m_psi_last_0_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 17,
-   "ox": 24,
-   "oy": 28
+   "w": 28,
+   "h": 16,
+   "ox": 23,
+   "oy": 30
   },
   "mod/Особь.m_psi_last_0_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_strider_1_walk0.png",
@@ -16058,10 +16058,10 @@
   },
   "mod/Особь.m_psi_last_0_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_0_wings_1_walk1.png",
-   "w": 22,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_0_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_psi_whisper_1_walk1.png",
@@ -16079,10 +16079,10 @@
   },
   "mod/Особь.m_psi_last_0_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 15,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 14,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_0_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_0_m_strider_1_walk1.png",
@@ -16107,8 +16107,8 @@
   },
   "mod/Особь.m_psi_last_0_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_last_0_wings_1_dead.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 7
   },
@@ -16149,10 +16149,10 @@
   },
   "mod/Особь.m_psi_last_1_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_1_wings_1_idle.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_1_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_psi_whisper_1_idle.png",
@@ -16170,10 +16170,10 @@
   },
   "mod/Особь.m_psi_last_1_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 16,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 15,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_1_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_strider_1_idle.png",
@@ -16198,10 +16198,10 @@
   },
   "mod/Особь.m_psi_last_1_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_1_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_last_1_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_psi_whisper_1_attack.png",
@@ -16219,16 +16219,16 @@
   },
   "mod/Особь.m_psi_last_1_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_mirage_1_attack.png",
-   "w": 29,
-   "h": 17,
-   "ox": 21,
-   "oy": 27
+   "w": 28,
+   "h": 13,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_1_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "Особь.m_psi_last_1_walk0": {
@@ -16247,10 +16247,10 @@
   },
   "mod/Особь.m_psi_last_1_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_1_wings_1_walk0.png",
-   "w": 22,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_psi_last_1_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_psi_whisper_1_walk0.png",
@@ -16268,10 +16268,10 @@
   },
   "mod/Особь.m_psi_last_1_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 17,
-   "ox": 24,
-   "oy": 28
+   "w": 28,
+   "h": 16,
+   "ox": 23,
+   "oy": 30
   },
   "mod/Особь.m_psi_last_1_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_strider_1_walk0.png",
@@ -16296,10 +16296,10 @@
   },
   "mod/Особь.m_psi_last_1_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_1_wings_1_walk1.png",
-   "w": 22,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_1_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_psi_whisper_1_walk1.png",
@@ -16317,10 +16317,10 @@
   },
   "mod/Особь.m_psi_last_1_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 15,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 14,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_1_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_1_m_strider_1_walk1.png",
@@ -16345,8 +16345,8 @@
   },
   "mod/Особь.m_psi_last_1_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_last_1_wings_1_dead.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 7
   },
@@ -16387,10 +16387,10 @@
   },
   "mod/Особь.m_psi_last_2_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_2_wings_1_idle.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_2_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_psi_whisper_1_idle.png",
@@ -16408,10 +16408,10 @@
   },
   "mod/Особь.m_psi_last_2_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 16,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 15,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_2_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_strider_1_idle.png",
@@ -16436,10 +16436,10 @@
   },
   "mod/Особь.m_psi_last_2_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_2_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_last_2_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_psi_whisper_1_attack.png",
@@ -16457,16 +16457,16 @@
   },
   "mod/Особь.m_psi_last_2_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_mirage_1_attack.png",
-   "w": 29,
-   "h": 17,
-   "ox": 21,
-   "oy": 27
+   "w": 28,
+   "h": 13,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_2_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "Особь.m_psi_last_2_walk0": {
@@ -16485,10 +16485,10 @@
   },
   "mod/Особь.m_psi_last_2_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_2_wings_1_walk0.png",
-   "w": 22,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_psi_last_2_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_psi_whisper_1_walk0.png",
@@ -16506,10 +16506,10 @@
   },
   "mod/Особь.m_psi_last_2_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 17,
-   "ox": 24,
-   "oy": 28
+   "w": 28,
+   "h": 16,
+   "ox": 23,
+   "oy": 30
   },
   "mod/Особь.m_psi_last_2_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_strider_1_walk0.png",
@@ -16534,10 +16534,10 @@
   },
   "mod/Особь.m_psi_last_2_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_2_wings_1_walk1.png",
-   "w": 22,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_2_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_psi_whisper_1_walk1.png",
@@ -16555,10 +16555,10 @@
   },
   "mod/Особь.m_psi_last_2_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 15,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 14,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_2_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_2_m_strider_1_walk1.png",
@@ -16583,8 +16583,8 @@
   },
   "mod/Особь.m_psi_last_2_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_last_2_wings_1_dead.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 7
   },
@@ -16625,10 +16625,10 @@
   },
   "mod/Особь.m_psi_last_3_wings_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_3_wings_1_idle.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_3_m_psi_whisper_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_psi_whisper_1_idle.png",
@@ -16646,10 +16646,10 @@
   },
   "mod/Особь.m_psi_last_3_m_mirage_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_mirage_1_idle.png",
-   "w": 29,
-   "h": 16,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 15,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_3_m_strider_1_idle": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_strider_1_idle.png",
@@ -16674,10 +16674,10 @@
   },
   "mod/Особь.m_psi_last_3_wings_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_3_wings_1_attack.png",
-   "w": 20,
-   "h": 16,
+   "w": 19,
+   "h": 17,
    "ox": 14,
-   "oy": 32
+   "oy": 33
   },
   "mod/Особь.m_psi_last_3_m_psi_whisper_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_psi_whisper_1_attack.png",
@@ -16695,16 +16695,16 @@
   },
   "mod/Особь.m_psi_last_3_m_mirage_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_mirage_1_attack.png",
-   "w": 29,
-   "h": 17,
-   "ox": 21,
-   "oy": 27
+   "w": 28,
+   "h": 13,
+   "ox": 20,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_3_m_strider_1_attack": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_strider_1_attack.png",
-   "w": 19,
+   "w": 18,
    "h": 18,
-   "ox": 18,
+   "ox": 17,
    "oy": 16
   },
   "Особь.m_psi_last_3_walk0": {
@@ -16723,10 +16723,10 @@
   },
   "mod/Особь.m_psi_last_3_wings_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_3_wings_1_walk0.png",
-   "w": 22,
-   "h": 17,
+   "w": 19,
+   "h": 18,
    "ox": 17,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_psi_last_3_m_psi_whisper_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_psi_whisper_1_walk0.png",
@@ -16744,10 +16744,10 @@
   },
   "mod/Особь.m_psi_last_3_m_mirage_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_mirage_1_walk0.png",
-   "w": 29,
-   "h": 17,
-   "ox": 24,
-   "oy": 28
+   "w": 28,
+   "h": 16,
+   "ox": 23,
+   "oy": 30
   },
   "mod/Особь.m_psi_last_3_m_strider_1_walk0": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_strider_1_walk0.png",
@@ -16772,10 +16772,10 @@
   },
   "mod/Особь.m_psi_last_3_wings_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_3_wings_1_walk1.png",
-   "w": 22,
-   "h": 14,
+   "w": 19,
+   "h": 15,
    "ox": 17,
-   "oy": 31
+   "oy": 32
   },
   "mod/Особь.m_psi_last_3_m_psi_whisper_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_psi_whisper_1_walk1.png",
@@ -16793,10 +16793,10 @@
   },
   "mod/Особь.m_psi_last_3_m_mirage_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_mirage_1_walk1.png",
-   "w": 29,
-   "h": 15,
-   "ox": 24,
-   "oy": 27
+   "w": 28,
+   "h": 14,
+   "ox": 23,
+   "oy": 29
   },
   "mod/Особь.m_psi_last_3_m_strider_1_walk1": {
    "file": "sprites/mod/Особь.m_psi_last_3_m_strider_1_walk1.png",
@@ -16821,8 +16821,8 @@
   },
   "mod/Особь.m_psi_last_3_wings_1_dead": {
    "file": "sprites/mod/Особь.m_psi_last_3_wings_1_dead.png",
-   "w": 22,
-   "h": 15,
+   "w": 19,
+   "h": 16,
    "ox": 17,
    "oy": 7
   },
@@ -22842,9 +22842,9 @@
   "Особь.m_parasitoid_0_idle": {
    "file": "sprites/Особь.m_parasitoid_0_idle.png",
    "w": 48,
-   "h": 27,
+   "h": 28,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_0_m_spores_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_spores_1_idle.png",
@@ -22855,7 +22855,7 @@
   },
   "mod/Особь.m_parasitoid_0_m_call_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_call_1_idle.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 37
@@ -22891,9 +22891,9 @@
   "Особь.m_parasitoid_0_attack": {
    "file": "sprites/Особь.m_parasitoid_0_attack.png",
    "w": 43,
-   "h": 35,
+   "h": 36,
    "ox": 20,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.m_parasitoid_0_m_spores_1_attack": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_spores_1_attack.png",
@@ -22940,9 +22940,9 @@
   "Особь.m_parasitoid_0_walk0": {
    "file": "sprites/Особь.m_parasitoid_0_walk0.png",
    "w": 48,
-   "h": 29,
+   "h": 30,
    "ox": 28,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.m_parasitoid_0_m_spores_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_spores_1_walk0.png",
@@ -22953,7 +22953,7 @@
   },
   "mod/Особь.m_parasitoid_0_m_call_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_call_1_walk0.png",
-   "w": 19,
+   "w": 21,
    "h": 20,
    "ox": 17,
    "oy": 37
@@ -22989,9 +22989,9 @@
   "Особь.m_parasitoid_0_walk1": {
    "file": "sprites/Особь.m_parasitoid_0_walk1.png",
    "w": 48,
-   "h": 26,
+   "h": 27,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_0_m_spores_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_spores_1_walk1.png",
@@ -23002,7 +23002,7 @@
   },
   "mod/Особь.m_parasitoid_0_m_call_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_call_1_walk1.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 38
@@ -23038,51 +23038,51 @@
   "Особь.m_parasitoid_0_dead": {
    "file": "sprites/Особь.m_parasitoid_0_dead.png",
    "w": 48,
-   "h": 24,
+   "h": 25,
    "ox": 28,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.m_parasitoid_0_m_spores_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_spores_1_dead.png",
    "w": 12,
    "h": 16,
    "ox": 23,
-   "oy": 15
+   "oy": 16
   },
   "mod/Особь.m_parasitoid_0_m_call_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_call_1_dead.png",
-   "w": 19,
+   "w": 20,
    "h": 13,
    "ox": 16,
-   "oy": 14
+   "oy": 15
   },
   "mod/Особь.m_parasitoid_0_m_blister_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_blister_1_dead.png",
    "w": 14,
    "h": 7,
    "ox": 20,
-   "oy": 21
+   "oy": 22
   },
   "mod/Особь.m_parasitoid_0_m_mutagen_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_0_m_mutagen_1_dead.png",
    "w": 11,
    "h": 10,
    "ox": 1,
-   "oy": 17
+   "oy": 18
   },
   "mod/Особь.m_parasitoid_0_bones_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_0_bones_1_dead.png",
    "w": 13,
    "h": 8,
    "ox": 20,
-   "oy": 18
+   "oy": 19
   },
   "Особь.m_parasitoid_1_idle": {
    "file": "sprites/Особь.m_parasitoid_1_idle.png",
    "w": 48,
-   "h": 27,
+   "h": 28,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_1_m_spores_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_spores_1_idle.png",
@@ -23093,7 +23093,7 @@
   },
   "mod/Особь.m_parasitoid_1_m_call_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_call_1_idle.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 37
@@ -23129,9 +23129,9 @@
   "Особь.m_parasitoid_1_attack": {
    "file": "sprites/Особь.m_parasitoid_1_attack.png",
    "w": 43,
-   "h": 35,
+   "h": 36,
    "ox": 20,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.m_parasitoid_1_m_spores_1_attack": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_spores_1_attack.png",
@@ -23178,9 +23178,9 @@
   "Особь.m_parasitoid_1_walk0": {
    "file": "sprites/Особь.m_parasitoid_1_walk0.png",
    "w": 48,
-   "h": 29,
+   "h": 30,
    "ox": 28,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.m_parasitoid_1_m_spores_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_spores_1_walk0.png",
@@ -23191,7 +23191,7 @@
   },
   "mod/Особь.m_parasitoid_1_m_call_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_call_1_walk0.png",
-   "w": 19,
+   "w": 21,
    "h": 20,
    "ox": 17,
    "oy": 37
@@ -23227,9 +23227,9 @@
   "Особь.m_parasitoid_1_walk1": {
    "file": "sprites/Особь.m_parasitoid_1_walk1.png",
    "w": 48,
-   "h": 26,
+   "h": 27,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_1_m_spores_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_spores_1_walk1.png",
@@ -23240,7 +23240,7 @@
   },
   "mod/Особь.m_parasitoid_1_m_call_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_call_1_walk1.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 38
@@ -23276,51 +23276,51 @@
   "Особь.m_parasitoid_1_dead": {
    "file": "sprites/Особь.m_parasitoid_1_dead.png",
    "w": 48,
-   "h": 24,
+   "h": 25,
    "ox": 28,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.m_parasitoid_1_m_spores_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_spores_1_dead.png",
    "w": 12,
    "h": 16,
    "ox": 23,
-   "oy": 15
+   "oy": 16
   },
   "mod/Особь.m_parasitoid_1_m_call_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_call_1_dead.png",
-   "w": 19,
+   "w": 20,
    "h": 13,
    "ox": 16,
-   "oy": 14
+   "oy": 15
   },
   "mod/Особь.m_parasitoid_1_m_blister_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_blister_1_dead.png",
    "w": 14,
    "h": 7,
    "ox": 20,
-   "oy": 21
+   "oy": 22
   },
   "mod/Особь.m_parasitoid_1_m_mutagen_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_1_m_mutagen_1_dead.png",
    "w": 11,
    "h": 10,
    "ox": 1,
-   "oy": 17
+   "oy": 18
   },
   "mod/Особь.m_parasitoid_1_bones_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_1_bones_1_dead.png",
    "w": 13,
    "h": 8,
    "ox": 20,
-   "oy": 18
+   "oy": 19
   },
   "Особь.m_parasitoid_2_idle": {
    "file": "sprites/Особь.m_parasitoid_2_idle.png",
    "w": 48,
-   "h": 27,
+   "h": 28,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_2_m_spores_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_spores_1_idle.png",
@@ -23331,7 +23331,7 @@
   },
   "mod/Особь.m_parasitoid_2_m_call_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_call_1_idle.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 37
@@ -23367,9 +23367,9 @@
   "Особь.m_parasitoid_2_attack": {
    "file": "sprites/Особь.m_parasitoid_2_attack.png",
    "w": 43,
-   "h": 35,
+   "h": 36,
    "ox": 20,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.m_parasitoid_2_m_spores_1_attack": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_spores_1_attack.png",
@@ -23416,9 +23416,9 @@
   "Особь.m_parasitoid_2_walk0": {
    "file": "sprites/Особь.m_parasitoid_2_walk0.png",
    "w": 48,
-   "h": 29,
+   "h": 30,
    "ox": 28,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.m_parasitoid_2_m_spores_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_spores_1_walk0.png",
@@ -23429,7 +23429,7 @@
   },
   "mod/Особь.m_parasitoid_2_m_call_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_call_1_walk0.png",
-   "w": 19,
+   "w": 21,
    "h": 20,
    "ox": 17,
    "oy": 37
@@ -23465,9 +23465,9 @@
   "Особь.m_parasitoid_2_walk1": {
    "file": "sprites/Особь.m_parasitoid_2_walk1.png",
    "w": 48,
-   "h": 26,
+   "h": 27,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_2_m_spores_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_spores_1_walk1.png",
@@ -23478,7 +23478,7 @@
   },
   "mod/Особь.m_parasitoid_2_m_call_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_call_1_walk1.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 38
@@ -23514,51 +23514,51 @@
   "Особь.m_parasitoid_2_dead": {
    "file": "sprites/Особь.m_parasitoid_2_dead.png",
    "w": 48,
-   "h": 24,
+   "h": 25,
    "ox": 28,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.m_parasitoid_2_m_spores_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_spores_1_dead.png",
    "w": 12,
    "h": 16,
    "ox": 23,
-   "oy": 15
+   "oy": 16
   },
   "mod/Особь.m_parasitoid_2_m_call_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_call_1_dead.png",
-   "w": 19,
+   "w": 20,
    "h": 13,
    "ox": 16,
-   "oy": 14
+   "oy": 15
   },
   "mod/Особь.m_parasitoid_2_m_blister_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_blister_1_dead.png",
    "w": 14,
    "h": 7,
    "ox": 20,
-   "oy": 21
+   "oy": 22
   },
   "mod/Особь.m_parasitoid_2_m_mutagen_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_2_m_mutagen_1_dead.png",
    "w": 11,
    "h": 10,
    "ox": 1,
-   "oy": 17
+   "oy": 18
   },
   "mod/Особь.m_parasitoid_2_bones_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_2_bones_1_dead.png",
    "w": 13,
    "h": 8,
    "ox": 20,
-   "oy": 18
+   "oy": 19
   },
   "Особь.m_parasitoid_3_idle": {
    "file": "sprites/Особь.m_parasitoid_3_idle.png",
    "w": 48,
-   "h": 27,
+   "h": 28,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_3_m_spores_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_spores_1_idle.png",
@@ -23569,7 +23569,7 @@
   },
   "mod/Особь.m_parasitoid_3_m_call_1_idle": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_call_1_idle.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 37
@@ -23605,9 +23605,9 @@
   "Особь.m_parasitoid_3_attack": {
    "file": "sprites/Особь.m_parasitoid_3_attack.png",
    "w": 43,
-   "h": 35,
+   "h": 36,
    "ox": 20,
-   "oy": 34
+   "oy": 35
   },
   "mod/Особь.m_parasitoid_3_m_spores_1_attack": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_spores_1_attack.png",
@@ -23654,9 +23654,9 @@
   "Особь.m_parasitoid_3_walk0": {
    "file": "sprites/Особь.m_parasitoid_3_walk0.png",
    "w": 48,
-   "h": 29,
+   "h": 30,
    "ox": 28,
-   "oy": 35
+   "oy": 36
   },
   "mod/Особь.m_parasitoid_3_m_spores_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_spores_1_walk0.png",
@@ -23667,7 +23667,7 @@
   },
   "mod/Особь.m_parasitoid_3_m_call_1_walk0": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_call_1_walk0.png",
-   "w": 19,
+   "w": 21,
    "h": 20,
    "ox": 17,
    "oy": 37
@@ -23703,9 +23703,9 @@
   "Особь.m_parasitoid_3_walk1": {
    "file": "sprites/Особь.m_parasitoid_3_walk1.png",
    "w": 48,
-   "h": 26,
+   "h": 27,
    "ox": 28,
-   "oy": 33
+   "oy": 34
   },
   "mod/Особь.m_parasitoid_3_m_spores_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_spores_1_walk1.png",
@@ -23716,7 +23716,7 @@
   },
   "mod/Особь.m_parasitoid_3_m_call_1_walk1": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_call_1_walk1.png",
-   "w": 19,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 38
@@ -23752,44 +23752,44 @@
   "Особь.m_parasitoid_3_dead": {
    "file": "sprites/Особь.m_parasitoid_3_dead.png",
    "w": 48,
-   "h": 24,
+   "h": 25,
    "ox": 28,
-   "oy": 22
+   "oy": 23
   },
   "mod/Особь.m_parasitoid_3_m_spores_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_spores_1_dead.png",
    "w": 12,
    "h": 16,
    "ox": 23,
-   "oy": 15
+   "oy": 16
   },
   "mod/Особь.m_parasitoid_3_m_call_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_call_1_dead.png",
-   "w": 19,
+   "w": 20,
    "h": 13,
    "ox": 16,
-   "oy": 14
+   "oy": 15
   },
   "mod/Особь.m_parasitoid_3_m_blister_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_blister_1_dead.png",
    "w": 14,
    "h": 7,
    "ox": 20,
-   "oy": 21
+   "oy": 22
   },
   "mod/Особь.m_parasitoid_3_m_mutagen_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_3_m_mutagen_1_dead.png",
    "w": 11,
    "h": 10,
    "ox": 1,
-   "oy": 17
+   "oy": 18
   },
   "mod/Особь.m_parasitoid_3_bones_1_dead": {
    "file": "sprites/mod/Особь.m_parasitoid_3_bones_1_dead.png",
    "w": 13,
    "h": 8,
    "ox": 20,
-   "oy": 18
+   "oy": 19
   },
   "Особь.m_call_0_idle": {
    "file": "sprites/Особь.m_call_0_idle.png",

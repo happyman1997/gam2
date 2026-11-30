@@ -118,9 +118,9 @@ pub fn run(demo: Demo, dir: &str) {
         snap(&mut g, dir, &format!("11_{tag}_rewards"), (480, 200));
         set(&mut g, Screen::Rewards { list: list.clone(), pick: Some(find) });
         snap(&mut g, dir, &format!("12_{tag}_find"), (480, 280));
-        // a module or a mutation of the find being given its place
+        // a module of the find being given its place (a swarm's mutation is taken at once: there is nowhere to choose)
         if let Some((Reward::Find(offers), _)) = list.get(find) {
-            if let Some(o) = offers.iter().find(|o| o.find != sim::run::Find::Units) {
+            if let Some(o) = offers.iter().find(|o| matches!(o.find, sim::run::Find::Module(_))) {
                 set(&mut g, Screen::Rewards { list: list.clone(), pick: None });
                 g.targeting = Some(Targeting { offer: o.clone(), from: From::Reward(find) });
                 g.ui.opened = g.ui.t;
@@ -150,15 +150,10 @@ pub fn run(demo: Demo, dir: &str) {
         set(&mut g, Screen::Shop(shop));
         snap(&mut g, dir, &format!("13_{tag}_shop"), (370, 200));
         if cls == Class::Swarm {
-            // the Devourer's own mutation on the trader's table: it goes onto him, not onto the swarm
+            // the Devourer's trader: his own pool's mutations on the table
             let mut r = Run::new(Class::Swarm, 2, 7);
             r.money = 37;
-            let mut shop = r.shop();
-            let third = sim::run::Offer { key: "m_third".into(), units: vec![], price: 12, find: sim::run::Find::Mutation("m_third".into()) };
-            match shop.offers.iter_mut().find(|(o, _)| matches!(o.find, sim::run::Find::Mutation(_))) {
-                Some(slot) => slot.0 = third,
-                None => shop.offers[2].0 = third,
-            }
+            let shop = r.shop();
             g.run = Some(r);
             set(&mut g, Screen::Shop(shop));
             snap(&mut g, dir, "13b_s_shop_devourer", (370, 200));

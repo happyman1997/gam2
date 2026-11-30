@@ -489,8 +489,8 @@ def wings_pair(r, kind="wasp", rmp=WINGC, z_far=6, z_near=62):
     bx, by = r.back
     up = {0: -2, 1: 1}.get(r.walk, 0) - (1 if r.attack else 0)
     if kind == "wasp":          # long, narrow, raised up and back
-        tipx, tipy = bx - 13, by - 9 + up
-        near = [(bx + 1, by + 1), (bx - 3, by - 6 + up), (tipx, tipy), (tipx + 2, tipy + 3), (bx - 6, by + 0)]
+        tipx, tipy = bx - 13, by - 10 + up
+        near = [(bx, by + 1), (bx - 4, by - 6 + up), (tipx, tipy), (tipx + 2, tipy + 3), (bx - 7, by + 0)]
         far = [(x + 3, y - 2) for x, y in near]
     elif kind == "fly":         # short and broad, spread back and out from the back
         tipx, tipy = bx - 11, by - 5 + up
@@ -683,8 +683,8 @@ def jump_legs(r, rmp=None, ridges=False):
     rmp = rmp or r.ch
     hx, hy = r.hips[2] if len(r.hips) > 2 else r.hips[-1]
     hx, hy = hx - 1, hy - 1
-    if r.attack:                              # the kick: back and down, under the tail
-        knee, foot = (hx - 8, hy + 1), (hx - 15, GY)
+    if r.attack:                              # the kick: back and down, low under the tail
+        knee, foot = (hx - 6, hy + 3), (hx - 14, GY)
     else:
         knee, foot = (hx - 10, hy - 9), (hx - 13, GY)
     for z, off, b in ((9, (2, -2), 1), (54, (0, 0), 2)):
@@ -785,7 +785,7 @@ def o_spinner(r):
 def o_honey(r):
     """Медовые соты (A): a slab of wax comb standing up on the abdomen's top, its cells full of shining honey."""
     gx, gy = r.gtop
-    gx -= r.gaster[2] * 0.25                                       # toward the rear, clear of the buds and the window
+    gx -= r.gaster[2] * 0.32                                       # toward the rear, clear of the buds and the window
     for k, (cx, cy) in enumerate(((-3.2, 0.5), (0, -0.5), (3.2, 0.5), (-1.6, -3.0), (1.6, -3.0))):
         r.blob(TOP + k * 0.01, gx + cx, gy + cy, 1.9, 1.7, 0.0, GOLD, seam=0.5, bands=(-0.5, 0.0, 0.45, 0.8))
     r.dots(TOP + 0.1, [(gx - 2, gy - 1, GOLD[4]), (gx + 1, gy - 3.5, GOLD[4])])
@@ -879,7 +879,7 @@ def o_mirage(r):
         mass = er.copy()
         for _ in range(2):
             mass = mass | shift(mass, 1, 0) | shift(mass, -1, 0) | shift(mass, 0, 1) | shift(mass, 0, -1)
-        g = shift(mass & body, -4, -2)
+        g = shift(mass & body, -3, -4)
         edge = g & ~(shift(g, 1, 0) & shift(g, -1, 0) & shift(g, 0, 1) & shift(g, 0, -1))
         m = edge & ~body & ~(shift(body, 1, 0) | shift(body, -1, 0) | shift(body, 0, 1) | shift(body, 0, -1))
         p.rgb[m] = PSI[3]
@@ -1056,9 +1056,9 @@ def o_puppet(r):
     cx, cy = (bx + gx) / 2 + 2 + sw, min(by, gy) - 13
     r.line(78, [(cx - 6, cy), (cx + 6, cy)], 2, BONE, 3, seam=0.0)
     r.line(78, [(cx, cy - 3), (cx, cy + 2)], 2, BONE, 3, seam=0.0)
-    r.line(77, [(cx - 5, cy + 2), (gx, gy)], 1, SILK, 2, seam=0.0)
-    r.line(77, [(cx + 5, cy + 2), (hx, hy - hry)], 1, SILK, 2, seam=0.0)
-    r.line(77, [(cx, cy + 3), (bx, by)], 1, SILK, 2, seam=0.0)
+    r.line(77, [(cx - 5, cy + 2), (gx, gy)], 1, SILK, 1, seam=0.0)          # the strings dim: the cross reads
+    r.line(77, [(cx + 5, cy + 2), (hx, hy - hry)], 1, SILK, 1, seam=0.0)
+    r.line(77, [(cx, cy + 3), (bx, by)], 1, SILK, 1, seam=0.0)
 
 
 def o_bones(r):
