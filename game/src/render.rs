@@ -395,6 +395,22 @@ fn sprite_name(rec: &Record, id: usize, pose: Pose, f: i32) -> String {
     }
 }
 
+/// The order a body's layers go on (tools/sprites/swarm_bugs.py, «organs»): from the deepest to the topmost, whatever
+/// order they were taken in — the Mirage's echo behind the bug, the Puppeteer's strings, the wings, a cricket's leg,
+/// then the organs on the body; a golem's modules keep their own order.
+pub fn layered(mods: &[(String, u8)]) -> Vec<&(String, u8)> {
+    let rank = |k: &str| match k {
+        "m_mirage" => 0,
+        "m_puppet" => 1,
+        "wings" | "m_call" => 2,
+        "m_strider" => 3,
+        _ => 4,
+    };
+    let mut v: Vec<&(String, u8)> = mods.iter().collect();
+    v.sort_by_key(|(k, _)| rank(k));
+    v
+}
+
 /// Whose sprites a body wears: a bug of the swarm — reshaped by its first mutation (`Особь.<key>`, the others' organs
 /// laid over it; tools/sprites/swarm_mutation_parts.py), or before any a worker ant's; any other body its own.
 pub fn look(name: &str, mods: &[(String, u8)]) -> String {
@@ -1025,9 +1041,8 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         // the modules on a golem, the organs of a swarm's later mutations on its body: each a layer over the body in the
         // same pose (sprites/mod/…), drawn as the body is
         let mods: Vec<(&crate::assets::Sprite, i32, i32)> = match name.rsplit_once('_') {
-            Some((prefix, pose)) if !info.mods.is_empty() => info
-                .mods
-                .iter()
+            Some((prefix, pose)) if !info.mods.is_empty() => layered(&info.mods)
+                .into_iter()
                 .filter_map(|(key, lvl)| a.sprites.get(&format!("mod/{prefix}_{key}_{lvl}_{pose}")))
                 .map(|o| {
                     let oox = if flip { o.img.w - 1 - o.ox } else { o.ox };

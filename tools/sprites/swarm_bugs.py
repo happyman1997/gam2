@@ -591,12 +591,12 @@ def scythes(r, rmp=BONE, base=False):
     if base:                                  # a mantis's arms hang from its neck
         hx, hy, _, _, _ = r.head
         sx, sy = hx - 2, hy + 4
-    if r.attack:
-        knee = (sx + 6, sy - 6)
-        tip = (sx + 15, sy + 1)
-    else:
-        knee = (sx + 4, sy - 6)
-        tip = (sx + 5.5, sy + 5)
+    if r.attack:                              # thrust out low and forward, under the head
+        knee = (sx + 7, sy - 1.5)
+        tip = (sx + 15, sy + 3)
+    else:                                     # folded low before the chest, under the head
+        knee = (sx + 4.5, sy - 3)
+        tip = (sx + 6, sy + 6)
     for z, off, b in ((14, (1.5, -1), 1), (58, (0, 0), 2)):
         ox, oy = off
         r.line(z, [(sx + ox, sy + oy), (knee[0] + ox, knee[1] + oy)], 2, r.ch, b + 1)
@@ -676,14 +676,15 @@ def cricket(r, rmp=None, mole=False):
     eye(r, hx + 0.5, hy - 1.2)
 
 
-def jump_legs(r, rmp=None):
+def jump_legs(r, rmp=None, ridges=False):
     """A cricket's hind legs: a thick club of a thigh up over the abdomen, the shin back down, toothed; in the
-    attack (the leap) they kick out straight behind."""
+    attack (the leap) they kick out straight behind. `ridges` — the Hive Mind's chirr: violet ridges on the near
+    thigh."""
     rmp = rmp or r.ch
     hx, hy = r.hips[2] if len(r.hips) > 2 else r.hips[-1]
     hx, hy = hx - 1, hy - 1
-    if r.attack:
-        knee, foot = (hx - 9, hy - 2), (hx - 17, GY - 3)
+    if r.attack:                              # the kick: back and down, under the tail
+        knee, foot = (hx - 8, hy + 1), (hx - 15, GY)
     else:
         knee, foot = (hx - 10, hy - 9), (hx - 13, GY)
     for z, off, b in ((9, (2, -2), 1), (54, (0, 0), 2)):
@@ -693,6 +694,9 @@ def jump_legs(r, rmp=None):
         r.line(z + 0.2, [(knee[0] + ox, knee[1] + oy), (foot[0] + ox, foot[1] + oy)], 1, rmp, b + 1, seam=0.0)
         r.dots(z + 0.3, [(knee[0] + ox + (foot[0] - knee[0]) * t, knee[1] + oy + (foot[1] - knee[1]) * t - 1, BONE[3])
                          for t in (0.3, 0.6)])
+        if ridges and b == 2:
+            r.dots(TOP, [(hx + (knee[0] - hx) * t + ox, hy + (knee[1] - hy) * t + oy - 1 + d_, PSI[4 if d_ == 0 else 2])
+                         for t in (0.25, 0.42, 0.59, 0.76) for d_ in (0, 1)])
 
 
 def shovels(r):
@@ -734,41 +738,57 @@ def aphid(r):
 
 
 # ---- organs -------------------------------------------------------------------------------------------------------
-# each: fn(r) adds a mutation's look to whatever body is in r; they hang on the anchors
+# Each: fn(r) adds a mutation's look to whatever body is in r. Every organ of a leader has a place of its own on the
+# body, so that all of them can be on one bug and each still shows (swarm_organs_check.py measures it):
+#   the head (H), before the face (F), the chest's top (T), the abdomen's top (A), its side (S), under the belly
+#   (U), its rear end (R), over the back (W, wings), above the bug (O), behind it (G, an echo), a hind leg (L).
+#   Матка      — H shield, F scythes, T buds, A comb, S eggs, U larva, R silk
+#   Разум улья — H brain, F psi barrier, W wings, S skull, R lantern, L hind leg, G echo
+#   Пожиратель — H horn, F acid jaws, T meat, A spikes, U belly, R leeches
+#   Чума       — H rusted mask, A spores (its rear, behind the wings), W fly wings, S ribs, U blisters, R needle,
+#                O puppet cross
+# An organ stands out of the body's outline where it can (an outline changed reads best on the field) and is drawn
+# over the legs and the wings (z 64 and up), each in its leader's accent colours with a dark seam round it.
+
+TOP = 64                                  # over the near legs (50) and wings (62), under the eyes (92)
+
+
+def side(r):
+    """The abdomen's side, toward its front (its rear end has the tail's organs), a little below its middle line."""
+    gx, gy, grx, gry, _ = r.gaster
+    return gx + grx * 0.2, gy + gry * 0.2
+
 
 def o_spinner(r):
-    """Паутина: silk glands on the abdomen's tip, a white thread from them to the ground trailing back, and a white
-    cross on the abdomen's top."""
+    """Паутина (R): silk glands swollen white at the abdomen's end, a thread from them down to a tuft of web."""
     x, y = r.tip
-    r.blob(23, x + 1, y, 2.0, 1.8, 0.0, SILK, seam=0.3)
+    r.blob(TOP, x + 0.5, y, 2.6, 2.3, 0.0, SILK, seam=0.5)
+    r.dots(TOP + 0.1, [(x - 1, y + 1, SILK[1]), (x, y + 1.5, SILK[1])])
     sway = {0: -1, 1: 1}.get(r.walk, 0)
+
     def thread(p, x=x, y=y, sway=sway):
         if r.dead:
             return
-        m = stroke([(x - 0.5, y + 1.5), (x - 3, y + 5), (x - 4 + sway, GY - 1)], 1)
+        m = stroke([(x - 1, y + 2), (x - 3, y + 5), (x - 4 + sway, GY - 1)], 1)
         dash = ((np.indices((H, W)).sum(axis=0)) % 2 == 0)
         m &= dash & ~p.a
-        p.rgb[m] = SILK[2]
+        p.rgb[m] = SILK[3]
         p.a |= m
-        # a tuft of web where it meets the ground
-        for dx_, dy_ in ((-6, 0), (-5, -1), (-4, 0), (-3, 1), (-2, 0), (-5, 1), (-3, -1)):
-            xx, yy = int(x - 4 + sway + dx_ + 4), int(GY + dy_)
+        for dx_, dy_ in ((-6, 0), (-5, -1), (-4, 0), (-3, 1), (-2, 0), (-5, 1), (-3, -1), (-1, -1), (-7, 1)):
+            xx, yy = int(x + sway + dx_), int(GY + dy_)
             if 0 <= xx < W and 0 <= yy < H and not p.a[yy, xx]:
-                p.rgb[yy, xx] = SILK[1 + (dx_ % 2)]
+                p.rgb[yy, xx] = SILK[2 + (dx_ % 2)]
                 p.a[yy, xx] = True
     r.add(5, thread)
-    gx, gy = r.gtop
-    c = SILK[4]
-    r.dots(24, [(gx, gy + 1, c), (gx, gy + 2, c), (gx, gy + 3, c), (gx, gy + 4, SILK[2]),
-                (gx - 2, gy + 2, SILK[2]), (gx - 1, gy + 2, c), (gx + 1, gy + 2, c), (gx + 2, gy + 2, SILK[2])])
 
 
 def o_honey(r):
-    """Медовые соты: a slab of wax comb on the abdomen, its cells full of shining honey."""
+    """Медовые соты (A): a slab of wax comb standing up on the abdomen's top, its cells full of shining honey."""
     gx, gy = r.gtop
-    cells = [(-3, 0), (0, -1), (3, 0), (-1.5, 2), (1.5, 2)]
-    for k, (cx, cy) in enumerate(cells):
-        r.blob(24 + k * 0.01, gx + cx, gy + cy + 1, 1.7, 1.4, 0.0, GOLD, seam=0.35, bands=(-0.5, 0.0, 0.45, 0.8))
+    gx -= r.gaster[2] * 0.25                                       # toward the rear, clear of the buds and the window
+    for k, (cx, cy) in enumerate(((-3.2, 0.5), (0, -0.5), (3.2, 0.5), (-1.6, -3.0), (1.6, -3.0))):
+        r.blob(TOP + k * 0.01, gx + cx, gy + cy, 1.9, 1.7, 0.0, GOLD, seam=0.5, bands=(-0.5, 0.0, 0.45, 0.8))
+    r.dots(TOP + 0.1, [(gx - 2, gy - 1, GOLD[4]), (gx + 1, gy - 3.5, GOLD[4])])
 
 
 def o_honey_body(r):
@@ -776,52 +796,53 @@ def o_honey_body(r):
 
 
 def o_guard(r):
-    """Стража: a broad shield-plate over the head and chest, bone with a golden rim."""
+    """Стража (H): a golden crest-shield standing up on the head, a bone boss in its middle."""
     hx, hy, hrx, hry, _ = r.head
-    bx, by = r.back
-    cx, cy = (hx + bx) / 2 + 1, min(hy - hry, by) + 2
-    r.blob(48, cx, cy, 6.0, 4.0, -0.25, GOLD, seam=0.5, bands=(-0.5, 0.0, 0.45, 0.9))
-    r.blob(49, cx - 0.8, cy - 0.5, 2.2, 1.6, -0.25, BONE, seam=0.4, bands=(-0.4, 0.15, 0.55, 0.9))
+    cx, cy = hx + 0.5, hy - hry - 1.5
+    r.blob(TOP, cx, cy, 4.4, 3.8, -0.2, GOLD, seam=0.55, bands=(-0.5, 0.0, 0.45, 0.88))
+    r.blob(TOP + 0.1, cx - 0.4, cy - 0.3, 1.6, 1.4, 0.0, BONE, seam=0.4)
+    r.dots(TOP + 0.2, [(cx - 3, cy - 1, GOLD[4]), (cx - 2, cy - 2.5, GOLD[4])])
 
 
 def o_bud(r):
-    """Почкование: two pale buds swelling out of the abdomen's top, a tiny dark bug curled in each."""
-    gx, gy, grx, gry, _ = r.gaster
-    tx, ty = r.gtop
-    for k, (ox, oy, s_) in enumerate(((-3.0, -1.5, 2.8), (2.2, -2.5, 2.1))):
-        x, y = tx + ox, ty + oy
-        r.blob(64 + k * 0.01, x, y, s_, s_ * 0.92, 0.0, BUD, seam=0.45, bands=(-0.4, 0.1, 0.5, 0.86))
-        r.dots(64.5 + k * 0.01, [(x - 0.5, y + 0.5, BUD[0]), (x + 0.5, y + 0.5, BUD[1]), (x - 0.5, y - 0.5, BUD[1])])
+    """Почкование (T): two pink buds swelling out of the chest's top, a tiny dark bug curled in each."""
+    bx, by = r.back
+    gx, gy = r.gtop
+    bx, by = bx + (gx - bx) * 0.4, by + (gy - by) * 0.4          # toward the waist, clear of the head
+    for k, (ox, oy, s_) in enumerate(((-1.5, -1.5, 3.0), (2.4, -2.4, 2.3))):
+        x, y = bx + ox, by + oy
+        r.blob(TOP + k * 0.01, x, y, s_, s_ * 0.92, 0.0, BUD, seam=0.55, bands=(-0.4, 0.1, 0.5, 0.86))
+        r.dots(TOP + 0.1 + k * 0.01, [(x - 0.5, y + 0.5, BUD[0]), (x + 0.5, y + 0.5, BUD[1]), (x - 1, y - 1, BUD[4])])
 
 
 def o_nest(r):
-    """Подкидыши: a fat larva riding on the back, clinging with its jaws."""
-    bx, by = r.back
-    gx, gy = r.gtop
-    x, y = (bx + gx) / 2, min(by, gy) - 1.5
+    """Подкидыши (U): a fat pale larva clinging under the belly, hanging below it, its dark head at the front."""
+    x, y = r.belly
+    y += 3.0
     for k in range(4):
-        r.blob(70 + k * 0.01, x - 4.5 + k * 2.6, y + (0.5 if k % 2 else -0.3), 2.4, 2.1, 0.0, CREAM, seam=0.45)
-    r.blob(70.1, x + 6, y + 0.5, 2.0, 1.8, 0.0, ramp("#1a1210", "#2e2018", "#4a3424", "#6a4c34", "#a08060"), seam=0.45)
-    r.dots(70.2, [(x + 8, y + 1.5, BONE[3]), (x + 7.5, y + 2.5, BONE[2])])
+        r.blob(TOP + k * 0.01, x - 4.5 + k * 2.6, y + (0.5 if k % 2 else 0), 2.4, 2.1, 0.0, CREAM, seam=0.5,
+               bands=(-0.4, 0.1, 0.5, 0.86))
+    r.blob(TOP + 0.1, x + 6.2, y, 2.0, 1.9, 0.0, GRUB_HEAD, seam=0.5)
+    r.dots(TOP + 0.2, [(x + 8, y + 1, BONE[3]), (x + 6.5, y - 1, EYE[3])])
 
 
 def o_scythes(r):
-    """Серпы: scythe forelegs."""
+    """Серпы (F): scythe forelegs."""
     scythes(r, BONE)
 
 
 def o_vivi(r):
-    """Живородящая: a birth sac hanging under the abdomen, a larva curled inside it."""
-    x, y = r.belly
-    r.blob(22, x + 1, y + 1.5, 3.6, 2.6, 0.0, CREAM, seam=0.35, bands=(-0.5, 0.0, 0.5, 0.88))
-    r.dots(22.5, [(x, y + 1.5, CREAM[1]), (x + 1, y + 2, CREAM[1]), (x + 2, y + 1.5, CREAM[1]), (x + 2, y + 0.5, CREAM[1]),
-                  (x + 1, y + 1, GOLD[3])])
+    """Живородящая (S): a pale window in the abdomen's side, gold eggs and a curled larva showing through it."""
+    x, y = side(r)
+    r.blob(TOP, x, y, 3.6, 2.6, 0.0, CREAM, seam=0.5, bands=(-0.5, 0.0, 0.5, 0.88))
+    r.dots(TOP + 0.1, [(x - 2, y, GOLD[3]), (x - 1, y + 1, GOLD[2]), (x + 1, y - 1, GOLD[3]), (x + 2, y, GOLD[2]),
+                       (x, y + 1, GOLD[4])])
 
 
 def o_psi_echo(r):
-    """Пси-стрела: a lantern of violet light on the abdomen's tip."""
+    """Пси-стрела (R): a lantern of violet light on the abdomen's end."""
     x, y = r.tip
-    r.blob(23, x + 2.5, y, 3.4, 2.8, -0.2, PSI, seam=0.3, bands=(-0.6, -0.1, 0.35, 0.75))
+    r.blob(TOP, x - 0.5, y, 3.8, 3.2, -0.2, PSI, seam=0.45, bands=(-0.6, -0.1, 0.35, 0.75))
 
 
 def o_wings(r):
@@ -829,24 +850,26 @@ def o_wings(r):
 
 
 def o_psi_whisper(r):
-    """Помутнение: the head swells into a glowing brain-dome, a furrow down its middle."""
+    """Помутнение (H): the head swells up into a glowing brain-dome, a furrow down its middle."""
     hx, hy, hrx, hry, _ = r.head
-    x, y = hx - 0.5, hy - hry
-    r.blob(42, x, y, hrx * 0.95, hry * 0.8, 0.0, PSI, seam=0.4, bands=(-0.4, 0.05, 0.45, 0.85))
-    r.dots(42.5, [(x + k * 0.6 - 1.5, y - 1.8 + abs(k - 2) * 0.4, PSI[1]) for k in range(5)])
+    x, y = hx - 0.5, hy - hry - 0.5
+    r.blob(TOP, x, y, max(hrx, 3.4) * 1.05, max(hry, 3.0) * 0.85, 0.0, PSI, seam=0.5, bands=(-0.4, 0.05, 0.45, 0.85))
+    r.dots(TOP + 0.1, [(x + k * 0.7 - 2, y - 1.5 + abs(k - 3) * 0.35, PSI[1]) for k in range(7)])
 
 
 def o_psi_gland(r):
-    """Пси-щит: violet crystal plates standing out of the back."""
-    bx, by = r.back
-    gx, gy = r.gtop
-    for k, (x, y, h, lean) in enumerate(((gx - 1.5, gy + 0.5, 6, -1.5), (gx + 2.5, gy, 4, 1.0))):
-        r.shape(36 + k * 0.01, [(x - 1.5, y + 1), (x - 1 + lean, y - h), (x + 1 + lean, y - h + 1), (x + 1.5, y + 1)], PSI, base=2, seam=0.4)
-        r.dots(36.5 + k * 0.01, [(x - 0.5 + lean * 0.6, y - h + 2, PSI[4])])
+    """Пси-щит (F): a barrier of violet hexagons standing before the face."""
+    jx, jy = r.jaw
+    x0 = jx + 4 + (1 if r.attack else 0)
+    for k, dy in enumerate((-6, -2, 2)):
+        cx, cy = x0 + (1 if k == 1 else 0), jy + dy
+        pts = [(cx - 1, cy - 2), (cx + 1, cy - 2), (cx + 2, cy), (cx + 1, cy + 2), (cx - 1, cy + 2), (cx - 2, cy)]
+        r.shape(TOP + k * 0.01, pts, PSI, base=2, seam=0.4)
+        r.dots(TOP + 0.1 + k * 0.01, [(cx - 1, cy - 1, PSI[4])])
 
 
 def o_mirage(r):
-    """Мираж: a violet echo of the bug's outline a few pixels behind it — the illusion it throws."""
+    """Мираж (G): a violet echo of the bug's outline a few pixels behind it — the illusion it throws."""
     def ghost(p, body):
         if r.dead:
             return                        # the illusion dies with it
@@ -865,157 +888,185 @@ def o_mirage(r):
 
 
 def o_strider(r):
-    """Стрекот: a cricket's hind leg, the thigh ridged for the chirr."""
-    jump_legs(r)
+    """Стрекот (L): a cricket's hind leg, its thigh ridged for the chirr, the ridges alight in violet."""
+    jump_legs(r, ridges=True)
 
 
 def o_psi_last(r):
-    """Предсмертный крик: a skull on the abdomen in violet light."""
-    gx, gy = r.gtop
-    x, y = int(gx - 1), int(gy + 1)
-    c, d = PSI[3], PSI[0]
-    r.dots(66, [(x - 1, y - 1, c), (x, y - 1, c), (x + 1, y - 1, c), (x + 2, y - 1, c),
-                (x - 2, y, c), (x - 1, y, d), (x, y, c), (x + 1, y, d), (x + 2, y, c), (x + 3, y, c),
-                (x - 1, y + 1, c), (x, y + 1, c), (x + 1, y + 1, c), (x + 2, y + 1, c),
-                (x - 1, y + 2, c), (x + 0.5, y + 2, d), (x + 2, y + 2, c)])
+    """Предсмертный крик (S): a skull in violet light on the abdomen's side."""
+    x, y = side(r)
+    x, y = int(x), int(y - 2)
+    c, e, d = PSI[3], PSI[2], PSI[0]
+    rows = ["  cccc  ",
+            " cccccc ",
+            "ccdccdcc",
+            "ccdccdcc",
+            " cccccc ",
+            "  cdcd  ",
+            "  cccc  "]
+    pts = []
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch != " ":
+                pts.append((x - 4 + i, y + j, {"c": c if j < 2 else e, "d": d}[ch]))
+    pts += [(x - 2, y, PSI[4]), (x - 1, y, PSI[4])]
+
+    def skull(p, pts=pts):
+        ring = []
+        for (px_, py_, _) in pts:
+            for dx_, dy_ in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                ring.append((px_ + dx_, py_ + dy_))
+        own = {(int(a_), int(b_)) for a_, b_, _ in pts}
+        for (rx_, ry_) in ring:
+            if (int(rx_), int(ry_)) not in own:
+                p.dot(rx_, ry_, d * 0.5)
+        for a_, b_, c_ in pts:
+            p.dot(a_, b_, c_)
+    r.add(TOP, skull)
 
 
 def o_horn(r):
-    """Свора: a great horn curving up from the head, bone toward its point; lowered to gore in the attack."""
+    """Свора (H): a great horn curving up from the head, bone toward its point; lowered to gore in the attack."""
     hx, hy, hrx, hry, _ = r.head
     x, y = hx + 0.5, hy - hry + 1.5
-    if r.attack:
-        pts = [(x, y), (x + 4, y - 2), (x + 8, y - 3), (x + 10, y - 5)]
+    if r.attack:                              # tipped forward to gore, still above the jaws
+        pts = [(x, y), (x + 3, y - 3), (x + 6, y - 7), (x + 7, y - 11)]
     else:
-        pts = [(x, y), (x + 2, y - 4), (x + 4, y - 8), (x + 4, y - 11)]
-    r.line(47, pts[:2], 3, r.ch, 3)
-    r.line(47.1, pts[1:3], 2, BONE, 2)
-    r.line(47.2, pts[2:], 1, BONE, 3, seam=0.0)
+        pts = [(x, y), (x + 2, y - 4), (x + 4, y - 8), (x + 3, y - 12)]
+    r.line(TOP, pts[:2], 3, r.ch, 3)
+    r.line(TOP + 0.1, pts[1:3], 2, BONE, 3)
+    r.line(TOP + 0.2, pts[2:], 2, BONE, 4, seam=0.0)
 
 
 def o_table(r):
-    """Подношение: a hunk of raw meat marbled with fat, a white bone through it, carried on the back."""
+    """Подношение (T): a hunk of raw meat marbled with fat, a white bone through it, carried on the back."""
     bx, by = r.back
-    gx, gy = r.gtop
-    x, y = (bx + gx) / 2 + 1, min(by, gy) - 2.5
-    r.blob(72, x, y, 4.6, 3.2, -0.15, FLESH, seam=0.45, bands=(-0.4, 0.1, 0.55, 0.9))
-    r.dots(72.5, [(x - 2, y - 1, CREAM[3]), (x - 1, y - 1, CREAM[3]), (x + 1, y + 1, CREAM[2]), (x + 2, y, CREAM[3])])
-    r.line(73, [(x - 6, y + 1.5), (x + 6, y - 1.5)], 2, BONE, 3)
-    r.dots(73.5, [(x - 7, y + 1, BONE[3]), (x - 7, y + 2.5, BONE[3]), (x + 6.5, y - 2.5, BONE[4]), (x + 7, y - 1, BONE[3])])
+    x, y = bx - 1, by - 3.5
+    r.blob(TOP + 6, x, y, 4.6, 3.2, -0.15, FLESH, seam=0.5, bands=(-0.4, 0.1, 0.55, 0.9))
+    r.dots(TOP + 6.1, [(x - 2, y - 1, CREAM[3]), (x - 1, y - 1, CREAM[3]), (x + 1, y + 1, CREAM[2]), (x + 2, y, CREAM[3])])
+    r.line(TOP + 7, [(x - 6, y + 1.5), (x + 6, y - 1.5)], 2, BONE, 3)
+    r.dots(TOP + 7.1, [(x - 7, y + 1, BONE[3]), (x - 7, y + 2.5, BONE[3]), (x + 6.5, y - 2.5, BONE[4]), (x + 7, y - 1, BONE[3])])
 
 
 def o_bodyguard(r):
-    """Телохранители: a row of bone spikes along the back."""
-    bx, by = r.back
-    gx, gy = r.gtop
-    for k, t in enumerate((0.0, 0.35, 0.7)):
-        x, y = bx + (gx - bx) * t, by + (gy - by) * t
-        h = 5 - k
-        r.shape(36 + k * 0.01, [(x - 1.5, y + 1.5), (x + 0.5 - k * 0.5, y - h), (x + 1.5, y + 1.5)], BONE, base=3, seam=0.45)
+    """Телохранители (A): a row of great bone spikes along the abdomen's ridge."""
+    gx, gy, grx, gry, ang = r.gaster
+    tx, ty = r.gtop
+    for k, t in enumerate((-0.45, 0.0, 0.45)):
+        x = tx + grx * t * 0.9
+        y = ty + abs(t) * 2.0 + 1
+        h = 6 - abs(k - 1) * 1.5
+        r.shape(TOP + k * 0.01, [(x - 2, y + 1), (x + 0.5, y - h), (x + 2, y + 1)], BONE, base=3, seam=0.5)
 
 
 def o_fattened(r):
-    """Откорм: the belly bulges, raw pink skin stretched tight under the plates."""
-    x, y = r.belly
+    """Откорм (U): the belly hangs swollen, raw pink skin stretched tight, bulging under the abdomen."""
     gx, gy, grx, gry, ang = r.gaster
-    r.blob(21, gx + 0.5, y - 0.5, grx * 0.8, gry * 0.75, ang, FLESH, seam=0.3, bands=(-0.5, 0.05, 0.5, 0.88))
+    x, y = r.belly
+    r.blob(52, gx + 0.5, y + 1.0, grx * 0.75, max(gry * 0.6, 2.8), ang, FLESH, seam=0.5, bands=(-0.5, 0.05, 0.5, 0.88))
+    r.dots(52.1, [(gx - 1, y + 1.5, FLESH[4]), (gx + 2, y + 2, FLESH[3])])
 
 
 def o_formic(r):
-    """Кислотные жвалы: great hooked mandibles, acid dripping from their points; flung wide in the attack."""
+    """Кислотные жвалы (F): great hooked mandibles, acid dripping from their points; flung wide in the attack."""
     jx, jy = r.jaw
     o = 3 if r.attack else 0
-    r.line(47, [(jx - 1, jy - 1), (jx + 4, jy - 3 - o), (jx + 8, jy - 2 - o), (jx + 9, jy + 0.5 - o)], 2, BONE, 2)
-    r.line(45, [(jx - 1, jy + 1), (jx + 4, jy + 2 + o * 0.5), (jx + 7, jy + 3 + o * 0.5), (jx + 7.5, jy + 5 + o * 0.5)], 2, BONE, 1)
-    r.dots(47.5, [(jx + 9.5, jy + 1.5 - o, TOXIC[4]), (jx + 9.5, jy + 2.5 - o, TOXIC[3]), (jx + 9.5, jy + 4 - o, TOXIC[2]),
-                  (jx + 8, jy + 6 + o * 0.5, TOXIC[3]), (jx + 8, jy + 7.5 + o * 0.5, TOXIC[2]),
-                  (jx + 4, jy - 2 - o, TOXIC[3]), (jx + 5, jy - 2 - o, TOXIC[2])])
+    r.line(TOP + 1, [(jx - 1, jy - 1), (jx + 4, jy - 3 - o), (jx + 8, jy - 2 - o), (jx + 9, jy + 0.5 - o)], 2, BONE, 3)
+    r.line(TOP, [(jx - 1, jy + 1), (jx + 4, jy + 2 + o * 0.5), (jx + 7, jy + 3 + o * 0.5), (jx + 7.5, jy + 5 + o * 0.5)], 2, BONE, 2)
+    r.dots(TOP + 1.1, [(jx + 9.5, jy + 1.5 - o, TOXIC[4]), (jx + 9.5, jy + 2.5 - o, TOXIC[3]), (jx + 9.5, jy + 4 - o, TOXIC[2]),
+                       (jx + 8, jy + 6 + o * 0.5, TOXIC[3]), (jx + 8, jy + 7.5 + o * 0.5, TOXIC[2]),
+                       (jx + 4, jy - 2 - o, TOXIC[3]), (jx + 5, jy - 2 - o, TOXIC[2])])
 
 
 def o_worm(r):
-    """Пиявки: two glossy leeches stuck on the body, swollen with blood."""
-    gx, gy, grx, gry, _ = r.gaster
-    for k, (ox, oy, ang) in enumerate(((-grx * 0.3, gry * 0.5, 0.9), (grx * 0.45, gry * 0.1, 1.2))):
-        r.blob(25 + k * 0.01, gx + ox, gy + oy, 3.2, 1.6, ang, LEECH, seam=0.5, bands=(-0.4, 0.15, 0.6, 0.9))
+    """Пиявки (R): two glossy leeches hanging from the abdomen's end, swollen with blood, an orange stripe down each."""
+    x, y = r.tip
+    for k, (ox, ang, L_) in enumerate(((0.5, 1.25, 3.4), (-1.5, 1.7, 2.8))):
+        cx, cy = x + ox + math.cos(ang) * L_, y + 1 + math.sin(ang) * L_
+        r.blob(TOP + k * 0.01, cx, cy, L_, 1.8, ang, LEECH, seam=0.5, bands=(-0.4, 0.1, 0.5, 0.82))
         c, sn = math.cos(ang), math.sin(ang)
-        r.dots(25.5 + k * 0.01, [(gx + ox + c * t, gy + oy + sn * t, RUST[3]) for t in (-1.5, -0.5, 0.5, 1.5)])
+        r.dots(TOP + 0.1 + k * 0.01, [(cx + c * t - sn * 0.6, cy + sn * t + c * 0.6, RUST[3]) for t in (-1.5, -0.5, 0.5, 1.5)]
+               + [(cx + c * L_ * 0.9, cy + sn * L_ * 0.9, FLESH[3])])
 
 
 def o_spores(r):
-    """Споры: fungus stalks out of the back, each with a pale spore-head."""
-    bx, by = r.back
-    gx, gy = r.gtop
-    for k, (x, y, h) in enumerate(((bx, by, 6), (gx + 1, gy, 5), (gx - 3, gy + 1, 3))):
-        r.line(36 + k * 0.01, [(x, y + 1), (x - 1 + k, y - h)], 1, FUNGUS, 2, seam=0.0)
-        r.blob(36.5 + k * 0.01, x - 1 + k, y - h - 1, 1.7, 1.4, 0.0, TOXIC if k != 1 else FUNGUS, seam=0.4)
+    """Споры (A, rear): fungus stalks rising high out of the abdomen's rear, behind the wings, each with a toxic
+    spore-head, spores about them."""
+    gx, gy, grx, gry, _ = r.gaster
+    bx, by = gx - grx * 0.4, gy - gry * 0.8
+    for k, (dx, h) in enumerate(((-2.5, 7), (0.5, 9), (3.0, 6))):
+        x, y = bx + dx, by
+        tip = (x - 1 + k * 0.5, y - h)
+        r.line(TOP + k * 0.01, [(x, y + 1), tip], 1, FUNGUS, 3, seam=0.0)
+        r.blob(TOP + 0.1 + k * 0.01, tip[0], tip[1] - 1, 1.9, 1.5, 0.0, TOXIC if k != 1 else FUNGUS, seam=0.5)
+    if not r.dead:
+        r.dots(TOP + 0.2, [(bx - 5, by - 10, TOXIC[3]), (bx + 4, by - 12, TOXIC[3]), (bx - 1, by - 14, TOXIC[2])])
 
 
 def o_parasitoid(r):
-    """Паразитоид: a long thin egg-laying needle from the abdomen's tip, curving to the ground; forward under the
-    body in the attack."""
+    """Паразитоид (R): a long egg-needle from the abdomen's end, curving to the ground; forward under the body in the
+    attack."""
     x, y = r.tip
     if r.attack:
         pts = [(x, y), (x + 2, y + 5), (x + 10, GY - 1), (x + 20, GY - 3)]
     else:
-        pts = [(x, y), (x - 4, y + 2), (x - 9, y + 6), (x - 12, y + 7)]
-    r.line(19, pts, 1, RUST, 3, seam=0.0)
+        pts = [(x, y), (x - 4, y + 2), (x - 9, y + 6), (x - 12, y + 8)]
+    r.line(19, pts[:2], 2, RUST, 3, seam=0.0)
+    r.line(19.1, pts[1:], 1, RUST, 4, seam=0.0)
+    r.dots(19.2, [(pts[-1][0], pts[-1][1], TOXIC[3])])
 
 
 def o_call(r):
-    """Носители: a fly's short glassy wings, and flies circling."""
+    """Носители (W, O): a fly's short glassy wings, and flies circling over it."""
     wings_pair(r, "fly", ramp("#2a3428", "#46583e", "#74906a", "#b0c8a4", "#ecf8e4"))
     if r.dead:
         return
     bx, by = r.back
     t = {None: 0, 0: 1, 1: 2}[r.walk]
-    for k, (ox, oy) in enumerate(((-6, -12), (4, -10), (-1, -16))):
+    for k, (ox, oy) in enumerate(((-9, -10), (-4, -14), (-12, -5))):
         x, y = bx + ox + (t + k) % 3 - 1, by + oy
-        r.dots(80, [(x, y, ramp("#000000")[0] + 20), (x + 1, y, OUTLINE + 20)])
+        r.dots(80, [(x, y, TOXIC[1]), (x + 1, y, OUTLINE + 30), (x, y - 1, ramp("#b0c8a4")[0])])
 
 
 def o_blister(r):
-    """Гниль: toxic green blisters swelling on the body."""
-    gx, gy, grx, gry, _ = r.gaster
-    for k, (ox, oy, s) in enumerate(((-grx * 0.3, -gry * 0.55, 1.7), (grx * 0.25, -gry * 0.3, 1.3), (-grx * 0.05, gry * 0.25, 1.1))):
-        r.blob(24 + k * 0.01, gx + ox, gy + oy, s, s, 0.0, TOXIC, seam=0.4, bands=(-0.5, 0.0, 0.5, 0.85))
+    """Гниль (U): toxic green blisters bulging out under the belly."""
+    x, y = r.belly
+    for k, (ox, oy, s_) in enumerate(((-3.0, 1.0, 2.2), (1.0, 1.8, 1.9), (4.0, 0.8, 1.5))):
+        r.blob(52 + k * 0.01, x + ox, y + oy, s_, s_ * 0.95, 0.0, TOXIC, seam=0.5, bands=(-0.5, 0.0, 0.5, 0.85))
 
 
 def o_mutagen(r):
-    """Ржа: plates of rusted iron on the chest and back, flaking."""
-    bx, by = r.back
-    gx, gy = r.gtop
-    r.blob(37, bx, by + 1, 3.6, 2.0, -0.2, RUST, seam=0.45, bands=(-0.4, 0.1, 0.55, 0.9))
-    r.blob(25, gx, gy + 1.5, 4.0, 2.0, -0.1, RUST, seam=0.45, bands=(-0.4, 0.1, 0.55, 0.9))
-    r.dots(37.5, [(bx - 1, by + 1, RUST[1]), (bx + 1, by + 2, RUST[1]), (gx - 2, gy + 2, RUST[1]), (gx + 1, gy + 1, RUST[4])])
+    """Ржа (H): a mask of rusted iron over the head, riveted, flaking."""
+    hx, hy, hrx, hry, _ = r.head
+    x, y = hx + 0.5, hy - 0.5
+    r.blob(TOP, x, y, hrx + 1.0, hry + 0.8, 0.1, RUST, seam=0.55, bands=(-0.4, 0.1, 0.55, 0.9))
+    r.dots(TOP + 0.1, [(x - hrx * 0.5, y - hry * 0.5, RUST[4]), (x + hrx * 0.5, y - hry * 0.5, RUST[4]),
+                       (x - 1, y + 1, RUST[1]), (x + 1, y, RUST[1]), (x + 2, y + 2, RUST[0])])
+    r.dots(TOP + 0.2, [(x + hrx * 0.4, y - 0.5, EYE[3]), (x + hrx * 0.4 + 1, y - 0.5, EYE[4])])   # an eye through a slit
 
 
 def o_puppet(r):
-    """Кукловод: a cross of bone over the bug, the strings from it to its back and head."""
+    """Кукловод (O): a cross of bone over the bug, the strings from it to its back and head."""
     if r.dead:
         return                            # the strings cut
     bx, by = r.back
     hx, hy, _, hry, _ = r.head
     gx, gy = r.gtop
     sw = {0: -1, 1: 1}.get(r.walk, 0) + (2 if r.attack else 0)
-    cx, cy = (bx + gx) / 2 + 2 + sw, min(by, gy) - 12
-    r.line(78, [(cx - 5, cy), (cx + 5, cy)], 1, BONE, 3, seam=0.0)
-    r.line(78, [(cx, cy - 2), (cx, cy + 2)], 1, BONE, 3, seam=0.0)
-    for (ex, ey) in ((cx - 5, cy), (cx + 5, cy)):
-        pass
-    r.line(77, [(cx - 5, cy + 1), (gx, gy)], 1, SILK, 1, seam=0.0)
-    r.line(77, [(cx + 5, cy + 1), (hx, hy - hry)], 1, SILK, 1, seam=0.0)
-    r.line(77, [(cx, cy + 2), (bx, by)], 1, SILK, 1, seam=0.0)
+    cx, cy = (bx + gx) / 2 + 2 + sw, min(by, gy) - 13
+    r.line(78, [(cx - 6, cy), (cx + 6, cy)], 2, BONE, 3, seam=0.0)
+    r.line(78, [(cx, cy - 3), (cx, cy + 2)], 2, BONE, 3, seam=0.0)
+    r.line(77, [(cx - 5, cy + 2), (gx, gy)], 1, SILK, 2, seam=0.0)
+    r.line(77, [(cx + 5, cy + 2), (hx, hy - hry)], 1, SILK, 2, seam=0.0)
+    r.line(77, [(cx, cy + 3), (bx, by)], 1, SILK, 2, seam=0.0)
 
 
 def o_bones(r):
-    """Восставшие: the abdomen's plates gone, bone ribs in their place, and a bone skull-plate on the head."""
+    """Восставшие (S): bone ribs across the abdomen's side where its plates were."""
     gx, gy, grx, gry, ang = r.gaster
     for k in range(4):
-        x = gx - grx * 0.55 + k * grx * 0.36
-        r.line(24 + k * 0.01, [(x + 0.5, gy - gry + 1), (x - 0.5, gy + gry - 1.5)], 1, BONE, 3, seam=0.5)
-    hx, hy, hrx, hry, _ = r.head
-    r.blob(44, hx + 0.5, hy - 0.5, hrx * 0.8, hry * 0.7, 0.0, BONE, seam=0.4)
-    r.dots(44.5, [(hx + 1, hy - 1, OUTLINE), (hx + 2, hy - 1, TOXIC[3])])
+        x = gx - grx * 0.6 + k * grx * 0.4
+        r.line(TOP + k * 0.01, [(x + 1, gy - gry + 1.5), (x, gy), (x - 0.5, gy + gry * 0.45)], 1, BONE, 4, seam=0.55)
 
 
 ORGANS = dict(
@@ -1033,6 +1084,10 @@ ORGANS = dict(
 def p_spinner(r):
     spider(r)
     o_spinner(r)
+    gx, gy = r.gtop
+    c = SILK[4]
+    r.dots(24, [(gx, gy + 1, c), (gx, gy + 2, c), (gx, gy + 3, c), (gx, gy + 4, SILK[2]),
+                (gx - 2, gy + 2, SILK[2]), (gx - 1, gy + 2, c), (gx + 1, gy + 2, c), (gx + 2, gy + 2, SILK[2])])
 
 
 def p_honey(r):
@@ -1194,7 +1249,7 @@ def p_puppet(r):
 
 
 def p_bones(r):
-    ant(r, grmp=BONE, gsegs=(), hrmp=BONE)
+    ant(r, gsegs=(), hrmp=BONE)
     o_bones(r)
 
 

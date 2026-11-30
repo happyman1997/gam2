@@ -182,7 +182,7 @@ fn organs(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, key: &str, gx: 
         return;
     }
     let Some(prefix) = key.strip_suffix("_idle") else { return };
-    for (m, lvl) in &t.mods {
+    for (m, lvl) in crate::render::layered(&t.mods) {
         ui.sprite_k(cv, a, &format!("mod/{prefix}_{m}_{lvl}_idle"), gx, gy, scale, flip, alpha);
     }
 }
@@ -196,7 +196,7 @@ fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool,
             let ox = if flip { s.img.w - 1 - s.ox } else { s.ox };
             // a swarm body's organs over it, as in battle
             let layers: Vec<&crate::assets::Sprite> = match k.strip_suffix("_idle") {
-                Some(prefix) if !t.golem => t.mods.iter().filter_map(|(m, lvl)| a.sprites.get(&format!("mod/{prefix}_{m}_{lvl}_idle"))).collect(),
+                Some(prefix) if !t.golem => crate::render::layered(&t.mods).into_iter().filter_map(|(m, lvl)| a.sprites.get(&format!("mod/{prefix}_{m}_{lvl}_idle"))).collect(),
                 _ => vec![],
             };
             for img in std::iter::once(s).chain(layers) {
