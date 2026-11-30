@@ -96,6 +96,8 @@ def units():
     for name, traits in FORMS:
         for caste, soldier in (("рабочая", False), ("солдат", True)):
             full = f"{name} ({caste})"
+            if full == "Муравей (рабочая)":
+                continue                     # the plain bug of the swarm: swarm_mutation_parts.py (swarm_bugs.py)
             for v in range(4):
                 seed = 700 + v * 13 + len(full)
                 hue = (-0.12, -0.04, 0.05, 0.12)[v]
@@ -235,6 +237,8 @@ def portraits():
         save_sprite(f"portrait/{name}", FH.leader_sprite(kind, k))
     for name, traits in FORMS:
         for caste, soldier, k in (("рабочая", False, 4.2), ("солдат", True, 3.2)):
+            if (name, caste) == ("Муравей", "рабочая"):
+                continue                     # drawn by its battle sprite, as every bug of the swarm is
             save_sprite(f"portrait/{name} ({caste})", W.build(traits, 0.0, "idle", soldier, k=k, genes=W.genes_for(31 + len(name))))
     for name in ["Матка", "Разум улья", "Пожиратель", "Чума"]:
         spr = SL.build(name, "idle", 1.0)

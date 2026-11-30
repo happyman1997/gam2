@@ -107,7 +107,6 @@ def scenes():
     import demo_bake as DB
     import frames as F
     import swarm_leaders as SL
-    import swarm1 as SW
     import pxfx
     out = {}
     # the Foundry's Ремонт: the Mechanic at a broken Guard, the weld throwing sparks
@@ -144,13 +143,15 @@ def scenes():
     for x, y, fl in ((104, 118, False), (30, 120, True), (116, 110, False)):
         p.put(SL.build("личинка", "walk0", 1.5), x, y, flip=fl)
     out["camp_rest_1"] = p
-    # Отбор: one bred bug in the middle, lit; the plain ones round it, dim
+    # Мутация: one bug in the middle, mutated (a spider of the Mother with her silk, the golden shield and the
+    # buds on it), lit; the plain ones of the swarm round it, dim (swarm_bugs.py)
+    import swarm_bugs as SB
     p = Pic()
-    for x, y, tr, g in ((52, 114, (), 31), (210, 114, (), 37), (90, 104, ("stinger",), 41), (172, 104, ("horn",), 43)):
-        p.put(SW.build(tr, 0.0, "idle", False, k=1.6, genes=SW.genes_for(g)), x, y, flip=x > 130, tint=((20, 16, 24), 0.45))
-    p.shadow(131, 118, 34, 6)
-    p.put(SW.build(("wings",), 0.0, "attack", True, k=2.4, genes=SW.genes_for(7)), 131, 118)
-    p.glow(131, 92, 52, (160, 240, 80), 0.4)
+    for x, y, v in ((48, 112, 1), (214, 112, 2), (86, 102, 3), (176, 102, 0)):
+        p.put(SB.sprite(None, "idle", v), x, y, flip=x > 130, tint=((20, 16, 24), 0.45))
+    p.shadow(131, 118, 36, 6)
+    p.put(SB.sprite("m_spinner", "attack", 0, ("m_guard", "m_bud"), k=2), 131, 118)
+    p.glow(131, 88, 56, (160, 240, 80), 0.4)
     out["camp_up_1"] = p
     return out
 
