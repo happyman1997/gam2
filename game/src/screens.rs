@@ -150,6 +150,8 @@ pub fn ability_name(ab: &Ability) -> String {
         Ability::Swap { .. } => "ab.swap",
         Ability::Swallow { .. } => "ab.swallow",
         Ability::Pandemic { .. } => "ab.pandemic",
+        Ability::Raise { .. } => "ab.raise",
+        Ability::Call { .. } => "ab.call",
     };
     t(k)
 }
@@ -1546,7 +1548,22 @@ fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
                     }
                 }
                 let total = node.enemy.len();
-                text(cv, a, &tf("node.enemy", &[("n", &total)]), r.cx(), r.y + 220, INK, Align::Center);
+                // the world's faction the road leads against: its name, and under the mouse what it is strong and weak in
+                match sim::data::faction_of(&node.enemy_key) {
+                    Some(f) => {
+                        let line = tf("node.faction", &[("f", &t(&format!("faction.{}", f.key))), ("n", &total)]);
+                        text(cv, a, &line, r.cx(), r.y + 220, INK, Align::Center);
+                        let w = a.fonts["text16"].width(&line);
+                        if ui.hot(&format!("faction{i}"), Rect::new(r.cx() - w / 2 - 4, r.y + 218, w + 8, 22)).0 {
+                            ui.tooltip(vec![
+                                (t(&format!("faction.{}", f.key)), GOLD),
+                                (t(&format!("faction.{}.strong", f.key)), INK),
+                                (t(&format!("faction.{}.weak", f.key)), BLUE),
+                            ]);
+                        }
+                    }
+                    None => text(cv, a, &tf("node.enemy", &[("n", &total)]), r.cx(), r.y + 220, INK, Align::Center),
+                }
                 let summary: Vec<String> = gs
                     .iter()
                     .take(4)
@@ -2827,6 +2844,14 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Leech => n("tr.leech", "tr.leech.l"),
         T::Bodyguard => n("tr.bodyguard", "tr.bodyguard.l"),
         T::PsiBolt => n("tr.psibolt", "tr.psibolt.l"),
+        T::Reload => n("tr.reload", "tr.reload.l"),
+        T::Prayer => n("tr.prayer", "tr.prayer.l"),
+        T::Undead => n("tr.undead", "tr.undead.l"),
+        T::Reassemble => n("tr.reassemble", "tr.reassemble.l"),
+        T::Paralyze => n("tr.paralyze", "tr.paralyze.l"),
+        T::Hunt => n("tr.hunt", "tr.hunt.l"),
+        T::Wild => n("tr.wild", "tr.wild.l"),
+        T::Raised => n("tr.raised", "tr.raised.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))
@@ -2860,6 +2885,8 @@ pub fn ability_line(ab: &Ability) -> String {
         Ability::Swap { every } => tf("ab.swap.l", &[("e", &every)]),
         Ability::Swallow { every } => tf("ab.swallow.l", &[("e", &every)]),
         Ability::Pandemic { n } => tf("ab.pandemic.l", &[("n", &n)]),
+        Ability::Raise { every, n } => tf("ab.raise.l", &[("e", &every), ("n", &n)]),
+        Ability::Call { every, n } => tf("ab.call.l", &[("e", &every), ("n", &n)]),
     }
 }
 

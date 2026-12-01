@@ -198,6 +198,13 @@ def bake(manifest):
     camp_scenes.bake(manifest, DST)
     import swarm_mutation_parts                     # the swarm's bugs, larva, leaders (swarm_bugs.py)
     swarm_mutation_parts.bake_into(manifest)
+    import world_enemies                            # the world's enemies: the Order, the Graveyard, the Thicket
+    sprites = manifest.setdefault("sprites", {})
+
+    def save(nm, rgba, ox, oy):
+        Image.fromarray(rgba, "RGBA").save(os.path.join(DST, "sprites", nm + ".png"))
+        sprites[nm] = dict(file=f"sprites/{nm}.png", w=int(rgba.shape[1]), h=int(rgba.shape[0]), ox=ox, oy=oy)
+    world_enemies.bake_into(save)
     grounds()
     status(manifest)
     flames(manifest)

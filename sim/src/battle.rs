@@ -209,6 +209,10 @@ pub struct Unit {
     pub shaken: u32,
     /// Ржа: how many points its blade has dulled by (at most 3).
     pub dulled: u8,
+    /// What the last blow that struck it was (Собирается снова: fire or a blunt blow breaks a skeleton for good).
+    pub last_dmg: Option<Dmg>,
+    /// A corpse used up: raised by the Necromancer, or eaten.
+    pub spent: bool,
 }
 
 impl Unit {
@@ -317,6 +321,12 @@ pub enum Cast {
     Contagion,
     /// Кладка стены, Чертёж: a wall `t` rises.
     Lay,
+    /// Подъём мёртвых: the Necromancer raises the fallen `t`.
+    Raise,
+    /// Зов чащи: a wolf `t` comes out of the woods at the Master's call.
+    Call,
+    /// Молитва: the chaplain prays — its own round it mend.
+    Pray,
 }
 
 #[derive(Clone, Debug)]
@@ -741,6 +751,8 @@ impl Battle {
             bud: 0,
             shaken: 0,
             dulled: 0,
+            last_dmg: None,
+            spent: false,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -1319,6 +1331,10 @@ impl Battle {
         if self.units.iter().any(|k| k.side == side && k.present() && k.t.has(Trait::Rally)) {
             return;
         }
+        // Молитва: beside a praying chaplain no one runs
+        if (0..self.units.len()).any(|k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Prayer) && self.dist(j, k) <= 2) {
+            return;
+        }
         let morale = self.morale_of(j);
         if self.rng.die(die) > morale {
             self.units[j].fleeing = true;
@@ -1387,8 +1403,9 @@ impl Battle {
                     break;
                 }
                 let j = foes.swap_remove(self.rng.die(foes.len() as u32) as usize - 1);
-                self.units[j].infected = Some(side);
-                self.ev(Event::Cast { u: i, kind: Cast::Contagion, t: j });
+                if self.infect(j, side) {
+                    self.ev(Event::Cast { u: i, kind: Cast::Contagion, t: j });
+                }
             }
         }
         // the Hive Mind's mirage: every second body of the swarm gets a ghost twin beside it
@@ -1459,7 +1476,7 @@ impl Battle {
                 if self.units[i].shaken == self.round {
                     // the swarm's chirr shakes it: no blow this round — at the chirr's third level (Сводит с ума) it
                     // strikes its own instead
-                    if self.side_level_any(other, Trait::Chirr) < 3 {
+                    if self.side_level_any(other, Trait::Chirr) < 3 || self.units[i].t.has(Trait::Undead) {
                         continue;
                     }
                     self.units[i].muddled = self.round;
@@ -1469,7 +1486,7 @@ impl Battle {
                     // level (Смута) the one it strikes is muddled too
                     let own = (0..self.units.len()).find(|&k| k != i && self.units[k].side == self.units[i].side && self.units[k].present() && !self.is_wall(k) && self.dist(i, k) <= 1);
                     self.ev(Event::Muddled { t: i });
-                    if let (Some(k), true) = (own, self.side_level_any(other, Trait::Muddle) >= 3) {
+                    if let (Some(k), true) = (own.filter(|&k| !self.units[k].t.has(Trait::Undead)), self.side_level_any(other, Trait::Muddle) >= 3) {
                         self.units[k].muddled = self.units[k].muddled.max(self.round + 1);
                     }
                     if let Some(k) = own {
@@ -1535,8 +1552,9 @@ impl Battle {
                 .filter(|&j| self.units[j].t.is_army() && self.units[j].infected.is_none())
                 .min_by_key(|&j| (self.dist(i, j), j));
             if let Some(j) = near {
-                self.units[j].infected = Some(self.units[i].side);
-                self.ev(Event::Cast { u: i, kind: Cast::Contagion, t: j });
+                if self.infect(j, self.units[i].side) {
+                    self.ev(Event::Cast { u: i, kind: Cast::Contagion, t: j });
+                }
             }
         }
         let powered = self.powered(i);
@@ -1693,6 +1711,14 @@ impl Battle {
                         return;
                     }
                 }
+                Ability::Raise { every, n } if round.is_multiple_of(every) => {
+                    if self.raise(i, n, 4) > 0 {
+                        return;
+                    }
+                }
+                Ability::Call { every, n } if round.is_multiple_of(every) => {
+                    self.call(i, n);
+                }
                 // in the dark minds are easier to turn: a round sooner at night
                 Ability::Swap { every } if round.is_multiple_of(if self.weather == Weather::Night { (every - 1).max(1) } else { every }) => {
                     self.swap(i);
@@ -1704,6 +1730,46 @@ impl Battle {
             return;
         }
         self.normal_attack(i, hits);
+    }
+
+    /// Подъём мёртвых: up to `n` of the fallen within `reach` cells of the Necromancer — of either side, not leaders,
+    /// not eaten, not raised already — rise as his skeletons (no army: they fall when he falls). How many rose.
+    fn raise(&mut self, i: usize, n: u32, reach: i32) -> u32 {
+        let (side, ix, iy, f) = (self.units[i].side, self.units[i].x, self.units[i].y, self.units[i].fp());
+        let mut dead: Vec<usize> = (0..self.units.len())
+            .filter(|&k| {
+                let u = &self.units[k];
+                !u.alive && !u.spent && u.on_field && u.inside.is_none() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Husk)
+            })
+            .filter(|&k| rect_dist(ix, iy, f, self.units[k].x, self.units[k].y, self.units[k].fp()) <= reach)
+            .collect();
+        dead.sort_by_key(|&k| (rect_dist(ix, iy, f, self.units[k].x, self.units[k].y, self.units[k].fp()), k));
+        let mut up = 0;
+        for k in dead.into_iter().take(n as usize) {
+            let mut bones = crate::data::unit("skelet");
+            bones.traits.retain(|x| *x != Trait::Reassemble);
+            bones.traits.push(Trait::Raised);
+            let (x, y) = (self.units[k].x, self.units[k].y);
+            self.units[k].spent = true;
+            if let Some(b) = self.spawn(side, bones, x, y) {
+                self.ev(Event::Cast { u: i, kind: Cast::Raise, t: b });
+                up += 1;
+            }
+        }
+        up
+    }
+
+    /// Зов чащи: `n` wolves come out of the woods behind the enemy — beside its rearmost body.
+    fn call(&mut self, i: usize, n: u32) {
+        let side = self.units[i].side;
+        let rear = self.enemies_of(i).filter(|&j| !self.is_wall(j)).max_by_key(|&j| if side == 0 { self.units[j].x } else { -self.units[j].x });
+        let Some(j) = rear else { return };
+        let (x, y) = (self.units[j].x, self.units[j].y);
+        for _ in 0..n {
+            if let Some(w) = self.spawn(side, crate::data::unit("volk"), x, y) {
+                self.ev(Event::Cast { u: i, kind: Cast::Call, t: w });
+            }
+        }
     }
 
     /// Бросок титана: grab the biggest enemy beside (up to size 5, not the unstoppable, not a wall) and hurl it into the
@@ -1994,6 +2060,12 @@ impl Battle {
                 t.abilities.push(Ability::Flash { every: 3 });
             } else if f.has(Trait::Spitter) && !t.has_ability(|a| matches!(a, Ability::Spit { .. })) {
                 t.abilities.push(Ability::Spit { every: 3, die: 4 });
+            } else if f.has(Trait::TowerShield) && !has(t, Trait::TowerShield) {
+                t.traits.push(Trait::TowerShield); // a shieldman's shield: those behind it are hidden from the shooters
+            } else if f.has(Trait::Reach) && !has(t, Trait::Reach) && t.range <= 1 {
+                t.traits.push(Trait::Reach); // a pike: the blow goes on into the one behind
+            } else if f.has(Trait::Hunt) && !has(t, Trait::Leap) && t.speed > 0 {
+                got = false; // a wolf's legs: it leaps at once (below)
             } else if let Some(a) = f.abilities.first().copied().filter(|_| f.golem && t.abilities.len() < 4) {
                 t.abilities.push(a);
             } else if f.has(Trait::Leap) {
@@ -2200,6 +2272,9 @@ impl Battle {
             if self.units[i].t.has(Trait::Spitter) {
                 return; // between its spits the spider does not shoot
             }
+            if self.units[i].t.has(Trait::Reload) && self.round.is_multiple_of(2) {
+                return; // Перезарядка: it winds its crossbow
+            }
             let Some(j) = self.ranged_target(i, range) else { return };
             let mut raw = self.rng.damage(die, bonus);
             let far_half = self.dist(i, j) > (range as i32 + 1) / 2;
@@ -2315,6 +2390,14 @@ impl Battle {
             extra += 1;
         }
         extra += 2 * self.units[i].growth as i32;
+        // Охота стаей: every other wolf beside the prey, +1
+        if self.units[i].t.has(Trait::Hunt) {
+            let side = self.units[i].side;
+            let pack = (0..self.units.len())
+                .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Hunt) && self.dist(k, j) <= 1)
+                .count();
+            extra += pack.min(3) as i32;
+        }
         // the Maniac's edge +2; a Forge's fire: it sets alight and +1
         if mimic & MIMIC_EDGE != 0 {
             extra += 2;
@@ -2516,6 +2599,7 @@ impl Battle {
             self.web_fire(t);
         }
         self.units[t].hp -= d;
+        self.units[t].last_dmg = Some(h.dmg);
         self.ev(Event::Hit { a: h.attacker, t, dmg: d });
         // the field's reactions (CONCEPT.md, «Поле живёт»): fire on oil — a blaze; on slime — it dries to a crust; on
         // honey — caramel that holds fast. Lightning into slime runs through all of it. Acid into oil — a foam that eats
@@ -2548,6 +2632,10 @@ impl Battle {
                     }
                 }
             }
+        }
+        // Паралич: the ghoul's bite numbs a small one, one time in two
+        if d > 0 && self.units[h.attacker].t.has(Trait::Paralyze) && self.units[t].t.size <= 2 && self.rng.die(2) == 1 {
+            stun = true;
         }
         if stun && d > 0 && self.units[t].hp > 0 && !self.units[t].t.has(Trait::Unstoppable) {
             self.units[t].stunned = true;
@@ -2637,7 +2725,7 @@ impl Battle {
         // Помутнение: a blow that got through muddles, one time in three; at the second level (Паника) the muddled one
         // also checks its nerve
         let lv = self.units[a].t.level(Trait::Muddle);
-        if d > 0 && lv > 0 && self.units[t].hp > 0 && self.units[t].side != self.units[a].side && self.rng.die(3) == 1 {
+        if d > 0 && lv > 0 && self.units[t].hp > 0 && self.units[t].side != self.units[a].side && !self.units[t].t.has(Trait::Undead) && self.rng.die(3) == 1 {
             self.units[t].muddled = self.round + 1;
             if lv >= 2 {
                 self.fear_check(t, 8);
@@ -2664,7 +2752,7 @@ impl Battle {
         }
         // a parasite takes in a machine too: it nests in the works
         if d > 0 && h.infect && self.units[t].infected.is_none() && !self.is_wall(t) {
-            self.units[t].infected = Some(self.units[a].side);
+            self.infect(t, self.units[a].side);
         }
         // a puppeteer's blow hooks it: falling, it rises for the puppeteers
         if d > 0 && self.units[a].t.has(Trait::Puppeteer) {
@@ -2724,8 +2812,7 @@ impl Battle {
         // Чумная кровь: whoever kills a body of the Plague's close is infected
         if self.units[t].hp <= 0 && h.melee && self.units[a].present() && self.units[a].infected.is_none() {
             let side = self.units[t].side;
-            if self.units.iter().any(|u| u.side == side && u.present() && u.t.has(Trait::PlagueBlood)) {
-                self.units[a].infected = Some(side);
+            if self.units.iter().any(|u| u.side == side && u.present() && u.t.has(Trait::PlagueBlood)) && self.infect(a, side) {
                 self.ev(Event::Cast { u: t, kind: Cast::Contagion, t: a });
             }
         }
@@ -3381,6 +3468,7 @@ impl Battle {
             for k in eaters {
                 self.ev(Event::Cast { u: k, kind: Cast::Devour, t });
                 self.eaten[self.units[k].side as usize % 2].push(t);
+                self.units[t].spent = true;
                 self.eat(k);
             }
         }
@@ -3475,8 +3563,9 @@ impl Battle {
                     .filter(|&v| rect_dist(x, y, footprint(size), self.units[v].x, self.units[v].y, self.units[v].fp()) <= 1)
                     .collect();
                 for v in near {
-                    self.units[v].infected = Some(by);
-                    self.ev(Event::Cast { u: t, kind: Cast::Contagion, t: v });
+                    if self.infect(v, by) {
+                        self.ev(Event::Cast { u: t, kind: Cast::Contagion, t: v });
+                    }
                 }
             }
             // Трупный яд (the rot's third level): it rots where it falls — its own beside it are poisoned
@@ -3511,8 +3600,7 @@ impl Battle {
                 .collect();
             let round = self.round;
             for v in near {
-                if self.units[v].infected.is_none() {
-                    self.units[v].infected = Some(side);
+                if self.units[v].infected.is_none() && self.infect(v, side) {
                     self.ev(Event::Cast { u: t, kind: Cast::Contagion, t: v });
                 }
                 if lv >= 2 && self.units[v].blind_until < round + 1 {
@@ -3555,6 +3643,24 @@ impl Battle {
                 if self.units[v].hp <= 0 {
                     self.kill(v);
                 }
+            }
+        }
+        // Собирается снова: a skeleton not burnt, not broken by a blunt blow, not eaten, gets up once with all its health,
+        // dazed
+        let u = &self.units[t];
+        if u.t.has(Trait::Reassemble) && !u.t.has(Trait::Husk) && !u.spent && on && u.burn == 0 && !matches!(u.last_dmg, Some(Dmg::Fire | Dmg::Blunt)) {
+            let mut bones = self.units[t].t.clone();
+            bones.traits.push(Trait::Husk);
+            if let Some(b) = self.spawn(side, bones, x, y) {
+                self.units[b].stunned = true;
+                self.units[t].spent = true;
+            }
+        }
+        // the Necromancer falls: those he raised fall apart
+        if self.units[t].t.has_ability(|a| matches!(a, Ability::Raise { .. })) {
+            let raised: Vec<usize> = (0..self.units.len()).filter(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Raised)).collect();
+            for k in raised {
+                self.kill(k);
             }
         }
         // a swarm without its leader panics
@@ -3631,6 +3737,15 @@ impl Battle {
         })
     }
 
+    /// The sickness of `by`'s side takes `v` — not the dead (`Trait::Undead`). Whether it took.
+    fn infect(&mut self, v: usize, by: u8) -> bool {
+        if self.units[v].t.has(Trait::Undead) {
+            return false;
+        }
+        self.units[v].infected = Some(by);
+        true
+    }
+
     /// Whether a body can be mended: not one the Plague's rot has in it (Не заживает, the rot's second level).
     fn mendable(&self, i: usize) -> bool {
         match self.units[i].infected {
@@ -3665,6 +3780,25 @@ impl Battle {
     }
 
     fn habits(&mut self) {
+        // Молитва: every third round a chaplain's own within two cells mend 2
+        if self.round.is_multiple_of(3) {
+            let priests: Vec<usize> = (0..self.units.len()).filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Prayer)).collect();
+            for p in priests {
+                let side = self.units[p].side;
+                let flock: Vec<usize> = (0..self.units.len())
+                    .filter(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].hp < self.units[k].t.hp && self.dist(p, k) <= 2 && self.mendable(k))
+                    .collect();
+                if flock.is_empty() {
+                    continue;
+                }
+                self.ev(Event::Cast { u: p, kind: Cast::Pray, t: p });
+                for k in flock {
+                    let amount = 2.min(self.units[k].t.hp - self.units[k].hp);
+                    self.units[k].hp += amount;
+                    self.ev(Event::Heal { u: p, t: k, amount });
+                }
+            }
+        }
         // Почки дозревают (the budding's third level): a bud two rounds old grows into a whole body
         for i in 0..self.units.len() {
             let u = &self.units[i];
@@ -3808,12 +3942,42 @@ impl Battle {
                         u.hp += gain;
                     }
                 }
+                // the Master of the Order sounds the rally: the runners turn back, all his men mend a quarter
+                Some("magistr") => {
+                    for k in 0..self.units.len() {
+                        if self.units[k].side == side && self.units[k].present() && self.units[k].t.is_army() {
+                            self.units[k].fleeing = false;
+                            if self.mendable(k) {
+                                let amount = (self.units[k].t.hp / 4).min(self.units[k].t.hp - self.units[k].hp);
+                                if amount > 0 {
+                                    self.units[k].hp += amount;
+                                    self.ev(Event::Heal { u: i, t: k, amount });
+                                }
+                            }
+                        }
+                    }
+                }
+                // the Necromancer calls up every dead within six cells at once
+                Some("nekromant") => {
+                    self.raise(i, 99, 6);
+                }
+                // the Master of the Thicket: the roots hold every enemy within two cells for two rounds, and the pack comes
+                Some("khozyain") => {
+                    let round = self.round;
+                    let near: Vec<usize> = self.enemies_of(i).filter(|&j| self.dist(i, j) <= 2 && !self.units[j].t.has(Trait::Unstoppable) && !self.units[j].t.has(Trait::Flyer)).collect();
+                    for j in near {
+                        self.units[j].glued_until = self.units[j].glued_until.max(round + 2);
+                        self.ev(Event::Glue { t: j });
+                    }
+                    self.call(i, 3);
+                }
                 // the Plague bursts her sacs: every enemy within 4 cells infected
                 Some("kukushka") => {
                     let near: Vec<usize> = self.enemies_of(i).filter(|&j| self.dist(i, j) <= 4 && self.units[j].t.is_army()).collect();
                     for j in near {
-                        self.units[j].infected = Some(side);
-                        self.ev(Event::Cast { u: i, kind: Cast::Contagion, t: j });
+                        if self.infect(j, side) {
+                            self.ev(Event::Cast { u: i, kind: Cast::Contagion, t: j });
+                        }
                     }
                 }
                 _ => {}
@@ -3908,8 +4072,9 @@ impl Battle {
                     k != c && u.side == cs && u.present() && u.infected.is_none() && u.t.is_army() && near
                 });
                 if let Some(k) = next {
-                    self.units[k].infected = Some(side);
-                    self.ev(Event::Cast { u: c, kind: Cast::Contagion, t: k });
+                    if self.infect(k, side) {
+                        self.ev(Event::Cast { u: c, kind: Cast::Contagion, t: k });
+                    }
                 }
             }
         }
@@ -4009,6 +4174,11 @@ impl Battle {
                 self.units[j].burn -= 1;
                 let d = self.calc(j, 3, Dmg::Fire, false);
                 self.units[j].hp -= d;
+                self.units[j].last_dmg = Some(Dmg::Fire);
+                // a beast set alight runs from the fire it carries
+                if self.units[j].t.has(Trait::Wild) && self.units[j].hp > 0 {
+                    self.fear_check(j, 16);
+                }
                 self.ev(Event::Burn { t: j, dmg: d });
                 if self.units[j].hp <= 0 {
                     self.kill(j);

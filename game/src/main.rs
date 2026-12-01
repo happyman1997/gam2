@@ -894,6 +894,7 @@ mod flow {
             Trait::AcidBlood, Trait::PlagueBlood, Trait::Cocoon, Trait::Shockwave, Trait::Ambush, Trait::Regen,
             Trait::Ripen, Trait::Heirs, Trait::Foundlings, Trait::DeathCry, Trait::Muddle, Trait::PsiWard, Trait::Tribute, Trait::Sacrifice,
             Trait::Stomach, Trait::Pack, Trait::Rot, Trait::Rust, Trait::Spores, Trait::Carriers, Trait::Undying, Trait::Husk, Trait::Leech, Trait::Bodyguard, Trait::PsiBolt,
+            Trait::Reload, Trait::Prayer, Trait::Undead, Trait::Reassemble, Trait::Paralyze, Trait::Hunt, Trait::Wild, Trait::Raised,
         ];
         for tr in &traits {
             let (n, l) = trait_words(tr);
@@ -906,7 +907,7 @@ mod flow {
             Ability::Mark { every: 2 }, Ability::Overload { every: 2 }, Ability::Fireball { every: 3, die: 4, bonus: 0, range: 5 },
             Ability::Quake { every: 3, die: 8, bonus: 2, radius: 1 }, Ability::Augment, Ability::Tinker { every: 3 },
             Ability::Hurl { every: 4, range: 6 }, Ability::Blueprint { n: 8 }, Ability::Lay { every: 2 }, Ability::Swap { every: 4 },
-            Ability::Swallow { every: 3 }, Ability::Pandemic { n: 2 },
+            Ability::Swallow { every: 3 }, Ability::Pandemic { n: 2 }, Ability::Raise { every: 3, n: 3 }, Ability::Call { every: 4, n: 2 },
         ];
         for ab in &abilities {
             let l = ability_line(ab);
@@ -1226,6 +1227,17 @@ mod finds {
             }
         }
         assert!(a.grounds.iter().all(|g| g.is_some()), "an elite's or a boss's ground is missing");
+        // the world's enemies: every fighter of every faction and its boss, four variants, every pose
+        for f in &sim::data::rules().factions {
+            for key in f.units.iter().map(|(k, _)| k).chain(std::iter::once(&f.boss)) {
+                let name = sim::data::unit(key).name;
+                for v in 0..4 {
+                    for pose in ["idle", "attack", "walk0", "walk1", "dead"] {
+                        assert!(a.sprites.contains_key(&format!("{name}_{v}_{pose}")), "no {name} {v} {pose}");
+                    }
+                }
+            }
+        }
         // the Architect's walls: four blocks and their rubble (a wall is drawn as a swarm body is, by its number)
         for k in 0..4 {
             for pose in ["idle", "dead"] {

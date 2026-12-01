@@ -393,14 +393,14 @@ fn leaders_carry_the_run_with_them() {
         let m = r.army.iter().find(|m| r.is_leader(m)).unwrap();
         r.body(m)
     };
-    // the Hive Mind: the Gun killed the most — the swarm remembers the Gun
+    // the Hive Mind: the crossbowmen killed the most — the swarm remembers the crossbowman
     let mut r = Run::new(Class::Swarm, 1, 5);
     let node = r.path[0].clone();
-    let gun = KNOWN.iter().position(|k| *k == "orudie").unwrap() as u8;
+    let gun = KNOWN.iter().position(|k| *k == "arbaletchik").unwrap() as u8;
     r.after_battle(&node, &won(vec![(0, 2), (gun, 7)], vec![]));
     assert_eq!(r.memory, vec![gun]);
     assert!(lead(&r).has(Trait::Knows { k: gun }));
-    // and goes for it first: a soldier with a Sage and a Gun beside it strikes the Gun
+    // and goes for it first: a soldier with a pikeman and a crossbowman beside it strikes the crossbowman
     let first = |knows: bool| {
         let mut bt = sim::Battle::new(3);
         let mut mind = sim::data::razum();
@@ -408,21 +408,21 @@ fn leaders_carry_the_run_with_them() {
             mind.traits.push(Trait::Knows { k: gun });
         }
         bt.place(1, mind, 30, 20);
-        // the Sage first: without the memory the soldier strikes whoever stands first
-        let s = bt.place(0, sim::data::mudrets(), 10, 12);
-        let g = bt.place(0, sim::data::orudie(), 10, 10);
+        // the pikeman first: without the memory the soldier strikes whoever stands first
+        let s = bt.place(0, sim::data::unit("pikiner"), 10, 12);
+        let g = bt.place(0, sim::data::unit("arbaletchik"), 10, 10);
         for u in [g, s] {
             bt.units[u].t.speed = 0;
             bt.units[u].hp = 999;
         }
-        let a = bt.place(1, sim::data::soldat(), 12, 11);
+        let a = bt.place(1, sim::data::soldat(), 11, 11);
         bt.units[a].t.speed = 0;
         bt.step();
         bt.units[g].hp < 999
     };
     assert!(first(true), "the swarm did not go for the kind it remembers");
-    assert!(!first(false), "the soldier struck the Gun without any memory");
-    // the Devourer: five Guards eaten — the Guard's iron in him: those beside him must strike him first
+    assert!(!first(false), "the soldier struck the crossbowman without any memory");
+    // the Devourer: five shieldmen eaten — their iron in him: those beside him must strike him first
     let mut r = Run::new(Class::Swarm, 2, 5);
     let node = r.path[0].clone();
     assert!(!lead(&r).has(Trait::Zaslon));

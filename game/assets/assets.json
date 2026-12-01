@@ -28578,6 +28578,2106 @@
    "h": 11,
    "ox": 1,
    "oy": 14
+  },
+  "Щитоносец_0_idle": {
+   "file": "sprites/Щитоносец_0_idle.png",
+   "w": 24,
+   "h": 42,
+   "ox": 7,
+   "oy": 40
+  },
+  "Щитоносец_0_attack": {
+   "file": "sprites/Щитоносец_0_attack.png",
+   "w": 35,
+   "h": 42,
+   "ox": 8,
+   "oy": 40
+  },
+  "Щитоносец_0_walk0": {
+   "file": "sprites/Щитоносец_0_walk0.png",
+   "w": 26,
+   "h": 42,
+   "ox": 9,
+   "oy": 40
+  },
+  "Щитоносец_0_walk1": {
+   "file": "sprites/Щитоносец_0_walk1.png",
+   "w": 25,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Щитоносец_0_dead": {
+   "file": "sprites/Щитоносец_0_dead.png",
+   "w": 42,
+   "h": 24,
+   "ox": 21,
+   "oy": 22
+  },
+  "Щитоносец_1_idle": {
+   "file": "sprites/Щитоносец_1_idle.png",
+   "w": 25,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Щитоносец_1_attack": {
+   "file": "sprites/Щитоносец_1_attack.png",
+   "w": 35,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Щитоносец_1_walk0": {
+   "file": "sprites/Щитоносец_1_walk0.png",
+   "w": 26,
+   "h": 44,
+   "ox": 9,
+   "oy": 42
+  },
+  "Щитоносец_1_walk1": {
+   "file": "sprites/Щитоносец_1_walk1.png",
+   "w": 25,
+   "h": 45,
+   "ox": 8,
+   "oy": 43
+  },
+  "Щитоносец_1_dead": {
+   "file": "sprites/Щитоносец_1_dead.png",
+   "w": 44,
+   "h": 25,
+   "ox": 22,
+   "oy": 23
+  },
+  "Щитоносец_2_idle": {
+   "file": "sprites/Щитоносец_2_idle.png",
+   "w": 24,
+   "h": 42,
+   "ox": 7,
+   "oy": 40
+  },
+  "Щитоносец_2_attack": {
+   "file": "sprites/Щитоносец_2_attack.png",
+   "w": 35,
+   "h": 42,
+   "ox": 8,
+   "oy": 40
+  },
+  "Щитоносец_2_walk0": {
+   "file": "sprites/Щитоносец_2_walk0.png",
+   "w": 26,
+   "h": 42,
+   "ox": 9,
+   "oy": 40
+  },
+  "Щитоносец_2_walk1": {
+   "file": "sprites/Щитоносец_2_walk1.png",
+   "w": 25,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Щитоносец_2_dead": {
+   "file": "sprites/Щитоносец_2_dead.png",
+   "w": 42,
+   "h": 24,
+   "ox": 21,
+   "oy": 22
+  },
+  "Щитоносец_3_idle": {
+   "file": "sprites/Щитоносец_3_idle.png",
+   "w": 25,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Щитоносец_3_attack": {
+   "file": "sprites/Щитоносец_3_attack.png",
+   "w": 35,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Щитоносец_3_walk0": {
+   "file": "sprites/Щитоносец_3_walk0.png",
+   "w": 26,
+   "h": 44,
+   "ox": 9,
+   "oy": 42
+  },
+  "Щитоносец_3_walk1": {
+   "file": "sprites/Щитоносец_3_walk1.png",
+   "w": 25,
+   "h": 45,
+   "ox": 8,
+   "oy": 43
+  },
+  "Щитоносец_3_dead": {
+   "file": "sprites/Щитоносец_3_dead.png",
+   "w": 44,
+   "h": 25,
+   "ox": 22,
+   "oy": 23
+  },
+  "Пикинёр_0_idle": {
+   "file": "sprites/Пикинёр_0_idle.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_0_attack": {
+   "file": "sprites/Пикинёр_0_attack.png",
+   "w": 48,
+   "h": 42,
+   "ox": 8,
+   "oy": 40
+  },
+  "Пикинёр_0_walk0": {
+   "file": "sprites/Пикинёр_0_walk0.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_0_walk1": {
+   "file": "sprites/Пикинёр_0_walk1.png",
+   "w": 41,
+   "h": 44,
+   "ox": 13,
+   "oy": 42
+  },
+  "Пикинёр_0_dead": {
+   "file": "sprites/Пикинёр_0_dead.png",
+   "w": 43,
+   "h": 41,
+   "ox": 21,
+   "oy": 39
+  },
+  "Пикинёр_1_idle": {
+   "file": "sprites/Пикинёр_1_idle.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_1_attack": {
+   "file": "sprites/Пикинёр_1_attack.png",
+   "w": 48,
+   "h": 42,
+   "ox": 8,
+   "oy": 40
+  },
+  "Пикинёр_1_walk0": {
+   "file": "sprites/Пикинёр_1_walk0.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_1_walk1": {
+   "file": "sprites/Пикинёр_1_walk1.png",
+   "w": 41,
+   "h": 44,
+   "ox": 13,
+   "oy": 42
+  },
+  "Пикинёр_1_dead": {
+   "file": "sprites/Пикинёр_1_dead.png",
+   "w": 43,
+   "h": 41,
+   "ox": 21,
+   "oy": 39
+  },
+  "Пикинёр_2_idle": {
+   "file": "sprites/Пикинёр_2_idle.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_2_attack": {
+   "file": "sprites/Пикинёр_2_attack.png",
+   "w": 48,
+   "h": 42,
+   "ox": 8,
+   "oy": 40
+  },
+  "Пикинёр_2_walk0": {
+   "file": "sprites/Пикинёр_2_walk0.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_2_walk1": {
+   "file": "sprites/Пикинёр_2_walk1.png",
+   "w": 41,
+   "h": 44,
+   "ox": 13,
+   "oy": 42
+  },
+  "Пикинёр_2_dead": {
+   "file": "sprites/Пикинёр_2_dead.png",
+   "w": 43,
+   "h": 41,
+   "ox": 21,
+   "oy": 39
+  },
+  "Пикинёр_3_idle": {
+   "file": "sprites/Пикинёр_3_idle.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_3_attack": {
+   "file": "sprites/Пикинёр_3_attack.png",
+   "w": 48,
+   "h": 42,
+   "ox": 8,
+   "oy": 40
+  },
+  "Пикинёр_3_walk0": {
+   "file": "sprites/Пикинёр_3_walk0.png",
+   "w": 41,
+   "h": 43,
+   "ox": 13,
+   "oy": 41
+  },
+  "Пикинёр_3_walk1": {
+   "file": "sprites/Пикинёр_3_walk1.png",
+   "w": 41,
+   "h": 44,
+   "ox": 13,
+   "oy": 42
+  },
+  "Пикинёр_3_dead": {
+   "file": "sprites/Пикинёр_3_dead.png",
+   "w": 43,
+   "h": 41,
+   "ox": 21,
+   "oy": 39
+  },
+  "Арбалетчик_0_idle": {
+   "file": "sprites/Арбалетчик_0_idle.png",
+   "w": 26,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_0_attack": {
+   "file": "sprites/Арбалетчик_0_attack.png",
+   "w": 29,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_0_walk0": {
+   "file": "sprites/Арбалетчик_0_walk0.png",
+   "w": 27,
+   "h": 43,
+   "ox": 9,
+   "oy": 41
+  },
+  "Арбалетчик_0_walk1": {
+   "file": "sprites/Арбалетчик_0_walk1.png",
+   "w": 26,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Арбалетчик_0_dead": {
+   "file": "sprites/Арбалетчик_0_dead.png",
+   "w": 43,
+   "h": 26,
+   "ox": 21,
+   "oy": 24
+  },
+  "Арбалетчик_1_idle": {
+   "file": "sprites/Арбалетчик_1_idle.png",
+   "w": 26,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_1_attack": {
+   "file": "sprites/Арбалетчик_1_attack.png",
+   "w": 29,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_1_walk0": {
+   "file": "sprites/Арбалетчик_1_walk0.png",
+   "w": 27,
+   "h": 43,
+   "ox": 9,
+   "oy": 41
+  },
+  "Арбалетчик_1_walk1": {
+   "file": "sprites/Арбалетчик_1_walk1.png",
+   "w": 26,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Арбалетчик_1_dead": {
+   "file": "sprites/Арбалетчик_1_dead.png",
+   "w": 43,
+   "h": 26,
+   "ox": 21,
+   "oy": 24
+  },
+  "Арбалетчик_2_idle": {
+   "file": "sprites/Арбалетчик_2_idle.png",
+   "w": 26,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_2_attack": {
+   "file": "sprites/Арбалетчик_2_attack.png",
+   "w": 29,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_2_walk0": {
+   "file": "sprites/Арбалетчик_2_walk0.png",
+   "w": 27,
+   "h": 43,
+   "ox": 9,
+   "oy": 41
+  },
+  "Арбалетчик_2_walk1": {
+   "file": "sprites/Арбалетчик_2_walk1.png",
+   "w": 26,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Арбалетчик_2_dead": {
+   "file": "sprites/Арбалетчик_2_dead.png",
+   "w": 43,
+   "h": 26,
+   "ox": 21,
+   "oy": 24
+  },
+  "Арбалетчик_3_idle": {
+   "file": "sprites/Арбалетчик_3_idle.png",
+   "w": 26,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_3_attack": {
+   "file": "sprites/Арбалетчик_3_attack.png",
+   "w": 29,
+   "h": 43,
+   "ox": 8,
+   "oy": 41
+  },
+  "Арбалетчик_3_walk0": {
+   "file": "sprites/Арбалетчик_3_walk0.png",
+   "w": 27,
+   "h": 43,
+   "ox": 9,
+   "oy": 41
+  },
+  "Арбалетчик_3_walk1": {
+   "file": "sprites/Арбалетчик_3_walk1.png",
+   "w": 26,
+   "h": 44,
+   "ox": 8,
+   "oy": 42
+  },
+  "Арбалетчик_3_dead": {
+   "file": "sprites/Арбалетчик_3_dead.png",
+   "w": 43,
+   "h": 26,
+   "ox": 21,
+   "oy": 24
+  },
+  "Капеллан_0_idle": {
+   "file": "sprites/Капеллан_0_idle.png",
+   "w": 20,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_0_attack": {
+   "file": "sprites/Капеллан_0_attack.png",
+   "w": 27,
+   "h": 42,
+   "ox": 7,
+   "oy": 41
+  },
+  "Капеллан_0_walk0": {
+   "file": "sprites/Капеллан_0_walk0.png",
+   "w": 21,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_0_walk1": {
+   "file": "sprites/Капеллан_0_walk1.png",
+   "w": 20,
+   "h": 43,
+   "ox": 9,
+   "oy": 42
+  },
+  "Капеллан_0_dead": {
+   "file": "sprites/Капеллан_0_dead.png",
+   "w": 42,
+   "h": 20,
+   "ox": 21,
+   "oy": 18
+  },
+  "Капеллан_1_idle": {
+   "file": "sprites/Капеллан_1_idle.png",
+   "w": 20,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_1_attack": {
+   "file": "sprites/Капеллан_1_attack.png",
+   "w": 27,
+   "h": 42,
+   "ox": 7,
+   "oy": 41
+  },
+  "Капеллан_1_walk0": {
+   "file": "sprites/Капеллан_1_walk0.png",
+   "w": 21,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_1_walk1": {
+   "file": "sprites/Капеллан_1_walk1.png",
+   "w": 20,
+   "h": 43,
+   "ox": 9,
+   "oy": 42
+  },
+  "Капеллан_1_dead": {
+   "file": "sprites/Капеллан_1_dead.png",
+   "w": 42,
+   "h": 20,
+   "ox": 21,
+   "oy": 18
+  },
+  "Капеллан_2_idle": {
+   "file": "sprites/Капеллан_2_idle.png",
+   "w": 20,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_2_attack": {
+   "file": "sprites/Капеллан_2_attack.png",
+   "w": 27,
+   "h": 42,
+   "ox": 7,
+   "oy": 41
+  },
+  "Капеллан_2_walk0": {
+   "file": "sprites/Капеллан_2_walk0.png",
+   "w": 21,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_2_walk1": {
+   "file": "sprites/Капеллан_2_walk1.png",
+   "w": 20,
+   "h": 43,
+   "ox": 9,
+   "oy": 42
+  },
+  "Капеллан_2_dead": {
+   "file": "sprites/Капеллан_2_dead.png",
+   "w": 42,
+   "h": 20,
+   "ox": 21,
+   "oy": 18
+  },
+  "Капеллан_3_idle": {
+   "file": "sprites/Капеллан_3_idle.png",
+   "w": 20,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_3_attack": {
+   "file": "sprites/Капеллан_3_attack.png",
+   "w": 27,
+   "h": 42,
+   "ox": 7,
+   "oy": 41
+  },
+  "Капеллан_3_walk0": {
+   "file": "sprites/Капеллан_3_walk0.png",
+   "w": 21,
+   "h": 42,
+   "ox": 9,
+   "oy": 41
+  },
+  "Капеллан_3_walk1": {
+   "file": "sprites/Капеллан_3_walk1.png",
+   "w": 20,
+   "h": 43,
+   "ox": 9,
+   "oy": 42
+  },
+  "Капеллан_3_dead": {
+   "file": "sprites/Капеллан_3_dead.png",
+   "w": 42,
+   "h": 20,
+   "ox": 21,
+   "oy": 18
+  },
+  "Магистр_0_idle": {
+   "file": "sprites/Магистр_0_idle.png",
+   "w": 26,
+   "h": 61,
+   "ox": 14,
+   "oy": 59
+  },
+  "Магистр_0_attack": {
+   "file": "sprites/Магистр_0_attack.png",
+   "w": 48,
+   "h": 59,
+   "ox": 12,
+   "oy": 57
+  },
+  "Магистр_0_walk0": {
+   "file": "sprites/Магистр_0_walk0.png",
+   "w": 30,
+   "h": 61,
+   "ox": 16,
+   "oy": 59
+  },
+  "Магистр_0_walk1": {
+   "file": "sprites/Магистр_0_walk1.png",
+   "w": 29,
+   "h": 62,
+   "ox": 16,
+   "oy": 60
+  },
+  "Магистр_0_dead": {
+   "file": "sprites/Магистр_0_dead.png",
+   "w": 61,
+   "h": 26,
+   "ox": 30,
+   "oy": 24
+  },
+  "Магистр_1_idle": {
+   "file": "sprites/Магистр_1_idle.png",
+   "w": 26,
+   "h": 61,
+   "ox": 14,
+   "oy": 59
+  },
+  "Магистр_1_attack": {
+   "file": "sprites/Магистр_1_attack.png",
+   "w": 48,
+   "h": 59,
+   "ox": 12,
+   "oy": 57
+  },
+  "Магистр_1_walk0": {
+   "file": "sprites/Магистр_1_walk0.png",
+   "w": 30,
+   "h": 61,
+   "ox": 16,
+   "oy": 59
+  },
+  "Магистр_1_walk1": {
+   "file": "sprites/Магистр_1_walk1.png",
+   "w": 29,
+   "h": 62,
+   "ox": 16,
+   "oy": 60
+  },
+  "Магистр_1_dead": {
+   "file": "sprites/Магистр_1_dead.png",
+   "w": 61,
+   "h": 26,
+   "ox": 30,
+   "oy": 24
+  },
+  "Магистр_2_idle": {
+   "file": "sprites/Магистр_2_idle.png",
+   "w": 26,
+   "h": 61,
+   "ox": 14,
+   "oy": 59
+  },
+  "Магистр_2_attack": {
+   "file": "sprites/Магистр_2_attack.png",
+   "w": 48,
+   "h": 59,
+   "ox": 12,
+   "oy": 57
+  },
+  "Магистр_2_walk0": {
+   "file": "sprites/Магистр_2_walk0.png",
+   "w": 30,
+   "h": 61,
+   "ox": 16,
+   "oy": 59
+  },
+  "Магистр_2_walk1": {
+   "file": "sprites/Магистр_2_walk1.png",
+   "w": 29,
+   "h": 62,
+   "ox": 16,
+   "oy": 60
+  },
+  "Магистр_2_dead": {
+   "file": "sprites/Магистр_2_dead.png",
+   "w": 61,
+   "h": 26,
+   "ox": 30,
+   "oy": 24
+  },
+  "Магистр_3_idle": {
+   "file": "sprites/Магистр_3_idle.png",
+   "w": 26,
+   "h": 61,
+   "ox": 14,
+   "oy": 59
+  },
+  "Магистр_3_attack": {
+   "file": "sprites/Магистр_3_attack.png",
+   "w": 48,
+   "h": 59,
+   "ox": 12,
+   "oy": 57
+  },
+  "Магистр_3_walk0": {
+   "file": "sprites/Магистр_3_walk0.png",
+   "w": 30,
+   "h": 61,
+   "ox": 16,
+   "oy": 59
+  },
+  "Магистр_3_walk1": {
+   "file": "sprites/Магистр_3_walk1.png",
+   "w": 29,
+   "h": 62,
+   "ox": 16,
+   "oy": 60
+  },
+  "Магистр_3_dead": {
+   "file": "sprites/Магистр_3_dead.png",
+   "w": 61,
+   "h": 26,
+   "ox": 30,
+   "oy": 24
+  },
+  "Скелет_0_idle": {
+   "file": "sprites/Скелет_0_idle.png",
+   "w": 17,
+   "h": 40,
+   "ox": 5,
+   "oy": 39
+  },
+  "Скелет_0_attack": {
+   "file": "sprites/Скелет_0_attack.png",
+   "w": 31,
+   "h": 40,
+   "ox": 6,
+   "oy": 39
+  },
+  "Скелет_0_walk0": {
+   "file": "sprites/Скелет_0_walk0.png",
+   "w": 19,
+   "h": 40,
+   "ox": 7,
+   "oy": 39
+  },
+  "Скелет_0_walk1": {
+   "file": "sprites/Скелет_0_walk1.png",
+   "w": 18,
+   "h": 41,
+   "ox": 6,
+   "oy": 40
+  },
+  "Скелет_0_dead": {
+   "file": "sprites/Скелет_0_dead.png",
+   "w": 40,
+   "h": 17,
+   "ox": 20,
+   "oy": 15
+  },
+  "Скелет_1_idle": {
+   "file": "sprites/Скелет_1_idle.png",
+   "w": 17,
+   "h": 40,
+   "ox": 5,
+   "oy": 39
+  },
+  "Скелет_1_attack": {
+   "file": "sprites/Скелет_1_attack.png",
+   "w": 31,
+   "h": 40,
+   "ox": 6,
+   "oy": 39
+  },
+  "Скелет_1_walk0": {
+   "file": "sprites/Скелет_1_walk0.png",
+   "w": 19,
+   "h": 40,
+   "ox": 7,
+   "oy": 39
+  },
+  "Скелет_1_walk1": {
+   "file": "sprites/Скелет_1_walk1.png",
+   "w": 18,
+   "h": 41,
+   "ox": 6,
+   "oy": 40
+  },
+  "Скелет_1_dead": {
+   "file": "sprites/Скелет_1_dead.png",
+   "w": 40,
+   "h": 17,
+   "ox": 20,
+   "oy": 15
+  },
+  "Скелет_2_idle": {
+   "file": "sprites/Скелет_2_idle.png",
+   "w": 17,
+   "h": 40,
+   "ox": 5,
+   "oy": 39
+  },
+  "Скелет_2_attack": {
+   "file": "sprites/Скелет_2_attack.png",
+   "w": 31,
+   "h": 40,
+   "ox": 6,
+   "oy": 39
+  },
+  "Скелет_2_walk0": {
+   "file": "sprites/Скелет_2_walk0.png",
+   "w": 19,
+   "h": 40,
+   "ox": 7,
+   "oy": 39
+  },
+  "Скелет_2_walk1": {
+   "file": "sprites/Скелет_2_walk1.png",
+   "w": 18,
+   "h": 41,
+   "ox": 6,
+   "oy": 40
+  },
+  "Скелет_2_dead": {
+   "file": "sprites/Скелет_2_dead.png",
+   "w": 40,
+   "h": 17,
+   "ox": 20,
+   "oy": 15
+  },
+  "Скелет_3_idle": {
+   "file": "sprites/Скелет_3_idle.png",
+   "w": 17,
+   "h": 40,
+   "ox": 5,
+   "oy": 39
+  },
+  "Скелет_3_attack": {
+   "file": "sprites/Скелет_3_attack.png",
+   "w": 31,
+   "h": 40,
+   "ox": 6,
+   "oy": 39
+  },
+  "Скелет_3_walk0": {
+   "file": "sprites/Скелет_3_walk0.png",
+   "w": 19,
+   "h": 40,
+   "ox": 7,
+   "oy": 39
+  },
+  "Скелет_3_walk1": {
+   "file": "sprites/Скелет_3_walk1.png",
+   "w": 18,
+   "h": 41,
+   "ox": 6,
+   "oy": 40
+  },
+  "Скелет_3_dead": {
+   "file": "sprites/Скелет_3_dead.png",
+   "w": 40,
+   "h": 17,
+   "ox": 20,
+   "oy": 15
+  },
+  "Упырь_0_idle": {
+   "file": "sprites/Упырь_0_idle.png",
+   "w": 21,
+   "h": 31,
+   "ox": 6,
+   "oy": 30
+  },
+  "Упырь_0_attack": {
+   "file": "sprites/Упырь_0_attack.png",
+   "w": 33,
+   "h": 31,
+   "ox": 7,
+   "oy": 30
+  },
+  "Упырь_0_walk0": {
+   "file": "sprites/Упырь_0_walk0.png",
+   "w": 23,
+   "h": 31,
+   "ox": 8,
+   "oy": 30
+  },
+  "Упырь_0_walk1": {
+   "file": "sprites/Упырь_0_walk1.png",
+   "w": 22,
+   "h": 32,
+   "ox": 7,
+   "oy": 31
+  },
+  "Упырь_0_dead": {
+   "file": "sprites/Упырь_0_dead.png",
+   "w": 31,
+   "h": 21,
+   "ox": 15,
+   "oy": 19
+  },
+  "Упырь_1_idle": {
+   "file": "sprites/Упырь_1_idle.png",
+   "w": 21,
+   "h": 31,
+   "ox": 6,
+   "oy": 30
+  },
+  "Упырь_1_attack": {
+   "file": "sprites/Упырь_1_attack.png",
+   "w": 33,
+   "h": 31,
+   "ox": 7,
+   "oy": 30
+  },
+  "Упырь_1_walk0": {
+   "file": "sprites/Упырь_1_walk0.png",
+   "w": 23,
+   "h": 31,
+   "ox": 8,
+   "oy": 30
+  },
+  "Упырь_1_walk1": {
+   "file": "sprites/Упырь_1_walk1.png",
+   "w": 22,
+   "h": 32,
+   "ox": 7,
+   "oy": 31
+  },
+  "Упырь_1_dead": {
+   "file": "sprites/Упырь_1_dead.png",
+   "w": 31,
+   "h": 21,
+   "ox": 15,
+   "oy": 19
+  },
+  "Упырь_2_idle": {
+   "file": "sprites/Упырь_2_idle.png",
+   "w": 21,
+   "h": 31,
+   "ox": 6,
+   "oy": 30
+  },
+  "Упырь_2_attack": {
+   "file": "sprites/Упырь_2_attack.png",
+   "w": 33,
+   "h": 31,
+   "ox": 7,
+   "oy": 30
+  },
+  "Упырь_2_walk0": {
+   "file": "sprites/Упырь_2_walk0.png",
+   "w": 23,
+   "h": 31,
+   "ox": 8,
+   "oy": 30
+  },
+  "Упырь_2_walk1": {
+   "file": "sprites/Упырь_2_walk1.png",
+   "w": 22,
+   "h": 32,
+   "ox": 7,
+   "oy": 31
+  },
+  "Упырь_2_dead": {
+   "file": "sprites/Упырь_2_dead.png",
+   "w": 31,
+   "h": 21,
+   "ox": 15,
+   "oy": 19
+  },
+  "Упырь_3_idle": {
+   "file": "sprites/Упырь_3_idle.png",
+   "w": 21,
+   "h": 31,
+   "ox": 6,
+   "oy": 30
+  },
+  "Упырь_3_attack": {
+   "file": "sprites/Упырь_3_attack.png",
+   "w": 33,
+   "h": 31,
+   "ox": 7,
+   "oy": 30
+  },
+  "Упырь_3_walk0": {
+   "file": "sprites/Упырь_3_walk0.png",
+   "w": 23,
+   "h": 31,
+   "ox": 8,
+   "oy": 30
+  },
+  "Упырь_3_walk1": {
+   "file": "sprites/Упырь_3_walk1.png",
+   "w": 22,
+   "h": 32,
+   "ox": 7,
+   "oy": 31
+  },
+  "Упырь_3_dead": {
+   "file": "sprites/Упырь_3_dead.png",
+   "w": 31,
+   "h": 21,
+   "ox": 15,
+   "oy": 19
+  },
+  "Плакальщица_0_idle": {
+   "file": "sprites/Плакальщица_0_idle.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_0_attack": {
+   "file": "sprites/Плакальщица_0_attack.png",
+   "w": 23,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_0_walk0": {
+   "file": "sprites/Плакальщица_0_walk0.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_0_walk1": {
+   "file": "sprites/Плакальщица_0_walk1.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 34
+  },
+  "Плакальщица_0_dead": {
+   "file": "sprites/Плакальщица_0_dead.png",
+   "w": 19,
+   "h": 12,
+   "ox": 9,
+   "oy": 10
+  },
+  "Плакальщица_1_idle": {
+   "file": "sprites/Плакальщица_1_idle.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_1_attack": {
+   "file": "sprites/Плакальщица_1_attack.png",
+   "w": 23,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_1_walk0": {
+   "file": "sprites/Плакальщица_1_walk0.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_1_walk1": {
+   "file": "sprites/Плакальщица_1_walk1.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 34
+  },
+  "Плакальщица_1_dead": {
+   "file": "sprites/Плакальщица_1_dead.png",
+   "w": 19,
+   "h": 12,
+   "ox": 9,
+   "oy": 10
+  },
+  "Плакальщица_2_idle": {
+   "file": "sprites/Плакальщица_2_idle.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_2_attack": {
+   "file": "sprites/Плакальщица_2_attack.png",
+   "w": 23,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_2_walk0": {
+   "file": "sprites/Плакальщица_2_walk0.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_2_walk1": {
+   "file": "sprites/Плакальщица_2_walk1.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 34
+  },
+  "Плакальщица_2_dead": {
+   "file": "sprites/Плакальщица_2_dead.png",
+   "w": 19,
+   "h": 12,
+   "ox": 9,
+   "oy": 10
+  },
+  "Плакальщица_3_idle": {
+   "file": "sprites/Плакальщица_3_idle.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_3_attack": {
+   "file": "sprites/Плакальщица_3_attack.png",
+   "w": 23,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_3_walk0": {
+   "file": "sprites/Плакальщица_3_walk0.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 33
+  },
+  "Плакальщица_3_walk1": {
+   "file": "sprites/Плакальщица_3_walk1.png",
+   "w": 19,
+   "h": 34,
+   "ox": 9,
+   "oy": 34
+  },
+  "Плакальщица_3_dead": {
+   "file": "sprites/Плакальщица_3_dead.png",
+   "w": 19,
+   "h": 12,
+   "ox": 9,
+   "oy": 10
+  },
+  "Курганник_0_idle": {
+   "file": "sprites/Курганник_0_idle.png",
+   "w": 28,
+   "h": 55,
+   "ox": 9,
+   "oy": 53
+  },
+  "Курганник_0_attack": {
+   "file": "sprites/Курганник_0_attack.png",
+   "w": 46,
+   "h": 55,
+   "ox": 10,
+   "oy": 53
+  },
+  "Курганник_0_walk0": {
+   "file": "sprites/Курганник_0_walk0.png",
+   "w": 30,
+   "h": 55,
+   "ox": 11,
+   "oy": 53
+  },
+  "Курганник_0_walk1": {
+   "file": "sprites/Курганник_0_walk1.png",
+   "w": 29,
+   "h": 56,
+   "ox": 10,
+   "oy": 54
+  },
+  "Курганник_0_dead": {
+   "file": "sprites/Курганник_0_dead.png",
+   "w": 55,
+   "h": 28,
+   "ox": 27,
+   "oy": 26
+  },
+  "Курганник_1_idle": {
+   "file": "sprites/Курганник_1_idle.png",
+   "w": 28,
+   "h": 55,
+   "ox": 9,
+   "oy": 53
+  },
+  "Курганник_1_attack": {
+   "file": "sprites/Курганник_1_attack.png",
+   "w": 46,
+   "h": 55,
+   "ox": 10,
+   "oy": 53
+  },
+  "Курганник_1_walk0": {
+   "file": "sprites/Курганник_1_walk0.png",
+   "w": 30,
+   "h": 55,
+   "ox": 11,
+   "oy": 53
+  },
+  "Курганник_1_walk1": {
+   "file": "sprites/Курганник_1_walk1.png",
+   "w": 29,
+   "h": 56,
+   "ox": 10,
+   "oy": 54
+  },
+  "Курганник_1_dead": {
+   "file": "sprites/Курганник_1_dead.png",
+   "w": 55,
+   "h": 28,
+   "ox": 27,
+   "oy": 26
+  },
+  "Курганник_2_idle": {
+   "file": "sprites/Курганник_2_idle.png",
+   "w": 28,
+   "h": 55,
+   "ox": 9,
+   "oy": 53
+  },
+  "Курганник_2_attack": {
+   "file": "sprites/Курганник_2_attack.png",
+   "w": 46,
+   "h": 55,
+   "ox": 10,
+   "oy": 53
+  },
+  "Курганник_2_walk0": {
+   "file": "sprites/Курганник_2_walk0.png",
+   "w": 30,
+   "h": 55,
+   "ox": 11,
+   "oy": 53
+  },
+  "Курганник_2_walk1": {
+   "file": "sprites/Курганник_2_walk1.png",
+   "w": 29,
+   "h": 56,
+   "ox": 10,
+   "oy": 54
+  },
+  "Курганник_2_dead": {
+   "file": "sprites/Курганник_2_dead.png",
+   "w": 55,
+   "h": 28,
+   "ox": 27,
+   "oy": 26
+  },
+  "Курганник_3_idle": {
+   "file": "sprites/Курганник_3_idle.png",
+   "w": 28,
+   "h": 55,
+   "ox": 9,
+   "oy": 53
+  },
+  "Курганник_3_attack": {
+   "file": "sprites/Курганник_3_attack.png",
+   "w": 46,
+   "h": 55,
+   "ox": 10,
+   "oy": 53
+  },
+  "Курганник_3_walk0": {
+   "file": "sprites/Курганник_3_walk0.png",
+   "w": 30,
+   "h": 55,
+   "ox": 11,
+   "oy": 53
+  },
+  "Курганник_3_walk1": {
+   "file": "sprites/Курганник_3_walk1.png",
+   "w": 29,
+   "h": 56,
+   "ox": 10,
+   "oy": 54
+  },
+  "Курганник_3_dead": {
+   "file": "sprites/Курганник_3_dead.png",
+   "w": 55,
+   "h": 28,
+   "ox": 27,
+   "oy": 26
+  },
+  "Некромант_0_idle": {
+   "file": "sprites/Некромант_0_idle.png",
+   "w": 22,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_0_attack": {
+   "file": "sprites/Некромант_0_attack.png",
+   "w": 25,
+   "h": 64,
+   "ox": 8,
+   "oy": 62
+  },
+  "Некромант_0_walk0": {
+   "file": "sprites/Некромант_0_walk0.png",
+   "w": 23,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_0_walk1": {
+   "file": "sprites/Некромант_0_walk1.png",
+   "w": 22,
+   "h": 52,
+   "ox": 10,
+   "oy": 50
+  },
+  "Некромант_0_dead": {
+   "file": "sprites/Некромант_0_dead.png",
+   "w": 51,
+   "h": 22,
+   "ox": 25,
+   "oy": 20
+  },
+  "Некромант_1_idle": {
+   "file": "sprites/Некромант_1_idle.png",
+   "w": 22,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_1_attack": {
+   "file": "sprites/Некромант_1_attack.png",
+   "w": 25,
+   "h": 64,
+   "ox": 8,
+   "oy": 62
+  },
+  "Некромант_1_walk0": {
+   "file": "sprites/Некромант_1_walk0.png",
+   "w": 23,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_1_walk1": {
+   "file": "sprites/Некромант_1_walk1.png",
+   "w": 22,
+   "h": 52,
+   "ox": 10,
+   "oy": 50
+  },
+  "Некромант_1_dead": {
+   "file": "sprites/Некромант_1_dead.png",
+   "w": 51,
+   "h": 22,
+   "ox": 25,
+   "oy": 20
+  },
+  "Некромант_2_idle": {
+   "file": "sprites/Некромант_2_idle.png",
+   "w": 22,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_2_attack": {
+   "file": "sprites/Некромант_2_attack.png",
+   "w": 25,
+   "h": 64,
+   "ox": 8,
+   "oy": 62
+  },
+  "Некромант_2_walk0": {
+   "file": "sprites/Некромант_2_walk0.png",
+   "w": 23,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_2_walk1": {
+   "file": "sprites/Некромант_2_walk1.png",
+   "w": 22,
+   "h": 52,
+   "ox": 10,
+   "oy": 50
+  },
+  "Некромант_2_dead": {
+   "file": "sprites/Некромант_2_dead.png",
+   "w": 51,
+   "h": 22,
+   "ox": 25,
+   "oy": 20
+  },
+  "Некромант_3_idle": {
+   "file": "sprites/Некромант_3_idle.png",
+   "w": 22,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_3_attack": {
+   "file": "sprites/Некромант_3_attack.png",
+   "w": 25,
+   "h": 64,
+   "ox": 8,
+   "oy": 62
+  },
+  "Некромант_3_walk0": {
+   "file": "sprites/Некромант_3_walk0.png",
+   "w": 23,
+   "h": 51,
+   "ox": 10,
+   "oy": 49
+  },
+  "Некромант_3_walk1": {
+   "file": "sprites/Некромант_3_walk1.png",
+   "w": 22,
+   "h": 52,
+   "ox": 10,
+   "oy": 50
+  },
+  "Некромант_3_dead": {
+   "file": "sprites/Некромант_3_dead.png",
+   "w": 51,
+   "h": 22,
+   "ox": 25,
+   "oy": 20
+  },
+  "Волк_0_idle": {
+   "file": "sprites/Волк_0_idle.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_0_attack": {
+   "file": "sprites/Волк_0_attack.png",
+   "w": 39,
+   "h": 20,
+   "ox": 14,
+   "oy": 18
+  },
+  "Волк_0_walk0": {
+   "file": "sprites/Волк_0_walk0.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_0_walk1": {
+   "file": "sprites/Волк_0_walk1.png",
+   "w": 37,
+   "h": 25,
+   "ox": 16,
+   "oy": 23
+  },
+  "Волк_0_dead": {
+   "file": "sprites/Волк_0_dead.png",
+   "w": 37,
+   "h": 24,
+   "ox": 18,
+   "oy": 22
+  },
+  "Волк_1_idle": {
+   "file": "sprites/Волк_1_idle.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_1_attack": {
+   "file": "sprites/Волк_1_attack.png",
+   "w": 39,
+   "h": 20,
+   "ox": 14,
+   "oy": 18
+  },
+  "Волк_1_walk0": {
+   "file": "sprites/Волк_1_walk0.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_1_walk1": {
+   "file": "sprites/Волк_1_walk1.png",
+   "w": 37,
+   "h": 25,
+   "ox": 16,
+   "oy": 23
+  },
+  "Волк_1_dead": {
+   "file": "sprites/Волк_1_dead.png",
+   "w": 37,
+   "h": 24,
+   "ox": 18,
+   "oy": 22
+  },
+  "Волк_2_idle": {
+   "file": "sprites/Волк_2_idle.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_2_attack": {
+   "file": "sprites/Волк_2_attack.png",
+   "w": 39,
+   "h": 20,
+   "ox": 14,
+   "oy": 18
+  },
+  "Волк_2_walk0": {
+   "file": "sprites/Волк_2_walk0.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_2_walk1": {
+   "file": "sprites/Волк_2_walk1.png",
+   "w": 37,
+   "h": 25,
+   "ox": 16,
+   "oy": 23
+  },
+  "Волк_2_dead": {
+   "file": "sprites/Волк_2_dead.png",
+   "w": 37,
+   "h": 24,
+   "ox": 18,
+   "oy": 22
+  },
+  "Волк_3_idle": {
+   "file": "sprites/Волк_3_idle.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_3_attack": {
+   "file": "sprites/Волк_3_attack.png",
+   "w": 39,
+   "h": 20,
+   "ox": 14,
+   "oy": 18
+  },
+  "Волк_3_walk0": {
+   "file": "sprites/Волк_3_walk0.png",
+   "w": 37,
+   "h": 24,
+   "ox": 16,
+   "oy": 22
+  },
+  "Волк_3_walk1": {
+   "file": "sprites/Волк_3_walk1.png",
+   "w": 37,
+   "h": 25,
+   "ox": 16,
+   "oy": 23
+  },
+  "Волк_3_dead": {
+   "file": "sprites/Волк_3_dead.png",
+   "w": 37,
+   "h": 24,
+   "ox": 18,
+   "oy": 22
+  },
+  "Вепрь_0_idle": {
+   "file": "sprites/Вепрь_0_idle.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_0_attack": {
+   "file": "sprites/Вепрь_0_attack.png",
+   "w": 40,
+   "h": 24,
+   "ox": 11,
+   "oy": 22
+  },
+  "Вепрь_0_walk0": {
+   "file": "sprites/Вепрь_0_walk0.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_0_walk1": {
+   "file": "sprites/Вепрь_0_walk1.png",
+   "w": 39,
+   "h": 27,
+   "ox": 14,
+   "oy": 25
+  },
+  "Вепрь_0_dead": {
+   "file": "sprites/Вепрь_0_dead.png",
+   "w": 39,
+   "h": 26,
+   "ox": 19,
+   "oy": 24
+  },
+  "Вепрь_1_idle": {
+   "file": "sprites/Вепрь_1_idle.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_1_attack": {
+   "file": "sprites/Вепрь_1_attack.png",
+   "w": 40,
+   "h": 24,
+   "ox": 11,
+   "oy": 22
+  },
+  "Вепрь_1_walk0": {
+   "file": "sprites/Вепрь_1_walk0.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_1_walk1": {
+   "file": "sprites/Вепрь_1_walk1.png",
+   "w": 39,
+   "h": 27,
+   "ox": 14,
+   "oy": 25
+  },
+  "Вепрь_1_dead": {
+   "file": "sprites/Вепрь_1_dead.png",
+   "w": 39,
+   "h": 26,
+   "ox": 19,
+   "oy": 24
+  },
+  "Вепрь_2_idle": {
+   "file": "sprites/Вепрь_2_idle.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_2_attack": {
+   "file": "sprites/Вепрь_2_attack.png",
+   "w": 40,
+   "h": 24,
+   "ox": 11,
+   "oy": 22
+  },
+  "Вепрь_2_walk0": {
+   "file": "sprites/Вепрь_2_walk0.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_2_walk1": {
+   "file": "sprites/Вепрь_2_walk1.png",
+   "w": 39,
+   "h": 27,
+   "ox": 14,
+   "oy": 25
+  },
+  "Вепрь_2_dead": {
+   "file": "sprites/Вепрь_2_dead.png",
+   "w": 39,
+   "h": 26,
+   "ox": 19,
+   "oy": 24
+  },
+  "Вепрь_3_idle": {
+   "file": "sprites/Вепрь_3_idle.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_3_attack": {
+   "file": "sprites/Вепрь_3_attack.png",
+   "w": 40,
+   "h": 24,
+   "ox": 11,
+   "oy": 22
+  },
+  "Вепрь_3_walk0": {
+   "file": "sprites/Вепрь_3_walk0.png",
+   "w": 39,
+   "h": 26,
+   "ox": 14,
+   "oy": 24
+  },
+  "Вепрь_3_walk1": {
+   "file": "sprites/Вепрь_3_walk1.png",
+   "w": 39,
+   "h": 27,
+   "ox": 14,
+   "oy": 25
+  },
+  "Вепрь_3_dead": {
+   "file": "sprites/Вепрь_3_dead.png",
+   "w": 39,
+   "h": 26,
+   "ox": 19,
+   "oy": 24
+  },
+  "Медведь_0_idle": {
+   "file": "sprites/Медведь_0_idle.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_0_attack": {
+   "file": "sprites/Медведь_0_attack.png",
+   "w": 31,
+   "h": 43,
+   "ox": 9,
+   "oy": 40
+  },
+  "Медведь_0_walk0": {
+   "file": "sprites/Медведь_0_walk0.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_0_walk1": {
+   "file": "sprites/Медведь_0_walk1.png",
+   "w": 46,
+   "h": 35,
+   "ox": 16,
+   "oy": 32
+  },
+  "Медведь_0_dead": {
+   "file": "sprites/Медведь_0_dead.png",
+   "w": 45,
+   "h": 34,
+   "ox": 22,
+   "oy": 32
+  },
+  "Медведь_1_idle": {
+   "file": "sprites/Медведь_1_idle.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_1_attack": {
+   "file": "sprites/Медведь_1_attack.png",
+   "w": 31,
+   "h": 43,
+   "ox": 9,
+   "oy": 40
+  },
+  "Медведь_1_walk0": {
+   "file": "sprites/Медведь_1_walk0.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_1_walk1": {
+   "file": "sprites/Медведь_1_walk1.png",
+   "w": 46,
+   "h": 35,
+   "ox": 16,
+   "oy": 32
+  },
+  "Медведь_1_dead": {
+   "file": "sprites/Медведь_1_dead.png",
+   "w": 45,
+   "h": 34,
+   "ox": 22,
+   "oy": 32
+  },
+  "Медведь_2_idle": {
+   "file": "sprites/Медведь_2_idle.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_2_attack": {
+   "file": "sprites/Медведь_2_attack.png",
+   "w": 31,
+   "h": 43,
+   "ox": 9,
+   "oy": 40
+  },
+  "Медведь_2_walk0": {
+   "file": "sprites/Медведь_2_walk0.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_2_walk1": {
+   "file": "sprites/Медведь_2_walk1.png",
+   "w": 46,
+   "h": 35,
+   "ox": 16,
+   "oy": 32
+  },
+  "Медведь_2_dead": {
+   "file": "sprites/Медведь_2_dead.png",
+   "w": 45,
+   "h": 34,
+   "ox": 22,
+   "oy": 32
+  },
+  "Медведь_3_idle": {
+   "file": "sprites/Медведь_3_idle.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_3_attack": {
+   "file": "sprites/Медведь_3_attack.png",
+   "w": 31,
+   "h": 43,
+   "ox": 9,
+   "oy": 40
+  },
+  "Медведь_3_walk0": {
+   "file": "sprites/Медведь_3_walk0.png",
+   "w": 45,
+   "h": 34,
+   "ox": 15,
+   "oy": 31
+  },
+  "Медведь_3_walk1": {
+   "file": "sprites/Медведь_3_walk1.png",
+   "w": 46,
+   "h": 35,
+   "ox": 16,
+   "oy": 32
+  },
+  "Медведь_3_dead": {
+   "file": "sprites/Медведь_3_dead.png",
+   "w": 45,
+   "h": 34,
+   "ox": 22,
+   "oy": 32
+  },
+  "Вороньё_0_idle": {
+   "file": "sprites/Вороньё_0_idle.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_0_attack": {
+   "file": "sprites/Вороньё_0_attack.png",
+   "w": 21,
+   "h": 12,
+   "ox": 8,
+   "oy": 11
+  },
+  "Вороньё_0_walk0": {
+   "file": "sprites/Вороньё_0_walk0.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_0_walk1": {
+   "file": "sprites/Вороньё_0_walk1.png",
+   "w": 21,
+   "h": 12,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_0_dead": {
+   "file": "sprites/Вороньё_0_dead.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_1_idle": {
+   "file": "sprites/Вороньё_1_idle.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_1_attack": {
+   "file": "sprites/Вороньё_1_attack.png",
+   "w": 21,
+   "h": 12,
+   "ox": 8,
+   "oy": 11
+  },
+  "Вороньё_1_walk0": {
+   "file": "sprites/Вороньё_1_walk0.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_1_walk1": {
+   "file": "sprites/Вороньё_1_walk1.png",
+   "w": 21,
+   "h": 12,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_1_dead": {
+   "file": "sprites/Вороньё_1_dead.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_2_idle": {
+   "file": "sprites/Вороньё_2_idle.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_2_attack": {
+   "file": "sprites/Вороньё_2_attack.png",
+   "w": 21,
+   "h": 12,
+   "ox": 8,
+   "oy": 11
+  },
+  "Вороньё_2_walk0": {
+   "file": "sprites/Вороньё_2_walk0.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_2_walk1": {
+   "file": "sprites/Вороньё_2_walk1.png",
+   "w": 21,
+   "h": 12,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_2_dead": {
+   "file": "sprites/Вороньё_2_dead.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_3_idle": {
+   "file": "sprites/Вороньё_3_idle.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_3_attack": {
+   "file": "sprites/Вороньё_3_attack.png",
+   "w": 21,
+   "h": 12,
+   "ox": 8,
+   "oy": 11
+  },
+  "Вороньё_3_walk0": {
+   "file": "sprites/Вороньё_3_walk0.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 19
+  },
+  "Вороньё_3_walk1": {
+   "file": "sprites/Вороньё_3_walk1.png",
+   "w": 21,
+   "h": 12,
+   "ox": 10,
+   "oy": 12
+  },
+  "Вороньё_3_dead": {
+   "file": "sprites/Вороньё_3_dead.png",
+   "w": 21,
+   "h": 14,
+   "ox": 10,
+   "oy": 12
+  },
+  "Хозяин чащи_0_idle": {
+   "file": "sprites/Хозяин чащи_0_idle.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_0_attack": {
+   "file": "sprites/Хозяин чащи_0_attack.png",
+   "w": 54,
+   "h": 73,
+   "ox": 20,
+   "oy": 69
+  },
+  "Хозяин чащи_0_walk0": {
+   "file": "sprites/Хозяин чащи_0_walk0.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_0_walk1": {
+   "file": "sprites/Хозяин чащи_0_walk1.png",
+   "w": 49,
+   "h": 62,
+   "ox": 21,
+   "oy": 58
+  },
+  "Хозяин чащи_0_dead": {
+   "file": "sprites/Хозяин чащи_0_dead.png",
+   "w": 48,
+   "h": 61,
+   "ox": 24,
+   "oy": 59
+  },
+  "Хозяин чащи_1_idle": {
+   "file": "sprites/Хозяин чащи_1_idle.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_1_attack": {
+   "file": "sprites/Хозяин чащи_1_attack.png",
+   "w": 54,
+   "h": 73,
+   "ox": 20,
+   "oy": 69
+  },
+  "Хозяин чащи_1_walk0": {
+   "file": "sprites/Хозяин чащи_1_walk0.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_1_walk1": {
+   "file": "sprites/Хозяин чащи_1_walk1.png",
+   "w": 49,
+   "h": 62,
+   "ox": 21,
+   "oy": 58
+  },
+  "Хозяин чащи_1_dead": {
+   "file": "sprites/Хозяин чащи_1_dead.png",
+   "w": 48,
+   "h": 61,
+   "ox": 24,
+   "oy": 59
+  },
+  "Хозяин чащи_2_idle": {
+   "file": "sprites/Хозяин чащи_2_idle.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_2_attack": {
+   "file": "sprites/Хозяин чащи_2_attack.png",
+   "w": 54,
+   "h": 73,
+   "ox": 20,
+   "oy": 69
+  },
+  "Хозяин чащи_2_walk0": {
+   "file": "sprites/Хозяин чащи_2_walk0.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_2_walk1": {
+   "file": "sprites/Хозяин чащи_2_walk1.png",
+   "w": 49,
+   "h": 62,
+   "ox": 21,
+   "oy": 58
+  },
+  "Хозяин чащи_2_dead": {
+   "file": "sprites/Хозяин чащи_2_dead.png",
+   "w": 48,
+   "h": 61,
+   "ox": 24,
+   "oy": 59
+  },
+  "Хозяин чащи_3_idle": {
+   "file": "sprites/Хозяин чащи_3_idle.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_3_attack": {
+   "file": "sprites/Хозяин чащи_3_attack.png",
+   "w": 54,
+   "h": 73,
+   "ox": 20,
+   "oy": 69
+  },
+  "Хозяин чащи_3_walk0": {
+   "file": "sprites/Хозяин чащи_3_walk0.png",
+   "w": 48,
+   "h": 61,
+   "ox": 20,
+   "oy": 57
+  },
+  "Хозяин чащи_3_walk1": {
+   "file": "sprites/Хозяин чащи_3_walk1.png",
+   "w": 49,
+   "h": 62,
+   "ox": 21,
+   "oy": 58
+  },
+  "Хозяин чащи_3_dead": {
+   "file": "sprites/Хозяин чащи_3_dead.png",
+   "w": 48,
+   "h": 61,
+   "ox": 24,
+   "oy": 59
   }
  },
  "fx": {

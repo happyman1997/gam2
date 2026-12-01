@@ -1,5 +1,6 @@
-//! Whole runs by a simple bot, many per leader: how often a run is won, where it is lost, how many bodies the army
-//! brings to the bosses, and how full the enemy's side gets. Two bots: one takes every find, one passes them all.
+//! Whole runs by a simple bot, many per leader: how often a run is won, where it is lost (the battle, and the world's
+//! faction it was against: О — the Order, П — the Graveyard, Ч — the Thicket), how many bodies the army brings to the
+//! bosses, and how full the enemy's side gets. Two bots: one takes every find, one passes them all.
 //! `cargo run --release --bin runs -- 40 [takes|both] [foundry|swarm]`
 
 use rayon::prelude::*;
@@ -8,7 +9,7 @@ use sim::run::{self, Class, Kind, Reward, Run, ROOM};
 struct Out {
     won: bool,
     battles: u32,
-    lost_at: Option<(u32, Kind, u8)>,
+    lost_at: Option<(u32, Kind, u8, char)>,
     /// How many bodies the army brings to each boss (fights 5, 10, 15), for the bosses reached.
     boss: Vec<usize>,
     full: u32,
@@ -60,7 +61,12 @@ fn play(class: Class, leader: usize, seed: u64, takes: bool) -> Out {
                 }
                 let res = run::play_in(&me, &node.enemy, r.battle_seed(), node.weather);
                 if !res.won {
-                    lost_at = Some((r.next_fight(), node.kind, node.danger));
+                    let f = match r.faction().key.as_str() {
+                        "order" => 'О',
+                        "graveyard" => 'П',
+                        _ => 'Ч',
+                    };
+                    lost_at = Some((r.next_fight(), node.kind, node.danger, f));
                 }
                 let rewards = r.after_battle(&node, &res);
                 for rw in &rewards {
@@ -152,7 +158,7 @@ fn main() {
                 let mut lost: Vec<String> = outs
                     .iter()
                     .filter_map(|o| o.lost_at)
-                    .map(|(f, k, d)| format!("{f}{}", match (k, d) { (Kind::Boss, _) => "Б", (Kind::Elite, _) => "Э", (_, 2) => "о", _ => "" }))
+                    .map(|(f, k, d, w)| format!("{f}{}{w}", match (k, d) { (Kind::Boss, _) => "Б", (Kind::Elite, _) => "Э", (_, 2) => "о", _ => "" }))
                     .collect();
                 lost.sort();
                 println!(

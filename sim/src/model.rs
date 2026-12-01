@@ -348,6 +348,25 @@ pub enum Trait {
     /// Пси-стрела (the Hive Mind's): the mark of its bolt (`Ability::Bolt`); at the second level the thought leaps on to
     /// one beside the target, at the third it stuns.
     PsiBolt,
+    // ---- the world's enemies (CONCEPT.md, «Враги»): the Order, the Graveyard, the Thicket
+    /// Перезарядка (the Order's crossbowman): it shoots every second round, reloading between.
+    Reload,
+    /// Молитва (the Order's chaplain): every third round its own within two cells mend 2; while it stands, they do not
+    /// run.
+    Prayer,
+    /// Нежить (the Graveyard's): no fear, no poison, no sickness, no muddled mind; fire burns it twice as hard.
+    Undead,
+    /// Собирается снова (the skeleton): fallen, it gets up once with all its health — unless fire or a blunt blow
+    /// broke it, or it was eaten.
+    Reassemble,
+    /// Паралич (the ghoul): a bite that gets through stuns a small one (size 2 or less), one time in two.
+    Paralyze,
+    /// Охота стаей (the wolf): +1 to its bite for every other wolf beside the target, up to +3.
+    Hunt,
+    /// Зверь (the Thicket's): it fears fire — set alight, it checks its nerve, hard.
+    Wild,
+    /// Поднятый (by the Necromancer): no army; it falls apart when he falls.
+    Raised,
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the
@@ -436,8 +455,25 @@ impl Affix {
     }
 }
 
-/// The enemies the Hive Mind can remember (Память роя), by units.ron key: `Trait::Knows { k }` is an index here.
-pub const KNOWN: [&str; 10] = ["strazh", "mudrets", "gorn", "orudie", "mekhanik", "kamenshchik", "otets_kolossa", "izobretatel", "manyak", "zodchiy"];
+/// The enemies the Hive Mind can remember (Память роя) and the Devourer can live on (Ты — то, что ты ешь), by units.ron
+/// key: `Trait::Knows { k }` is an index here. The world's enemies (CONCEPT.md, «Враги») — the swarm meets no golems.
+pub const KNOWN: [&str; 15] = [
+    "shchitonosets",
+    "pikiner",
+    "arbaletchik",
+    "kapellan",
+    "skelet",
+    "upyr",
+    "plakalshchitsa",
+    "kurgannik",
+    "volk",
+    "vepr",
+    "medved",
+    "voronyo",
+    "magistr",
+    "nekromant",
+    "khozyain",
+];
 
 /// What the sky and the earth do over a battle (a road on the map can bring it): nothing, a thunderstorm — lightning
 /// from the sky, drawn to iron; an earthquake — the ground splits across the field; the night — shooters see only
@@ -524,6 +560,11 @@ pub enum Ability {
     Swallow { every: u32 },
     /// Пандемия (Чума, her run's rule): as the battle begins, `n` bodies of the enemy are infected already.
     Pandemic { n: u32 },
+    /// Подъём мёртвых (the Necromancer): every `every` rounds, instead of his spell, up to `n` of the fallen within four
+    /// cells — of either side — rise as skeletons of his.
+    Raise { every: u32, n: u32 },
+    /// Зов чащи (the Master of the Thicket): every `every` rounds `n` wolves come out of the woods behind the enemy.
+    Call { every: u32, n: u32 },
 }
 
 impl Ability {
@@ -543,6 +584,8 @@ impl Ability {
             (Swap { every: a }, Swap { every: b }) => Swap { every: a.min(b) },
             (Swallow { every: a }, Swallow { every: b }) => Swallow { every: a.min(b) },
             (Pandemic { n: a }, Pandemic { n: b }) => Pandemic { n: a.max(b) },
+            (Raise { every: a, n: x }, Raise { every: b, n: y }) => Raise { every: a.min(b), n: x.max(y) },
+            (Call { every: a, n: x }, Call { every: b, n: y }) => Call { every: a.min(b), n: x.max(y) },
             (_, o) => o,
         }
     }
@@ -585,7 +628,9 @@ impl Ability {
             | Ability::Hurl { every, .. }
             | Ability::Lay { every }
             | Ability::Swap { every }
-            | Ability::Swallow { every } => Some(every),
+            | Ability::Swallow { every }
+            | Ability::Raise { every, .. }
+            | Ability::Call { every, .. } => Some(every),
             _ => None,
         }
     }
@@ -627,7 +672,7 @@ impl Template {
     /// Whether it counts as its side's army: a midge cloud, a ghost of a mirage, a puppet machine and a wall do not (a side of
     /// them alone has lost; they are not counted as fallen).
     pub fn is_army(&self) -> bool {
-        !self.has(Trait::Cloud) && !self.has(Trait::Ghost) && !self.has(Trait::Puppet) && !self.has(Trait::Wall)
+        !self.has(Trait::Cloud) && !self.has(Trait::Ghost) && !self.has(Trait::Puppet) && !self.has(Trait::Wall) && !self.has(Trait::Raised)
     }
 
     pub fn fear(&self) -> Option<(u32, u32)> {
@@ -659,7 +704,7 @@ impl Template {
     }
 
     pub fn morale_eff(&self) -> u32 {
-        if self.has(Trait::Mindless) {
+        if self.has(Trait::Mindless) || self.has(Trait::Undead) {
             99
         } else {
             self.morale
@@ -671,7 +716,7 @@ impl Template {
 /// elemental resistance, metal conducting lightning. The order of docs/CONCEPT.md.
 pub fn mitigate(raw: i32, dmg: Dmg, t: &Template, armor_now: i32, stunned: bool, probivnoy: bool) -> i32 {
     let at = t.armor_type;
-    if at.immune(dmg) || (dmg == Dmg::Poison && t.has(Trait::PoisonImmune)) {
+    if at.immune(dmg) || (dmg == Dmg::Poison && (t.has(Trait::PoisonImmune) || t.has(Trait::Undead))) {
         return 0;
     }
     let mut d = raw;
@@ -699,6 +744,10 @@ pub fn mitigate(raw: i32, dmg: Dmg, t: &Template, armor_now: i32, stunned: bool,
     }
     if dmg == Dmg::Fire && t.has(Trait::FireResist75) {
         d = (d / 4).max(1);
+    }
+    // the dead burn: dry bones and old flesh
+    if dmg == Dmg::Fire && t.has(Trait::Undead) {
+        d *= 2;
     }
     if dmg == Dmg::Shock && at.metal() {
         d = d * 3 / 2;

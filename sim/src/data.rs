@@ -293,6 +293,29 @@ pub struct RunRules {
     pub eaten_per_biomass: u32,
     /// How many enemies the Devourer's swarm must kill in a run before it is fed (Голод).
     pub devourer_fed: u32,
+    /// The world's enemies (CONCEPT.md, «Враги»): a run goes through all three, an act of five battles each.
+    pub factions: Vec<Faction>,
+}
+
+/// A faction of the world's enemies: its fighters with how often each comes, its boss and the boss's escort.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Faction {
+    pub key: String,
+    /// (units.ron key, weight)
+    pub units: Vec<(String, u32)>,
+    pub boss: String,
+    /// The boss's own guard, the first of his army (the rest of it his faction's fighters).
+    pub escort: Vec<String>,
+}
+
+/// A faction by its key.
+pub fn faction(key: &str) -> Option<&'static Faction> {
+    DATA.rules.factions.iter().find(|f| f.key == key)
+}
+
+/// The faction a road's enemy is of: by the faction's key or its boss's (`run::Node::enemy_key`).
+pub fn faction_of(key: &str) -> Option<&'static Faction> {
+    DATA.rules.factions.iter().find(|f| f.key == key || f.boss == key)
 }
 
 #[derive(Debug, Deserialize)]
@@ -300,6 +323,13 @@ pub struct Finds {
     pub modules: Vec<ModuleFind>,
     pub mutations: Vec<MutationFind>,
 }
+
+/// How big an enemy of the world is (fit.ron, written by the `fit` tool): for each class, faction and kind of battle
+/// (`<class>.<faction>.fight|boss`), the steps of its ladder the class's reference army of each budget beats half the
+/// time — (budget, steps), by budget.
+#[derive(Debug, Default, Deserialize)]
+#[serde(transparent)]
+pub struct Fit(pub BTreeMap<String, Vec<(f32, f32)>>);
 
 struct Data {
     units: BTreeMap<String, Template>,
@@ -310,6 +340,7 @@ struct Data {
     growth: BTreeMap<String, Vec<Growth>>,
     curve: Curve,
     rules: RunRules,
+    fit: Fit,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> T {
@@ -325,7 +356,33 @@ static DATA: LazyLock<Data> = LazyLock::new(|| Data {
     growth: parse("growth.ron", include_str!("../data/growth.ron")),
     curve: parse("curve.ron", include_str!("../data/curve.ron")),
     rules: parse("run.ron", include_str!("../data/run.ron")),
+    fit: parse("fit.ron", include_str!("../data/fit.ron")),
 });
+
+/// The whole table of enemy sizes (fit.ron).
+pub fn fit_table() -> &'static BTreeMap<String, Vec<(f32, f32)>> {
+    &DATA.fit.0
+}
+
+/// The steps of a faction's ladder an enemy of `budget` has (fit.ron): between two of the table's budgets — along the
+/// line between them; past its last — in proportion to the budget. None without a line for it.
+pub fn fit_steps(class: crate::run::Class, faction: &str, boss: bool, budget: f32) -> Option<f32> {
+    let c = match class {
+        crate::run::Class::Foundry => "foundry",
+        crate::run::Class::Swarm => "swarm",
+    };
+    let row = DATA.fit.0.get(&format!("{c}.{faction}.{}", if boss { "boss" } else { "fight" }))?;
+    let (first, last) = (row.first()?, row.last()?);
+    if budget <= first.0 {
+        return Some(first.1 * budget / first.0.max(1e-6));
+    }
+    if budget >= last.0 {
+        return Some(last.1 * budget / last.0.max(1e-6));
+    }
+    let k = row.iter().position(|p| p.0 >= budget)?;
+    let (a, b) = (row[k - 1], row[k]);
+    Some(a.1 + (b.1 - a.1) * (budget - a.0) / (b.0 - a.0).max(1e-6))
+}
 
 /// The run's finds: the Foundry's modules, the swarm's mutations.
 pub fn finds() -> &'static Finds {

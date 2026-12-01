@@ -686,6 +686,12 @@ impl Record {
                             // a wall rises: a mason's with a thud of its own, the blueprint's all at once, with dust
                             Cast::Lay if self.units[u].name == "Каменщик" => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
                             Cast::Lay => fx.push(fx_at("hit-spark", tx, ty - 10.0, m.frame, false)),
+                            // the Necromancer's call: a cold burst where the dead get up
+                            Cast::Raise => fx.push(fx_at("mana-burst", tx, ty - 8.0, m.frame, false)),
+                            // a wolf out of the woods: the brush bursts where it comes
+                            Cast::Call => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
+                            // the chaplain's prayer: a light round it
+                            Cast::Pray => fx.push(fx_at("mana-burst", ux, uy - 10.0, m.frame, false)),
                         }
                     }
                     Event::Arc { a, b } => {

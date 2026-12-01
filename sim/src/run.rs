@@ -370,6 +370,10 @@ pub struct Run {
     /// Ты — то, что ты ешь (the Devourer): how many of each kind of enemy (`model::KNOWN` index) it has eaten this run.
     #[serde(default)]
     pub diet: Vec<u32>,
+    /// The world's enemies the run goes through, a faction an act of five battles (CONCEPT.md, «Враги»): run.ron keys
+    /// in their order.
+    #[serde(default)]
+    pub acts: Vec<String>,
     /// The roads to choose from now.
     pub path: Vec<Node>,
     /// A stop (trader, event, camp) was taken since the last battle: the next fork is battles only.
@@ -382,6 +386,15 @@ pub struct Run {
     fit_weather: Weather,
     #[serde(skip)]
     fit_affix: Affix,
+    /// Fit the enemy by battles now (the `fit` tool that writes fit.ron), not by the table; `fit_hint` — where to start
+    /// looking (the size found for the budget before).
+    #[serde(skip)]
+    pub live_fit: bool,
+    #[serde(skip)]
+    pub fit_hint: Option<usize>,
+    /// How many steps of its ladder the last enemy fitted has.
+    #[serde(skip)]
+    pub fit_steps: usize,
 }
 
 impl Run {
@@ -406,12 +419,16 @@ impl Run {
             memory: vec![],
             diet: vec![],
             artifacts: vec![],
+            acts: vec![],
             path: vec![],
             stopped: false,
             stats: Stats::default(),
             over: None,
             fit_weather: Weather::Clear,
             fit_affix: Affix::None,
+            live_fit: false,
+            fit_hint: None,
+            fit_steps: 0,
         };
         // the leader: the one with the trait, else the biggest (the Father of the Colossus has no trait yet)
         let lead = army
@@ -425,8 +442,22 @@ impl Run {
             }
             run.add(t);
         }
+        // the factions in an order of the run's own
+        let mut acts: Vec<String> = data::rules().factions.iter().map(|f| f.key.clone()).collect();
+        for k in (1..acts.len()).rev() {
+            let j = run.roll(k + 1);
+            acts.swap(k, j);
+        }
+        run.acts = acts;
         run.fork();
         run
+    }
+
+    /// The faction of the world the next battle is against: an act of five battles each, in the run's order.
+    pub fn faction(&self) -> &'static data::Faction {
+        let all = &data::rules().factions;
+        let act = ((self.next_fight().max(1) - 1) / 5) as usize;
+        self.acts.get(act.min(self.acts.len().saturating_sub(1))).and_then(|k| data::faction(k)).unwrap_or(&all[act % all.len()])
     }
 
     fn add(&mut self, t: Template) {
@@ -894,50 +925,32 @@ impl Run {
     }
 
     /// An enemy of `kind` as strong as `budget` of the class's reference army (the balance tools ask for one of
-    /// any strength).
+    /// any strength). How many of its faction's fighters that is comes from fit.ron (`data::fit_steps`, written by the
+    /// `fit` tool by battles — a mass battle of a thousand bodies is too slow to fit at every fork); without a line
+    /// there, or with `live_fit`, it is fitted by battles here and now.
     pub fn enemy_of(&mut self, kind: Kind, budget: f32) -> (Vec<Template>, String) {
         let reference = Self::reference(self.class, budget);
-        // a boss: the other class's leader, then its own army a step at a time, then more of its kind — fitted like
-        // any enemy (a whole start army can be more than the curve asks for yet)
+        // the world's enemy (CONCEPT.md, «Враги»): the act's faction. A boss: its boss, then his escort a step at a
+        // time, then more of his faction — fitted like any enemy
+        let faction = self.faction();
         let mut ladder: Vec<Vec<Template>> = vec![];
         let (base, key): (Vec<Template>, String) = if kind == Kind::Boss {
-            let leaders = self.class.other().leaders();
-            let k = leaders[self.roll(4)];
-            let mut army = data::army(k);
-            let lead = army.iter().position(|t| t.has(Trait::Leader)).or_else(|| (0..army.len()).max_by_key(|&i| army[i].size)).unwrap_or(0);
-            let mut leader = army.remove(lead);
-            leader.traits.push(Trait::Boss);
-            // a swarm boss's bodies carry the mutations of its own pool
-            if self.class.other() == Class::Swarm {
-                let body = self.enemy_body(Some(k));
-                for t in army.iter_mut().filter(|t| *t.name == *"Особь") {
-                    *t = body.clone();
-                }
+            let mut boss = data::unit(&faction.boss);
+            boss.traits.push(Trait::Boss);
+            for k in &faction.escort {
+                ladder.push(vec![data::unit(k)]);
             }
-            let mut small: Vec<Template> = vec![];
-            for t in army {
-                if t.size <= 2 {
-                    small.push(t);
-                    if small.len() == 3 {
-                        ladder.push(std::mem::take(&mut small));
-                    }
-                } else {
-                    ladder.push(vec![t]);
-                }
-            }
-            if !small.is_empty() {
-                ladder.push(small);
-            }
-            (vec![leader], k.to_string())
+            (vec![boss], faction.boss.clone())
         } else {
-            (vec![], if self.class == Class::Foundry { "swarm".to_string() } else { "golems".to_string() })
+            (vec![], faction.key.clone())
         };
-        // the ladder's first step is the weakest enemy there can be: if the reference cannot beat it (a Guard against
-        // ants that cannot get through its iron), a few other ladders are tried, the first one it can is kept
+        let table = if self.live_fit { None } else { data::fit_steps(self.class, &faction.key, kind == Kind::Boss, budget) };
+        // the ladder's first step is the weakest enemy there can be: if the reference cannot beat it (a shieldman against
+        // ants that cannot get through its plate), a few other ladders are tried, the first one it can is kept
         let lead_steps = ladder.len();
         let mut tail = self.ladder(kind, LADDER);
         for _ in 0..4 {
-            if lead_steps > 0 || !base.is_empty() {
+            if lead_steps > 0 || !base.is_empty() || table.is_some() {
                 break;
             }
             if self.holds(&reference, &tail[0], FIT_TRIES) {
@@ -970,10 +983,26 @@ impl Run {
             }
             a
         };
-        // the smallest army is one step (a boss: its leader alone); the longest prefix the reference still beats
-        // half the time — first by doubling (a small one is never measured against hundreds), then by halving
         let (mut lo, mut hi) = (if base.is_empty() { 1 } else { 0 }, ladder.len());
+        // the table's size: an elite's affix makes each of them stronger, so a tenth fewer of them
+        if let Some(steps) = table {
+            let steps = if affix == Affix::None { steps } else { steps * 0.9 };
+            let n = (steps.round() as usize).clamp(lo, hi);
+            self.fit_steps = n;
+            return (with(n), key);
+        }
+        // the smallest army is one step (a boss: its leader alone); the longest prefix the reference still beats
+        // half the time — from the hint, if there is one, else from the smallest; first by doubling (a small one is
+        // never measured against hundreds), then by halving
         let mut step = 1;
+        if let Some(h) = self.fit_hint.map(|h| h.clamp(lo, hi)) {
+            if h > lo && self.holds(&reference, &with(h), FIT_TRIES) {
+                lo = h;
+            } else if h > lo {
+                hi = h - 1;
+            }
+            step = (h / 8).max(1);
+        }
         while lo < hi {
             let n = (lo + step).min(hi);
             if self.holds(&reference, &with(n), FIT_TRIES) {
@@ -992,57 +1021,35 @@ impl Run {
                 hi = mid - 1;
             }
         }
+        self.fit_steps = lo;
         (with(lo), key)
     }
 
-    /// Additions to an enemy army, one step each, mostly small: for the swarm three of its bodies, for the Foundry a
-    /// golem of the pool with a module of its kind.
-    fn ladder(&mut self, kind: Kind, n: usize) -> Vec<Vec<Template>> {
+    /// Additions to an enemy army, one step each: fighters of the act's faction drawn by their weights — the small ones
+    /// (size 2 or less) three to a step, the men two, the big ones alone.
+    fn ladder(&mut self, _kind: Kind, n: usize) -> Vec<Vec<Template>> {
+        let faction = self.faction();
+        let total: u32 = faction.units.iter().map(|(_, w)| *w).sum();
         let mut out = vec![];
-        let elite = kind != Kind::Fight;
-        match self.class.other() {
-            // the swarm the Foundry meets is a swarm as the player's is: bodies of one kind with the mutations a
-            // swarm has by this point of a run
-            Class::Swarm => {
-                let body = self.enemy_body(None);
-                for _ in 0..n {
-                    out.push(vec![body.clone(), body.clone(), body.clone()]);
+        for _ in 0..n {
+            let mut r = self.roll(total.max(1) as usize) as u32;
+            let key = faction.units.iter().find(|(_, w)| {
+                if r < *w {
+                    true
+                } else {
+                    r -= *w;
+                    false
                 }
-            }
-            Class::Foundry => {
-                for k in 0..n {
-                    let g = self.golem(elite || k > 3);
-                    out.push(vec![g]);
-                }
-            }
+            });
+            let t = data::unit(key.map(|(k, _)| k.as_str()).unwrap_or(&faction.units[0].0));
+            let k = match t.size {
+                0..=2 => 3,
+                3 => 2,
+                _ => 1,
+            };
+            out.push(vec![t; k]);
         }
         out
-    }
-
-    /// A body of an enemy swarm (`leader`'s, a random swarm leader's if none): as many mutations of its pool as the
-    /// player has won battles, at random — the swarm grows through a run as the player's would.
-    fn enemy_body(&mut self, leader: Option<&str>) -> Template {
-        let key = match leader {
-            Some(k) => k.to_string(),
-            None => Class::Swarm.leaders()[self.roll(4)].to_string(),
-        };
-        let pool: Vec<&data::MutationFind> = data::pool(&key).filter(|m| !m.personal).collect();
-        let mut levels: Vec<u8> = vec![0; pool.len()];
-        for _ in 0..self.fight {
-            let open: Vec<usize> = (0..pool.len()).filter(|&i| levels[i] < pool[i].max()).collect();
-            if open.is_empty() {
-                break;
-            }
-            levels[open[self.roll(open.len())]] += 1;
-        }
-        let mut t = data::osob();
-        for (m, &lv) in pool.iter().zip(&levels) {
-            if lv > 0 {
-                m.apply(&mut t, lv);
-            }
-        }
-        dress(&mut t, pool.iter().zip(&levels).filter(|(_, &lv)| lv > 0).map(|(m, _)| *m));
-        t
     }
 
     /// A golem of the pool, maybe a module of its kind on it.
@@ -1641,17 +1648,29 @@ pub fn diet_gift(k: usize, t: &mut Template) {
         }
     };
     match crate::model::KNOWN.get(k).copied() {
-        // a Guard's, a Mason's iron: those beside him must strike him first
-        Some("strazh" | "kamenshchik") => add(Trait::Zaslon),
-        // a Sage's coils: his bite shocks
-        Some("mudrets") => t.dmg = crate::model::Dmg::Shock,
-        // a Forge's coals: he sets those beside him alight
-        Some("gorn") => add(Trait::ZharGorna),
-        // a Gun's steel: his teeth go through half the armor
-        Some("orudie") => add(Trait::Probivnoy),
-        // a Mechanic's oil: he mends himself
-        Some("mekhanik") => add(Trait::Regen),
-        // a leader of the Foundry: its terror is in him now
+        // a shieldman's iron: those beside him must strike him first
+        Some("shchitonosets") => add(Trait::Zaslon),
+        // a pikeman's reach: his bite goes on into the one behind
+        Some("pikiner") => add(Trait::Reach),
+        // a crossbowman's bolts: his teeth go through half the armor
+        Some("arbaletchik") => add(Trait::Probivnoy),
+        // a chaplain's grace: he mends himself
+        Some("kapellan") => add(Trait::Regen),
+        // a skeleton's bones: the first blow that would kill him leaves him on 1
+        Some("skelet") => add(Trait::Stubborn),
+        // a ghoul's venom: his bite numbs the small
+        Some("upyr") => add(Trait::Paralyze),
+        // a barrow-wight's grave cold: his bite freezes
+        Some("kurgannik") => t.dmg = crate::model::Dmg::Cold,
+        // a wolf's legs: he leaps into the enemy's back rows as the battle begins
+        Some("volk") => add(Trait::Leap),
+        // a boar's tusks: his first blow charges
+        Some("vepr") => add(Trait::Charge),
+        // a bear's paws: his blow sweeps all beside him
+        Some("medved") => add(Trait::Whirl),
+        // a crow's wings: he flies
+        Some("voronyo") => add(Trait::Flyer),
+        // a mourner, a boss of the world: its terror is in him now
         Some(_) => add(Trait::Fear { die: 6, radius: 2 }),
         None => {}
     }

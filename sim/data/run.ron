@@ -29,4 +29,15 @@
     // голодает со 2-го хода без добычи и теряет пятую часть здоровья в ход (сытый — с 3-го и десятую): медленный
     // старт, чудовищный конец
     devourer_fed: 30,
+
+    // ---- Враги мира (CONCEPT.md, «Враги»): поход идёт через три фракции в случайном порядке, по пять боёв, пятый —
+    // их босс. units — бойцы фракции и как часто каждый приходит; escort — свита босса, первая в его армии
+    factions: [
+        (key: "order", units: [("shchitonosets", 3), ("pikiner", 3), ("arbaletchik", 2), ("kapellan", 1)],
+            boss: "magistr", escort: ["shchitonosets", "shchitonosets", "kapellan"]),
+        (key: "graveyard", units: [("skelet", 5), ("upyr", 2), ("plakalshchitsa", 2), ("kurgannik", 1)],
+            boss: "nekromant", escort: ["kurgannik", "skelet", "skelet"]),
+        (key: "thicket", units: [("volk", 4), ("vepr", 2), ("medved", 1), ("voronyo", 3)],
+            boss: "khozyain", escort: ["volk", "volk", "medved"]),
+    ],
 )
