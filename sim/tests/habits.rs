@@ -226,18 +226,26 @@ fn the_plague_s_carriers_spread_it_without_her() {
 
 #[test]
 fn the_mother_s_foundlings_hatch_behind_the_enemy() {
-    let mut bt = Battle::new(3).with_log();
-    let mut bug = still(osob());
-    bug.traits.extend([Trait::Foundlings, Trait::Foundlings]);
-    bt.place(1, bug, 40, 10);
-    for y in [6, 10, 14] {
-        bt.place(0, still(strazh()), 4, y);
+    // two larvae behind the enemy's lines; at the second level those beside them stunned, at the third adult bodies
+    for lv in 1..=3 {
+        let mut bt = Battle::new(3).with_log();
+        let mut bug = still(osob());
+        bug.traits.extend((0..lv).map(|_| Trait::Foundlings));
+        bt.place(1, bug, 40, 10);
+        for y in [6, 10, 14] {
+            bt.place(0, still(strazh()), 4, y);
+        }
+        bt.place(0, still(orudie()), 7, 22);
+        let before = bt.units.len();
+        bt.step();
+        let born: Vec<_> = bt.units[before..].iter().filter(|u| u.side == 1).collect();
+        assert_eq!(born.len(), 2, "not two foundlings at level {lv}");
+        assert!(born.iter().all(|u| u.x < 12), "a foundling not behind the enemy's lines");
+        let stunned = bt.log.as_ref().unwrap().iter().any(|e| matches!(e, Event::Stun { .. }));
+        assert_eq!(stunned, lv >= 2, "level {lv}: stunned {stunned}");
+        let adult = born.iter().all(|u| &*u.t.name == "Особь");
+        assert_eq!(adult, lv >= 3, "level {lv}: adult {adult}");
     }
-    bt.step();
-    // four larvae, all of them on the enemy's side of the field
-    let larvae: Vec<_> = bt.units.iter().filter(|u| u.side == 1 && &*u.t.name == "Личинка").collect();
-    assert_eq!(larvae.len(), 4, "not four foundlings");
-    assert!(larvae.iter().all(|u| u.x < 12), "a foundling not behind the enemy's lines");
 }
 
 #[test]

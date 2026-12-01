@@ -2826,6 +2826,7 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Husk => n("tr.husk", "tr.husk.l"),
         T::Leech => n("tr.leech", "tr.leech.l"),
         T::Bodyguard => n("tr.bodyguard", "tr.bodyguard.l"),
+        T::PsiBolt => n("tr.psibolt", "tr.psibolt.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))

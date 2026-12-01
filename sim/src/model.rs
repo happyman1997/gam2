@@ -304,7 +304,7 @@ pub enum Trait {
     /// Mends 2 a round (the Devourer who ate Mechanics).
     Regen,
     // ---- the swarm's mutations by its leader (CONCEPT.md, «Рой — масса и мутации»); a habit's level is its copies
-    // on the body (`Template::level`)
+    // on the body (`Template::level`): each level a new trick, not a bigger number (what each does is in battle.rs)
     /// Скороспелки (the Mother's): her larvae pupate a round sooner (two at the second level).
     Ripen,
     /// Наследие (the Mother's): the side's larvae are born with the swarm's habits; at the second level its whole body,
@@ -345,6 +345,9 @@ pub enum Trait {
     /// Телохранители (the Devourer's): a blow at the Devourer is taken by a body of his beside him; at the second level
     /// he mends 2 a round.
     Bodyguard,
+    /// Пси-стрела (the Hive Mind's): the mark of its bolt (`Ability::Bolt`); at the second level the thought leaps on to
+    /// one beside the target, at the third it stuns.
+    PsiBolt,
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the
