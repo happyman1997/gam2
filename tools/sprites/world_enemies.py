@@ -761,9 +761,10 @@ def arbaletchik(pose):
         if pose == "attack":
             p0, p1, drawn = (1.6, 37.8, 3.6), (18.6, 38.4, 3.6), False
         elif pose == "idle":
-            p0, p1, drawn = (3.0, 29.2, 6.4), (17.6, 25.6, 6.4), True
+            # held ready at the hip, its front up: the bow stands out against the ground, not lost in the coat
+            p0, p1, drawn = (2.6, 30.2, 6.2), (16.6, 36.6, 6.2), True
         else:
-            p0, p1, drawn = (3.0, 29.6, 6.4), (17.6, 30.4, 6.4), True
+            p0, p1, drawn = (2.8, 31.8, 6.2), (17.6, 34.2, 6.2), True
         crossbow(up, p0, p1, drawn)
         # mail sleeves: grey arms, so the brown crossbow is not lost in them
         reach(cloth_arm, up, SH_N, on(p0, p1, 0.12), out=(0, -2.4, 1.6), hand=SKIN, cloth=MAIL)
@@ -1591,13 +1592,13 @@ def sheet(path, keys=None, X=3):
             patch.alpha_composite(Image.fromarray(rgba, "RGBA"), (dx, top - oy + 8))
         ims.append(patch.resize((pw * 2, ph * 2), Image.NEAREST))
         w = sum(i.width for i in ims) + 6 * len(ims) + 10
-        h = max(i.height for i in ims) + 30
+        h = max(i.height for i in ims) + 34
         row = Image.new("RGBA", (w, h), (30, 26, 36, 255))
+        ImageDraw.Draw(row).text((10, 6), f"{DRAW[key][0]} — {', '.join(POSES)}, варианты 1–3; трое на земле поля", fill=(230, 230, 230, 255), font=font)
         x = 6
         for im in ims:
-            row.alpha_composite(im, (x, 4))
+            row.alpha_composite(im, (x, 30))
             x += im.width + 6
-        ImageDraw.Draw(row).text((10, h - 24), f"{DRAW[key][0]} — {', '.join(POSES)}, варианты 1–3; трое на земле поля", fill=(230, 230, 230, 255), font=font)
         rows.append(row)
     W = max(r.width for r in rows)
     out = Image.new("RGBA", (W, sum(r.height for r in rows)), (30, 26, 36, 255))
