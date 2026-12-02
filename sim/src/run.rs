@@ -395,6 +395,9 @@ pub struct Run {
     /// How many steps of its ladder the last enemy fitted has.
     #[serde(skip)]
     pub fit_steps: usize,
+    /// In place of the faction's own scale (run.ron, `scale`): for the tools that tune it.
+    #[serde(skip)]
+    pub fit_scale: Option<f32>,
 }
 
 impl Run {
@@ -429,6 +432,7 @@ impl Run {
             live_fit: false,
             fit_hint: None,
             fit_steps: 0,
+            fit_scale: None,
         };
         // the leader: the one with the trait, else the biggest (the Father of the Colossus has no trait yet)
         let lead = army
@@ -984,9 +988,12 @@ impl Run {
             a
         };
         let (mut lo, mut hi) = (if base.is_empty() { 1 } else { 0 }, ladder.len());
-        // the table's size: an elite's affix makes each of them stronger, so a tenth fewer of them
+        // the table's size, as the faction's scale puts it for the class; an elite's affix makes each of them stronger,
+        // so a tenth fewer of them
         if let Some(steps) = table {
-            let steps = if affix == Affix::None { steps } else { steps * 0.9 };
+            let cname = if self.class == Class::Foundry { "foundry" } else { "swarm" };
+            let scale = self.fit_scale.unwrap_or_else(|| faction.scale.get(cname).copied().unwrap_or(1.0));
+            let steps = steps * scale * if affix == Affix::None { 1.0 } else { 0.9 };
             let n = (steps.round() as usize).clamp(lo, hi);
             self.fit_steps = n;
             return (with(n), key);

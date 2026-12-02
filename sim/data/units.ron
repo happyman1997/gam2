@@ -620,7 +620,7 @@
     "khozyain": (
         name: "Хозяин чащи",
         size: 6,
-        hp: 120,
+        hp: 100,
         die: 10,
         bonus: 4,
         dmg: Blunt,

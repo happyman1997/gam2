@@ -306,11 +306,22 @@ pub struct Faction {
     pub boss: String,
     /// The boss's own guard, the first of his army (the rest of it his faction's fighters).
     pub escort: Vec<String>,
+    /// How many of them, against the fit.ron table, for each class (`foundry`, `swarm`): the class's reference army
+    /// hits some faction's weakness a real army does not (a Forge's heat routs the beasts), so the table alone sizes
+    /// that faction wrong for the players' own armies; this puts it right, tuned on every leader's start.
+    #[serde(default)]
+    pub scale: BTreeMap<String, f32>,
 }
 
 /// A faction by its key.
 pub fn faction(key: &str) -> Option<&'static Faction> {
     DATA.rules.factions.iter().find(|f| f.key == key)
+}
+
+/// The faction a fighter of the world is of, by its name (None for a class's own).
+pub fn faction_of_unit(name: &str) -> Option<&'static Faction> {
+    let key = unit_key(name)?;
+    DATA.rules.factions.iter().find(|f| f.boss == key || f.units.iter().any(|(k, _)| k == key))
 }
 
 /// The faction a road's enemy is of: by the faction's key or its boss's (`run::Node::enemy_key`).

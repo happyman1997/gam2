@@ -260,20 +260,24 @@ pub fn run(demo: Demo, dir: &str) {
     g.fade = 0.0;
     g.ui.entered = g.ui.t;
     snap_n(&mut g, dir, "32_rising", (0, 0), 2);
-    // the battlefield: a start army against another as the camera follows it, the same battle whole, and a battle of
-    // hundreds — 600 workers and soldiers against 60 golems — whole
+    // the battlefield: a start army against the world's enemies (CONCEPT.md, «Враги») as the camera follows it — the
+    // Father of the Colossus against the Order; the Mother's swarm against the Graveyard, whole; and a battle of hundreds
+    // — 600 bugs against the Thicket — whole
     use sim::data;
-    let rec = crate::playback::record_of(184, &data::start_otets(), &data::start_matka());
+    let many = |k: &str, n: usize| (0..n).map(|_| data::unit(k)).collect::<Vec<_>>();
+    let order = [many("shchitonosets", 4), many("pikiner", 6), many("arbaletchik", 4), many("kapellan", 2)].concat();
+    let graveyard = [many("skelet", 18), many("upyr", 6), many("plakalshchitsa", 4), many("kurgannik", 2)].concat();
+    let thicket = [many("volk", 60), many("vepr", 20), many("medved", 8), many("voronyo", 30)].concat();
+    let rec = crate::playback::record_of(184, &data::start_otets(), &order);
     snap_battle(&mut g, dir, "50_battle", rec, 200.0, 2);
-    let rec = crate::playback::record_of(184, &data::start_otets(), &data::start_matka());
+    let rec = crate::playback::record_of(184, &data::start_matka(), &graveyard);
     snap_battle(&mut g, dir, "51_battle_whole", rec, 200.0, 0);
     let mut swarm = vec![];
     for k in 0..600 {
         let form = data::FORMS[k % data::FORMS.len()];
         swarm.push(data::swarm(if k % 6 == 5 { data::Caste::Soldier } else { data::Caste::Worker }, form));
     }
-    let golems: Vec<_> = (0..60).map(|k| [data::strazh(), data::mudrets(), data::gorn(), data::orudie(), data::mekhanik()][k % 5].clone()).collect();
-    let rec = crate::playback::record_of(7, &golems, &swarm);
+    let rec = crate::playback::record_of(7, &swarm, &thicket);
     snap_battle(&mut g, dir, "52_battle_hundreds", rec, 60.0, 0);
     // the Mother's swarm on the field: weavers (her first form) with the live-born's and the foundling's organs on them —
     // webs, larvae out of the fallen and behind the enemy's lines

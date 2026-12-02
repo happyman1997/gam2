@@ -1234,8 +1234,18 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     let alive = |side: u8| {
         rec.units.iter().enumerate().filter(|(i, u)| u.side == side && !u.cloud && !u.ghost && !u.puppet && !u.wall && rec.state_at(*i, f).alive && rec.state_at(*i, f).present).count()
     };
-    // the swarm's count on the left, the Foundry's leader and its golems on the right, whichever side each is on
-    let swarm = if rec.units.iter().any(|u| u.side == 1 && !u.machine) { 1 } else { 0 };
+    // the swarm's count (or the world's faction, against the Foundry) on the left; the Foundry's leader and its golems
+    // (or the world's faction, against the swarm) on the right, whichever side each is on
+    let world = |side: u8| rec.units.iter().filter(|u| u.side == side).find_map(|u| sim::data::faction_of_unit(&u.name));
+    let swarm = if rec.units.iter().any(|u| u.side == 0 && u.machine) {
+        1
+    } else if rec.units.iter().any(|u| u.side == 1 && u.machine) {
+        0
+    } else if world(0).is_some() {
+        1
+    } else {
+        0
+    };
     let forge = 1 - swarm;
     let hp = |side: u8| -> f32 {
         let (mut now, mut all) = (0.0, 0.0);
@@ -1253,7 +1263,11 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     let (sw, fo) = (hp(swarm), hp(forge));
     let share = if sw + fo > 0.0 { sw / (sw + fo) } else { 0.5 };
     let title = &a.fonts["title16"];
-    title.draw(cv, &crate::text::tf("hud.swarm", &[("n", &alive(swarm))]), 16, 8, ACID, Some(ACID_EDGE), Align::Left, 1.0);
+    let left = match world(swarm) {
+        Some(f) => crate::text::tf("hud.side", &[("f", &crate::text::t(&format!("faction.{}", f.key))), ("n", &alive(swarm))]),
+        None => crate::text::tf("hud.swarm", &[("n", &alive(swarm))]),
+    };
+    title.draw(cv, &left, 16, 8, ACID, Some(ACID_EDGE), Align::Left, 1.0);
     // Мимикрия: the weapon the swarm took up from the last machine it broke, under its count — the module it came from
     let took = rec.rounds.get((f / FR).max(0) as usize).map(|r| r.mimic[swarm as usize]).unwrap_or(0);
     use sim::battle::{MIMIC_BLUNT, MIMIC_EDGE, MIMIC_FIRE, MIMIC_MEND, MIMIC_SHELL, MIMIC_SHOCK};
@@ -1279,7 +1293,9 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     }
     let text = &a.fonts["text16"];
     let nf = rec.units.iter().filter(|u| u.side == forge && !u.wall).count();
-    let leader = rec.units.iter().find(|u| u.side == forge && u.leader).map(|u| u.name.as_str()).unwrap_or("Литейщик");
+    // the world's faction without its boss goes by its own name
+    let faction = world(forge).map(|f| crate::text::t(&format!("faction.{}", f.key)));
+    let leader = rec.units.iter().find(|u| u.side == forge && u.leader).map(|u| u.name.clone()).or(faction).unwrap_or_else(|| "Литейщик".to_string());
     // the leader's name and his army's count, short enough to leave room for the turn before the buttons
     text.draw(cv, &format!("{leader} {}/{nf}", alive(forge)), 530, 9, [214, 196, 150], Some([16, 12, 16]), Align::Left, 1.0);
     let turn = (f / FR + 1).min(rec.rounds.len() as i32);
