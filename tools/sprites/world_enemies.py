@@ -70,7 +70,7 @@ VOID = mat("void", "#020204", "#040408", "#08080e", "#0e0e16", "#16161e")
 BONE = mat("bone", "#2a241c", "#5a4e3c", "#928266", "#c8b892", "#f2ead0")
 RUST = mat("rust", "#120e0e", "#2a2222", "#4a3a34", "#7a5a44", "#a87a50")
 RUSTSTEEL = mat("ruststeel", "#141416", "#2c2a2c", "#4e4846", "#7c726a", "#aa9e90", metal=0.35)
-GRAVEIRON = mat("graveiron", "#121216", "#26262e", "#403e48", "#66606a", "#9a9290", metal=0.45)
+GRAVEIRON = mat("graveiron", "#17171d", "#303039", "#4e4c58", "#7a7480", "#aca4a4", metal=0.45)
 GHOUL = mat("ghoul", "#121614", "#26302c", "#44544a", "#728470", "#b0c2a2")
 SHROUD = mat("shroud", "#14121c", "#2c2838", "#4c4660", "#827c9c", "#ccc8e0")
 PALE = mat("pale", "#3a3a44", "#6a6a78", "#a4a4b2", "#d6d6e0", "#f6f6fa")
@@ -207,20 +207,21 @@ LEGS = {
                  tilt=3, roll=-4, drop=0.0),
     "attack": dict(n=((-1.2, 23.6, 2.2), (-7.0, 13.4, 2.4), (-12.2, 4.0, 2.6), -22), f=((1.2, 23.6, -2.2), (8.0, 14.0, -2.4), (8.6, 2.0, -2.4), 0),
                    tilt=-5, roll=0, drop=1.4),
-    "walk0": dict(n=((0.8, 24.4, 2.2), (5.0, 13.6, 2.3), (5.6, 2.0, 2.3), 8), f=((-0.8, 24.4, -2.2), (-3.4, 13.4, -2.3), (-6.8, 3.2, -2.3), -26),
-                  tilt=-2, roll=0, drop=0.6),
-    "walk1": dict(n=((-0.8, 24.4, 2.2), (-3.4, 13.4, 2.3), (-6.8, 3.2, 2.3), -26), f=((0.8, 24.4, -2.2), (5.0, 13.6, -2.3), (5.6, 2.0, -2.3), 8),
-                  tilt=-2, roll=0, drop=0.6),
+    "walk0": dict(n=((0.8, 24.0, 2.2), (5.0, 13.4, 2.3), (5.6, 2.0, 2.3), 8), f=((-0.8, 24.0, -2.2), (-3.4, 13.2, -2.3), (-6.8, 3.2, -2.3), -26),
+                  tilt=-3, roll=0, drop=1.0),
+    "walk1": dict(n=((-0.6, 24.8, 2.2), (-2.4, 13.6, 2.3), (-5.2, 2.6, 2.3), -18), f=((0.6, 24.8, -2.2), (3.8, 13.8, -2.3), (4.2, 2.0, -2.3), 4),
+                  tilt=-1, roll=0, drop=0.2),
     "dead": dict(n=((-0.4, 25.0, 2.2), (0.4, 13.5, 2.4), (0.2, 2.0, 2.5), 30), f=((0.4, 25.0, -2.2), (2.0, 13.6, -2.6), (2.8, 2.2, -2.9), 20),
                  tilt=0, roll=0, drop=0.0),
 }
 SH_N, SH_F = (0.4, 38.0, 4.6), (0.4, 38.0, -4.6)
 
 
-def man(pose, legs, upper, turn=0.0, scale=1.0):
+def man(pose, legs, upper, turn=0.0, scale=1.0, stride=None):
     """A man in a pose: `legs(m, (hip, knee, ankle, foot), near)` for each leg, `upper(up, pose)` builds the body above
-    the hips (the pelvis at (0, 25, 0)), turned `turn` degrees to the viewer, then tilted and sunk as the pose has it."""
-    L = LEGS[pose]
+    the hips (the pelvis at (0, 25, 0)), turned `turn` degrees to the viewer, then tilted and sunk as the pose has it;
+    `stride` puts the legs of another pose under it (a robe hides a lunge — its back leg would trail out like a tail)."""
+    L = LEGS[(stride or {}).get(pose, pose)]
     m, up, turned = Model(), Model(), Model()
     legs(m, L["f"], False)
     legs(m, L["n"], True)
@@ -510,12 +511,13 @@ def bounds(model):
     return P[:, 0].min(), P[:, 0].max(), P[:, 1].min(), P[:, 1].max()
 
 
-def build(key, pose):
-    """A body's model at sprite scale and the frame round it (w, h, ox, oy: the ground point at (ox, oy))."""
+def build(key, pose, z=None):
+    """A body's model at sprite scale (or `z`: model units to pixels) and the frame round it (w, h, ox, oy: the ground
+    point at (ox, oy))."""
     model = DRAW[key][1](pose)
     if pose == "dead":
         model = fall(key, model)
-    model = model.scaled(Z)
+    model = model.scaled(z or Z)
     x0, x1, y0, y1 = bounds(model)
     pad = 3
     return model, (int(np.ceil(x1 - x0)) + 2 * pad, int(np.ceil(y1 - y0)) + 2 * pad, int(np.ceil(-x0)) + pad, int(np.ceil(y1)) + pad)
@@ -556,10 +558,16 @@ def slump(model, k=0.32):
     return m
 
 
-def sprite(key, pose, v):
+def portrait_z(key):
+    """The scale of a body's portrait for a card: as large as fits 112 pixels high and 124 wide."""
+    x0, x1, y0, y1 = bounds(DRAW[key][1]("idle"))
+    return min(112.0 / (y1 - y0), 124.0 / (x1 - x0))
+
+
+def sprite(key, pose, v, z=None):
     """A body's sprite in a pose and a variant: (RGBA, ox, oy) cropped to the body, the ground point at (ox, oy)."""
     swaps = DRAW[key][3]
-    model, frame = build(key, pose)
+    model, frame = build(key, pose, z)
     a, mi, sm, mats = shade(model, frame)
     sw = swaps.get(v, {})
 
@@ -642,12 +650,13 @@ def shchitonosets(pose):
             plate_arm(up, SH_N, (-0.6, 32.6, 8.0), (0.8, 28.0, 9.6))
             tower_shield(up, (1.6, 27.0, 10.8), rot_y(np.radians(70)))
         else:
-            sh, el, wr = SH_F, (1.6, 32.6, -5.6), (4.4, 34.0, -5.4)
+            k = 1.0 if pose == "walk0" else -1.0
+            sh, el, wr = SH_F, (1.6, 32.6 + 0.6 * k, -5.6), (4.4, 34.0 + 0.8 * k, -5.4)
             plate_arm(up, sh, el, wr)
-            g, d = grip_at(el, wr), unit((1, 0.12, 0))
+            g, d = grip_at(el, wr), unit((1, 0.08 + 0.06 * k, 0))
             spear(up, g - d * 12, g + d * 20)
-            plate_arm(up, SH_N, (2.4, 32.4, 6.2), (5.2, 30.6, 6.6))
-            tower_shield(up, (6.6, 26.6, 6.8), rot_y(np.radians(34)))
+            plate_arm(up, SH_N, (2.4, 32.4, 6.2), (5.2 + 0.5 * k, 30.6, 6.6))
+            tower_shield(up, (6.6 + 0.6 * k, 26.6 + 0.4 * k, 6.8), rot_y(np.radians(34 + 4 * k)))
     if pose == "dead":
         def upper(up, pose):
             knight_torso(up)
@@ -665,7 +674,8 @@ def mail_torso(m, mail=MAIL, tabard=CRIMSON, skirt=None):
     tbox(m, (0.2, 20.8, 0), (8.6, 9.0), (6.4, 7.6), 9.4, skirt or mail)
     tbox(m, (0, 32.6, 0), (6.2, 7.2), (8.4, 9.4), 13.0, mail)
     m.ell((1.0, 33.8, 0), (3.6, 4.8, 4.2), mail)
-    tbox(m, (2.4, 27.4, 0), (1.0, 5.6), (1.0, 4.6), 22.0, tabard, R=rot_z(np.radians(3)))   # the tabard's front
+    m.box((4.5, 32.0, 0), (0.8, 11.0, 5.0), tabard)                                       # the tabard over the chest
+    m.box((4.0, 20.8, 0), (0.7, 10.6, 5.4), tabard, R=rot_z(np.radians(-7)))                 # and down over the skirt
     m.box((0, 27.0, 0), (6.8, 1.2, 7.8), LEATHER)
     for z in (4.4, -4.4):
         m.ell((0.2, 38.8, z), (2.4, 1.8, 2.2), mail)
@@ -688,7 +698,7 @@ def pikiner(pose):
     levelled and driven forward in a lunge in the attack."""
     def upper(up, pose):
         mail_torso(up)
-        sun(up, (3.1, 33.8, 0), rot_y(0), 0.75)
+        sun(up, (5.0, 33.4, 0), rot_y(0), 0.75)
         neck_head(up)
         kettle_hat(up)
         if pose == "dead":
@@ -719,19 +729,20 @@ def crossbow(m, butt, tip, drawn=True):
     front = tip - d * 0.8
     side = R @ unit((0, 0.8, 0.6))     # the bow turned up from flat: from this camera a flat bow lies along the stock
     back = d * (-2.2 if drawn else -0.6)
-    flow(m, [front + side * 7.0 + back * 0.4, front + side * 3.5 - d * 0.3, front, front - side * 3.5 - d * 0.3, front - side * 7.0 + back * 0.4],
-         [0.7, 0.9, 1.1, 0.9, 0.7], LWOOD, n=3)
+    flow(m, [front + side * 7.5 + back * 0.4, front + side * 3.7 - d * 0.3, front, front - side * 3.7 - d * 0.3, front - side * 7.5 + back * 0.4],
+         [0.8, 1.0, 1.2, 1.0, 0.8], LWOOD, n=3)
     for sgn in (1, -1):
-        m.cyl(front + side * 7.0 * sgn + back * 0.4, front - d * (4.8 if drawn else 1.0), 0.22, ROBE, seg=6)
+        m.cyl(front + side * 7.5 * sgn + back * 0.4, front - d * (4.8 if drawn else 1.0), 0.25, ROBE, seg=6)
     if drawn:
-        m.cyl(front, front + d * 1.4, 0.35, STEEL, r1=0.05, seg=6)             # the bolt's head
+        m.cyl(front - d * 4.8, front + d * 1.6, 0.35, ROBE, seg=6)               # the bolt
+        m.cyl(front + d * 1.6, front + d * 2.8, 0.5, STEEL, r1=0.05, seg=6)
 
 
 def arbaletchik(pose):
     """A crossbowman: a padded leather coat to the knee, a crimson hood, a crossbow — carried low at ease, at the
     shoulder and loosed in the attack; a quiver of bolts at his hip."""
     def upper(up, pose):
-        tbox(up, (0.2, 19.6, 0), (9.0, 9.6), (6.6, 7.8), 12.0, LEATHER)          # the coat's skirt
+        tbox(up, (0.2, 21.4, 0), (8.8, 9.4), (6.6, 7.8), 9.0, LEATHER)           # the coat's skirt, to mid-thigh
         tbox(up, (0, 32.6, 0), (6.4, 7.4), (8.4, 9.4), 13.0, LEATHER)
         up.ell((1.0, 33.6, 0), (3.6, 4.8, 4.2), LEATHER)
         for k in range(4):                                                      # the quilting
@@ -745,7 +756,7 @@ def arbaletchik(pose):
         flow(up, [(-2.0, 45.6, 0), (-3.8, 43.0, 0), (-4.6, 39.8, 0)], [1.8, 1.2, 0.3], HOOD)
         up.cyl((0.0, 38.4, 0), (0.0, 40.6, 0), 3.0, HOOD, r1=2.2, seg=16)        # the hood's cowl
         if pose == "dead":
-            limp(up, cloth_arm, cloth=LEATHER, hand=SKIN)
+            limp(up, cloth_arm, cloth=MAIL, hand=SKIN)
             return
         if pose == "attack":
             p0, p1, drawn = (1.6, 37.8, 3.6), (18.6, 38.4, 3.6), False
@@ -754,8 +765,9 @@ def arbaletchik(pose):
         else:
             p0, p1, drawn = (3.0, 29.6, 6.4), (17.6, 30.4, 6.4), True
         crossbow(up, p0, p1, drawn)
-        reach(cloth_arm, up, SH_N, on(p0, p1, 0.12), out=(0, -2.4, 1.6), hand=SKIN, cloth=LEATHER)
-        reach(cloth_arm, up, SH_F, on(p0, p1, 0.45), out=(0, -2.2, -1.0), hand=SKIN, cloth=LEATHER)
+        # mail sleeves: grey arms, so the brown crossbow is not lost in them
+        reach(cloth_arm, up, SH_N, on(p0, p1, 0.12), out=(0, -2.4, 1.6), hand=SKIN, cloth=MAIL)
+        reach(cloth_arm, up, SH_F, on(p0, p1, 0.45), out=(0, -2.2, -1.0), hand=SKIN, cloth=MAIL)
     m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, WOOD, LEATHER), upper)
     if pose == "dead":
         m.dropped = Model()
@@ -765,12 +777,12 @@ def arbaletchik(pose):
 
 def mace(m, hand, tip):
     hand, tip = v3(hand), v3(tip)
-    m.cyl(hand - unit(tip - hand) * 1.4, tip, 0.45, WOOD, seg=10)
-    m.ell(tip, (1.5, 1.5, 1.5), STEEL)
+    m.cyl(hand - unit(tip - hand) * 1.4, tip, 0.55, WOOD, seg=10)
+    m.ell(tip, (2.0, 2.0, 2.0), STEEL)
     R = along(hand, tip)
     for k in range(4):
         q = R @ rot_x(np.radians(45 + k * 90))
-        m.box(tip + q @ np.array((0, 1.3, 0)), (2.4, 0.9, 0.35), STEEL, R=q)
+        m.box(tip + q @ np.array((0, 1.8, 0)), (3.0, 1.2, 0.45), STEEL, R=q)
 
 
 def book(m, c, R, open_=False):
@@ -821,17 +833,17 @@ def kapellan(pose):
             book(up, (-4.8, 32.0, -7.2), rot_y(np.radians(-60)))
         else:
             if pose == "idle":
-                sh, el, wr = SH_N, (1.0, 31.6, 6.2), (3.2, 26.6, 6.4)
-                tip_d = unit((0.6, -1.0, 0))
+                sh, el, wr = SH_N, (2.6, 31.4, 6.6), (4.4, 34.6, 6.6)
+                tip_d = unit((-0.75, 1.0, 0.05))                     # the mace on his shoulder
             else:
                 sh, el, wr = SH_N, (1.6, 31.8, 6.0), (4.6, 28.6, 6.2)
                 tip_d = unit((1.0, 0.5, 0))
             cloth_arm(up, sh, el, wr, **sleeve)
             g = grip_at(el, wr, 1.3)
-            mace(up, g, g + tip_d * 7.0)
-            reach(cloth_arm, up, SH_F, (6.4, 35.6, 3.4), out=(0, -2.6, -2.4), **sleeve)
-            book(up, (7.6, 36.4, 4.0), rot_y(np.radians(-35)) @ rot_z(np.radians(25)), open_=pose == "idle")
-    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, ROBE, LEATHER), upper)
+            mace(up, g, g + tip_d * 8.4)
+            reach(cloth_arm, up, SH_F, (7.6, 35.0, 1.0), out=(0, -2.6, -2.4), **sleeve)
+            book(up, (9.0, 35.8, 1.4), rot_y(np.radians(-25)) @ rot_z(np.radians(20)), open_=pose == "idle")
+    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, ROBE, LEATHER), upper, stride={"attack": "walk0"})
     if pose == "dead":
         m.dropped = Model()
         mace(m.dropped, (-8.0, 0.8, 11.0), (-1.0, 0.8, 13.0))
@@ -1041,7 +1053,7 @@ def claw_arm(m, sh, el, wr, mt=GHOUL, spread=1.0):
         b = a + q @ np.array((2.2, 0, 0))
         c = b + q @ rot_z(np.radians(-35)) @ np.array((1.8, 0, 0))
         flow(m, [a, b, c], [0.45, 0.35, 0.2], mt, n=3)
-        m.cyl(c, c + q @ rot_z(np.radians(-60)) @ np.array((1.4, 0, 0)), 0.24, CLAW, r1=0.03, seg=6)
+        m.cyl(c, c + q @ rot_z(np.radians(-60)) @ np.array((2.0, 0, 0)), 0.38, TUSK, r1=0.04, seg=6)
 
 
 GH_N, GH_F = (4.6, 37.0, 4.2), (4.6, 37.0, -4.2)
@@ -1068,10 +1080,10 @@ def upyr(pose):
         flow(up, [(5.6, 37.4, 0), (7.0, 37.8, 0), head], [1.6, 1.4, 1.4], GHOUL)
         up.ell(head + (0.6, 0.6, 0), (2.8, 2.5, 2.3), GHOUL)
         jaw = rot_z(np.radians(-32 if pose == "attack" else -20))
-        up.ell(head + v3((1.6, -1.0, 0)) + jaw @ np.array((1.4, 0, 0)), (1.4, 0.45, 0.9), MOUTH, R=jaw)
+        up.ell(head + v3((1.6, -1.0, 0)) + jaw @ np.array((1.4, 0, 0)), (1.4, 0.45, 0.9), VOID, R=jaw)
         up.box(head + v3((1.0, -1.4, 0)) + jaw @ np.array((1.8, -0.6, 0)), (3.4, 0.8, 2.2), GHOUL, R=jaw)
         for z in (1.0, -1.0):
-            up.ell(head + v3((2.7, 1.0, z)), (0.7, 0.55, 0.45), glow)
+            up.ell(head + v3((2.9, 1.1, z * 1.1)), (0.85, 0.7, 0.6), glow)
             up.cyl(head + v3((2.8, -0.6, z * 0.8)), head + v3((3.0, -1.6, z * 0.8)), 0.22, TUSK, r1=0.04, seg=6)
         if pose == "attack":
             claw_arm(up, GH_N, (10.4, 37.6, 5.0), (16.0, 36.6, 4.4), spread=1.3)
@@ -1106,14 +1118,14 @@ def plakalshchitsa(pose):
         L = 4.0 + (k * 7 % 5) * 1.3
         flow(m, [top, top + v3((sway * 0.5, -L * 0.5, 0)), top + v3((sway * 1.1 - 0.4, -L, 0))], [1.3, 0.9, 0.12], SHROUD, n=3)
     head = v3((1.4, 44.0 + y, 0))
-    m.ell(head + (-1.4, 0.8, 0), (3.6, 4.4, 3.4), SHROUD)                  # the hood
-    m.ell(head + (1.8, -0.4, 0), (2.2, 2.9, 2.3), PALE)                    # the face
-    for z in (0.9, -0.9):
-        m.ell(head + (3.6, 0.4, z), (0.6, 0.7, 0.5), VOID)
-        m.ell(head + (3.9, 0.4, z), (0.4, 0.42, 0.32), glow)
+    m.ell(head + (-1.8, 0.9, 0), (3.6, 4.6, 3.5), SHROUD)                  # the hood
+    m.ell(head + (2.0, -0.6, 0), (2.6, 3.3, 2.6), PALE)                    # the face
+    for z in (1.0, -1.0):
+        m.ell(head + (4.1, 0.4, z), (0.75, 0.85, 0.6), VOID)
+        m.ell(head + (4.5, 0.4, z), (0.5, 0.5, 0.4), glow)
     sh_n, sh_f = v3((0.8, 38.6 + y, 3.4)), v3((0.8, 38.6 + y, -3.4))
     if pose == "attack":
-        m.ell(head + (3.6, -1.6, 0), (0.8, 1.5, 1.0), VOID)                  # the wailing mouth
+        m.ell(head + (4.2, -1.8, 0), (0.9, 1.6, 1.1), VOID)                  # the wailing mouth
         for k in range(4):
             ball(m, head + (5.6 + k * 2.2, -1.6 + (k % 2) * 0.8, 0.4 * k), 1.0 - k * 0.14, TEAL)
         for sh, hand in ((sh_n, v3((4.4, 44.0 + y, 9.6))), (sh_f, v3((4.0, 45.0 + y, -9.0)))):
@@ -1147,7 +1159,7 @@ def kurgannik(pose):
         for k in range(5):
             up.ell((1.6 + (k % 2) * 1.6, 29.0 + k * 2.2, (k % 3 - 1) * 2.0), (1.1, 0.9, 1.0), RUST)
         for k in range(9):                                                              # the grave rags
-            a = np.radians(-80 + k * 20)
+            a = np.radians(-150 + k * 20)
             top = v3((0.4 + 3.8 * np.cos(a), 26.6, 4.2 * np.sin(a)))
             flow(up, [top, top + v3((-0.6, -5.0, 0)), top + v3((-1.0, -8.6 - (k % 3) * 2.0, 0))], [1.1, 0.8, 0.12], SHROUD, n=3)
         pauldrons(up, plate=GRAVEIRON, k=1.1)
@@ -1173,7 +1185,7 @@ def kurgannik(pose):
             hilt, tip = (3.0, 24.6, 5.4), (-16.0, 2.0, 6.4)
             reach(plate_arm, up, SH_N, (3.8, 25.4, 5.4), out=(0, -0.6, 2.0), plate=GRAVEIRON, hand=GRAVEIRON)
             plate_arm(up, SH_F, (1.8, 31.8, -6.0), (3.8, 27.0, -6.4), plate=GRAVEIRON, hand=GRAVEIRON, grip=False)
-        greatsword(up, hilt, tip, blade=GRAVEIRON, guard=RUST)
+        greatsword(up, hilt, tip, blade=RUSTSTEEL, guard=RUST)
         d = unit(v3(tip) - v3(hilt))
         R = along(hilt, tip)
         for f in (0.3, 0.55, 0.78):                                                     # the notches
@@ -1181,7 +1193,7 @@ def kurgannik(pose):
     m = man(pose, lambda m, leg, near: plate_leg(m, leg, near, GRAVEIRON, GRAVEIRON), upper, scale=1.25)
     if pose == "dead":
         m.dropped = Model()
-        greatsword(m.dropped, (-4.0, 0.6, 12.0), (-32.0, 0.6, 13.0), blade=GRAVEIRON, guard=RUST)
+        greatsword(m.dropped, (-4.0, 0.6, 12.0), (-32.0, 0.6, 13.0), blade=RUSTSTEEL, guard=RUST)
     return m
 
 
@@ -1235,7 +1247,7 @@ def nekromant(pose):
             reach(cloth_arm, up, SH_F, on(butt, top, 0.7), out=(0, -2.4, -1.6), **sleeve)
             cloth_arm(up, SH_N, (1.0, 31.6, 5.6), (2.4, 25.8, 6.0), grip=False, **sleeve)
         skull_staff(up, butt, top, fire)
-    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, NROBE, NROBE), upper, scale=1.15)
+    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, NROBE, NROBE), upper, scale=1.15, stride={"attack": "walk0"})
     if pose == "dead":
         m.dropped = Model()
         skull_staff(m.dropped, (-36.0, 0.6, 10.0), (4.0, 0.6, 12.0), VOID)
@@ -1358,22 +1370,22 @@ def vepr(pose):
     for k in range(10):                                           # the mane
         x = -9.0 + k * 1.8
         y = 17.6 + 2.4 * np.exp(-((x - 3.0) / 6.0) ** 2)
-        m.cyl((x, y - 1.2, 0), (x - 1.4, y + 2.2 + (k % 2) * 0.8, 0), 0.9, BRISTLE, r1=0.1, seg=8)
+        m.cyl((x, y - 1.2, 0), (x - 1.6, y + 3.0 + (k % 2) * 1.0, 0), 1.0, BRISTLE, r1=0.1, seg=8)
     H = Model()
-    H.ell((12.0, 13.4, 0), (4.0, 3.8, 3.4), BOAR)
-    H.cyl((14.0, 12.6, 0), (19.4, 11.0, 0), 2.1, BOAR, r1=1.6, seg=14)
-    H.ell((19.6, 11.0, 0), (0.5, 1.5, 1.6), BEAK)
-    for z in (1.3, -1.3):
-        flow(H, [(17.4, 10.0, z), (18.6, 11.4, z * 1.3), (18.0, 13.4, z * 1.5)], [0.55, 0.4, 0.1], TUSK, n=3)
-        H.cyl((10.4, 15.6, z * 1.2), (9.0, 18.6, z * 1.6), 1.3, BOAR, r1=0.2, seg=10)
-        H.ell((14.6, 14.4, z * 1.3), (0.5, 0.45, 0.35), eye(pose, EYE_RED))
+    H.ell((12.4, 13.4, 0), (4.8, 4.4, 3.9), BOAR)
+    H.cyl((14.6, 12.4, 0), (21.0, 10.6, 0), 2.5, BOAR, r1=1.9, seg=14)
+    H.ell((21.2, 10.6, 0), (0.6, 1.9, 2.0), BEAK)
+    for z in (1.0, -1.0):
+        flow(H, [(18.6, 9.6, z * 1.8), (19.8, 11.0, z * 2.9), (19.2, 13.4, z * 3.3)], [0.8, 0.55, 0.12], TUSK, n=3)
+        H.cyl((10.6, 16.6, z * 1.6), (9.0, 20.2, z * 2.2), 1.6, BOAR, r1=0.2, seg=10)
+        H.ell((15.4, 14.8, z * 1.6), (0.65, 0.55, 0.45), eye(pose, EYE_RED))
     merge(m, H, rot_z(np.radians(down)), (0, 0, 0), (9.0, 13.0, 0))
     flow(m, [(-11.6, 14.0, 0), (-13.0, 12.4, 0), (-13.4, 9.6, 0)], [0.5, 0.4, 0.2], BOAR, n=3)
     m.ell((-13.4, 9.0, 0), (0.7, 1.2, 0.7), BRISTLE)
-    quad_legs(m, pose, BOAR, BOAR_F, kx=1.05, ky=0.8, r=0.85, foot="hoof", z=3.4, front=(6.6, 15.2), hind=(-7.6, 16.4))
+    quad_legs(m, "walk0" if pose == "attack" else pose, BOAR, BOAR_F, kx=1.05, ky=0.8, r=0.9, foot="hoof", z=3.4)
     if pose == "attack":
         out = Model()
-        merge(out, m, rot_z(np.radians(-4)), (0, 0.6, 0), (0, 10, 0))
+        merge(out, m, rot_z(np.radians(-7)), (0, 0.4, 0), (0, 10, 0))
         return out
     return m
 
@@ -1421,42 +1433,49 @@ def medved(pose):
     return m
 
 
-def crow_wing(m, sh, wrist, tip, mt, back):
-    """A wing: a thin arm, long feathers trailing behind it."""
-    sh, wrist, tip, back = v3(sh), v3(wrist), v3(tip), unit(back)
-    flow(m, [sh, wrist, tip], [0.9, 0.6, 0.2], mt, n=3)
-    for t in np.linspace(0.15, 1.0, 7):
+def crow_wing(m, sh, wrist, tip, mt):
+    """A wing: a thin arm from the shoulder through the wrist to the tip, long feathers trailing straight back from it."""
+    sh, wrist, tip = v3(sh), v3(wrist), v3(tip)
+    flow(m, [sh, wrist, tip], [1.0, 0.7, 0.25], mt, n=3)
+    span = unit(tip - sh)
+    back = v3((-1.0, -0.1, 0))
+    trail = unit(back - span * float(np.dot(back, span)))            # back, across the wing
+    n = unit(np.cross(span, trail))
+    for t in np.linspace(0.08, 1.0, 8):
         p = on(sh, wrist, t * 2) if t < 0.5 else on(wrist, tip, (t - 0.5) * 2)
-        L = 2.8 + 2.4 * t
-        d = unit(back + unit(tip - sh) * (0.15 + 0.6 * t))
-        n = unit(np.cross(unit(tip - sh), back))
+        L = 4.6 - 1.4 * t if t < 0.75 else 3.6 + 3.0 * (t - 0.75)
+        d = unit(trail + span * (0.9 * max(0.0, t - 0.55)))          # the primaries sweep out
         Rf = np.column_stack([d, n, np.cross(d, n)])
-        m.ell(p + d * L * 0.7, (L, 0.3, 1.35), mt, R=Rf)
+        m.ell(p + d * L * 0.75, (L, 0.32, 1.25), mt, R=Rf)
 
 
 def voronyo(pose):
-    """A crow: black with a grey-blue sheen, a hooked beak, amber eye; it flies — the wings up, then down — and in the
-    attack it dives beak first, the wings swept back."""
+    """A crow: black with a grey-blue sheen, a hooked beak, amber eye; it glides, beats its wings up and down as it
+    flies, and in the attack it dives beak first, the wings swept back."""
     body = Model()
-    body.ell((0, 0, 0), (4.6, 2.5, 2.4), CROW)
-    body.ell((4.4, 1.4, 0), (2.2, 2.0, 1.9), CROW)
-    body.cyl((5.8, 1.2, 0), (9.0, 0.2, 0), 0.85, BEAK, r1=0.1, seg=10)
-    body.ell((5.4, 2.0, 0.0), (0.5, 0.45, 1.5), eye(pose, AMBER))
-    for dz in (-1.0, 0.0, 1.0):
-        body.ell((-6.4, -0.4, dz), (3.4, 0.28, 1.1), CROW, R=rot_y(np.radians(dz * 14)))
-    for z in (0.8, -0.8):
-        body.cyl((0.6, -2.0, z), (-0.6, -3.8, z), 0.25, BEAK, seg=6)
-    wing = {"idle": ((-0.6, 6.0), (-3.6, 11.6)), "walk0": ((-0.6, 6.0), (-3.6, 11.6)), "walk1": ((-0.4, -3.6), (-3.0, -8.2)),
-            "attack": ((-3.6, 3.0), (-9.6, 4.4)), "dead": ((0.0, 0.4), (-2.0, 0.8))}[pose]
+    body.ell((0, 0, 0), (5.4, 2.9, 2.8), CROW)
+    body.ell((5.2, 1.6, 0), (2.5, 2.3, 2.2), CROW)
+    body.cyl((6.8, 1.3, 0), (10.4, 0.2, 0), 1.0, BEAK, r1=0.12, seg=10)
+    body.ell((6.3, 2.3, 0.0), (0.55, 0.5, 1.7), eye(pose, AMBER))
+    for dz in (-1.2, 0.0, 1.2):                                     # the tail's fan
+        body.ell((-7.2, -0.3, dz), (3.8, 0.3, 1.35), CROW, R=rot_y(np.radians(dz * 12)))
+    for z in (0.9, -0.9):
+        body.cyl((0.6, -2.4, z), (-0.8, -4.2, z), 0.3, BEAK, seg=6)
+    wings = {   # (wrist, tip) of the near wing; the far one mirrored in z
+        "idle": ((-0.2, 3.0, 6.0), (-2.4, 4.2, 11.0)),
+        "walk0": ((-0.6, 6.6, 3.4), (-3.2, 12.4, 5.2)),
+        "walk1": ((-0.2, -3.8, 3.8), (-2.2, -8.8, 5.6)),
+        "attack": ((-3.4, 2.6, 3.0), (-9.6, 3.6, 4.0)),
+        "dead": ((0.4, 0.6, 5.6), (-1.6, 0.4, 10.0)),
+    }[pose]
     for zs, mt in ((-1, CROW_F), (1, CROW)):
-        (wx, wy), (tx, ty) = wing
-        spread = 7.4 if pose != "attack" else 4.4
-        crow_wing(body, (0.8, 1.2, 2.0 * zs), (wx, wy, 4.8 * zs), (tx, ty, spread * zs), mt, (-1.0, -0.15, 0))
+        w, t = wings
+        crow_wing(body, (0.8, 1.4, 1.9 * zs), (w[0], w[1], w[2] * zs), (t[0], t[1], t[2] * zs), mt)
     m = Model()
-    pitch = -35 if pose == "attack" else (6 if pose != "dead" else 0)
-    hover = {"idle": 14.0, "walk0": 13.0, "walk1": 15.0, "attack": 11.0, "dead": 0.0}[pose]
+    pitch = -35 if pose == "attack" else (4 if pose != "dead" else 0)
+    hover = {"idle": 14.0, "walk0": 12.0, "walk1": 16.0, "attack": 11.0, "dead": 0.0}[pose]
     merge(m, body, rot_z(np.radians(pitch)), (0, hover, 0), (0, 0, 0))
-    return m.scaled(1.35)
+    return m.scaled(1.2)
 
 
 def khozyain(pose):
@@ -1541,6 +1560,9 @@ def bake_into(save):
             for v in range(4):
                 save(f"{name}_{v}_{pose}", *sprite(key, pose, v))
                 n += 1
+        # the card's portrait: the same body at ease, rendered larger (more of its detail, not its pixels doubled)
+        save(f"portrait/{name}", *sprite(key, "idle", 0, portrait_z(key)))
+        n += 1
     return n
 
 

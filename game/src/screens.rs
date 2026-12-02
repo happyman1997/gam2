@@ -189,12 +189,38 @@ fn organs(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, key: &str, gx: 
     }
 }
 
+/// How tall a body's small battle sprite stands over its feet.
+fn small_height(a: &Assets, t: &Template) -> i32 {
+    let n = &crate::render::look(&t.name, &t.mods);
+    [format!("{n}_{}_idle", t.size), format!("{n}_1_idle"), format!("{n}_idle")].iter().find_map(|k| a.sprites.get(k)).map_or(0, |s| s.oy)
+}
+
+/// Where the j-th of n groups of an enemy army stands in a road card's scene (w × h): up to four in one row, more in two
+/// rows set far enough apart that the tallest body (`tall` over its feet) of the back row does not stand over the front
+/// one's heads, nor above the scene.
+fn scene_spot(j: i32, n: i32, w: i32, h: i32, tall: i32) -> (i32, i32) {
+    let cols_n = if n <= 4 { n.max(1) } else { (n + 1) / 2 };
+    let rows_n = (n + cols_n - 1) / cols_n;
+    let (col, row) = (j % cols_n, j / cols_n);
+    let gx = (col * 2 + 1) * w / (cols_n * 2) + if row % 2 == 1 { w / (cols_n * 4) } else { 0 };
+    let gy = if rows_n == 1 {
+        (tall + 10).clamp(h * 3 / 4, h - 10)
+    } else {
+        let front = h - 12;
+        let back = (front - (h - 12) / 2).max(tall.min(h / 2) + 4);
+        if row == 0 { back } else { front }
+    };
+    (gx, gy)
+}
+
 /// A small battle sprite of a body (for a strip of the army, an enemy line-up).
 fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool, dark: bool) {
     let n = &crate::render::look(&t.name, &t.mods);
     let tries = [format!("{n}_{}_idle", t.size), format!("{n}_1_idle"), format!("{n}_idle"), "Пожиратель_0_idle".to_string()];
     for k in tries {
         if let Some(s) = a.sprites.get(&k) {
+            // in a little picture (a list's row) a body taller than it shows its head and chest, not its feet
+            let gy = if cv.h < 64 && gy - s.oy < 1 { s.oy + 1 } else { gy };
             let ox = if flip { s.img.w - 1 - s.ox } else { s.ox };
             // a swarm body's organs over it, as in battle
             let layers: Vec<&crate::assets::Sprite> = match k.strip_suffix("_idle") {
@@ -1476,13 +1502,9 @@ fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
                     let (w, h) = (sc.w, sc.h);
                     sc.blit_region(&a.ground, 300, 120, w, h, 0, 0, false, 1.0);
                     sc.dim(0, 0, w, h, 0.7);
-                    let n = sorted.len().min(8) as i32;
-                    let cols_n = if n <= 3 { n.max(1) } else { 4.min((n + 1) / 2) };
-                    let rows_n = (n + cols_n - 1) / cols_n.max(1);
+                    let tall = sorted.iter().map(|(t, _)| small_height(a, t)).max().unwrap_or(0);
                     for (j, (t, cnt)) in sorted.iter().enumerate().take(8) {
-                        let (col, row) = (j as i32 % cols_n, j as i32 / cols_n);
-                        let gx = (col * 2 + 1) * w / (cols_n * 2) + if row % 2 == 1 { w / (cols_n * 4) } else { 0 };
-                        let gy = (row + 1) * h / (rows_n + 1) + h / (rows_n + 1) / 3;
+                        let (gx, gy) = scene_spot(j as i32, sorted.len().min(8) as i32, w, h, tall);
                         // a flock: a few bodies of it, not one
                         let show = (*cnt).min(3) as i32;
                         for b in (0..show).rev() {
@@ -1492,14 +1514,10 @@ fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
                         }
                     }
                 });
+                let tall = sorted.iter().map(|(t, _)| small_height(a, t)).max().unwrap_or(0);
                 for (j, (_, cnt)) in sorted.iter().enumerate().take(8) {
-                    let n = sorted.len().min(8) as i32;
-                    let cols_n = if n <= 3 { n.max(1) } else { 4.min((n + 1) / 2) };
-                    let rows_n = (n + cols_n - 1) / cols_n.max(1);
-                    let (col, row) = (j as i32 % cols_n, j as i32 / cols_n);
                     let (w, h) = (scene.w / zoom, scene.h / zoom);
-                    let gx = (col * 2 + 1) * w / (cols_n * 2) + if row % 2 == 1 { w / (cols_n * 4) } else { 0 };
-                    let gy = (row + 1) * h / (rows_n + 1) + h / (rows_n + 1) / 3;
+                    let (gx, gy) = scene_spot(j as i32, sorted.len().min(8) as i32, w, h, tall);
                     if *cnt > 1 {
                         a.fonts["text16"].draw(cv, &format!("×{cnt}"), scene.x + gx * zoom + 14, scene.y + gy * zoom - 6, GOLD, Some(EDGE), Align::Left, 1.0);
                     }
