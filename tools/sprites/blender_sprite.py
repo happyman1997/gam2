@@ -41,6 +41,7 @@ sc.cycles.use_denoising = False
 sc.cycles.max_bounces = 0
 sc.cycles.filter_width = 0.01
 sc.render.film_transparent = True
+sc.render.dither_intensity = 0.0          # Blender dithers 8-bit output: ±1 on a (material + 1)/255 id is the next material
 sc.render.resolution_x, sc.render.resolution_y = data["w"], data["h"]
 sc.render.resolution_percentage = 100
 try:
