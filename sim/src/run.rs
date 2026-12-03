@@ -45,57 +45,13 @@ impl Class {
     }
 }
 
-/// An artifact: always passive, it changes the player's army as the battle begins. Each has its icon in the kit's
-/// artifact atlas (its key).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Artifact {
-    /// Знамя: +3 morale — they hold under fear.
-    Znamya,
-    /// Сапоги скорохода: +1 speed to everyone.
-    Sapogi,
-    /// Кровавая чаша: a fifth more health.
-    Chasha,
-    /// Тяжёлая наковальня: +3 to every blow, but everyone strikes last.
-    Nakovalnya,
-    /// Колокол тревоги: +2 initiative — they strike first.
-    Kolokol,
-    /// Гранёные кости: the spread 2 narrower, +2 to every blow — an army you can count on.
-    Grani,
-    /// Песочные часы: +1 armour to everyone.
-    Chasy,
-    /// Фонарь: shooters reach one cell further.
-    Fonar,
-}
+pub use crate::model::{Artifact, Pair};
 
 impl Artifact {
-    pub const ALL: [Artifact; 8] = [
-        Artifact::Znamya,
-        Artifact::Sapogi,
-        Artifact::Chasha,
-        Artifact::Nakovalnya,
-        Artifact::Kolokol,
-        Artifact::Grani,
-        Artifact::Chasy,
-        Artifact::Fonar,
-    ];
-
-    /// The icon's name in the artifact atlas, and the key of its words in the game.
-    pub fn key(self) -> &'static str {
-        match self {
-            Artifact::Znamya => "banner",
-            Artifact::Sapogi => "boots",
-            Artifact::Chasha => "chalice",
-            Artifact::Nakovalnya => "anvil",
-            Artifact::Kolokol => "bell",
-            Artifact::Grani => "dice",
-            Artifact::Chasy => "hourglass",
-            Artifact::Fonar => "fog_lantern",
-        }
-    }
-
-    /// What it does to a body of the army (`leader`: the one that carries the banner and the bell): not numbers but
-    /// habits (CONCEPT.md, «Повадки вместо цифр»).
-    pub fn apply(self, t: &mut Template, leader: bool) {
+    /// What it does to a body of the army (`leader`: the one that carries the banner, the bell, the drum, the tar, the
+    /// censer and the trap; `awake`: it has woken): not numbers but habits (CONCEPT.md, «Повадки вместо цифр»).
+    pub fn apply(self, t: &mut Template, leader: bool, awake: bool) {
+        let before = t.traits.len();
         let mut add = |x: Trait| {
             if !t.traits.contains(&x) {
                 t.traits.push(x);
@@ -108,10 +64,12 @@ impl Artifact {
             Artifact::Sapogi => add(Trait::Charge),
             // a kill mends those beside the killer
             Artifact::Chasha => add(Trait::Chalice),
-            // every blow flattens a point of armor, but they strike last
+            // every blow flattens a point of armor, but they strike last (awoken, in their turn again)
             Artifact::Nakovalnya => {
                 add(Trait::Crush);
-                t.init = 0;
+                if !awake {
+                    t.init = 0;
+                }
             }
             // the leader's bell stuns the enemies round him every fourth round
             Artifact::Kolokol if leader => add(Trait::Bell),
@@ -119,9 +77,31 @@ impl Artifact {
             Artifact::Grani => add(Trait::LoadedDice),
             // a lethal blow turns time back, once
             Artifact::Chasy => add(Trait::Hourglass),
-            // shooters' shots set alight, they see in the night
-            Artifact::Fonar if t.range > 1 => add(Trait::Flare),
+            // shooters' shots set alight, they see in the night (awoken, a cell further)
+            Artifact::Fonar if t.range > 1 => {
+                add(Trait::Flare);
+                if awake {
+                    t.range += 1;
+                }
+            }
+            // a lottery: the die twice as big, the bonus less by half the old die (the same blow on the average)
+            Artifact::Iskra if t.die > 1 => {
+                add(Trait::Spark);
+                t.bonus -= (t.die / 2) as i32;
+                t.die *= 2;
+            }
+            Artifact::Baraban if leader => add(Trait::Drum),
+            Artifact::Tsep => add(Trait::Shackle),
+            Artifact::Zerkalo => add(Trait::Lone),
+            Artifact::Truba if t.range > 1 => add(Trait::Spyglass),
+            Artifact::Smola if leader => add(Trait::Tar),
+            Artifact::Kadilo if leader => add(Trait::Censer),
+            Artifact::Kapkan if leader => add(Trait::Trap),
             _ => {}
+        }
+        // awoken: the body that took its habit knows it
+        if awake && t.traits.len() > before {
+            t.traits.push(Trait::Awake { a: self });
         }
     }
 }
@@ -281,6 +261,8 @@ pub enum Reward {
     Artifact(Artifact),
     /// After a boss: one of these for the leader, for good (keys of growth.ron).
     Growth(Vec<String>),
+    /// An artifact woke in this battle (nothing to take: to see).
+    Awoke(Artifact),
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -330,6 +312,7 @@ pub const EVENTS: [(&str, Option<Class>, [Effect; 3]); 6] = [
 ];
 
 /// What a battle did to the player's army: who of `fighters()` was killed, how many of the enemy fell.
+#[derive(Clone, Debug, Default)]
 pub struct BattleResult {
     pub won: bool,
     pub dead: Vec<usize>,
@@ -338,6 +321,8 @@ pub struct BattleResult {
     pub foe_kills: Vec<(u8, u32)>,
     /// The kinds of enemy (`model::KNOWN` indexes) the player's Devourer ate (Ты — то, что ты ешь).
     pub eaten: Vec<u8>,
+    /// What each artifact (`Artifact::idx`) did for the player's side (`Battle::marks`): toward its awakening.
+    pub marks: Vec<u32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -354,6 +339,12 @@ pub struct Run {
     /// The leader's member id: it always comes back from a battle and is never given away.
     pub leader_id: u32,
     pub artifacts: Vec<Artifact>,
+    /// What each artifact (`Artifact::idx`) has done in the battles toward its awakening (`Battle::marks`).
+    #[serde(default)]
+    pub wake: Vec<u32>,
+    /// The hidden pairs the player has seen: one half carried, the other met (offered or taken).
+    #[serde(default)]
+    pub met: Vec<Pair>,
     /// The swarm's mutations (CONCEPT.md, «Рой — масса и мутации»): (key, level), in the order taken — on every body
     /// of the swarm and every brood after (a leader's own — the Devourer's — on the leader).
     #[serde(default)]
@@ -422,6 +413,8 @@ impl Run {
             memory: vec![],
             diet: vec![],
             artifacts: vec![],
+            wake: vec![],
+            met: vec![],
             acts: vec![],
             path: vec![],
             stopped: false,
@@ -549,8 +542,12 @@ impl Run {
             }
         }
         let lead = self.is_leader(m);
-        for a in &self.artifacts {
-            a.apply(&mut t, lead);
+        for &a in &self.artifacts {
+            a.apply(&mut t, lead, self.awake(a));
+        }
+        // the hidden pairs whose two halves the army carries: their third effect on every body
+        for p in self.pairs() {
+            t.traits.push(Trait::Bond { p });
         }
         if self.is_leader(m) {
             // the sets: three finds of one element in the army — the leader brings what they make of the side
@@ -1174,6 +1171,16 @@ impl Run {
         self.stats.kills += res.kills;
         self.stopped = false;
         self.learn(res);
+        // what the artifacts did, toward their awakening: one that wakes now is shown with the spoils
+        self.wake.resize(Artifact::ALL.len(), 0);
+        let mut woke = vec![];
+        for a in self.artifacts.clone() {
+            let was = self.awake(a);
+            self.wake[a.idx()] = self.wake[a.idx()].saturating_add(res.marks.get(a.idx()).copied().unwrap_or(0));
+            if !was && self.awake(a) {
+                woke.push(a);
+            }
+        }
         if !res.won {
             self.over = Some(false);
             self.path.clear();
@@ -1182,6 +1189,7 @@ impl Run {
         self.fight += 1;
         self.stats.won += 1;
         let mut rewards = vec![Reward::Money(node.reward)];
+        rewards.extend(woke.into_iter().map(Reward::Awoke));
         match self.class {
             Class::Foundry if self.broken() > 0 => rewards.push(Reward::Repair(2 * self.broken() as i32)),
             Class::Swarm => {
@@ -1211,7 +1219,9 @@ impl Run {
             rewards.push(Reward::Find(find));
         }
         if node.kind != Kind::Fight {
-            rewards.push(Reward::Artifact(self.new_artifact()));
+            let a = self.new_artifact();
+            self.meet(a);
+            rewards.push(Reward::Artifact(a));
         }
         if self.fight >= FIGHTS {
             self.over = Some(true);
@@ -1279,8 +1289,8 @@ impl Run {
                 }
                 self.trim();
             }
-            Reward::Artifact(a) => self.artifacts.push(*a),
-            Reward::Find(_) | Reward::Growth(_) => {}
+            Reward::Artifact(a) => self.gain(*a),
+            Reward::Find(_) | Reward::Growth(_) | Reward::Awoke(_) => {}
         }
     }
 
@@ -1304,10 +1314,68 @@ impl Run {
         self.trim();
     }
 
+    // ---------------------------------------------------------------- artifacts: awakening and the hidden pairs
+
+    /// How much of its count an artifact must do to wake (run.ron, `wake`), for this run's class.
+    pub fn wake_need(&self, a: Artifact) -> u32 {
+        let (f, s) = data::rules().wake.get(a.key()).copied().unwrap_or((u32::MAX, u32::MAX));
+        match self.class {
+            Class::Foundry => f,
+            Class::Swarm => s,
+        }
+    }
+
+    /// What it has done toward its awakening so far.
+    pub fn wake_have(&self, a: Artifact) -> u32 {
+        self.wake.get(a.idx()).copied().unwrap_or(0)
+    }
+
+    /// Whether the army carries it awoken.
+    pub fn awake(&self, a: Artifact) -> bool {
+        self.artifacts.contains(&a) && self.wake_have(a) >= self.wake_need(a)
+    }
+
+    /// The hidden pairs whose two halves the army carries.
+    pub fn pairs(&self) -> Vec<Pair> {
+        Pair::ALL
+            .into_iter()
+            .filter(|p| {
+                let (a, b) = p.parts();
+                self.artifacts.contains(&a) && self.artifacts.contains(&b)
+            })
+            .collect()
+    }
+
+    /// Whether the player knows the pair: its halves have met (one carried, the other offered or taken).
+    pub fn knows(&self, p: Pair) -> bool {
+        self.met.contains(&p)
+    }
+
+    /// An artifact offered (the spoils, the trader's stall): with its partner carried, the two have met — their pair
+    /// is known from now on.
+    pub fn meet(&mut self, a: Artifact) {
+        let p = Pair::of(a);
+        if self.artifacts.contains(&a.partner()) && !self.met.contains(&p) {
+            self.met.push(p);
+        }
+    }
+
+    /// An artifact into the army.
+    fn gain(&mut self, a: Artifact) {
+        self.meet(a);
+        self.artifacts.push(a);
+    }
+
+    /// The artifacts this run's class can be offered: the swarm, without shooters, not the lantern and the spyglass.
+    pub fn artifact_pool(&self) -> Vec<Artifact> {
+        Artifact::ALL.into_iter().filter(|a| self.class == Class::Foundry || !a.shooters_only()).collect()
+    }
+
     fn new_artifact(&mut self) -> Artifact {
-        let free: Vec<Artifact> = Artifact::ALL.iter().copied().filter(|a| !self.artifacts.contains(a)).collect();
+        let pool = self.artifact_pool();
+        let free: Vec<Artifact> = pool.iter().copied().filter(|a| !self.artifacts.contains(a)).collect();
         if free.is_empty() {
-            return Artifact::ALL[self.roll(Artifact::ALL.len())];
+            return pool[self.roll(pool.len())];
         }
         free[self.roll(free.len())]
     }
@@ -1410,6 +1478,7 @@ impl Run {
             let a = self.new_artifact();
             if !artifacts.iter().any(|(x, _, _)| *x == a) {
                 let price = 16 + self.roll(8) as i32;
+                self.meet(a);
                 artifacts.push((a, price, false));
             }
         }
@@ -1440,7 +1509,7 @@ impl Run {
             return false;
         }
         self.money -= price;
-        self.artifacts.push(a);
+        self.gain(a);
         shop.artifacts[i].2 = true;
         true
     }
@@ -1518,7 +1587,7 @@ impl Run {
                 if self.money >= p {
                     self.money -= p;
                     let a = self.new_artifact();
-                    self.artifacts.push(a);
+                    self.gain(a);
                     return Some(a);
                 }
             }
@@ -1528,7 +1597,7 @@ impl Run {
                     let i = pick[self.roll(pick.len())];
                     self.army.remove(i);
                     let a = self.new_artifact();
-                    self.artifacts.push(a);
+                    self.gain(a);
                     return Some(a);
                 }
             }
@@ -1632,7 +1701,7 @@ pub fn result_of(bt: &Battle, winner: Option<u8>) -> BattleResult {
         }
     }
     let eaten = bt.eaten[0].iter().filter_map(|&t| bt.units[t].kind).collect();
-    BattleResult { won: winner == Some(0), dead, kills, foe_kills, eaten }
+    BattleResult { won: winner == Some(0), dead, kills, foe_kills, eaten, marks: bt.marks[0].to_vec() }
 }
 
 /// How many finds of one element make a set.

@@ -1129,7 +1129,7 @@
   "artifacts": {
    "file": "artifacts.png",
    "size": [
-    128,
+    256,
     16
    ],
    "cells": [
@@ -1140,7 +1140,15 @@
     "bell",
     "dice",
     "hourglass",
-    "fog_lantern"
+    "fog_lantern",
+    "spark",
+    "drum",
+    "chain",
+    "mirror",
+    "spyglass",
+    "tar",
+    "censer",
+    "trap"
    ],
    "cell": 16
   },

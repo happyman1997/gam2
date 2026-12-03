@@ -294,7 +294,7 @@ fn the_swarm_mutates_after_every_battle() {
     // a battle won: three mutations among the spoils, and the swarm refilled to its limit
     let mut r = Run::new(Class::Swarm, 0, 4);
     let node = r.path[0].clone();
-    let res = sim::run::BattleResult { won: true, dead: vec![1, 2, 3], kills: 5, foe_kills: vec![], eaten: vec![] };
+    let res = sim::run::BattleResult { won: true, dead: vec![1, 2, 3], kills: 5, foe_kills: vec![], eaten: vec![], ..Default::default() };
     let spoils = r.after_battle(&node, &res);
     assert!(spoils.iter().any(|x| matches!(x, Reward::Find(f) if f.len() == 3 && f.iter().all(|o| matches!(o.find, Find::Mutation(_))))), "no mutation to choose after a battle won");
     for x in &spoils {
@@ -388,7 +388,7 @@ fn reference_armies() {
 fn leaders_carry_the_run_with_them() {
     use sim::model::{Ability, Trait, KNOWN};
     use sim::run::{BattleResult, DIET_STEP, PANDEMIC_EVERY};
-    let won = |foe_kills: Vec<(u8, u32)>, eaten: Vec<u8>| BattleResult { won: true, dead: vec![], kills: 3, foe_kills, eaten };
+    let won = |foe_kills: Vec<(u8, u32)>, eaten: Vec<u8>| BattleResult { won: true, dead: vec![], kills: 3, foe_kills, eaten, ..Default::default() };
     let lead = |r: &Run| {
         let m = r.army.iter().find(|m| r.is_leader(m)).unwrap();
         r.body(m)

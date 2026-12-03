@@ -1,6 +1,6 @@
 //! The battle: rounds and phases as in docs/CONCEPT.md («Ходы», «Удар и числа»).
 
-use crate::model::{Ability, Dmg, Element, Template, Trait, Weather};
+use crate::model::{Ability, Artifact, Dmg, Element, Pair, Template, Trait, Weather};
 use crate::rng::Rng;
 use std::cmp::Reverse;
 use std::collections::VecDeque;
@@ -28,6 +28,10 @@ pub const GOO: u8 = 1;
 pub const OIL: u8 = 2;
 /// Slime fire has dried, or a dry-shelled swarm's fallen: a crust that neither burns nor carries a jolt.
 pub const CRUST: u8 = 3;
+/// Кадило: how many rounds the smoke holds (awoken, the whole battle).
+pub const SMOKE: u32 = 3;
+/// How many artifacts there are (`Battle::marks`).
+const ARTS: usize = Artifact::ALL.len();
 /// How many scraps the Maniac pulls out of the oil a battle, how much the Devourer heals a cell of oil it drinks.
 pub const SCRAP_MAX: u8 = 3;
 pub const OIL_DRINK: i32 = 3;
@@ -215,6 +219,8 @@ pub struct Unit {
     pub last_dmg: Option<Dmg>,
     /// A corpse used up: raised by the Necromancer, or eaten.
     pub spent: bool,
+    /// Цепь каторжника: chained up to this round (it killed one that carried the chain).
+    pub shackled: u32,
 }
 
 impl Unit {
@@ -333,6 +339,9 @@ pub enum Cast {
     Martyr,
     /// Корни: roots come up round the Master of the Thicket and hold the enemies near him.
     Roots,
+    /// An artifact's habit goes off on `t` (the drum's turned enemy, the chained killer, the trapped, the tar, the
+    /// blinded shooter).
+    Relic { a: Artifact },
 }
 
 #[derive(Clone, Debug)]
@@ -477,6 +486,17 @@ pub struct Battle {
     army0: [usize; 2],
     bannered: [bool; 2],
     banner: [bool; 2],
+    /// What each side's artifacts did this battle, by `Artifact::idx` — toward their awakening in the run.
+    pub marks: [[u32; ARTS]; 2],
+    /// Each side's artifacts awoken (`Artifact::idx` bits), its hidden pairs made (`Pair` bits), and the leader's
+    /// artifacts it came with (the tar, the censer) — from its bodies' traits as the battle begins.
+    woke: [u16; 2],
+    bonds: [u8; 2],
+    carry: [u16; 2],
+    /// Медвежий капкан: the round each side's trap last caught someone (0 — not yet).
+    sprung: [u32; 2],
+    /// Enemies that ran this round within the drum's reach: they come over once the round's step is done.
+    turning: Vec<usize>,
 }
 
 impl Battle {
@@ -511,6 +531,12 @@ impl Battle {
             army0: [0, 0],
             bannered: [false, false],
             banner: [false, false],
+            marks: [[0; ARTS]; 2],
+            woke: [0, 0],
+            bonds: [0, 0],
+            carry: [0, 0],
+            sprung: [0, 0],
+            turning: vec![],
         }
     }
 
@@ -760,6 +786,7 @@ impl Battle {
             dulled: 0,
             last_dmg: None,
             spent: false,
+            shackled: 0,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -855,11 +882,14 @@ impl Battle {
         }
         self.movement();
         self.fear();
+        self.turn_over();
         self.attacks();
+        self.turn_over();
         if let Some(o) = self.check_end() {
             return Some(o);
         }
         self.persistent();
+        self.turn_over();
         self.check_end()
     }
 
@@ -1320,6 +1350,13 @@ impl Battle {
                 sources.push((i, 8, 2));
             }
         }
+        // Под знамёна (the banner and the drum): the leader with the drum is terrible — the enemies near it lose heart
+        for i in 0..self.units.len() {
+            let u = &self.units[i];
+            if u.present() && u.t.has(Trait::Drum) && u.t.has(Trait::Bond { p: Pair::Znamena }) {
+                sources.push((i, 12, 2));
+            }
+        }
         for (i, die, radius) in sources {
             let victims: Vec<usize> = self.enemies_of(i).filter(|&j| self.dist(i, j) <= radius as i32).collect();
             for j in victims {
@@ -1342,10 +1379,153 @@ impl Battle {
         if (0..self.units.len()).any(|k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Prayer) && self.dist(j, k) <= 2) {
             return;
         }
+        // Знамя, awoken: no one of the army runs
+        if self.awake(side, Artifact::Znamya) {
+            return;
+        }
         let morale = self.morale_of(j);
         if self.rng.die(die) > morale {
             self.units[j].fleeing = true;
             self.ev(Event::Flee { t: j });
+            if !self.turning.contains(&j) {
+                self.turning.push(j);
+            }
+        }
+    }
+
+    /// Вербовочный барабан: the enemies that ran, anywhere on the field, come over to the drum's side — with the
+    /// health they had (awoken, mended whole).
+    fn turn_over(&mut self) {
+        for j in std::mem::take(&mut self.turning) {
+            let side = self.units[j].side;
+            let t = &self.units[j].t;
+            if !self.units[j].present() || !t.is_army() || t.has(Trait::Leader) || t.has(Trait::Boss) || t.has(Trait::Puppet) {
+                continue;
+            }
+            let drum = (0..self.units.len()).find(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Drum));
+            let Some(d) = drum else { continue };
+            let by = self.units[d].side;
+            let (x, y, size, hp) = (self.units[j].x, self.units[j].y, self.units[j].t.size, self.units[j].hp);
+            let body = self.units[j].t.clone();
+            // it leaves its own and stands up for the drum
+            self.grid.sub(size, x, y);
+            self.units[j].on_field = false;
+            self.ev(Event::Left { t: j });
+            if let Some(p) = self.spawn(by, body, x, y) {
+                if !self.units[d].t.has(Trait::Awake { a: Artifact::Baraban }) {
+                    self.units[p].hp = hp;
+                }
+                self.note(by, Artifact::Baraban, 1);
+                self.ev(Event::Cast { u: d, kind: Cast::Relic { a: Artifact::Baraban }, t: p });
+            }
+        }
+    }
+
+    /// Смоляной горшок: as the battle begins, tar under the enemy's front (awoken, under its whole army) — held fast
+    /// its first round, and the tar burns like oil; Огненный вал (the lantern and the tar): the tar alight.
+    fn tar(&mut self) {
+        for s in 0..2u8 {
+            if !self.carries(s, Artifact::Smola) {
+                continue;
+            }
+            let foes: Vec<usize> = (0..self.units.len())
+                .filter(|&j| self.units[j].side != s && self.units[j].present() && self.units[j].t.is_army() && !self.units[j].t.has(Trait::Flyer))
+                .collect();
+            // the enemy's front: its column nearest to the side, and the one behind it
+            let near = |u: &Unit| if s == 0 { u.x } else { -(u.x + u.fp() - 1) };
+            let Some(front) = foes.iter().map(|&j| near(&self.units[j])).min() else { continue };
+            let whole = self.awake(s, Artifact::Smola);
+            let lit = self.bond(s, Pair::Val);
+            for j in foes {
+                if !whole && near(&self.units[j]) > front + 1 {
+                    continue;
+                }
+                let cells: Vec<usize> = self.cells_of(j).filter(|&c| self.ground[c] != CRUST).collect();
+                for c in cells {
+                    self.ground[c] = OIL;
+                    if lit {
+                        self.flames[c] = self.flames[c].max(OIL_BURNS);
+                    }
+                }
+                if !self.units[j].t.has(Trait::Unstoppable) {
+                    self.units[j].stuck_until = self.units[j].stuck_until.max(1);
+                    self.note(s, Artifact::Smola, 1);
+                }
+                if lit && !self.units[j].t.armor_type.immune(Dmg::Fire) {
+                    self.units[j].burn = 3;
+                }
+            }
+            if let Some(b) = (0..self.units.len()).find(|&k| self.units[k].side == s && self.units[k].present() && self.units[k].t.has(Trait::Tar)) {
+                self.ev(Event::Cast { u: b, kind: Cast::Relic { a: Artifact::Smola }, t: b });
+            }
+        }
+    }
+
+    /// What an artifact did for `side`, toward its awakening in the run (`marks`).
+    fn note(&mut self, side: u8, a: Artifact, n: u32) {
+        let m = &mut self.marks[side as usize % 2][a.idx()];
+        *m = m.saturating_add(n);
+    }
+
+    /// Whether `side` came with the artifact `a` awoken.
+    fn awake(&self, side: u8, a: Artifact) -> bool {
+        self.woke[side as usize % 2] & (1 << a.idx()) != 0
+    }
+
+    /// Whether `side` came with the hidden pair `p` made.
+    fn bond(&self, side: u8, p: Pair) -> bool {
+        self.bonds[side as usize % 2] & (1 << p as u8) != 0
+    }
+
+    /// Whether `side`'s leader brought the artifact (the tar, the censer).
+    fn carries(&self, side: u8, a: Artifact) -> bool {
+        self.carry[side as usize % 2] & (1 << a.idx()) != 0
+    }
+
+    /// A shooter or a caster: what the spyglass looks for first, what the glint blinds.
+    fn shooter(&self, j: usize) -> bool {
+        self.units[j].t.range > 1 || self.units[j].t.has(Trait::Caster)
+    }
+
+    /// A blow's roll; Шулер (the dice and the spark): two rolls, the better one counts.
+    fn roll(&mut self, i: usize, die: u32, bonus: i32) -> i32 {
+        let r = self.rng.damage(die, bonus);
+        if self.bond(self.units[i].side, Pair::Shuler) {
+            r.max(self.rng.damage(die, bonus))
+        } else {
+            r
+        }
+    }
+
+    /// Кровавая чаша: those of `side` beside `from` (Причастие, the chalice and the censer: within 2 cells) mended 2.
+    fn chalice(&mut self, from: usize, side: u8) {
+        let reach = if self.bond(side, Pair::Prichastie) { 2 } else { 1 };
+        let near: Vec<usize> = (0..self.units.len())
+            .filter(|&k| self.units[k].side == side && self.units[k].present() && self.dist(from, k) <= reach && self.units[k].hp < self.units[k].t.hp)
+            .filter(|&k| self.mendable(k))
+            .collect();
+        for k in near {
+            let amount = 2.min(self.units[k].t.hp - self.units[k].hp);
+            self.units[k].hp += amount;
+            self.note(side, Artifact::Chasha, amount as u32);
+            self.ev(Event::Heal { u: from, t: k, amount });
+        }
+    }
+
+    /// Цепь каторжника: whoever kills one that carries the chain is chained where it stands for 2 rounds (Срок, the
+    /// hourglass and the chain: and stunned while it serves its term).
+    fn shackle(&mut self, t: usize, a: usize) {
+        let side = self.units[t].side;
+        if !self.units[t].t.has(Trait::Shackle) || !self.units[a].present() || self.units[a].side == side || self.units[a].t.has(Trait::Unstoppable) {
+            return;
+        }
+        self.units[a].stuck_until = self.units[a].stuck_until.max(self.round + 2);
+        self.units[a].shackled = self.round + 2;
+        self.note(side, Artifact::Tsep, 1);
+        self.ev(Event::Cast { u: t, kind: Cast::Relic { a: Artifact::Tsep }, t: a });
+        if self.bond(side, Pair::Srok) {
+            self.units[a].stunned = true;
+            self.ev(Event::Stun { t: a });
         }
     }
 
@@ -1358,6 +1538,16 @@ impl Battle {
                 }
                 if let Trait::Set { e } = *tr {
                     self.sets[u.side as usize % 2] |= e.bit();
+                }
+                // the artifacts the side brought: which have woken, which pairs are made, what its leader carries
+                let s = u.side as usize % 2;
+                match *tr {
+                    Trait::Awake { a } => self.woke[s] |= 1 << a.idx(),
+                    Trait::Bond { p } => self.bonds[s] |= 1 << p as u8,
+                    Trait::Tar => self.carry[s] |= 1 << Artifact::Smola.idx(),
+                    Trait::Censer => self.carry[s] |= 1 << Artifact::Kadilo.idx(),
+                    Trait::Trap => self.carry[s] |= 1 << Artifact::Kapkan.idx(),
+                    _ => {}
                 }
             }
         }
@@ -1373,6 +1563,18 @@ impl Battle {
         for u in &mut self.units {
             if u.t.has(Trait::Torch) {
                 u.burn = 3;
+            }
+        }
+        self.tar();
+        // Блик (the mirror and the spyglass): the sun off the glass — the enemy's shooters and casters blinded 2 rounds
+        for s in 0..2u8 {
+            if !self.bond(s, Pair::Blik) {
+                continue;
+            }
+            let eyes: Vec<usize> = (0..self.units.len()).filter(|&j| self.units[j].side != s && self.units[j].present() && self.shooter(j)).collect();
+            for j in eyes {
+                self.units[j].blind_until = self.units[j].blind_until.max(2);
+                self.ev(Event::Cast { u: j, kind: Cast::Relic { a: Artifact::Zerkalo }, t: j });
             }
         }
         // an elite standing in oil or in slime from the start
@@ -2228,12 +2430,14 @@ impl Battle {
         let night = self.weather == Weather::Night && !self.units[i].t.has(Trait::Flare);
         // Приманка (the mirage's second level): the ghosts draw the shots first
         let decoy = self.side_level_any(1 - self.units[i].side % 2, Trait::Mirage) >= 2;
+        // Подзорная труба: the enemy's shooters and casters first
+        let spy = self.units[i].t.has(Trait::Spyglass);
         self.enemies_of(i)
             .filter(|&j| !self.is_wall(j))
             .map(|j| (j, self.dist(i, j)))
             .filter(|&(j, d)| d <= range as i32 && (!night || d <= NIGHT_SIGHT || self.lit(j)) && !self.covered(i, j))
             // at night what burns or glows draws every eye
-            .min_by_key(|&(j, d)| (!(decoy && self.units[j].t.has(Trait::Ghost)), !self.units[j].t.has(Trait::Glow), night && !self.lit(j), if far { -d } else { d }, self.units[j].hp, j))
+            .min_by_key(|&(j, d)| (!(decoy && self.units[j].t.has(Trait::Ghost)), !(spy && self.shooter(j)), !self.units[j].t.has(Trait::Glow), night && !self.lit(j), if far { -d } else { d }, self.units[j].hp, j))
             .map(|(j, _)| j)
     }
 
@@ -2250,7 +2454,7 @@ impl Battle {
                 return;
             }
             let Some(j) = self.ranged_target(i, range) else { return };
-            let raw = self.rng.damage(die, bonus);
+            let raw = self.roll(i, die, bonus);
             hits.push(Hit { attacker: i, target: j, raw, dmg, ..Default::default() });
             // lightning leaps on to two more enemies beside the target, at half its power (CONCEPT.md, «Молния»)
             if dmg == Dmg::Shock {
@@ -2283,9 +2487,13 @@ impl Battle {
                 return; // Перезарядка: it winds its crossbow
             }
             let Some(j) = self.ranged_target(i, range) else { return };
-            let mut raw = self.rng.damage(die, bonus + self.units[i].zeal);
+            let mut raw = self.roll(i, die, bonus + self.units[i].zeal);
             let far_half = self.dist(i, j) > (range as i32 + 1) / 2;
-            if far_half && !self.units[i].t.has(Trait::Navodka) {
+            // Подзорная труба: a shot at the enemy's shooters counts; awoken, the far half no longer halves it
+            if self.units[i].t.has(Trait::Spyglass) && self.shooter(j) {
+                self.note(self.units[i].side, Artifact::Truba, 1);
+            }
+            if far_half && !self.units[i].t.has(Trait::Navodka) && !self.units[i].t.has(Trait::Awake { a: Artifact::Truba }) {
                 raw = (raw + 1) / 2;
             }
             let (venom, infect) = self.blow_effects(i);
@@ -2430,11 +2638,20 @@ impl Battle {
         }
         let charge = self.units[i].t.has(Trait::Charge) && !self.units[i].charged;
         self.units[i].charged = true;
+        let me = self.units[i].side;
+        if charge {
+            self.note(me, Artifact::Sapogi, victims.len() as u32);
+        }
+        // Загонная охота (the boots and the trap): a blow from the run-up holds the struck one where it stands a round
+        let drive = charge && self.bond(me, Pair::Okhota);
         let (venom, infect) = self.blow_effects(i);
         for v in victims {
-            let mut raw = self.rng.damage(die, bonus + extra);
+            let mut raw = self.roll(i, die, bonus + extra);
             if charge {
                 raw = raw * 3 / 2;
+            }
+            if drive && !self.units[v].t.has(Trait::Unstoppable) {
+                self.units[v].stuck_until = self.units[v].stuck_until.max(self.round + 1);
             }
             // a blow at one caught in its web: half as hard again
             if self.on_enemy(v, &self.web) && self.units[v].side != self.units[i].side {
@@ -2583,12 +2800,45 @@ impl Battle {
         if !h.melee && tt.has(Trait::Pavise) && tt.has(Trait::Reload) && self.round.is_multiple_of(2) {
             raw -= raw / 2;
         }
-        // Гранёные кости: the highest roll strikes double, and stuns
+        // Гранёные кости: the die's highest face strikes double, and stuns (awoken, the face below it too); Шальная
+        // искра: its highest face counts — awoken, it sets the struck one alight
         let mut stun = h.stun;
-        let att = &self.units[h.attacker].t;
-        if att.has(Trait::LoadedDice) && h.raw >= att.die as i32 + att.bonus && h.raw > 0 {
+        let mut ignite = h.ignite;
+        let a_side = self.units[h.attacker].side;
+        let foe0 = self.units[t].side != a_side;
+        let (loaded, spark, top, dice_top) = {
+            let att = &self.units[h.attacker].t;
+            let top = att.die as i32 + att.bonus;
+            (att.has(Trait::LoadedDice), att.has(Trait::Spark), top, top - i32::from(att.die > 1 && att.has(Trait::Awake { a: Artifact::Grani })))
+        };
+        if loaded && h.raw >= dice_top && h.raw > 0 {
             raw *= 2;
             stun = true;
+            if foe0 {
+                self.note(a_side, Artifact::Grani, 1);
+            }
+        }
+        if spark && foe0 && h.raw >= top && h.raw > 0 {
+            self.note(a_side, Artifact::Iskra, 1);
+            if self.units[h.attacker].t.has(Trait::Awake { a: Artifact::Iskra }) {
+                ignite = true;
+            }
+        }
+        // Зеркало одиночества: one with none of its own beside it strikes double
+        if foe0 && self.units[h.attacker].t.has(Trait::Lone) && self.units[h.attacker].present() && self.allies_adjacent(h.attacker) == 0 {
+            raw *= 2;
+            self.note(a_side, Artifact::Zerkalo, 1);
+        }
+        // Цепь каторжника, awoken: a blow at a chained one is half as hard again
+        if foe0 && self.units[t].shackled >= self.round && self.units[h.attacker].t.has(Trait::Awake { a: Artifact::Tsep }) {
+            raw = raw * 3 / 2;
+        }
+        // Кадило: the smoke over the army — the enemy's shots and spells at it half as hard (the first rounds; awoken,
+        // the whole battle)
+        let t_side = self.units[t].side;
+        if foe0 && !h.melee && self.carries(t_side, Artifact::Kadilo) && (self.round <= SMOKE || self.awake(t_side, Artifact::Kadilo)) {
+            raw -= raw / 2;
+            self.note(t_side, Artifact::Kadilo, 1);
         }
         // standing in the enemy's honey: the blow sticks and lands weaker
         if self.on_enemy(h.attacker, &self.honey) {
@@ -2645,19 +2895,32 @@ impl Battle {
             self.corrode(t);
             self.short_circuit(t);
         }
-        if h.ignite && !self.units[t].t.armor_type.immune(Dmg::Fire) {
+        if ignite && !self.units[t].t.armor_type.immune(Dmg::Fire) {
             self.units[t].burn = 3;
+            if h.ignite && foe0 && !h.melee && self.units[h.attacker].t.has(Trait::Flare) {
+                self.note(a_side, Artifact::Fonar, 1);
+            }
         }
-        if h.dmg == Dmg::Fire || h.ignite {
+        if h.dmg == Dmg::Fire || ignite {
             self.web_fire(t);
         }
         self.units[t].hp -= d;
         self.units[t].last_dmg = Some(h.dmg);
         self.ev(Event::Hit { a: h.attacker, t, dmg: d });
+        // Зеркало одиночества, awoken: a blow at a lone one strikes its striker back with half of it
+        let back = d / 2;
+        if back > 0 && foe0 && h.melee && self.units[t].t.has(Trait::Awake { a: Artifact::Zerkalo }) && self.allies_adjacent(t) == 0 && self.units[h.attacker].present() {
+            let a = h.attacker;
+            self.units[a].hp -= back;
+            self.ev(Event::Hit { a: t, t: a, dmg: back });
+            if self.units[a].hp <= 0 {
+                self.kill(a);
+            }
+        }
         // the field's reactions (CONCEPT.md, «Поле живёт»): fire on oil — a blaze; on slime — it dries to a crust; on
         // honey — caramel that holds fast. Lightning into slime runs through all of it. Acid into oil — a foam that eats
         // the armor of all who stand in it; into slime — a poisonous reek over it
-        if h.dmg == Dmg::Fire || h.ignite {
+        if h.dmg == Dmg::Fire || ignite {
             if self.on_ground(t, OIL) {
                 self.ignite(t);
             }
@@ -2720,7 +2983,11 @@ impl Battle {
         }
         // Плющит броню (наковальня, рвущие челюсти)
         if d > 0 && self.units[a].t.has(Trait::Crush) {
+            let before = self.units[t].armor;
             self.corrode(t);
+            if self.units[t].armor < before && self.units[t].side != self.units[a].side {
+                self.note(self.units[a].side, Artifact::Nakovalnya, (before - self.units[t].armor) as u32);
+            }
         }
         // Пиявки: a bite that got through feeds the Devourer a point; at the second level (Присоска) the bitten one is
         // held fast next round; at the third (Досуха) one bitten down to a quarter of its health is drained dead
@@ -2818,7 +3085,7 @@ impl Battle {
             self.units[a].burn = self.units[a].burn.max(3);
         }
         // Пал: the fire set's fire leaves burning oil where it lands
-        if (h.dmg == Dmg::Fire || h.ignite) && self.has_set(self.units[a].side, Element::Fire) {
+        if (h.dmg == Dmg::Fire || ignite) && self.has_set(self.units[a].side, Element::Fire) {
             self.blaze(t);
         }
         // a parasite takes in a machine too: it nests in the works
@@ -2860,6 +3127,13 @@ impl Battle {
             self.units[t].rewound = true;
             self.units[t].hp = self.units[t].hp_round;
             self.ev(Event::Rewind { t });
+            self.note(t_side, Artifact::Chasy, 1);
+            // awoken: time stands still for the one who struck
+            let a = h.attacker;
+            if self.units[t].t.has(Trait::Awake { a: Artifact::Chasy }) && foe0 && self.units[a].present() && !self.units[a].t.has(Trait::Unstoppable) {
+                self.units[a].stunned = true;
+                self.ev(Event::Stun { t: a });
+            }
         }
         // Предсмертный крик: whoever kills it takes its cry into its mind, a point through any armor; at the second
         // level (Оглушающий крик) it is stunned too; at the third (Крик в толпу) every enemy beside it takes the cry
@@ -2920,6 +3194,7 @@ impl Battle {
             let (tx, ty, prey) = (self.units[t].x, self.units[t].y, self.units[t].t.is_army() && self.units[t].side != self.units[a].side);
             self.kill(t);
             self.on_kill(a);
+            self.shackle(t, a);
             // Яйца в добыче (the viviparous third level): what it kills lets out a larva of its side
             if prey && self.units[a].t.level(Trait::Viviparous) >= 3 {
                 let side = self.units[a].side;
@@ -3405,16 +3680,11 @@ impl Battle {
         self.units[a].kills += 1;
         // Кровавая чаша: a kill mends its own beside it
         if self.units[a].t.has(Trait::Chalice) {
-            let side = self.units[a].side;
-            let near: Vec<usize> = (0..self.units.len())
-                .filter(|&k| self.units[k].side == side && self.units[k].present() && self.dist(a, k) <= 1 && self.units[k].hp < self.units[k].t.hp)
-                .collect();
-            let near: Vec<usize> = near.into_iter().filter(|&k| self.mendable(k)).collect();
-            for k in near {
-                let amount = 2.min(self.units[k].t.hp - self.units[k].hp);
-                self.units[k].hp += amount;
-                self.ev(Event::Heal { u: a, t: k, amount });
-            }
+            self.chalice(a, self.units[a].side);
+        }
+        // Сапоги скорохода, awoken: a kill gives a new run-up
+        if self.units[a].t.has(Trait::Awake { a: Artifact::Sapogi }) {
+            self.units[a].charged = false;
         }
         // the Devourer has already eaten it in `kill` (whatever falls beside it is its meal, its own kill too)
         if !(self.units[a].t.has(Trait::Grows) && self.units[a].t.has(Trait::Leader)) {
@@ -3456,6 +3726,16 @@ impl Battle {
         }
         self.units[t].alive = false;
         self.ev(Event::Kill { t });
+        // Знамя: the army's fallen count toward its awakening; Кровавая чаша, awoken: one of its own falling mends
+        // those beside it
+        if on && self.units[t].t.is_army() {
+            if self.bannered[side as usize % 2] {
+                self.note(side, Artifact::Znamya, 1);
+            }
+            if self.units[t].t.has(Trait::Awake { a: Artifact::Chasha }) {
+                self.chalice(t, side);
+            }
+        }
         if self.units[t].t.has(Trait::Martyr) && on {
             let flock: Vec<usize> = (0..self.units.len()).filter(|&k| k != t && self.units[k].side == side && self.units[k].present() && self.dist(t, k) <= 2).collect();
             if !flock.is_empty() {
@@ -3967,19 +4247,57 @@ impl Battle {
                 self.units[i].hp = (self.units[i].hp + 2).min(self.units[i].t.hp);
             }
         }
-        // Колокол тревоги: every fourth round, the enemies within 2 cells of the bell stunned
-        if self.round.is_multiple_of(4) {
-            let bells: Vec<usize> = (0..self.units.len()).filter(|&k| self.units[k].present() && self.units[k].t.has(Trait::Bell)).collect();
-            for b in bells {
-                let near: Vec<usize> = self.enemies_of(b).filter(|&j| self.dist(b, j) <= 2 && !self.units[j].t.has(Trait::Unstoppable)).collect();
-                if near.is_empty() {
-                    continue;
+        // Колокол тревоги: every fourth round (awoken, every third), the enemies within 2 cells of the bell stunned;
+        // Кузнечный набат (the anvil and the bell): the ring flattens a point of armor off each one it stuns
+        let bells: Vec<usize> = (0..self.units.len()).filter(|&k| self.units[k].present() && self.units[k].t.has(Trait::Bell)).collect();
+        for b in bells {
+            let every = if self.units[b].t.has(Trait::Awake { a: Artifact::Kolokol }) { 3 } else { 4 };
+            if !self.round.is_multiple_of(every) {
+                continue;
+            }
+            let near: Vec<usize> = self.enemies_of(b).filter(|&j| self.dist(b, j) <= 2 && !self.units[j].t.has(Trait::Unstoppable)).collect();
+            if near.is_empty() {
+                continue;
+            }
+            self.ev(Event::Bell { u: b });
+            let side = self.units[b].side;
+            let forge = self.units[b].t.has(Trait::Bond { p: Pair::Nabat });
+            for j in near {
+                self.units[j].stunned = true;
+                self.ev(Event::Stun { t: j });
+                self.note(side, Artifact::Kolokol, 1);
+                if forge {
+                    self.corrode(j);
                 }
-                self.ev(Event::Bell { u: b });
-                for j in near {
-                    self.units[j].stunned = true;
-                    self.ev(Event::Stun { t: j });
-                }
+            }
+        }
+        // Медвежий капкан: the first enemy to come beside one of the army is caught — held 3 rounds, stunned (awoken,
+        // the trap is set again every third round)
+        for s in 0..2u8 {
+            let sprung = self.sprung[s as usize];
+            if !self.carries(s, Artifact::Kapkan) || (sprung > 0 && !(self.awake(s, Artifact::Kapkan) && self.round >= sprung + 3)) {
+                continue;
+            }
+            let caught = (0..self.units.len()).find(|&j| {
+                self.units[j].side != s
+                    && self.units[j].present()
+                    && self.units[j].t.is_army()
+                    && !self.units[j].t.has(Trait::Unstoppable)
+                    && (0..self.units.len()).any(|k| self.units[k].side == s && self.units[k].present() && self.dist(k, j) <= 1)
+            });
+            let Some(j) = caught else { continue };
+            self.sprung[s as usize] = self.round;
+            self.units[j].stuck_until = self.units[j].stuck_until.max(self.round + 3);
+            self.units[j].stunned = true;
+            self.ev(Event::Cast { u: j, kind: Cast::Relic { a: Artifact::Kapkan }, t: j });
+            self.ev(Event::Stun { t: j });
+            self.note(s, Artifact::Kapkan, 1);
+        }
+        // Срок (the hourglass and the chain): a chained one serves its term stunned
+        for k in 0..self.units.len() {
+            if self.units[k].present() && self.units[k].shackled > self.round && !self.units[k].stunned && self.bond(1 - self.units[k].side % 2, Pair::Srok) {
+                self.units[k].stunned = true;
+                self.ev(Event::Stun { t: k });
             }
         }
     }

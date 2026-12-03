@@ -396,6 +396,29 @@ pub enum Trait {
     Peck,
     /// Корни (the Master of the Thicket): every third round roots hold every enemy within 2 cells in place for a round.
     Roots,
+    // ---- the artifacts' habits (CONCEPT.md, «Артефакты»; what the first eight give is above)
+    /// Шальная искра: its blow's die is the spark's (the template's numbers); this marks the die's highest faces.
+    Spark,
+    /// Вербовочный барабан (on the leader): an enemy that runs, anywhere on the field, comes over to its side.
+    Drum,
+    /// Цепь каторжника: whoever kills it is chained where it stands for 2 rounds.
+    Shackle,
+    /// Зеркало одиночества: with none of its own beside it, it strikes double.
+    Lone,
+    /// Подзорная труба: a shooter that aims at the enemy's shooters and casters first.
+    Spyglass,
+    /// Смоляной горшок (on the leader): as the battle begins tar is poured under the enemy's front — it is held fast
+    /// its first round, and the tar burns like oil.
+    Tar,
+    /// Кадило (on the leader): its smoke — the enemy's shots and spells at its army half as hard the first 3 rounds.
+    Censer,
+    /// Медвежий капкан (on the leader): the first enemy to come beside one of its army is caught — held 3 rounds,
+    /// stunned once.
+    Trap,
+    /// An artifact awoken: what it changes is in battle.rs (and `run::Artifact::apply`).
+    Awake { a: Artifact },
+    /// Two artifacts of a hidden pair together: their third effect (battle.rs).
+    Bond { p: Pair },
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the
@@ -430,6 +453,181 @@ impl Element {
 
     pub fn bit(self) -> u16 {
         1 << (self as u16)
+    }
+}
+
+/// An artifact: always passive, it changes the player's army as the battle begins (`run::Run::body`). Each has its
+/// icon in the kit's artifact atlas (its place in `ALL`), a hidden pair (`Pair`) and an awakening: a count of what it
+/// did in battles (`Battle::marks`) that, reached, makes it stronger (`Trait::Awake`) — CONCEPT.md, «Артефакты».
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Artifact {
+    /// Знамя (the leader): half the army fallen, the banner rises — the rest mended a quarter, their fear gone. Wakes
+    /// with the army's fallen: from then on no one of the army runs.
+    Znamya,
+    /// Сапоги скорохода: every first blow from the run-up. Wakes with the charges: a kill gives a new run-up.
+    Sapogi,
+    /// Кровавая чаша: a kill mends those beside the killer. Wakes with what it mended: one of its own falling mends
+    /// those beside it too.
+    Chasha,
+    /// Тяжёлая наковальня: every blow that gets through flattens a point of armor, but they strike last. Wakes with the
+    /// armor flattened: they strike in their turn again.
+    Nakovalnya,
+    /// Колокол тревоги (the leader): every fourth round the enemies within 2 cells are stunned. Wakes with the stunned:
+    /// it rings every third round.
+    Kolokol,
+    /// Гранёные кости: the die's highest face strikes double and stuns. Wakes with those blows: the face below it too.
+    Grani,
+    /// Песочные часы: the first blow that would kill turns time back. Wakes with the rewinds: the one who struck it
+    /// is stunned.
+    Chasy,
+    /// Туманный фонарь (shooters): the shots set alight, they see in the night. Wakes with the enemies set alight:
+    /// they reach a cell further.
+    Fonar,
+    /// Шальная искра: the blow's die twice as big, its bonus less by half the old die — a miss or a blow right through.
+    /// Wakes with the die's highest faces: those set the struck one alight.
+    Iskra,
+    /// Вербовочный барабан (the leader): an enemy that runs, anywhere on the field, comes over to the army with the
+    /// health it had. Wakes with the turned: they come over mended whole.
+    Baraban,
+    /// Цепь каторжника: whoever kills one of the army is chained where it stands for 2 rounds. Wakes with the chained:
+    /// blows at a chained one are half as hard again.
+    Tsep,
+    /// Зеркало одиночества: one with none of its own beside it strikes double. Wakes with those blows: a blow at a lone
+    /// one strikes its striker back with half of it.
+    Zerkalo,
+    /// Подзорная труба (shooters): the enemy's shooters and casters first. Wakes with the shots at them: the far half
+    /// of the range no longer halves a shot.
+    Truba,
+    /// Смоляной горшок (the leader): as the battle begins tar under the enemy's front — held fast its first round, and
+    /// it burns. Wakes with the held: under the enemy's whole army.
+    Smola,
+    /// Кадило (the leader): the smoke — the enemy's shots and spells at the army are half as hard the first 3 rounds.
+    /// Wakes with the shots it softened: the smoke holds the whole battle.
+    Kadilo,
+    /// Медвежий капкан (the leader): the first enemy to come beside one of the army is caught — held 3 rounds, stunned
+    /// once. Wakes with the caught: the trap is set again every third round.
+    Kapkan,
+}
+
+impl Artifact {
+    pub const ALL: [Artifact; 16] = [
+        Artifact::Znamya,
+        Artifact::Sapogi,
+        Artifact::Chasha,
+        Artifact::Nakovalnya,
+        Artifact::Kolokol,
+        Artifact::Grani,
+        Artifact::Chasy,
+        Artifact::Fonar,
+        Artifact::Iskra,
+        Artifact::Baraban,
+        Artifact::Tsep,
+        Artifact::Zerkalo,
+        Artifact::Truba,
+        Artifact::Smola,
+        Artifact::Kadilo,
+        Artifact::Kapkan,
+    ];
+
+    /// The icon's name in the artifact atlas, and the key of its words in the game.
+    pub fn key(self) -> &'static str {
+        match self {
+            Artifact::Znamya => "banner",
+            Artifact::Sapogi => "boots",
+            Artifact::Chasha => "chalice",
+            Artifact::Nakovalnya => "anvil",
+            Artifact::Kolokol => "bell",
+            Artifact::Grani => "dice",
+            Artifact::Chasy => "hourglass",
+            Artifact::Fonar => "fog_lantern",
+            Artifact::Iskra => "spark",
+            Artifact::Baraban => "drum",
+            Artifact::Tsep => "chain",
+            Artifact::Zerkalo => "mirror",
+            Artifact::Truba => "spyglass",
+            Artifact::Smola => "tar",
+            Artifact::Kadilo => "censer",
+            Artifact::Kapkan => "trap",
+        }
+    }
+
+    /// Its place in `ALL` (the atlas, the counts of its awakening).
+    pub fn idx(self) -> usize {
+        self as usize
+    }
+
+    /// Whether it is any use to an army with shooters only (the lantern, the spyglass): the swarm has none, and is
+    /// never offered them.
+    pub fn shooters_only(self) -> bool {
+        matches!(self, Artifact::Fonar | Artifact::Truba)
+    }
+
+    /// The other half of its hidden pair.
+    pub fn partner(self) -> Artifact {
+        let (a, b) = Pair::of(self).parts();
+        if a == self {
+            b
+        } else {
+            a
+        }
+    }
+}
+
+/// A hidden pair: two artifacts together switch on a third effect (CONCEPT.md, «Артефакты»). Each artifact has one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Pair {
+    /// Кузнечный набат (the anvil and the bell): every ring flattens a point of armor off each one it stuns.
+    Nabat,
+    /// Шулер (the dice and the spark): every blow rolls twice, the better one counts.
+    Shuler,
+    /// Причастие (the chalice and the censer): the chalice mends its own within 2 cells, not only beside.
+    Prichastie,
+    /// Огненный вал (the lantern and the tar): the tar is alight as the battle begins.
+    Val,
+    /// Под знамёна (the banner and the drum): the leader is terrible — the enemies within 2 cells of it lose heart.
+    Znamena,
+    /// Загонная охота (the boots and the trap): a blow from the run-up holds the struck one where it stands a round.
+    Okhota,
+    /// Срок (the hourglass and the chain): a chained one serves its term stunned.
+    Srok,
+    /// Блик (the mirror and the spyglass): as the battle begins the enemy's shooters and casters are blinded 2 rounds.
+    Blik,
+}
+
+impl Pair {
+    pub const ALL: [Pair; 8] = [Pair::Nabat, Pair::Shuler, Pair::Prichastie, Pair::Val, Pair::Znamena, Pair::Okhota, Pair::Srok, Pair::Blik];
+
+    /// The two artifacts it is made of.
+    pub fn parts(self) -> (Artifact, Artifact) {
+        match self {
+            Pair::Nabat => (Artifact::Nakovalnya, Artifact::Kolokol),
+            Pair::Shuler => (Artifact::Grani, Artifact::Iskra),
+            Pair::Prichastie => (Artifact::Chasha, Artifact::Kadilo),
+            Pair::Val => (Artifact::Fonar, Artifact::Smola),
+            Pair::Znamena => (Artifact::Znamya, Artifact::Baraban),
+            Pair::Okhota => (Artifact::Sapogi, Artifact::Kapkan),
+            Pair::Srok => (Artifact::Chasy, Artifact::Tsep),
+            Pair::Blik => (Artifact::Zerkalo, Artifact::Truba),
+        }
+    }
+
+    /// The pair an artifact is a half of.
+    pub fn of(a: Artifact) -> Pair {
+        Pair::ALL.into_iter().find(|p| p.parts().0 == a || p.parts().1 == a).expect("every artifact has its pair")
+    }
+
+    /// The key of its words in the game.
+    pub fn key(self) -> &'static str {
+        match self {
+            Pair::Nabat => "forge_alarm",
+            Pair::Shuler => "cardsharp",
+            Pair::Prichastie => "communion",
+            Pair::Val => "fire_wall",
+            Pair::Znamena => "colours",
+            Pair::Okhota => "drive",
+            Pair::Srok => "term",
+            Pair::Blik => "glint",
+        }
     }
 }
 

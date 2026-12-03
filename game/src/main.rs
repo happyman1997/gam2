@@ -352,7 +352,7 @@ mod flow {
             run.fight = 4;
             let mut boss = run.path[0].clone();
             boss.kind = Kind::Boss;
-            let list = run.after_battle(&boss, &BattleResult { won: true, dead: vec![], kills: 5, foe_kills: vec![], eaten: vec![] });
+            let list = run.after_battle(&boss, &BattleResult { won: true, dead: vec![], kills: 5, foe_kills: vec![], eaten: vec![], ..Default::default() });
             let i = list.iter().position(|r| matches!(r, Reward::Growth(_))).expect("no growth after a boss");
             let Reward::Growth(keys) = &list[i] else { unreachable!() };
             let keys = keys.clone();
@@ -931,8 +931,18 @@ mod flow {
             Trait::Reload, Trait::Prayer, Trait::Undead, Trait::Reassemble, Trait::Paralyze, Trait::Hunt, Trait::Wild, Trait::Raised,
             Trait::ShieldWall, Trait::GiantBane, Trait::Pavise, Trait::Martyr, Trait::Duel, Trait::Hollow, Trait::Bloodlust,
             Trait::Incorporeal, Trait::Drain, Trait::BoneShield, Trait::Hamstring, Trait::Rage, Trait::Peck, Trait::Roots,
+            Trait::Spark, Trait::Drum, Trait::Shackle, Trait::Lone, Trait::Spyglass, Trait::Tar, Trait::Censer, Trait::Trap,
         ];
-        for tr in &traits {
+        // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
+        let relics = sim::model::Artifact::ALL.map(|a| Trait::Awake { a });
+        let pairs = sim::model::Pair::ALL.map(|p| Trait::Bond { p });
+        for a in sim::model::Artifact::ALL {
+            for k in ["", ".l", ".c", ".w"] {
+                let key = format!("art.{}{k}", a.key());
+                assert_ne!(crate::text::t(&key), key, "no words for {key}");
+            }
+        }
+        for tr in traits.iter().chain(&relics).chain(&pairs) {
             let (n, l) = trait_words(tr);
             assert!(!n.starts_with("tr.") && !l.starts_with("tr.") && !l.contains('{'), "{tr:?}: «{n}» «{l}»");
         }

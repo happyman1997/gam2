@@ -163,6 +163,8 @@ pub struct Record {
     /// What the leaders take from it for the run (Память роя, Ты — то, что ты ешь): `run::BattleResult`'s.
     pub foe_kills: Vec<(u8, u32)>,
     pub eaten: Vec<u8>,
+    /// What the player's artifacts did in it, toward their awakening (`run::BattleResult::marks`).
+    pub marks: Vec<u32>,
     /// The sky over it.
     pub weather: Weather,
     /// What its elite enemy is besides its numbers (set by the run's road).
@@ -296,6 +298,7 @@ pub fn record_in(seed: u64, a: &[Template], b: &[Template], weather: Weather) ->
         ground: 0,
         foe_kills: res.foe_kills,
         eaten: res.eaten,
+        marks: res.marks,
         weather,
         affix: sim::model::Affix::None,
         mine: 0,
@@ -619,6 +622,10 @@ impl Record {
                             sim::Cast::Roots => "creak",
                             sim::Cast::Call => "howl",
                             sim::Cast::Raise => "wail",
+                            // an artifact at work: the tar's squelch, the trap's jaws, the rest a chime
+                            sim::Cast::Relic { a: sim::model::Artifact::Smola } => "squish",
+                            sim::Cast::Relic { a: sim::model::Artifact::Kapkan } => "bite",
+                            sim::Cast::Relic { .. } => "chime",
                             _ => continue,
                         };
                         out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(u) });
@@ -818,6 +825,18 @@ impl Record {
                             Cast::Martyr => fx.push(fx_at("heal", ux, uy - 8.0, m.frame, false)),
                             // the roots break the ground round the Master of the Thicket
                             Cast::Roots => fx.push(fx_at("ground-slam", ux, uy, m.frame, false)),
+                            // an artifact at work: its name over the one it worked on, and a flash of its own
+                            Cast::Relic { a } => {
+                                use sim::model::Artifact as A;
+                                match a {
+                                    A::Baraban | A::Zerkalo => fx.push(fx_at("mana-burst", tx, ty - 8.0, m.frame, false)),
+                                    A::Kapkan => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
+                                    A::Tsep => fx.push(fx_at("hit-spark", tx, ty - 14.0, m.frame, false)),
+                                    _ => {}
+                                }
+                                let text = t_(&format!("art.{}", a.key()));
+                                nums.push(Number { text, style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
+                            }
                         }
                     }
                     Event::Arc { a, b } => {

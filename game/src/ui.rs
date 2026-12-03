@@ -53,6 +53,8 @@ pub const ACID: [u8; 3] = [176, 244, 70];
 pub const ACID2: [u8; 3] = [214, 255, 140];
 pub const VIOLET: [u8; 3] = [196, 160, 240];
 pub const EDGE: [u8; 3] = [16, 12, 16];
+/// The widest a tooltip's line runs before it goes on to the next.
+pub const TIP_W: i32 = 420;
 /// The cast-metal headings: pale steel running down to warm brown (the Foundry), bone to rust (the swarm).
 pub const TITLE_F: ([u8; 3], [u8; 3]) = ([240, 230, 214], [124, 98, 70]);
 pub const TITLE_S: ([u8; 3], [u8; 3]) = ([236, 216, 170], [150, 96, 60]);
@@ -457,6 +459,8 @@ impl Ui {
     pub fn draw_tip(&mut self, cv: &mut Image, a: &Assets, cls: Class) {
         let Some((mx, my, lines)) = self.tip.take() else { return };
         let font = &a.fonts["text16"];
+        // a long line goes on to the next, in its own colour
+        let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(s, c)| font.wrap(&s, TIP_W).into_iter().map(move |l| (l, c))).collect();
         let w = lines.iter().map(|(s, _)| font.width(s)).max().unwrap_or(0) + 24;
         let h = lines.len() as i32 * 20 + 16;
         let x = (mx + 16).min(960 - w - 6).max(6);

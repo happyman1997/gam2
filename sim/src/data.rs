@@ -295,6 +295,9 @@ pub struct RunRules {
     pub devourer_fed: u32,
     /// The world's enemies (CONCEPT.md, «Враги»): a run goes through all three, an act of five battles each.
     pub factions: Vec<Faction>,
+    /// Пробуждение (CONCEPT.md, «Артефакты»): how much of its own count (`battle::Battle::marks`) an artifact must do
+    /// in a run to wake, for each class — artifact key → (the Foundry's, the swarm's).
+    pub wake: BTreeMap<String, (u32, u32)>,
 }
 
 /// A faction of the world's enemies: its fighters with how often each comes, its boss and the boss's escort.

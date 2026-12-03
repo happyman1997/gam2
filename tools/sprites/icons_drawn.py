@@ -1538,6 +1538,136 @@ def fog_lantern():
     return p.done()
 
 
+@art("spark")
+def stray_spark():
+    """Шальная искра: a flint struck — a jagged four-pointed spark, white-hot at its heart, with sparks flying off."""
+    p = Pix()
+    for d in range(1, 7):                                 # the long arms: up, down, left, right
+        lv = 4 if d == 1 else 3 if d < 4 else 2
+        for x, y in ((7, 7 - d), (8, 8 + d), (7 - d, 8), (8 + d, 7)):
+            p.px(x, y, "fire", lv)
+    for d in range(1, 4):                                 # the short diagonals
+        for x, y in ((7 - d, 7 - d), (8 + d, 8 + d), (8 + d, 7 - d), (7 - d, 8 + d)):
+            p.px(x, y, "ember", 3 if d == 1 else 2)
+    p.rect(7, 7, 8, 8, "fire", [4])
+    for x, y, lv in ((13, 2, 3), (2, 13, 2), (14, 12, 2), (1, 3, 2)):
+        p.px(x, y, "ember", lv)
+    return p.done()
+
+
+@art("drum")
+def recruiting_drum():
+    """Вербовочный барабан: a red drum side on, brass hoops, the white cords zigzag round it, two sticks crossed over it."""
+    p = Pix()
+    p.fill(grid(lambda x, y: 2 <= x <= 13 and 6 <= y <= 13), "red", inner=(3, 2))
+    p.rect(2, 5, 13, 6, "brass", [4, 3])
+    p.rect(2, 13, 13, 14, "brass", [2, 1])
+    for i, x in enumerate(range(3, 13)):                  # the cords
+        p.px(x, 7 + (i % 3) * 2 if i % 6 < 3 else 11 - (i % 3) * 2, "bone", 4 if x < 8 else 3)
+    p.line([(1, 0), (8, 5)], "wood", 3)
+    p.line([(14, 0), (7, 5)], "wood", 4)
+    p.px(1, 0, "bone", 4)
+    p.px(14, 0, "bone", 4)
+    return p.done()
+
+
+@art("chain")
+def convict_chain():
+    """Цепь каторжника: an open iron cuff and the chain from it, the links turned this way and that."""
+    p = Pix()
+    ring = grid(lambda x, y: 2.2 <= np.hypot(x - 11, y - 11) <= 3.8)
+    p.fill(ring, "iron", inner=(3, 2))
+    p.rect(9, 6, 11, 7, "iron", [4, 2])                   # the cuff's hinge
+    for cx, cy in ((2.5, 2.5), (7, 7)):                   # links seen flat: a ring with its hole
+        p.fill(grid(lambda x, y, cx=cx, cy=cy: abs(x - cx) + abs(y - cy) <= 2.6 and np.hypot(x - cx, y - cy) <= 2.2), "steel", inner=(3, 2))
+        p.dark(int(cx), int(cy))
+        p.dark(int(cx) + 1, int(cy) + 1) if cx != int(cx) else None
+    p.line([(4, 5), (5, 4)], "steel", 4)                  # a link seen edge on, between them
+    p.line([(5, 6), (6, 5)], "steel", 2)
+    return p.done()
+
+
+@art("mirror")
+def lonely_mirror():
+    """Зеркало одиночества: a tall hand mirror in a brass frame, one small dark figure alone in its glass."""
+    p = Pix()
+    frame = grid(lambda x, y: ((x - 7.5) / 4.6) ** 2 + ((y - 6) / 6.0) ** 2 <= 1)
+    glass = grid(lambda x, y: ((x - 7.5) / 3.3) ** 2 + ((y - 6) / 4.7) ** 2 <= 1)
+    p.fill(frame, "brass", inner=(3, 2))
+    p.fill(glass, "volt", inner=(3, 2), rim=4, shade=2)
+    p.rect(7, 5, 8, 5, "chitin", [1])                      # the figure: a head, shoulders
+    p.rect(6, 7, 9, 9, "chitin", [1, 1, 0])
+    p.rect(7, 6, 8, 6, "chitin", [1])
+    p.rect(7, 12, 8, 15, "brass", [3, 2, 2, 1])
+    p.rect(6, 15, 9, 15, "brass", [2])
+    return p.done()
+
+
+@art("spyglass")
+def spyglass():
+    """Подзорная труба: a brass spyglass drawn out level, three sections, dark rings between, the lens catching the
+    sky at its wide end."""
+    p = Pix()
+    p.rect(0, 9, 3, 10, "brass", [3, 1])                  # the eyepiece
+    p.rect(4, 8, 8, 10, "brass", [4, 3, 1])
+    p.rect(9, 6, 14, 11, "brass", [4, 3, 3, 2, 2, 1])
+    for x in (3, 8):
+        p.col(x, 8 if x == 3 else 6, 10 if x == 3 else 11, "iron", [2, 1])
+    p.col(12, 6, 11, "iron", [3, 2, 2, 2, 1])             # a band round the wide end
+    p.col(15, 6, 11, "blue", [4, 4, 3, 3, 2, 2])          # the lens
+    return p.done()
+
+
+@art("tar")
+def tar_pot():
+    """Смоляной горшок: a clay pot brimming black tar, the tar running down over its lip, a gleam on it."""
+    p = Pix()
+    pot = grid(lambda x, y: 6 <= y <= 14 and abs(x - 7.5) <= 5.5 - abs(y - 10) * 0.45)
+    p.fill(pot, "ochre", inner=(3, 2), rim=4, shade=1)
+    p.rect(3, 4, 12, 5, "ochre", [4, 2])                   # the lip
+    p.fill(grid(lambda x, y: 2 <= y <= 4 and abs(x - 7.5) <= 4.5 - (4 - y) * 1.2), "rust", inner=(1, 0), rim=1, shade=0)
+    p.px(6, 3, "slate", 4)                                 # the gleam
+    p.px(7, 3, "slate", 2)
+    for x, y1 in ((4, 9), (9, 11), (11, 7)):              # running down the side
+        p.col(x, 4, y1, "rust", [1, 1, 1, 0])
+    p.px(9, 12, "rust", 0)
+    return p.done()
+
+
+@art("censer")
+def censer():
+    """Кадило: a brass censer swinging on its chains, holes in its lid, smoke curling out of it."""
+    p = Pix()
+    p.line([(7, 0), (4, 7)], "iron", 3)
+    p.line([(7, 0), (10, 7)], "iron", 2)
+    p.px(7, 0, "brass", 4)
+    p.fill(grid(lambda x, y: 7 <= y <= 9 and abs(x - 7) <= 2 + (y - 7)), "brass", inner=(4, 3))     # the lid
+    p.fill(grid(lambda x, y: 10 <= y <= 13 and abs(x - 7) <= 4 - max(0, y - 11)), "brass", inner=(3, 2))
+    for x in (5, 7, 9):
+        p.dark(x, 9)
+    p.rect(6, 14, 8, 14, "brass", [2])
+    for x, y, lv in ((11, 6, 3), (12, 5, 3), (12, 4, 2), (13, 3, 2), (12, 2, 1), (2, 8, 2), (1, 7, 2), (1, 6, 1)):
+        p.px(x, y, "slate", lv + 1)
+    return p.done()
+
+
+@art("trap")
+def bear_trap():
+    """Медвежий капкан: a bear trap laid open — the iron jaws in a ring, their teeth inward, the pan in the middle,
+    the springs out to the sides."""
+    p = Pix()
+    p.rect(0, 7, 15, 8, "iron", [3, 1])                   # the springs
+    ring = grid(lambda x, y: 4.2 <= np.hypot((x - 7.5) / 1.15, y - 7.5) <= 5.5)
+    p.fill(ring, "iron", inner=(3, 2), rim=4)
+    for x in (4, 6, 9, 11):                               # the teeth
+        p.px(x, 4 if x in (6, 9) else 5, "steel", 4)
+        p.px(x, 11 if x in (6, 9) else 10, "steel", 3)
+    p.rect(6, 7, 9, 8, "brass", [3, 2])                    # the pan
+    p.rect(0, 6, 0, 9, "iron", [2])
+    p.rect(15, 6, 15, 9, "iron", [2])
+    return p.done()
+
+
 # ---------------------------------------------------------------- small icons for the interface itself (settings)
 UI = {}
 

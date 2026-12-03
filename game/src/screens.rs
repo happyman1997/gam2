@@ -13,7 +13,7 @@ use crate::gfx::Image;
 use crate::text::{t, tf};
 use crate::ui::{self, cell, heading, para, plate, text, Key, Rect, Ui, ACID, ACID2, BLUE, BRASS, EDGE, GOLD, INK, MUTED, PALE, RED, TITLE_F, TITLE_S, VIOLET};
 use sim::model::{Ability, Dmg, Template};
-use sim::run::{form_of, Artifact, Class, Effect, Find, Kind, Offer, Reward, Run, Target, EVENTS, FIGHTS};
+use sim::run::{form_of, Artifact, Class, Pair, Effect, Find, Kind, Offer, Reward, Run, Target, EVENTS, FIGHTS};
 
 pub enum Act {
     NewRun,
@@ -120,8 +120,64 @@ fn artifact_icon(ui: &mut Ui, cv: &mut Image, a: &Assets, art: Artifact, x: i32,
     let _ = ui;
 }
 
-fn artifact_tip(art: Artifact) -> Vec<(String, [u8; 3])> {
-    vec![(t(&format!("art.{}", art.key())), GOLD), (t(&format!("art.{}.l", art.key())), INK)]
+/// What an artifact does, its numbers in.
+fn art_line(art: Artifact) -> String {
+    tf(&format!("art.{}.l", art.key()), &[("n", &sim::battle::SMOKE)])
+}
+
+/// An artifact's tip: what it does; its awakening — what it must do in the run's battles and how much of it is done,
+/// or, awoken, what it does now; its pair — made, known (its other half named) or hidden.
+fn artifact_tip(run: &Run, art: Artifact) -> Vec<(String, [u8; 3])> {
+    let k = art.key();
+    let name = t(&format!("art.{k}"));
+    let woke = run.awake(art);
+    let mut v = vec![(if woke { tf("art.tip.awoken", &[("name", &name)]) } else { name }, GOLD), (art_line(art), INK)];
+    if woke {
+        v.push((tf("art.tip.now", &[("w", &t(&format!("art.{k}.w")))]), ACID2));
+    } else {
+        let cond = t(&format!("art.{k}.c"));
+        let need = run.wake_need(art);
+        let line = if run.artifacts.contains(&art) {
+            tf("art.tip.wake", &[("c", &cond), ("n", &run.wake_have(art).min(need)), ("need", &need)])
+        } else {
+            tf("art.tip.wake.new", &[("c", &cond), ("need", &need)])
+        };
+        v.push((line, MUTED));
+        v.push((tf("art.tip.then", &[("w", &t(&format!("art.{k}.w")))]), MUTED));
+    }
+    let p = Pair::of(art);
+    let pair = t(&format!("pair.{}", p.key()));
+    if run.pairs().contains(&p) {
+        v.push((tf("art.tip.pair.made", &[("pair", &pair), ("l", &t(&format!("pair.{}.l", p.key())))]), BLUE));
+    } else if run.knows(p) {
+        let other = t(&format!("art.{}", art.partner().key()));
+        v.push((tf("art.tip.pair.known", &[("other", &other), ("pair", &pair), ("l", &t(&format!("pair.{}.l", p.key())))]), MUTED));
+    } else {
+        v.push((t("art.tip.pair.hidden"), PALE));
+    }
+    v
+}
+
+/// An artifact in a socket of the top: awoken — the awoken socket; not yet — a thin bar under it, how far it is.
+fn artifact_socket(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, art: Artifact, x: i32, y: i32) {
+    let cls = run.class;
+    let woke = run.awake(art);
+    let sock = match (cls, woke) {
+        (Class::Foundry, false) => "foundry/artifact_socket_normal",
+        (Class::Foundry, true) => "foundry/artifact_socket_awake",
+        (Class::Swarm, false) => "swarm/artifact_cell_normal",
+        (Class::Swarm, true) => "swarm/artifact_cell_awake",
+    };
+    ui.put(cv, a, sock, x, y, 1.0);
+    artifact_icon(ui, cv, a, art, x + if cls == Class::Foundry { 6 } else { 8 }, y + 6, 1);
+    if !woke {
+        let need = run.wake_need(art).max(1);
+        let w = (run.wake_have(art).min(need) * 20 / need) as i32;
+        cv.fill(x + 4, y + 30, 20, 2, [16, 12, 16, 220]);
+        if w > 0 {
+            cv.fill(x + 4, y + 30, w, 2, [GOLD[0], GOLD[1], GOLD[2], 255]);
+        }
+    }
 }
 
 /// What an ability is called (a module's name, a trait's).
@@ -641,16 +697,16 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &st
         text(cv, a, sub, 16 + w + 18, 14, sc, Align::Left);
     }
     // the artifacts from the right edge, then the battle number, then the currency
+    // many of them draw closer, so the bar keeps its room
     let n = run.artifacts.len() as i32;
-    let mut x = 948 - n * 32;
+    let step = if n > 8 { 24 } else { 32 };
+    let mut x = 948 - n * step - (32 - step);
     for (i, art) in run.artifacts.iter().enumerate() {
-        let sx = x + i as i32 * 32;
-        let sock = if cls == Class::Foundry { "foundry/artifact_socket_normal" } else { "swarm/artifact_cell_normal" };
-        ui.put(cv, a, sock, sx, 8, 1.0);
-        artifact_icon(ui, cv, a, *art, sx + if cls == Class::Foundry { 6 } else { 8 }, 14, 1);
-        let r = Rect::new(sx, 8, 28, 28);
+        let sx = x + i as i32 * step;
+        artifact_socket(ui, cv, a, run, *art, sx, 6);
+        let r = Rect::new(sx, 6, step.min(28), 28);
         if ui.hot(&format!("art{i}"), r).0 {
-            ui.tooltip(artifact_tip(*art));
+            ui.tooltip(artifact_tip(run, *art));
         }
     }
     x -= 16;
@@ -1722,11 +1778,27 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
                 ui.icon(cv, a, if cls == Class::Foundry { "glyph/рост" } else { "swarm/selection" }, ix, row.y + 15, 2, 1.0);
                 (t("rewards.growth"), GOLD)
             }
+            // an artifact woke from what it did in the run's battles
+            Reward::Awoke(art) => {
+                artifact_icon(ui, cv, a, *art, ix - 6, row.y + 10, 2);
+                (tf("rewards.awoke", &[("name", &t(&format!("art.{}", art.key())))]), GOLD)
+            }
         };
-        a.fonts["text16"].draw(cv, &label, row.x + 52, row.y + 17, if can { col } else { MUTED }, Some(EDGE), Align::Left, 1.0);
-        if let Reward::Artifact(art) = r {
+        // an artifact whose other half is carried: taken, the pair is made — said under its name
+        let pair = match r {
+            Reward::Artifact(art) if run.artifacts.contains(&art.partner()) => {
+                Some(tf("art.pair.ready", &[("pair", &t(&format!("pair.{}", Pair::of(*art).key())))]))
+            }
+            _ => None,
+        };
+        let ly = if pair.is_some() { row.y + 7 } else { row.y + 17 };
+        a.fonts["text16"].draw(cv, &label, row.x + 52, ly, if can { col } else { MUTED }, Some(EDGE), Align::Left, 1.0);
+        if let Some(pair) = pair {
+            text(cv, a, &pair, row.x + 52, row.y + 27, BLUE, Align::Left);
+        }
+        if let Reward::Artifact(art) | Reward::Awoke(art) = r {
             if ui.hot(&format!("rwt{i}"), row).0 {
-                ui.tooltip(artifact_tip(*art));
+                ui.tooltip(artifact_tip(run, *art));
             }
         }
         if hit || ui.key(Key::Digit(left as u8)) {
@@ -1898,10 +1970,15 @@ fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::r
         ui.put(cv, a, sock, r.x + 12, r.y + 10, 1.0);
         artifact_icon(ui, cv, a, *art, r.x + 10, r.y + 8, 2);
         text(cv, a, &t(&format!("art.{}", art.key())), r.x + 54, r.y + 8, GOLD, Align::Left);
+        // its other half is carried: bought, the pair is made — said in place of the second line
+        let pair = run.artifacts.contains(&art.partner());
         let mut yy = r.y + 28;
-        for l in a.fonts["text16"].wrap(&t(&format!("art.{}.l", art.key())), r.w - 66).into_iter().take(2) {
+        for l in a.fonts["text16"].wrap(&art_line(*art), r.w - 66).into_iter().take(if pair { 1 } else { 2 }) {
             text(cv, a, &l, r.x + 54, yy, INK, Align::Left);
             yy += 18;
+        }
+        if pair {
+            text(cv, a, &tf("art.pair.ready", &[("pair", &t(&format!("pair.{}", Pair::of(*art).key())))]), r.x + 54, yy, BLUE, Align::Left);
         }
         if *sold {
             sold_stamp(ui, cv, a, r);
@@ -1909,7 +1986,7 @@ fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::r
             price_tag(ui, cv, a, cls, r.x + 30, r.y + r.h + 4, *price, can);
         }
         if over {
-            ui.tooltip(artifact_tip(*art));
+            ui.tooltip(artifact_tip(run, *art));
         }
         if hit && can {
             act = Some(Act::BuyArtifact(i));
@@ -2884,6 +2961,17 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Rage => n("tr.rage", "tr.rage.l"),
         T::Peck => n("tr.peck", "tr.peck.l"),
         T::Roots => n("tr.roots", "tr.roots.l"),
+        // what the artifacts give a body: their own habit, awoken — its stronger one, a pair made — the pair's
+        T::Spark => n("tr.spark", "tr.spark.l"),
+        T::Drum => n("tr.drum", "tr.drum.l"),
+        T::Shackle => n("tr.shackle", "tr.shackle.l"),
+        T::Lone => n("tr.lone", "tr.lone.l"),
+        T::Spyglass => n("tr.spyglass", "tr.spyglass.l"),
+        T::Tar => n("tr.tar", "tr.tar.l"),
+        T::Censer => (t("tr.censer"), tf("tr.censer.l", &[("n", &sim::battle::SMOKE)])),
+        T::Trap => n("tr.trap", "tr.trap.l"),
+        T::Awake { a } => (tf("tr.awake", &[("name", &t(&format!("art.{}", a.key())))]), t(&format!("art.{}.w", a.key()))),
+        T::Bond { p } => (tf("tr.bond", &[("name", &t(&format!("pair.{}", p.key())))]), t(&format!("pair.{}.l", p.key()))),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))
@@ -3111,11 +3199,16 @@ fn roster(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, title: &str, item
         if run.artifacts.is_empty() {
             text(cv, a, &t("army.none"), list.x + 120, ay + 8, PALE, Align::Left);
         }
+        let step = if run.artifacts.len() > 8 { 26 } else { 36 };
         for (i, art) in run.artifacts.iter().enumerate() {
-            let (x, y) = (list.x + 120 + i as i32 * 36, ay);
+            let (x, y) = (list.x + 120 + i as i32 * step, ay);
             artifact_icon(ui, cv, a, *art, x, y, 2);
-            if ui.hot(&format!("aa{i}"), Rect::new(x, y, 32, 32)).0 {
-                ui.tooltip(artifact_tip(*art));
+            // awoken: a gold line under it
+            if run.awake(*art) {
+                cv.fill(x + 4, y + 33, 24, 2, [GOLD[0], GOLD[1], GOLD[2], 255]);
+            }
+            if ui.hot(&format!("aa{i}"), Rect::new(x, y, step.min(32), 32)).0 {
+                ui.tooltip(artifact_tip(run, *art));
             }
         }
     }

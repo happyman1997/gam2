@@ -107,7 +107,7 @@ pub fn run(demo: Demo, dir: &str) {
         let node = r2.path.iter().find(|n| n.kind.is_battle()).cloned().unwrap();
         let mut elite = node.clone();
         elite.kind = Kind::Elite;
-        let rewards = r2.after_battle(&elite, &sim::run::BattleResult { won: true, dead: vec![0], kills: 9, foe_kills: vec![], eaten: vec![] });
+        let rewards = r2.after_battle(&elite, &sim::run::BattleResult { won: true, dead: vec![0], kills: 9, foe_kills: vec![], eaten: vec![], ..Default::default() });
         g.run = Some(r2.clone());
         let list: Vec<(Reward, bool)> = rewards.into_iter().map(|r| (r, false)).collect();
         let find = list.iter().position(|(r, _)| matches!(r, Reward::Find(_))).unwrap_or(0);
@@ -118,6 +118,20 @@ pub fn run(demo: Demo, dir: &str) {
         snap(&mut g, dir, &format!("11_{tag}_rewards"), (480, 200));
         set(&mut g, Screen::Rewards { list: list.clone(), pick: Some(find) });
         snap(&mut g, dir, &format!("12_{tag}_find"), (480, 280));
+        // the artifacts: the bell awoken and its pair made (the anvil), the trap on its way and its pair known (the
+        // boots offered); among the spoils the bell's awakening and the boots — the tips over the bar
+        let mut r6 = run.clone();
+        r6.artifacts = vec![Artifact::Znamya, Artifact::Kolokol, Artifact::Nakovalnya, Artifact::Kapkan];
+        r6.wake = vec![0; Artifact::ALL.len()];
+        r6.wake[Artifact::Kolokol.idx()] = r6.wake_need(Artifact::Kolokol);
+        r6.wake[Artifact::Kapkan.idx()] = 2;
+        r6.meet(Artifact::Sapogi);
+        g.run = Some(r6);
+        let list6 = vec![(Reward::Money(30), false), (Reward::Awoke(Artifact::Kolokol), false), (Reward::Artifact(Artifact::Sapogi), false)];
+        set(&mut g, Screen::Rewards { list: list6.clone(), pick: None });
+        snap(&mut g, dir, &format!("11c_{tag}_artifacts_trap"), (930, 20));
+        set(&mut g, Screen::Rewards { list: list6, pick: None });
+        snap(&mut g, dir, &format!("11d_{tag}_artifacts_bell"), (866, 20));
         // a module of the find being given its place (a swarm's mutation is taken at once: there is nowhere to choose)
         if let Some((Reward::Find(offers), _)) = list.get(find) {
             if let Some(o) = offers.iter().find(|o| matches!(o.find, sim::run::Find::Module(_))) {
@@ -133,7 +147,7 @@ pub fn run(demo: Demo, dir: &str) {
         r5.fight = 4;
         let mut boss = node.clone();
         boss.kind = Kind::Boss;
-        let spoils = r5.after_battle(&boss, &sim::run::BattleResult { won: true, dead: vec![], kills: 30, foe_kills: vec![], eaten: vec![] });
+        let spoils = r5.after_battle(&boss, &sim::run::BattleResult { won: true, dead: vec![], kills: 30, foe_kills: vec![], eaten: vec![], ..Default::default() });
         if let Some(gi) = spoils.iter().position(|r| matches!(r, Reward::Growth(_))) {
             g.run = Some(r5);
             let list: Vec<(Reward, bool)> = spoils.into_iter().map(|r| (r, false)).collect();
