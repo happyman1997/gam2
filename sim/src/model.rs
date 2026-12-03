@@ -369,7 +369,7 @@ pub enum Trait {
     Raised,
     /// Стена щитов (the shieldman): +1 armor for every allied shieldman beside it, up to +2.
     ShieldWall,
-    /// Против великанов (the pikeman): its blows at an enemy of size 4 or more +2.
+    /// Против великанов (the pikeman): its blows at a giant, an enemy of size 5 or more (more than one cell), +2.
     GiantBane,
     /// Павеза (the crossbowman): while it winds its crossbow it stands behind its shield — shots at it do half.
     Pavise,
@@ -383,7 +383,8 @@ pub enum Trait {
     Bloodlust,
     /// Бесплотная (the mourner): blades, points and blunt blows do half; fire, lightning, cold and acid whole.
     Incorporeal,
-    /// Вытягивание жизни (the barrow-wight): its blow that gets through mends it half the harm.
+    /// Вытягивание жизни (the barrow-wight): its blow that gets through mends it a quarter of the harm (a half was too
+    /// much against the swarm: a hundred bites could never outpace it).
     Drain,
     /// Костяной щит (the Necromancer): a blow at him is taken by a dead one of his side beside him.
     BoneShield,

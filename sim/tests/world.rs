@@ -196,8 +196,10 @@ fn pikes_go_for_giants() {
         let g = bt.place(1, t, 11, 10);
         taken(&mut bt, g, 40)
     };
-    let (small, big) = (dealt(3), dealt(4));
+    // a leader of size 4 is no giant yet: one cell, as a man
+    let (small, four, big) = (dealt(3), dealt(4), dealt(5));
     assert!(big > small * 5 / 4, "a pike at a giant {big} vs a man {small}");
+    assert!(four < small * 5 / 4, "a pike at size 4 {four} vs a man {small}");
 }
 
 #[test]

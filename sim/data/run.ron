@@ -37,7 +37,7 @@
     // подобран так, что старты лидеров выигрывают первый бой с любой фракцией одинаково — около 80–85 %
     factions: [
         (key: "order", units: [("shchitonosets", 3), ("pikiner", 3), ("arbaletchik", 2), ("kapellan", 1)],
-            boss: "magistr", escort: ["shchitonosets", "shchitonosets", "kapellan"], scale: {"foundry": 0.85, "swarm": 1.15}),
+            boss: "magistr", escort: ["shchitonosets", "shchitonosets", "kapellan"], scale: {"foundry": 0.85, "swarm": 0.8}),
         (key: "graveyard", units: [("skelet", 5), ("upyr", 2), ("plakalshchitsa", 2), ("kurgannik", 1)],
             boss: "nekromant", escort: ["kurgannik", "skelet", "skelet"], scale: {"foundry": 0.9, "swarm": 1.15}),
         (key: "thicket", units: [("volk", 4), ("vepr", 2), ("medved", 1), ("voronyo", 3)],

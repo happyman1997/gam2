@@ -2408,7 +2408,7 @@ impl Battle {
         let (me, prey) = (&self.units[i], &self.units[j]);
         // Против великанов: the pike at a big one +2; Рыцарский вызов: the Master at a leader or a boss +2;
         // Жажда крови: the ghoul at one below half its health +2; Ярость: a beast below half its own health +2
-        if me.t.has(Trait::GiantBane) && prey.t.size >= 4 {
+        if me.t.has(Trait::GiantBane) && prey.t.size >= 5 {
             extra += 2;
         }
         if me.t.has(Trait::Duel) && (prey.t.has(Trait::Leader) || prey.t.has(Trait::Boss)) {
@@ -2687,10 +2687,10 @@ impl Battle {
             }
         }
         let foe_hit = d > 0 && self.units[t].side != self.units[h.attacker].side;
-        // Вытягивание жизни: the wight mends half of what its blow took
+        // Вытягивание жизни: the wight mends a quarter of what its blow took
         if foe_hit && self.units[h.attacker].t.has(Trait::Drain) && self.mendable(h.attacker) {
             let a = h.attacker;
-            let amount = (d / 2).min(self.units[a].t.hp - self.units[a].hp);
+            let amount = (d / 4).min(self.units[a].t.hp - self.units[a].hp);
             if amount > 0 && self.units[a].hp > 0 {
                 self.units[a].hp += amount;
                 self.ev(Event::Heal { u: a, t: a, amount });
