@@ -279,6 +279,19 @@ pub fn run(demo: Demo, dir: &str) {
     }
     let rec = crate::playback::record_of(7, &swarm, &thicket);
     snap_battle(&mut g, dir, "52_battle_hundreds", rec, 60.0, 0);
+    // the factions' bosses with their escorts (run.ron) on a boss's ground, close: the Master of the Order against the
+    // Father of the Colossus, the Necromancer against the Mother's swarm, the Master of the Thicket against forges
+    let bosses = [
+        ("64_boss_order", ["magistr", "shchitonosets", "shchitonosets", "kapellan"], data::start_otets()),
+        ("65_boss_graveyard", ["nekromant", "kurgannik", "skelet", "skelet"], data::start_matka()),
+        ("66_boss_thicket", ["khozyain", "volk", "volk", "medved"], (0..6).map(|_| data::gorn()).collect::<Vec<_>>()),
+    ];
+    for (name, keys, own) in bosses {
+        let foe: Vec<_> = keys.iter().map(|k| data::unit(k)).collect();
+        let mut rec = crate::playback::record_of(31, &own, &foe);
+        rec.ground = 2;
+        snap_battle(&mut g, dir, name, rec, 0.4 * crate::playback::FR as f32, 1);
+    }
     // the Mother's swarm on the field: weavers (her first form) with the live-born's and the foundling's organs on them —
     // webs, larvae out of the fallen and behind the enemy's lines
     let mut r = Run::new(Class::Swarm, 0, 5);

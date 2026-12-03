@@ -1257,7 +1257,7 @@ def nekromant(pose):
             reach(cloth_arm, up, SH_F, on(butt, top, 0.7), out=(0, -2.4, -1.6), **sleeve)
             cloth_arm(up, SH_N, (1.0, 31.6, 5.6), (2.4, 25.8, 6.0), grip=False, **sleeve)
         skull_staff(up, butt, top, fire)
-    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, NROBE, NROBE), upper, scale=1.15, stride={"attack": "walk0"})
+    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, NROBE, NROBE), upper, scale=1.3, stride={"attack": "walk0"})
     if pose == "dead":
         m.dropped = Model()
         skull_staff(m.dropped, (-36.0, 0.6, 10.0), (4.0, 0.6, 12.0), VOID)
@@ -1396,8 +1396,13 @@ def vepr(pose):
     if pose == "attack":
         out = Model()
         merge(out, m, rot_z(np.radians(-7)), (0, 0.4, 0), (0, 10, 0))
-        return out
-    return m
+        return out.scaled(BOAR_K)
+    return m.scaled(BOAR_K)
+
+
+# a body's drawn size follows its size in the battle (units.ron): a man of size 3 about 64 pixels tall, size 4 (the
+# Master, the barrow-wight) a third more; the bear (size 5) a head taller than a man, the boar (3) heavier than a wolf (2)
+BEAR_K, BOAR_K = 1.65, 1.2
 
 
 def bear_head(m, H, glow, up=0):
@@ -1432,7 +1437,7 @@ def medved(pose):
                 fore.cyl(q, q + v3((2.0, -1.4, 0)), 0.42, CLAW, r1=0.05, seg=6)
         merge(m, fore, rot_z(np.radians(58)), (0, 1.0, 0), (-8.0, 15.0, 0))
         m.ell((-8.0, 15.4, 0), (6.8, 6.8, 5.4), BEAR)
-        return m
+        return m.scaled(BEAR_K)
     m.ell((3.0, 17.0, 0), (9.0, 7.4, 5.6), BEAR)
     m.ell((5.0, 22.6, 0), (4.6, 3.0, 4.0), BEAR)                  # the hump
     m.ell((-8.0, 16.0, 0), (6.8, 6.8, 5.4), BEAR)
@@ -1440,7 +1445,7 @@ def medved(pose):
     lift = {"idle": 4, "walk0": -6, "walk1": -2, "dead": 0}[pose]
     bear_head(m, (15.6, 18.2, 0), glow, up=lift)
     quad_legs(m, "stand" if pose == "idle" else pose, BEAR, BEAR_F, kx=1.2, ky=1.05, r=1.9, foot="claw", z=4.2)
-    return m
+    return m.scaled(BEAR_K)
 
 
 def crow_wing(m, sh, wrist, tip, mt):
@@ -1564,6 +1569,10 @@ SLUMPS = {"plakalshchitsa"}
 def bake_into(save):
     """Every body of the world, four variants, every pose: `<Name>_<v>_<pose>` (the game draws a body of the world by its
     name, a variant by its place in the army)."""
+    import shutil
+    if shutil.which("blender") is None:
+        print("world_enemies: no Blender on the PATH — the enemies' sprites baked before are kept")
+        return 0
     n = 0
     for key, (name, *_rest) in DRAW.items():
         for pose in POSES:
