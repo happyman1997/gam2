@@ -36,7 +36,8 @@ from r3d import Model, Mat, rot_x, rot_y, rot_z, I3
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "out", "cache3d")
 POSES = ("idle", "attack", "walk0", "walk1", "dead")
-Z = 1.3          # model units to sprite pixels: a man is about 64 pixels tall
+Z = 1.0          # model units to sprite pixels: a man is about 49 pixels tall — the battlefield's rows are 34 pixels
+                 # apart (CH, playback.rs), and a body much taller than that covers half of the one behind it
 K = 4            # Blender renders K× larger; each sprite pixel is the most of its K×K block
 VERSION = "4"
 
@@ -907,7 +908,7 @@ def magistr(pose):
             reach(plate_arm, up, SH_N, (5.6, 29.2, 3.6), out=(0, -2.4, 1.8))
             reach(plate_arm, up, SH_F, (5.1, 30.2, 2.4), out=(0, -2.0, -1.6))
         greatsword(up, hilt, tip)
-    m = man(pose, plate_leg, upper, scale=1.3)
+    m = man(pose, plate_leg, upper, scale=1.2)
     if pose == "dead":
         m.dropped = Model()
         greatsword(m.dropped, (-6.0, 0.6, 12.0), (-36.0, 0.6, 13.0))
@@ -1200,7 +1201,7 @@ def kurgannik(pose):
         R = along(hilt, tip)
         for f in (0.3, 0.55, 0.78):                                                     # the notches
             up.box(v3(hilt) + d * np.linalg.norm(v3(tip) - v3(hilt)) * f + R @ np.array((0, 0.9, 0)), (0.9, 0.8, 0.8), VOID, R=R)
-    m = man(pose, lambda m, leg, near: plate_leg(m, leg, near, GRAVEIRON, GRAVEIRON), upper, scale=1.25)
+    m = man(pose, lambda m, leg, near: plate_leg(m, leg, near, GRAVEIRON, GRAVEIRON), upper, scale=1.15)
     if pose == "dead":
         m.dropped = Model()
         greatsword(m.dropped, (-4.0, 0.6, 12.0), (-32.0, 0.6, 13.0), blade=RUSTSTEEL, guard=RUST)
@@ -1257,7 +1258,7 @@ def nekromant(pose):
             reach(cloth_arm, up, SH_F, on(butt, top, 0.7), out=(0, -2.4, -1.6), **sleeve)
             cloth_arm(up, SH_N, (1.0, 31.6, 5.6), (2.4, 25.8, 6.0), grip=False, **sleeve)
         skull_staff(up, butt, top, fire)
-    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, NROBE, NROBE), upper, scale=1.3, stride={"attack": "walk0"})
+    m = man(pose, lambda m, leg, near: cloth_leg(m, leg, near, NROBE, NROBE), upper, scale=1.2, stride={"attack": "walk0"})
     if pose == "dead":
         m.dropped = Model()
         skull_staff(m.dropped, (-36.0, 0.6, 10.0), (4.0, 0.6, 12.0), VOID)
@@ -1400,9 +1401,11 @@ def vepr(pose):
     return m.scaled(BOAR_K)
 
 
-# a body's drawn size follows its size in the battle (units.ron): a man of size 3 about 64 pixels tall, size 4 (the
-# Master, the barrow-wight) a third more; the bear (size 5) a head taller than a man, the boar (3) heavier than a wolf (2)
-BEAR_K, BOAR_K = 1.65, 1.2
+# a body's drawn size follows its size and its footprint in the battle (units.ron; sim footprint: up to size 4 one cell,
+# 5 two, 6 three): a man of size 3 about 49 pixels tall, size 4 (the Master, the barrow-wight) and the Necromancer a
+# little taller in their one cell; the bear (5) fills two cells, the Master of the Thicket (6) three; the boar (3) a
+# cell wide, heavier than a wolf (2, two to a cell)
+BEAR_K, BOAR_K = 2.2, 1.45
 
 
 def bear_head(m, H, glow, up=0):
@@ -1536,10 +1539,10 @@ def khozyain(pose):
         flow(arm, [(8.0, 20.0, -4.6), (11.6, 13.6, -4.8), (13.0, 8.4, -4.8)], [3.0, 1.8, 1.0], BARK_F)
         merge(up, arm)
         merge(m, up, rot_z(np.radians(24)), (0, 0.6, 0), (-8.0, 17.0, 0))
-        return m.scaled(1.9)
+        return m.scaled(2.4)
     quad_legs(m, pose, BARK, BARK_F, **K_)
     merge(m, up)
-    return m.scaled(1.9)
+    return m.scaled(2.4)
 
 
 # ---- the table ----------------------------------------------------------------------------------------------------
