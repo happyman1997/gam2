@@ -721,21 +721,30 @@ def pikiner(pose):
 
 
 def crossbow(m, butt, tip, drawn=True):
+    """A crossbow: a dark stock, a steel bow across its front end, the string back to the nut, a bolt. The bow is turned
+    square to the camera (across both the stock and the line of sight), so it shows as a bar across the stock in every
+    pose — set at a fixed angle to the stock it lies along it on screen and the crossbow reads as a bent stick."""
     butt, tip = v3(butt), v3(tip)
     d = unit(tip - butt)
     R = along(butt, tip)
-    m.box((butt + tip) / 2, (np.linalg.norm(tip - butt), 1.5, 1.2), WOOD, R=R)
-    m.box(butt + d * 1.6 + R @ np.array((0, -1.3, 0)), (2.6, 2.0, 1.2), WOOD, R=R)          # the grip
-    front = tip - d * 0.8
-    side = R @ unit((0, 0.8, 0.6))     # the bow turned up from flat: from this camera a flat bow lies along the stock
-    back = d * (-2.2 if drawn else -0.6)
-    flow(m, [front + side * 7.5 + back * 0.4, front + side * 3.7 - d * 0.3, front, front - side * 3.7 - d * 0.3, front - side * 7.5 + back * 0.4],
-         [0.8, 1.0, 1.2, 1.0, 0.8], LWOOD, n=3)
+    L = np.linalg.norm(tip - butt)
+    m.box((butt + tip) / 2, (L, 1.6, 1.3), WOOD, R=R)
+    m.box(butt + d * 1.8 + R @ np.array((0, -1.4, 0)), (2.6, 2.2, 1.2), WOOD, R=R)          # the grip
+    side = unit(np.cross(d, BS.V[2]))
+    if side[1] < 0:
+        side = -side
+    front = tip - d * 1.0
+    sweep = d * (-1.6 if drawn else -0.5)                                                       # the bow's tips drawn back
+    flow(m, [front + side * 6.6 + sweep, front + side * 3.4 + sweep * 0.35, front, front - side * 3.4 + sweep * 0.35, front - side * 6.6 + sweep],
+         [0.6, 0.85, 1.05, 0.85, 0.6], STEEL, n=3)
+    nut = front - d * (5.2 if drawn else 1.2)
     for sgn in (1, -1):
-        m.cyl(front + side * 7.5 * sgn + back * 0.4, front - d * (4.8 if drawn else 1.0), 0.25, ROBE, seg=6)
+        m.cyl(front + side * 6.6 * sgn + sweep, nut, 0.24, ROBE, seg=6)                        # the string
+    m.cyl(front + d * 0.4, front + d * 2.0, 0.55, STEEL, seg=8)                                # the stirrup's stem
+    m.ell(front + d * 2.4, (0.5, 1.2, 1.2), STEEL, R=R)
     if drawn:
-        m.cyl(front - d * 4.8, front + d * 1.6, 0.35, ROBE, seg=6)               # the bolt
-        m.cyl(front + d * 1.6, front + d * 2.8, 0.5, STEEL, r1=0.05, seg=6)
+        m.cyl(nut, front + d * 0.6, 0.32, ROBE, seg=6)                                         # the bolt in its groove
+        m.cyl(front + d * 0.6, front + d * 1.8, 0.48, STEEL, r1=0.05, seg=6)
 
 
 def arbaletchik(pose):
