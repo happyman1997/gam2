@@ -386,7 +386,7 @@
         range: 1,
         armor_type: Plate,
         golem: false,
-        traits: [Zaslon, TowerShield],
+        traits: [Zaslon, TowerShield, ShieldWall],
         abilities: [],
     ),
     "pikiner": (
@@ -403,7 +403,7 @@
         range: 1,
         armor_type: Chain,
         golem: false,
-        traits: [Reach, Stroy],
+        traits: [Reach, Stroy, GiantBane],
         abilities: [],
     ),
     "arbaletchik": (
@@ -420,7 +420,7 @@
         range: 6,
         armor_type: Leather,
         golem: false,
-        traits: [Pierce, Reload],
+        traits: [Pierce, Reload, Pavise],
         abilities: [],
     ),
     "kapellan": (
@@ -437,7 +437,7 @@
         range: 1,
         armor_type: Chain,
         golem: false,
-        traits: [Prayer],
+        traits: [Prayer, Martyr, Stubborn],
         abilities: [],
     ),
     // босс Ордена: Магистр — рог (Колокол тревоги), натиск, знамя; на половине здоровья трубит сбор
@@ -455,7 +455,7 @@
         range: 1,
         armor_type: Plate,
         golem: false,
-        traits: [Leader, Charge, Bell, Banner],
+        traits: [Leader, Charge, Bell, Banner, Duel],
         abilities: [],
     ),
     // Погост — мертвецы: не боятся, яд и зараза их не берут, павшие скелеты встают снова; горят вдвое, кости
@@ -474,7 +474,7 @@
         range: 1,
         armor_type: Bone,
         golem: false,
-        traits: [Mindless, PoisonImmune, Undead, Reassemble],
+        traits: [Mindless, PoisonImmune, Undead, Reassemble, Hollow],
         abilities: [],
     ),
     "upyr": (
@@ -491,12 +491,12 @@
         range: 1,
         armor_type: Soft,
         golem: false,
-        traits: [Mindless, PoisonImmune, Undead, Devour, Paralyze],
+        traits: [Mindless, PoisonImmune, Undead, Devour, Paralyze, Bloodlust],
         abilities: [],
     ),
     "plakalshchitsa": (
         name: "Плакальщица",
-        size: 2,
+        size: 3,
         hp: 7,
         die: 6,
         bonus: 0,
@@ -508,7 +508,7 @@
         range: 4,
         armor_type: Soft,
         golem: false,
-        traits: [Mindless, PoisonImmune, Undead, Caster, Fear(die: 6, radius: 2)],
+        traits: [Mindless, PoisonImmune, Undead, Caster, Fear(die: 6, radius: 2), Incorporeal],
         abilities: [],
     ),
     "kurgannik": (
@@ -525,13 +525,13 @@
         range: 1,
         armor_type: Iron,
         golem: false,
-        traits: [Mindless, PoisonImmune, Undead, Fear(die: 8, radius: 1)],
+        traits: [Mindless, PoisonImmune, Undead, Fear(die: 8, radius: 1), Drain],
         abilities: [],
     ),
     // босс Погоста: Некромант — поднимает павших (любой стороны) своими скелетами; падёт — поднятые рассыпаются
     "nekromant": (
         name: "Некромант",
-        size: 3,
+        size: 4,
         hp: 45,
         die: 8,
         bonus: 0,
@@ -543,7 +543,7 @@
         range: 4,
         armor_type: Soft,
         golem: false,
-        traits: [Leader, Mindless, PoisonImmune, Undead, Caster],
+        traits: [Leader, Mindless, PoisonImmune, Undead, Caster, BoneShield],
         abilities: [Raise(every: 3, n: 3)],
     ),
     // Чаща — звери: быстрые и живучие, медведь давит мелких, волки бьют стаей; огонь гонит их прочь, яд, сеть и мёд
@@ -562,7 +562,7 @@
         range: 1,
         armor_type: Leather,
         golem: false,
-        traits: [Hunt, Wild],
+        traits: [Hunt, Wild, Hamstring],
         abilities: [],
     ),
     "vepr": (
@@ -579,7 +579,7 @@
         range: 1,
         armor_type: Leather,
         golem: false,
-        traits: [Charge, Stubborn, Wild],
+        traits: [Charge, Stubborn, Wild, Rage],
         abilities: [],
     ),
     "medved": (
@@ -596,7 +596,7 @@
         range: 1,
         armor_type: Leather,
         golem: false,
-        traits: [Fear(die: 6, radius: 1), Wild],
+        traits: [Fear(die: 6, radius: 1), Wild, Crush, Rage],
         abilities: [],
     ),
     "voronyo": (
@@ -613,7 +613,7 @@
         range: 1,
         armor_type: Soft,
         golem: false,
-        traits: [Flyer, Wild],
+        traits: [Flyer, Wild, Peck],
         abilities: [],
     ),
     // босс Чащи: Хозяин чащи — древний, весь в коре и мху; заживает, пугает, зовёт волков; дерево горит и рубится
@@ -631,7 +631,7 @@
         range: 1,
         armor_type: Wood,
         golem: false,
-        traits: [Leader, Regen, Fear(die: 8, radius: 2)],
+        traits: [Leader, Regen, Fear(die: 8, radius: 2), Roots, Thorns(die: 4)],
         abilities: [Call(every: 4, n: 2)],
     ),
     // ---- Люди: воин и эталонный отряд (мерка силы — нейтральные люди размера 3 со всеми типами урона и брони)

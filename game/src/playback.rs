@@ -36,6 +36,55 @@ pub struct UnitInfo {
     pub mods: Vec<(String, u8)>,
     /// A wall of the Architect's: a block of masonry, not a body.
     pub wall: bool,
+    /// How it sounds: its blow, its death.
+    pub voice: Voice,
+}
+
+/// How a fighter sounds in battle (`Record::cues`): the swarm's jaws, the golems' iron, and each faction of the world
+/// its own — the Order steel and men's cries, the Graveyard dry bone and wailing, the Thicket beasts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Voice {
+    /// The swarm: chitin jaws, a wet squish and a rattle.
+    Swarm,
+    /// The Foundry: a heavy blow; it rings under a blow and breaks.
+    Machine,
+    /// The Order: steel, a man's cry; in plate, so a blow on it rings.
+    Order,
+    /// The Order's crossbowman: a bolt thuds home.
+    Bolt,
+    /// The Graveyard's dead: a knock of dry bone, a heap of bones.
+    Bones,
+    /// The Mourner, no body: a wail.
+    Wail,
+    /// The Thicket's wolves and boars: a snarl.
+    Beast,
+    /// The Thicket's big ones, the bear and its Master: a roar.
+    Big,
+    /// The crows: a caw.
+    Crow,
+}
+
+impl Voice {
+    fn of(t: &Template, machine: bool) -> Voice {
+        if machine {
+            return Voice::Machine;
+        }
+        match sim::data::faction_of_unit(&t.name).map(|f| f.key.as_str()) {
+            Some("order") if sim::data::unit_key(&t.name) == Some("arbaletchik") => Voice::Bolt,
+            Some("order") => Voice::Order,
+            Some("graveyard") if t.has(Trait::Incorporeal) => Voice::Wail,
+            Some("graveyard") => Voice::Bones,
+            Some("thicket") if t.has(Trait::Flyer) => Voice::Crow,
+            Some("thicket") if t.size >= 5 => Voice::Big,
+            Some("thicket") => Voice::Beast,
+            _ => Voice::Swarm,
+        }
+    }
+
+    /// In steel: a blow on it rings.
+    fn rings(self) -> bool {
+        matches!(self, Voice::Machine | Voice::Order | Voice::Bolt)
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -118,6 +167,9 @@ pub struct Record {
     pub weather: Weather,
     /// What its elite enemy is besides its numbers (set by the run's road).
     pub affix: sim::model::Affix,
+    /// The side it is heard from (its end's jingle, a win or a loss): the player's, 0, in a run; the demo is watched
+    /// from the swarm's, 1.
+    pub mine: u8,
 }
 
 fn states(bt: &Battle) -> Vec<State> {
@@ -156,27 +208,31 @@ fn states(bt: &Battle) -> Vec<State> {
 fn infos(bt: &Battle) -> Vec<UnitInfo> {
     bt.units
         .iter()
-        .map(|u| UnitInfo {
-            name: u.t.name.to_string(),
-            side: u.side,
-            fp: u.fp(),
-            size: u.t.size,
-            max_hp: u.t.hp,
-            // the leaders; the Foundry's human leaders also by name, as older records may lack the trait
-            leader: u.t.has(Trait::Leader) || matches!(u.t.name.as_ref(), "Изобретатель" | "Маньяк" | "Зодчий" | "Отец колосса"),
-            machine: u.t.golem || matches!(u.t.name.as_ref(), "Изобретатель" | "Маньяк" | "Зодчий" | "Отец колосса"),
-            cloud: u.t.has(Trait::Cloud),
-            ghost: u.t.has(Trait::Ghost),
-            puppet: u.t.has(Trait::Puppet),
-            mods: u.t.mods.clone(),
-            wall: u.t.has(Trait::Wall),
+        .map(|u| {
+            let machine = u.t.golem || matches!(u.t.name.as_ref(), "Изобретатель" | "Маньяк" | "Зодчий" | "Отец колосса");
+            UnitInfo {
+                name: u.t.name.to_string(),
+                side: u.side,
+                fp: u.fp(),
+                size: u.t.size,
+                max_hp: u.t.hp,
+                // the leaders; the Foundry's human leaders also by name, as older records may lack the trait
+                leader: u.t.has(Trait::Leader) || matches!(u.t.name.as_ref(), "Изобретатель" | "Маньяк" | "Зодчий" | "Отец колосса"),
+                machine,
+                cloud: u.t.has(Trait::Cloud),
+                ghost: u.t.has(Trait::Ghost),
+                puppet: u.t.has(Trait::Puppet),
+                mods: u.t.mods.clone(),
+                wall: u.t.has(Trait::Wall),
+                voice: Voice::of(&u.t, machine),
+            }
         })
         .collect()
 }
 
 /// The demo's battle: the Inventor's start (left) against the Devourer's (right).
 pub fn record(seed: u64) -> Record {
-    record_of(seed, &start_izobretatel(), &start_pozhiratel())
+    Record { mine: 1, ..record_of(seed, &start_izobretatel(), &start_pozhiratel()) }
 }
 
 /// A battle of army `a` (left) against army `b` (right), round by round.
@@ -242,6 +298,7 @@ pub fn record_in(seed: u64, a: &[Template], b: &[Template], weather: Weather) ->
         eaten: res.eaten,
         weather,
         affix: sim::model::Affix::None,
+        mine: 0,
     };
     rec.died_at = vec![None; rec.units.len()];
     for r in 0..rec.rounds.len() {
@@ -445,13 +502,25 @@ impl Record {
         }
     }
 
-    /// The sounds of the whole battle, each with its frame: blows by who strikes whom (a creature's jaws and the
-    /// golem ringing under them, a golem's blow crunching a body, a discharge, the mortar's blast — once a volley),
-    /// the killed (a wet squish and a low rattle for a creature, a mechanical blast for a golem), a heal (steam), a miss;
-    /// the golems' heavy steps when they walk; the jingle at the end. The swarm's chirring under it all is a loop
+    /// The sounds of the whole battle, each with its frame: blows by who strikes (`Voice`: a creature's jaws, a
+    /// golem's blow crunching a body, the Order's steel and bolts, the dead's dry bone and wailing, the beasts' snarls
+    /// and roars, a discharge, the mortar's blast — once a volley) and steel ringing under them, the killed (a wet
+    /// squish and a rattle for a creature, a mechanical blast for a golem, a man's cry, a heap of bones, a beast's
+    /// yelp; a beast or a man turning to flight cries out too), a heal (steam, the Order's chime, the Graveyard's drawn breath), a miss; the prayers, roots and calls;
+    /// the golems' heavy steps when they walk; the enemy's omen as the battle begins (a howl from the Thicket, a wail
+    /// from the Graveyard, the Order's bell); the jingle at the end. The swarm's chirring under it all is a loop
     /// (audio.rs), not a cue.
     pub fn cues(&self) -> Vec<Cue> {
         let mut out = vec![];
+        let omen = self.units.iter().find_map(|u| match u.voice {
+            Voice::Beast | Voice::Big | Voice::Crow => Some("howl"),
+            Voice::Bones | Voice::Wail => Some("wail"),
+            Voice::Order | Voice::Bolt => Some("chime"),
+            _ => None,
+        });
+        if let Some(name) = omen {
+            out.push(Cue { frame: 3, name, gain: -2.0, x: 480.0 });
+        }
         for r in 0..self.rounds.len() {
             let round = &self.rounds[r];
             let walked = self.units.iter().enumerate().any(|(i, u)| {
@@ -485,24 +554,75 @@ impl Record {
                                     out.push(Cue { frame: m.frame - 4, name: "shot", gain: 0.0, x: at(a) });
                                     "blast"
                                 }
-                                _ if !att.machine => "bite",
-                                _ => "hit_flesh",
+                                _ => match att.voice {
+                                    Voice::Swarm => "bite",
+                                    // a golem's blow on the dead cracks bone, on a body crunches it
+                                    Voice::Machine if matches!(self.units[t].voice, Voice::Bones | Voice::Wail) => "bones",
+                                    Voice::Machine => "hit_flesh",
+                                    Voice::Order => "steel",
+                                    Voice::Bolt => "bolt",
+                                    Voice::Bones => "bones",
+                                    Voice::Wail => "wail",
+                                    Voice::Beast => "growl",
+                                    Voice::Big => "roar",
+                                    Voice::Crow => "caw",
+                                },
                             }
                         };
-                        out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(t) });
-                        if name == "bite" && !self.units[t].leader {
-                            // the jaws land on metal: the golem rings
+                        let gain = if name == "wail" { -3.0 } else { 0.0 };
+                        out.push(Cue { frame: m.frame, name, gain, x: at(t) });
+                        let tv = &self.units[t];
+                        if dmg > 0 && att.voice != Voice::Machine && tv.voice.rings() && !(tv.machine && tv.leader) {
+                            // the blow lands on metal: a golem or the Order's plate rings (the Foundry's leaders are men)
                             out.push(Cue { frame: m.frame + 1, name: "hit_metal", gain: 0.0, x: at(t) });
                         }
                     }
-                    Event::Kill { t } => {
-                        let name = if !self.units[t].machine { "squish" } else { "break" };
-                        out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(t) });
-                        if !self.units[t].machine {
+                    Event::Kill { t } => match self.units[t].voice {
+                        Voice::Swarm => {
+                            out.push(Cue { frame: m.frame, name: "squish", gain: 0.0, x: at(t) });
                             out.push(Cue { frame: m.frame + 2, name: "death_rattle", gain: 0.0, x: at(t) });
                         }
+                        v => {
+                            let name = match v {
+                                Voice::Order | Voice::Bolt => "man_down",
+                                Voice::Bones => "undead_down",
+                                Voice::Wail => "wail",
+                                Voice::Beast | Voice::Big => "beast_down",
+                                Voice::Crow => "caw",
+                                _ => "break",
+                            };
+                            out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(t) });
+                        }
+                    },
+                    // a beast turned to flight yelps, a man shouts as he runs
+                    Event::Flee { t } => {
+                        let name = match self.units[t].voice {
+                            Voice::Beast | Voice::Big => "beast_down",
+                            Voice::Crow => "caw",
+                            Voice::Order | Voice::Bolt => "man_down",
+                            _ => continue,
+                        };
+                        out.push(Cue { frame: m.frame, name, gain: -4.0, x: at(t) });
                     }
-                    Event::Heal { t, .. } => out.push(Cue { frame: m.frame, name: "heal", gain: 0.0, x: at(t) }),
+                    Event::Heal { u, t, .. } => {
+                        let name = match self.units[u].voice {
+                            Voice::Order | Voice::Bolt => "chime",
+                            Voice::Bones | Voice::Wail => "drain",
+                            _ => "heal",
+                        };
+                        out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(t) });
+                    }
+                    // the world's habits: a prayer, the martyr, the roots, the call of the woods, the dead raised
+                    Event::Cast { u, kind, .. } => {
+                        let name = match kind {
+                            sim::Cast::Pray | sim::Cast::Martyr => "chime",
+                            sim::Cast::Roots => "creak",
+                            sim::Cast::Call => "howl",
+                            sim::Cast::Raise => "wail",
+                            _ => continue,
+                        };
+                        out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(u) });
+                    }
                     Event::Absorbed { t } => out.push(Cue { frame: m.frame, name: "miss", gain: 0.0, x: at(t) }),
                     // the hurled one comes down with a crash
                     Event::Thrown { t, .. } => out.push(Cue { frame: m.frame + FLY, name: "blast", gain: 0.0, x: at(t) }),
@@ -526,14 +646,16 @@ impl Record {
                 }
             }
         }
-        let end = if self.outcome.winner == Some(1) { "win" } else { "lose" };
+        let end = if self.outcome.winner == Some(self.mine) { "win" } else { "lose" };
         out.push(Cue { frame: self.frames() + 2, name: end, gain: 0.0, x: 480.0 });
         out.sort_by_key(|c| c.frame);
         // a volley that kills five at once: two deaths are heard, the rest would only be a wall of noise; a second
         // blow of a kind within a third of a second comes a little quieter
         let cap = |n: &str| match n {
-            "squish" | "death_rattle" | "break" | "miss" | "blast" | "shot" => 2,
-            "bite" | "hit_metal" | "hit_flesh" | "zap" => 3,
+            "chime" | "creak" | "howl" | "drain" => 1,
+            "squish" | "death_rattle" | "break" | "miss" | "blast" | "shot" | "man_down" | "undead_down" | "beast_down"
+            | "wail" | "roar" | "caw" => 2,
+            "bite" | "hit_metal" | "hit_flesh" | "zap" | "steel" | "bolt" | "bones" | "growl" => 3,
             _ => usize::MAX,
         };
         let mut kept: Vec<Cue> = vec![];
@@ -692,6 +814,10 @@ impl Record {
                             Cast::Call => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
                             // the chaplain's prayer: a light round it
                             Cast::Pray => fx.push(fx_at("mana-burst", ux, uy - 10.0, m.frame, false)),
+                            // the chaplain falls: a light where he lay, his own round him healed
+                            Cast::Martyr => fx.push(fx_at("heal", ux, uy - 8.0, m.frame, false)),
+                            // the roots break the ground round the Master of the Thicket
+                            Cast::Roots => fx.push(fx_at("ground-slam", ux, uy, m.frame, false)),
                         }
                     }
                     Event::Arc { a, b } => {

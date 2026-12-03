@@ -367,6 +367,34 @@ pub enum Trait {
     Wild,
     /// Поднятый (by the Necromancer): no army; it falls apart when he falls.
     Raised,
+    /// Стена щитов (the shieldman): +1 armor for every allied shieldman beside it, up to +2.
+    ShieldWall,
+    /// Против великанов (the pikeman): its blows at an enemy of size 4 or more +2.
+    GiantBane,
+    /// Павеза (the crossbowman): while it winds its crossbow it stands behind its shield — shots at it do half.
+    Pavise,
+    /// Мученик (the chaplain): when it falls, its own within 2 cells mend 3 and strike +1 for the rest of the battle.
+    Martyr,
+    /// Рыцарский вызов (the Master): his blows at a leader or a boss +2.
+    Duel,
+    /// Пустые рёбра (the skeleton): a shot goes through its ribs — blades, points and stones shot at it do half.
+    Hollow,
+    /// Жажда крови (the ghoul): +2 to its bite at an enemy below half its health.
+    Bloodlust,
+    /// Бесплотная (the mourner): blades, points and blunt blows do half; fire, lightning, cold and acid whole.
+    Incorporeal,
+    /// Вытягивание жизни (the barrow-wight): its blow that gets through mends it half the harm.
+    Drain,
+    /// Костяной щит (the Necromancer): a blow at him is taken by a dead one of his side beside him.
+    BoneShield,
+    /// Подрезать жилы (the wolf): a bite that gets through holds the bitten in place next round.
+    Hamstring,
+    /// Ярость (the boar, the bear): below half its health, +2 to its blow.
+    Rage,
+    /// Выклевать глаза (the crows): a peck that gets through blinds the target for a round, one time in three.
+    Peck,
+    /// Корни (the Master of the Thicket): every third round roots hold every enemy within 2 cells in place for a round.
+    Roots,
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the

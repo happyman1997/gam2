@@ -133,7 +133,8 @@ mod tests {
             }
         }
         for name in ["bite", "hit_metal", "hit_flesh", "zap", "shot", "blast", "squish", "death_rattle", "break", "heal", "miss", "step",
-                     "swarm_bed", "click", "toggle", "win", "lose"] {
+                     "swarm_bed", "click", "toggle", "win", "lose", "steel", "bolt", "man_down", "bones", "undead_down", "wail",
+                     "drain", "growl", "roar", "caw", "beast_down", "howl", "chime", "creak"] {
             assert!(m.get(name).is_some(), "missing {name}");
         }
     }

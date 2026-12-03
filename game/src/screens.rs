@@ -2870,6 +2870,20 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Hunt => n("tr.hunt", "tr.hunt.l"),
         T::Wild => n("tr.wild", "tr.wild.l"),
         T::Raised => n("tr.raised", "tr.raised.l"),
+        T::ShieldWall => n("tr.shieldwall", "tr.shieldwall.l"),
+        T::GiantBane => n("tr.giantbane", "tr.giantbane.l"),
+        T::Pavise => n("tr.pavise", "tr.pavise.l"),
+        T::Martyr => n("tr.martyr", "tr.martyr.l"),
+        T::Duel => n("tr.duel", "tr.duel.l"),
+        T::Hollow => n("tr.hollow", "tr.hollow.l"),
+        T::Bloodlust => n("tr.bloodlust", "tr.bloodlust.l"),
+        T::Incorporeal => n("tr.incorporeal", "tr.incorporeal.l"),
+        T::Drain => n("tr.drain", "tr.drain.l"),
+        T::BoneShield => n("tr.boneshield", "tr.boneshield.l"),
+        T::Hamstring => n("tr.hamstring", "tr.hamstring.l"),
+        T::Rage => n("tr.rage", "tr.rage.l"),
+        T::Peck => n("tr.peck", "tr.peck.l"),
+        T::Roots => n("tr.roots", "tr.roots.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))

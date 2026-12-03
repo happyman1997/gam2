@@ -268,6 +268,40 @@ mod tests {
             }
         }
     }
+
+    /// Each faction of the world sounds its own (its blows, its dead, its omen as the battle begins), against the
+    /// golems and against the swarm alike; and every sound a battle names is in the sound set.
+    #[test]
+    fn the_world_has_its_voices() {
+        let sfx: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(crate::assets::dir().join("sfx/sfx.json")).unwrap()).unwrap();
+        // (faction, its blow and omen, its dying: one of them at least)
+        for (key, want, dying) in [("order", ["steel", "chime"], &["man_down"][..]), ("graveyard", ["bones", "wail"], &["undead_down"][..]),
+                                   ("thicket", ["growl", "howl"], &["beast_down", "caw"][..])] {
+            let f = data::faction(key).unwrap();
+            let army: Vec<_> = f.units.iter().flat_map(|(k, n)| std::iter::repeat_n(data::unit(k), *n as usize * 2)).collect();
+            for (start, golems) in [(data::start_otets(), true), (data::start_matka(), false)] {
+                let mut heard = std::collections::BTreeSet::new();
+                for seed in 0..3 {
+                    let rec = playback::record_of(seed, &start, &army);
+                    let cues = rec.cues();
+                    for c in &cues {
+                        assert!(sfx.get(c.name).is_some(), "no sound {}", c.name);
+                        heard.insert(c.name);
+                    }
+                    // the end is heard from the player's side, the left
+                    let won = rec.outcome.winner == Some(0);
+                    assert_eq!(cues.last().map(|c| c.name), Some(if won { "win" } else { "lose" }));
+                }
+                for w in want {
+                    assert!(heard.contains(w), "{key}: no {w} in {heard:?}");
+                }
+                assert!(dying.iter().any(|d| heard.contains(d)), "{key}: none of {dying:?} in {heard:?}");
+                // against golems nobody of the swarm is on the field: no death of theirs may sound like one
+                assert!(!golems || !heard.contains("squish") && !heard.contains("bite"), "{key} sounds as the swarm does: {heard:?}");
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -895,6 +929,8 @@ mod flow {
             Trait::Ripen, Trait::Heirs, Trait::Foundlings, Trait::DeathCry, Trait::Muddle, Trait::PsiWard, Trait::Tribute, Trait::Sacrifice,
             Trait::Stomach, Trait::Pack, Trait::Rot, Trait::Rust, Trait::Spores, Trait::Carriers, Trait::Undying, Trait::Husk, Trait::Leech, Trait::Bodyguard, Trait::PsiBolt,
             Trait::Reload, Trait::Prayer, Trait::Undead, Trait::Reassemble, Trait::Paralyze, Trait::Hunt, Trait::Wild, Trait::Raised,
+            Trait::ShieldWall, Trait::GiantBane, Trait::Pavise, Trait::Martyr, Trait::Duel, Trait::Hollow, Trait::Bloodlust,
+            Trait::Incorporeal, Trait::Drain, Trait::BoneShield, Trait::Hamstring, Trait::Rage, Trait::Peck, Trait::Roots,
         ];
         for tr in &traits {
             let (n, l) = trait_words(tr);

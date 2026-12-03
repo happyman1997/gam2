@@ -62,7 +62,7 @@ def k(src, files, **opt):
 # the game's sound: (what it is for, [(source, file, options)], loudness dB(A) — how loud it feels: the loudest 150 ms,
 # A-weighted; every variant brought to it, so they do not jump about). Options: "split": n — the n-th piece of a file of
 # several sounds; "cut": (start, length) — a stretch of a long file; "rate": tone (0.8 = lower and slower, heavier);
-# "lowpass": Hz above which the shrill top is cut; "len": seconds kept, the end faded out; "layers": sounds mixed with
+# "lowpass": Hz above which the shrill top is cut; "af": its own ffmpeg filters (an echo); "len": seconds kept, the end faded out; "layers": sounds mixed with
 # it ({src, rel, db against it, len, af — their own filters}); "punch": squeezed and driven, so a blow sounds fat
 def L(src, rel, db, ln, af):
     return dict(src=src, rel=rel, db=db, len=ln, af=af)
@@ -73,6 +73,7 @@ THUNDER = L("sfx100v2", "sfx100v2_thunder_01.ogg", -4, 0.8, "lowpass=f=500,bass=
 BOOM = L("cannon", "cannon_fire.ogg", -2, 0.9, "lowpass=f=400")              # the barrel's low boom under a shot
 SNAP = L("bangs", "bang_05.ogg", -6, 0.25, "highpass=f=800")                 # the first hard edge of a blast
 SUB = L("scifi", "Audio/lowFrequency_explosion_000.ogg", -4, 1.2, "lowpass=f=200")   # the ground shaking under it
+ECHO = "apad=pad_dur=0.3,aecho=0.8:0.6:90|170:0.35|0.2"                              # a hollow space around the sound
 PUNCH = "acompressor=threshold=-20dB:ratio=5:attack=1:release=90:makeup=8dB,bass=g=3:f=90,asoftclip=type=tanh"
 
 SOUNDS = {
@@ -104,6 +105,37 @@ SOUNDS = {
     "death_rattle": ("хрип гибнущей особи: низкий, без писка", k("creature", ["hurt_04.ogg", "hurt_05.ogg", "grunt_02.ogg"]) +
                      k("creature2", ["grunt_06.ogg", "grunt_08.ogg", "monster_09.ogg", "monster_12.ogg"]) +
                      [("creature2", "die_03.ogg", {"lowpass": 3500})], -31),
+    # the world's three factions, each with its own voice: the Order is men in steel, the Graveyard dry bones and
+    # wailing, the Thicket beasts
+    "steel": ("удар Ордена: клинок по телу и звон доспеха", k("rpg", ["OGG/knifeSlice.ogg", "OGG/knifeSlice2.ogg"], lowpass=6000, len=0.45) +
+              k("bfh", ["bfh1_metal_hit_03.ogg", "bfh1_metal_hit_05.ogg"], lowpass=4500, len=0.45) +
+              k("sfx100v2", ["sfx100v2_metal_hit_01.ogg"], lowpass=4500, len=0.45), -29),
+    "bolt": ("болт Арбалетчика входит в цель: глухой стук", k("bfh", ["bfh1_wood_hit_02.ogg"], len=0.3) +
+             k("sfx100v2", ["sfx100v2_hit_01.ogg", "sfx100v2_hit_02.ogg"], lowpass=5000, len=0.3), -30),
+    "man_down": ("гибель бойца Ордена: мужской вскрик", k("creature2", [f"human_0{i}.ogg" for i in (3, 5, 6, 7)], lowpass=4000), -30),
+    "bones": ("удар мертвеца Погоста: сухой стук кости", k("bfh", ["bfh1_wood_hit_01.ogg", "bfh1_wood_hit_03.ogg"], rate=1.3, len=0.3) +
+              k("sfx100v2", ["sfx100v2_wood_hit_01.ogg", "sfx100v2_wood_hit_02.ogg"], rate=1.4, len=0.3), -30),
+    "undead_down": ("мертвец Погоста рассыпается: груда костей", k("bfh", ["bfh1_wood_falling_01.ogg", "bfh1_wood_falling_02.ogg",
+                                                                        "bfh1_falling_01.ogg", "bfh1_falling_05.ogg", "bfh1_falling_07.ogg"],
+                                                                       rate=1.2, lowpass=6000, len=0.9), -30),
+    "wail": ("вой Плакальщицы и Погоста: протяжный, с отзвуком", [
+        ("creature", "ooh.ogg", {"rate": 0.9, "lowpass": 3000, "af": ECHO, "len": 1.2}),
+        ("creature2", "monster_20.ogg", {"rate": 0.7, "lowpass": 3000, "af": ECHO, "len": 1.2}),
+        ("creature", "weird_05.ogg", {"rate": 1.3, "lowpass": 3000, "af": ECHO, "len": 1.2})], -31),
+    "drain": ("Погост тянет жизнь: глубокий вдох", k("creature", ["breath.ogg"], rate=0.6, lowpass=2000, af=ECHO, len=1.0) +
+              k("creature2", ["breath_02.ogg"], rate=0.6, lowpass=2000, af=ECHO, len=1.0), -30),
+    "growl": ("укус волка: рык и щелчок пасти", k("creature", ["barking_01.ogg"], rate=0.9, lowpass=4500) +
+              k("creature2", ["attack_01.ogg", "attack_02.ogg", "monster_08.ogg", "monster_15.ogg"], rate=0.9, lowpass=4500), -29),
+    "roar": ("удар крупного зверя Чащи: рёв", k("creature", ["roar_01.ogg", "roar_02.ogg", "troll_01.ogg"], len=0.8) +
+             k("creature2", ["roar_04.ogg", "roar_05.ogg", "roar_06.ogg"], len=0.8), -27),
+    "caw": ("Вороньё: хриплое карканье", k("creature", ["barking_02.ogg"], lowpass=5000) +
+            k("creature2", ["misc_18.ogg", "misc_19.ogg"], lowpass=5000), -31),
+    "beast_down": ("гибель зверя Чащи: визг и хрип", k("creature", ["hurt_02.ogg", "hurt_03.ogg", "troll_02.ogg", "troll_03.ogg"], lowpass=5000) +
+                   k("creature2", ["die_02.ogg"], lowpass=5000), -30),
+    "howl": ("вой Чащи в начале боя", k("creature", ["howl.ogg"], af=ECHO), -31),
+    "chime": ("молитва Капеллана и колокол Ордена: чистый звон", k("sfx100v2", ["sfx100v2_glass_01.ogg", "sfx100v2_glass_04.ogg"], rate=0.5, af=ECHO) +
+             k("sfx100v2", ["sfx100v2_glass_05.ogg"], rate=0.6, af=ECHO), -31),
+    "creak": ("Корни Хозяина чащи: скрип дерева", k("rpg", [f"OGG/creak{i}.ogg" for i in (1, 2, 3)], rate=0.6, lowpass=2500), -28),
     "break": ("голем сломан: механический взрыв, падает железо", k("mechexp", ["mechanical_explosion.wav"]) +
               k("bfh", [f"bfh1_metal_falling_0{i}.ogg" for i in (1, 2)], lowpass=5000), -23),
     "heal": ("ремонт Механика: глухой выдох пара", k("steam", [f"steam hisses - Marker #{i}.wav" for i in (1, 2, 3)],
@@ -195,6 +227,8 @@ def convert(src, dst, gain, opt):
         af += f",asetrate={int(44100 * opt['rate'])},aresample=44100"
     if "lowpass" in opt:                                # the shrill top cut off
         af += f",lowpass=f={opt['lowpass']}"
+    if "af" in opt:                                     # its own filters (an echo around a ghost's wail)
+        af += "," + opt["af"]
     if "len" in opt:                                    # only the blow itself, the tail faded out
         af += f",atrim=0:{opt['len']},afade=t=out:st={opt['len'] * 0.5:.3f}:d={opt['len'] * 0.5:.3f}"
     subprocess.run(["ffmpeg", "-v", "error", "-y"] + cut + ["-i", src, "-ac", "1", "-ar", "44100", "-af", af, tmp], check=True)
@@ -247,6 +281,8 @@ def main():
                 part += f", тон ×{opt['rate']}"
             if "lowpass" in opt:
                 part += f", срез выше {opt['lowpass']} Гц"
+            if "af" in opt:
+                part += ", с отзвуком"
             if "len" in opt:
                 part += f", первые {opt['len']} с"
             for ly in opt.get("layers", []):

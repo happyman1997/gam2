@@ -64,6 +64,86 @@
   "sfx/death_rattle_6.ogg",
   "sfx/death_rattle_7.ogg"
  ],
+ "steel": [
+  "sfx/steel_0.ogg",
+  "sfx/steel_1.ogg",
+  "sfx/steel_2.ogg",
+  "sfx/steel_3.ogg",
+  "sfx/steel_4.ogg"
+ ],
+ "bolt": [
+  "sfx/bolt_0.ogg",
+  "sfx/bolt_1.ogg",
+  "sfx/bolt_2.ogg"
+ ],
+ "man_down": [
+  "sfx/man_down_0.ogg",
+  "sfx/man_down_1.ogg",
+  "sfx/man_down_2.ogg",
+  "sfx/man_down_3.ogg"
+ ],
+ "bones": [
+  "sfx/bones_0.ogg",
+  "sfx/bones_1.ogg",
+  "sfx/bones_2.ogg",
+  "sfx/bones_3.ogg"
+ ],
+ "undead_down": [
+  "sfx/undead_down_0.ogg",
+  "sfx/undead_down_1.ogg",
+  "sfx/undead_down_2.ogg",
+  "sfx/undead_down_3.ogg",
+  "sfx/undead_down_4.ogg"
+ ],
+ "wail": [
+  "sfx/wail_0.ogg",
+  "sfx/wail_1.ogg",
+  "sfx/wail_2.ogg"
+ ],
+ "drain": [
+  "sfx/drain_0.ogg",
+  "sfx/drain_1.ogg"
+ ],
+ "growl": [
+  "sfx/growl_0.ogg",
+  "sfx/growl_1.ogg",
+  "sfx/growl_2.ogg",
+  "sfx/growl_3.ogg",
+  "sfx/growl_4.ogg"
+ ],
+ "roar": [
+  "sfx/roar_0.ogg",
+  "sfx/roar_1.ogg",
+  "sfx/roar_2.ogg",
+  "sfx/roar_3.ogg",
+  "sfx/roar_4.ogg",
+  "sfx/roar_5.ogg"
+ ],
+ "caw": [
+  "sfx/caw_0.ogg",
+  "sfx/caw_1.ogg",
+  "sfx/caw_2.ogg"
+ ],
+ "beast_down": [
+  "sfx/beast_down_0.ogg",
+  "sfx/beast_down_1.ogg",
+  "sfx/beast_down_2.ogg",
+  "sfx/beast_down_3.ogg",
+  "sfx/beast_down_4.ogg"
+ ],
+ "howl": [
+  "sfx/howl_0.ogg"
+ ],
+ "chime": [
+  "sfx/chime_0.ogg",
+  "sfx/chime_1.ogg",
+  "sfx/chime_2.ogg"
+ ],
+ "creak": [
+  "sfx/creak_0.ogg",
+  "sfx/creak_1.ogg",
+  "sfx/creak_2.ogg"
+ ],
  "break": [
   "sfx/break_0.ogg",
   "sfx/break_1.ogg",

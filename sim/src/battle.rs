@@ -198,6 +198,8 @@ pub struct Unit {
     /// A boss gone into its second phase; one Живучий that has cheated death once.
     pub phased: bool,
     pub defied: bool,
+    /// Мученик: +1 to every blow for each chaplain of its side that fell within 2 cells of it.
+    pub zeal: i32,
     /// Its health as the round began (Песочные часы), whether its time has turned back already; the Colossus's
     /// plates fallen off so far (Сброс плит).
     pub hp_round: i32,
@@ -327,6 +329,10 @@ pub enum Cast {
     Call,
     /// Молитва: the chaplain prays — its own round it mend.
     Pray,
+    /// Мученик: the fallen chaplain's own round him mend and take heart (`u`: the chaplain).
+    Martyr,
+    /// Корни: roots come up round the Master of the Thicket and hold the enemies near him.
+    Roots,
 }
 
 #[derive(Clone, Debug)]
@@ -745,6 +751,7 @@ impl Battle {
             stuck_until: 0,
             phased: false,
             defied: false,
+            zeal: 0,
             hp_round: 0,
             rewound: false,
             shed: 0,
@@ -2276,7 +2283,7 @@ impl Battle {
                 return; // Перезарядка: it winds its crossbow
             }
             let Some(j) = self.ranged_target(i, range) else { return };
-            let mut raw = self.rng.damage(die, bonus);
+            let mut raw = self.rng.damage(die, bonus + self.units[i].zeal);
             let far_half = self.dist(i, j) > (range as i32 + 1) / 2;
             if far_half && !self.units[i].t.has(Trait::Navodka) {
                 raw = (raw + 1) / 2;
@@ -2398,6 +2405,22 @@ impl Battle {
                 .count();
             extra += pack.min(3) as i32;
         }
+        let (me, prey) = (&self.units[i], &self.units[j]);
+        // Против великанов: the pike at a big one +2; Рыцарский вызов: the Master at a leader or a boss +2;
+        // Жажда крови: the ghoul at one below half its health +2; Ярость: a beast below half its own health +2
+        if me.t.has(Trait::GiantBane) && prey.t.size >= 4 {
+            extra += 2;
+        }
+        if me.t.has(Trait::Duel) && (prey.t.has(Trait::Leader) || prey.t.has(Trait::Boss)) {
+            extra += 2;
+        }
+        if me.t.has(Trait::Bloodlust) && prey.hp * 2 < prey.t.hp {
+            extra += 2;
+        }
+        if me.t.has(Trait::Rage) && me.hp * 2 < me.t.hp {
+            extra += 2;
+        }
+        extra += me.zeal;
         // the Maniac's edge +2; a Forge's fire: it sets alight and +1
         if mimic & MIMIC_EDGE != 0 {
             extra += 2;
@@ -2482,7 +2505,16 @@ impl Battle {
         let t = &self.units[target];
         // a mimic that broke a Guard: its shell two points harder
         let shell = 2 * (t.t.has(Trait::Mimic) && self.mimicry[t.side as usize % 2] & MIMIC_SHELL != 0) as i32;
-        crate::model::mitigate(raw, dmg, &t.t, t.armor + shell, t.stunned, probivnoy)
+        // Стена щитов: +1 for every shieldman of its own beside it, up to +2
+        let wall = if t.t.has(Trait::ShieldWall) {
+            (0..self.units.len())
+                .filter(|&k| k != target && self.units[k].side == t.side && self.units[k].present() && self.units[k].t.has(Trait::ShieldWall) && self.dist(k, target) <= 1)
+                .count()
+                .min(2) as i32
+        } else {
+            0
+        };
+        crate::model::mitigate(raw, dmg, &t.t, t.armor + shell + wall, t.stunned, probivnoy)
     }
 
     fn apply(&mut self, h: Hit) {
@@ -2529,7 +2561,28 @@ impl Battle {
                 t = k;
             }
         }
+        // Костяной щит: a dead one of the Necromancer's beside him takes the blow meant for him (raised ones too)
+        if self.units[t].t.has(Trait::BoneShield) {
+            let side = self.units[t].side;
+            if let Some(k) = (0..self.units.len())
+                .filter(|&k| k != t && self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Undead) && !self.units[k].t.has(Trait::Leader))
+                .filter(|&k| self.dist(k, t) <= 1)
+                .min_by_key(|&k| (self.units[k].t.size, k))
+            {
+                t = k;
+            }
+        }
         let mut raw = if self.units[h.attacker].overloaded == self.round { h.raw * 2 } else { h.raw };
+        // what a blow of steel, a point or a stone does to the dead: Бесплотная — half; Пустые рёбра — a shot half;
+        // Павеза — a shot at a crossbowman winding its crossbow half
+        let physical = matches!(h.dmg, Dmg::Slash | Dmg::Pierce | Dmg::Blunt);
+        let tt = &self.units[t].t;
+        if physical && (tt.has(Trait::Incorporeal) || (!h.melee && tt.has(Trait::Hollow))) {
+            raw -= raw / 2;
+        }
+        if !h.melee && tt.has(Trait::Pavise) && tt.has(Trait::Reload) && self.round.is_multiple_of(2) {
+            raw -= raw / 2;
+        }
         // Гранёные кости: the highest roll strikes double, and stuns
         let mut stun = h.stun;
         let att = &self.units[h.attacker].t;
@@ -2632,6 +2685,24 @@ impl Battle {
                     }
                 }
             }
+        }
+        let foe_hit = d > 0 && self.units[t].side != self.units[h.attacker].side;
+        // Вытягивание жизни: the wight mends half of what its blow took
+        if foe_hit && self.units[h.attacker].t.has(Trait::Drain) && self.mendable(h.attacker) {
+            let a = h.attacker;
+            let amount = (d / 2).min(self.units[a].t.hp - self.units[a].hp);
+            if amount > 0 && self.units[a].hp > 0 {
+                self.units[a].hp += amount;
+                self.ev(Event::Heal { u: a, t: a, amount });
+            }
+        }
+        // Подрезать жилы: the bitten one cannot walk next round
+        if foe_hit && self.units[h.attacker].t.has(Trait::Hamstring) && !self.units[t].t.has(Trait::Unstoppable) && !self.units[t].t.has(Trait::Flyer) {
+            self.units[t].glued_until = self.units[t].glued_until.max(self.round + 1);
+        }
+        // Выклевать глаза: one time in three the pecked one sees nothing next round
+        if foe_hit && self.units[h.attacker].t.has(Trait::Peck) && self.rng.die(3) == 1 {
+            self.units[t].blind_until = self.units[t].blind_until.max(self.round + 1);
         }
         // Паралич: the ghoul's bite numbs a small one, one time in two
         if d > 0 && self.units[h.attacker].t.has(Trait::Paralyze) && self.units[t].t.size <= 2 && self.rng.die(2) == 1 {
@@ -3385,6 +3456,20 @@ impl Battle {
         }
         self.units[t].alive = false;
         self.ev(Event::Kill { t });
+        if self.units[t].t.has(Trait::Martyr) && on {
+            let flock: Vec<usize> = (0..self.units.len()).filter(|&k| k != t && self.units[k].side == side && self.units[k].present() && self.dist(t, k) <= 2).collect();
+            if !flock.is_empty() {
+                self.ev(Event::Cast { u: t, kind: Cast::Martyr, t });
+            }
+            for k in flock {
+                self.units[k].zeal += 1;
+                let amount = 3.min(self.units[k].t.hp - self.units[k].hp);
+                if amount > 0 && self.mendable(k) {
+                    self.units[k].hp += amount;
+                    self.ev(Event::Heal { u: t, t: k, amount });
+                }
+            }
+        }
         if self.units[t].t.is_army() {
             self.banner_check(side);
         }
@@ -3780,6 +3865,23 @@ impl Battle {
     }
 
     fn habits(&mut self) {
+        // Корни: every third round roots hold the enemies within 2 cells of the Master of the Thicket for a round
+        if self.round.is_multiple_of(3) {
+            let roots: Vec<usize> = (0..self.units.len()).filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Roots)).collect();
+            for r in roots {
+                let held: Vec<usize> = self
+                    .enemies_of(r)
+                    .filter(|&j| self.dist(r, j) <= 2 && !self.units[j].t.has(Trait::Unstoppable) && !self.units[j].t.has(Trait::Flyer))
+                    .collect();
+                if held.is_empty() {
+                    continue;
+                }
+                self.ev(Event::Cast { u: r, kind: Cast::Roots, t: r });
+                for j in held {
+                    self.units[j].glued_until = self.units[j].glued_until.max(self.round + 1);
+                }
+            }
+        }
         // Молитва: every third round a chaplain's own within two cells mend 2
         if self.round.is_multiple_of(3) {
             let priests: Vec<usize> = (0..self.units.len()).filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Prayer)).collect();

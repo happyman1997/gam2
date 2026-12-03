@@ -151,3 +151,203 @@ fn a_burning_beast_runs() {
     }
     assert!(ran > 0, "no burning wolf ran");
 }
+
+// ---- each fighter's own habits (CONCEPT.md, «Враги»: умения)
+
+/// Damage `target` took from blows in `rounds` rounds.
+fn taken(bt: &mut Battle, target: usize, rounds: u32) -> i32 {
+    for _ in 0..rounds {
+        bt.step();
+    }
+    bt.log.as_ref().unwrap().iter().filter_map(|e| if let Event::Hit { t, dmg, .. } = *e { (t == target).then_some(dmg) } else { None }).sum()
+}
+
+/// An unkillable target that does nothing back.
+fn dummy(mut t: Template) -> Template {
+    t.speed = 0;
+    t.hp = 9999;
+    t.traits.push(Trait::NoAttack);
+    t
+}
+
+#[test]
+fn shields_side_by_side_make_a_wall() {
+    let mut bt = Battle::new(1);
+    let a = bt.place(0, still(unit("shchitonosets")), 10, 10);
+    // a blunt blow: plate halves blades and points, which would round the armor's points away
+    let lone = bt.calc(a, 10, Dmg::Blunt, false);
+    bt.place(0, still(unit("shchitonosets")), 10, 11);
+    let one = bt.calc(a, 10, Dmg::Blunt, false);
+    bt.place(0, still(unit("shchitonosets")), 10, 9);
+    bt.place(0, still(unit("shchitonosets")), 9, 10);
+    let three = bt.calc(a, 10, Dmg::Blunt, false);
+    assert!(one < lone, "a neighbour's shield did not help: {lone} → {one}");
+    assert_eq!(lone - three, 2 * (lone - one), "the wall gives more than +2");
+}
+
+#[test]
+fn pikes_go_for_giants() {
+    let dealt = |size: u32| {
+        let mut bt = Battle::new(3).with_log();
+        bt.place(0, still(unit("pikiner")), 10, 10);
+        let mut t = dummy(strazh());
+        t.size = size;
+        t.armor = 0;
+        let g = bt.place(1, t, 11, 10);
+        taken(&mut bt, g, 40)
+    };
+    let (small, big) = (dealt(3), dealt(4));
+    assert!(big > small * 5 / 4, "a pike at a giant {big} vs a man {small}");
+}
+
+#[test]
+fn a_crossbowman_reloads_behind_its_pavise() {
+    let shot = |pavise: bool| {
+        let mut bt = Battle::new(7).with_log();
+        let mut x = dummy(unit("arbaletchik"));
+        if !pavise {
+            x.traits.retain(|t| *t != Trait::Pavise);
+        }
+        x.armor = 0;
+        let xi = bt.place(0, x, 4, 10);
+        // a shooter that does not reload: it shoots every round, the pavise is up every second
+        let mut gun = still(unit("arbaletchik"));
+        gun.traits.retain(|t| *t != Trait::Reload);
+        bt.place(1, gun, 9, 10);
+        taken(&mut bt, xi, 40)
+    };
+    let (open, behind) = (shot(false), shot(true));
+    assert!(behind < open, "the pavise stopped nothing: {open} → {behind}");
+}
+
+#[test]
+fn a_fallen_chaplain_heals_and_hardens_his_own() {
+    let mut bt = Battle::new(2).with_log();
+    // his faith (Живучий) would hold him up through the first fatal blow; here he falls at once
+    let mut chaplain = still(unit("kapellan"));
+    chaplain.traits.retain(|t| *t != Trait::Stubborn);
+    let c = bt.place(0, chaplain, 10, 10);
+    let p = bt.place(0, still(unit("pikiner")), 10, 12);
+    bt.units[p].hp = 3;
+    bt.units[c].hp = 1;
+    let mut killer = still(strazh());
+    killer.die = 99;
+    killer.init = 30;
+    bt.place(1, killer, 11, 10);
+    for _ in 0..3 {
+        bt.step();
+        if !bt.units[c].alive {
+            break;
+        }
+    }
+    assert!(!bt.units[c].alive, "the chaplain did not fall");
+    assert_eq!(bt.units[p].zeal, 1, "his own took no heart");
+    assert!(bt.units[p].hp >= 6, "his own were not healed: {}", bt.units[p].hp);
+    assert!(bt.log.as_ref().unwrap().iter().any(|e| matches!(e, Event::Cast { kind: Cast::Martyr, .. })));
+}
+
+#[test]
+fn shots_go_through_bones_and_blades_through_a_shroud() {
+    // Пустые рёбра: a shot at a skeleton does half
+    let at = |key: &str, keep: bool, melee: bool| {
+        let mut bt = Battle::new(5).with_log();
+        let mut t = dummy(unit(key));
+        if !keep {
+            t.traits.retain(|x| !matches!(x, Trait::Hollow | Trait::Incorporeal));
+        }
+        t.armor = 0;
+        let ti = bt.place(0, t, 10, 10);
+        if melee {
+            bt.place(1, still(unit("pikiner")), 11, 10);
+        } else {
+            bt.place(1, still(unit("arbaletchik")), 15, 10);
+        }
+        taken(&mut bt, ti, 30)
+    };
+    assert!(at("skelet", true, false) * 3 < at("skelet", false, false) * 2, "shots at bones are not weaker");
+    assert!(at("plakalshchitsa", true, true) * 3 < at("plakalshchitsa", false, true) * 2, "blades at a shroud are not weaker");
+}
+
+#[test]
+fn the_wight_drains_what_it_takes() {
+    let mut bt = Battle::new(3).with_log();
+    let w = bt.place(0, still(unit("kurgannik")), 10, 10);
+    bt.units[w].hp = 5;
+    let mut prey = dummy(unit("pikiner"));
+    prey.armor = 0;
+    bt.place(1, prey, 11, 10);
+    for _ in 0..3 {
+        bt.step();
+    }
+    assert!(bt.units[w].hp > 5, "the wight mended nothing");
+    assert!(bt.log.as_ref().unwrap().iter().any(|e| matches!(*e, Event::Heal { u, t, .. } if u == w && t == w)));
+}
+
+#[test]
+fn the_necromancer_hides_behind_bones() {
+    let mut bt = Battle::new(4).with_log();
+    let n = bt.place(0, dummy(unit("nekromant")), 10, 10);
+    let s = bt.place(0, dummy(unit("skelet")), 10, 11);
+    bt.place(1, still(unit("pikiner")), 11, 10);
+    for _ in 0..4 {
+        bt.step();
+    }
+    let log = bt.log.as_ref().unwrap();
+    assert!(!log.iter().any(|e| matches!(*e, Event::Hit { t, dmg, .. } if t == n && dmg > 0)), "a blow reached the Necromancer");
+    assert!(log.iter().any(|e| matches!(*e, Event::Hit { t, .. } if t == s)), "the skeleton took nothing");
+}
+
+#[test]
+fn wolves_hamstring_crows_peck_and_roots_hold() {
+    // a wolf's bite that gets through holds the bitten in place
+    let mut bt = Battle::new(6);
+    bt.place(0, still(unit("volk")), 10, 10);
+    let mut prey = dummy(osob());
+    prey.armor = 0;
+    let p = bt.place(1, prey, 11, 10);
+    for _ in 0..3 {
+        bt.step();
+    }
+    assert!(bt.units[p].glued_until > 0, "the bitten one walks free");
+    // a crow's peck blinds, one time in three
+    let mut bt = Battle::new(6);
+    bt.place(0, still(unit("voronyo")), 10, 10);
+    let mut prey = dummy(osob());
+    prey.armor = 0;
+    let p = bt.place(1, prey, 11, 10);
+    for _ in 0..12 {
+        bt.step();
+    }
+    assert!(bt.units[p].blind_until > 0, "no eye pecked out in 12 rounds");
+    // every third round the roots hold the enemies within 2 cells of the Master of the Thicket
+    let mut bt = Battle::new(6).with_log();
+    bt.place(0, dummy(unit("khozyain")), 10, 10);
+    let far = bt.place(1, dummy(strazh()), 13, 10);
+    for _ in 0..3 {
+        bt.step();
+    }
+    assert!(bt.units[far].glued_until >= 3, "the roots held no one");
+    assert!(bt.log.as_ref().unwrap().iter().any(|e| matches!(e, Event::Cast { kind: Cast::Roots, .. })));
+}
+
+#[test]
+fn a_wounded_beast_rages_and_a_ghoul_smells_blood() {
+    let dealt = |key: &str, hurt_self: bool, hurt_prey: bool| {
+        let mut bt = Battle::new(9).with_log();
+        let a = bt.place(0, still(unit(key)), 10, 10);
+        if hurt_self {
+            bt.units[a].hp = 1;
+            bt.units[a].t.traits.push(Trait::Mindless);
+        }
+        let mut t = dummy(strazh());
+        t.armor = 0;
+        let g = bt.place(1, t, 11, 10);
+        if hurt_prey {
+            bt.units[g].hp = 2000;
+            bt.units[g].t.hp = 9999;
+        }
+        taken(&mut bt, g, 30)
+    };
+    assert!(dealt("vepr", true, false) > dealt("vepr", false, false) * 6 / 5, "a wounded boar does not rage");
+    assert!(dealt("upyr", false, true) > dealt("upyr", false, false) * 6 / 5, "a ghoul does not go for the wounded");
+}

@@ -73,6 +73,58 @@
 | `death_rattle_5.ogg` | хрип гибнущей особи: низкий, без писка | rubberduck: `monster_09.ogg` | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
 | `death_rattle_6.ogg` | хрип гибнущей особи: низкий, без писка | rubberduck: `monster_12.ogg` | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
 | `death_rattle_7.ogg` | хрип гибнущей особи: низкий, без писка | rubberduck: `die_03.ogg`, срез выше 3500 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `steel_0.ogg` | удар Ордена: клинок по телу и звон доспеха | Kenney: `OGG/knifeSlice.ogg`, срез выше 6000 Гц, первые 0.45 с | [50-rpg-sound-effects](https://opengameart.org/content/50-rpg-sound-effects) |
+| `steel_1.ogg` | удар Ордена: клинок по телу и звон доспеха | Kenney: `OGG/knifeSlice2.ogg`, срез выше 6000 Гц, первые 0.45 с | [50-rpg-sound-effects](https://opengameart.org/content/50-rpg-sound-effects) |
+| `steel_2.ogg` | удар Ордена: клинок по телу и звон доспеха | rubberduck: `bfh1_metal_hit_03.ogg`, срез выше 4500 Гц, первые 0.45 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `steel_3.ogg` | удар Ордена: клинок по телу и звон доспеха | rubberduck: `bfh1_metal_hit_05.ogg`, срез выше 4500 Гц, первые 0.45 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `steel_4.ogg` | удар Ордена: клинок по телу и звон доспеха | rubberduck: `sfx100v2_metal_hit_01.ogg`, срез выше 4500 Гц, первые 0.45 с | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `bolt_0.ogg` | болт Арбалетчика входит в цель: глухой стук | rubberduck: `bfh1_wood_hit_02.ogg`, первые 0.3 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `bolt_1.ogg` | болт Арбалетчика входит в цель: глухой стук | rubberduck: `sfx100v2_hit_01.ogg`, срез выше 5000 Гц, первые 0.3 с | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `bolt_2.ogg` | болт Арбалетчика входит в цель: глухой стук | rubberduck: `sfx100v2_hit_02.ogg`, срез выше 5000 Гц, первые 0.3 с | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `man_down_0.ogg` | гибель бойца Ордена: мужской вскрик | rubberduck: `human_03.ogg`, срез выше 4000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `man_down_1.ogg` | гибель бойца Ордена: мужской вскрик | rubberduck: `human_05.ogg`, срез выше 4000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `man_down_2.ogg` | гибель бойца Ордена: мужской вскрик | rubberduck: `human_06.ogg`, срез выше 4000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `man_down_3.ogg` | гибель бойца Ордена: мужской вскрик | rubberduck: `human_07.ogg`, срез выше 4000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `bones_0.ogg` | удар мертвеца Погоста: сухой стук кости | rubberduck: `bfh1_wood_hit_01.ogg`, тон ×1.3, первые 0.3 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `bones_1.ogg` | удар мертвеца Погоста: сухой стук кости | rubberduck: `bfh1_wood_hit_03.ogg`, тон ×1.3, первые 0.3 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `bones_2.ogg` | удар мертвеца Погоста: сухой стук кости | rubberduck: `sfx100v2_wood_hit_01.ogg`, тон ×1.4, первые 0.3 с | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `bones_3.ogg` | удар мертвеца Погоста: сухой стук кости | rubberduck: `sfx100v2_wood_hit_02.ogg`, тон ×1.4, первые 0.3 с | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `undead_down_0.ogg` | мертвец Погоста рассыпается: груда костей | rubberduck: `bfh1_wood_falling_01.ogg`, тон ×1.2, срез выше 6000 Гц, первые 0.9 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `undead_down_1.ogg` | мертвец Погоста рассыпается: груда костей | rubberduck: `bfh1_wood_falling_02.ogg`, тон ×1.2, срез выше 6000 Гц, первые 0.9 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `undead_down_2.ogg` | мертвец Погоста рассыпается: груда костей | rubberduck: `bfh1_falling_01.ogg`, тон ×1.2, срез выше 6000 Гц, первые 0.9 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `undead_down_3.ogg` | мертвец Погоста рассыпается: груда костей | rubberduck: `bfh1_falling_05.ogg`, тон ×1.2, срез выше 6000 Гц, первые 0.9 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `undead_down_4.ogg` | мертвец Погоста рассыпается: груда костей | rubberduck: `bfh1_falling_07.ogg`, тон ×1.2, срез выше 6000 Гц, первые 0.9 с | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| `wail_0.ogg` | вой Плакальщицы и Погоста: протяжный, с отзвуком | rubberduck: `ooh.ogg`, тон ×0.9, срез выше 3000 Гц, с отзвуком, первые 1.2 с | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `wail_1.ogg` | вой Плакальщицы и Погоста: протяжный, с отзвуком | rubberduck: `monster_20.ogg`, тон ×0.7, срез выше 3000 Гц, с отзвуком, первые 1.2 с | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `wail_2.ogg` | вой Плакальщицы и Погоста: протяжный, с отзвуком | rubberduck: `weird_05.ogg`, тон ×1.3, срез выше 3000 Гц, с отзвуком, первые 1.2 с | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `drain_0.ogg` | Погост тянет жизнь: глубокий вдох | rubberduck: `breath.ogg`, тон ×0.6, срез выше 2000 Гц, с отзвуком, первые 1.0 с | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `drain_1.ogg` | Погост тянет жизнь: глубокий вдох | rubberduck: `breath_02.ogg`, тон ×0.6, срез выше 2000 Гц, с отзвуком, первые 1.0 с | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `growl_0.ogg` | укус волка: рык и щелчок пасти | rubberduck: `barking_01.ogg`, тон ×0.9, срез выше 4500 Гц | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `growl_1.ogg` | укус волка: рык и щелчок пасти | rubberduck: `attack_01.ogg`, тон ×0.9, срез выше 4500 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `growl_2.ogg` | укус волка: рык и щелчок пасти | rubberduck: `attack_02.ogg`, тон ×0.9, срез выше 4500 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `growl_3.ogg` | укус волка: рык и щелчок пасти | rubberduck: `monster_08.ogg`, тон ×0.9, срез выше 4500 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `growl_4.ogg` | укус волка: рык и щелчок пасти | rubberduck: `monster_15.ogg`, тон ×0.9, срез выше 4500 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `roar_0.ogg` | удар крупного зверя Чащи: рёв | rubberduck: `roar_01.ogg`, первые 0.8 с | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `roar_1.ogg` | удар крупного зверя Чащи: рёв | rubberduck: `roar_02.ogg`, первые 0.8 с | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `roar_2.ogg` | удар крупного зверя Чащи: рёв | rubberduck: `troll_01.ogg`, первые 0.8 с | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `roar_3.ogg` | удар крупного зверя Чащи: рёв | rubberduck: `roar_04.ogg`, первые 0.8 с | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `roar_4.ogg` | удар крупного зверя Чащи: рёв | rubberduck: `roar_05.ogg`, первые 0.8 с | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `roar_5.ogg` | удар крупного зверя Чащи: рёв | rubberduck: `roar_06.ogg`, первые 0.8 с | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `caw_0.ogg` | Вороньё: хриплое карканье | rubberduck: `barking_02.ogg`, срез выше 5000 Гц | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `caw_1.ogg` | Вороньё: хриплое карканье | rubberduck: `misc_18.ogg`, срез выше 5000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `caw_2.ogg` | Вороньё: хриплое карканье | rubberduck: `misc_19.ogg`, срез выше 5000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `beast_down_0.ogg` | гибель зверя Чащи: визг и хрип | rubberduck: `hurt_02.ogg`, срез выше 5000 Гц | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `beast_down_1.ogg` | гибель зверя Чащи: визг и хрип | rubberduck: `hurt_03.ogg`, срез выше 5000 Гц | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `beast_down_2.ogg` | гибель зверя Чащи: визг и хрип | rubberduck: `troll_02.ogg`, срез выше 5000 Гц | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `beast_down_3.ogg` | гибель зверя Чащи: визг и хрип | rubberduck: `troll_03.ogg`, срез выше 5000 Гц | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `beast_down_4.ogg` | гибель зверя Чащи: визг и хрип | rubberduck: `die_02.ogg`, срез выше 5000 Гц | [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2) |
+| `howl_0.ogg` | вой Чащи в начале боя | rubberduck: `howl.ogg`, с отзвуком | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx) |
+| `chime_0.ogg` | молитва Капеллана и колокол Ордена: чистый звон | rubberduck: `sfx100v2_glass_01.ogg`, тон ×0.5, с отзвуком | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `chime_1.ogg` | молитва Капеллана и колокол Ордена: чистый звон | rubberduck: `sfx100v2_glass_04.ogg`, тон ×0.5, с отзвуком | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `chime_2.ogg` | молитва Капеллана и колокол Ордена: чистый звон | rubberduck: `sfx100v2_glass_05.ogg`, тон ×0.6, с отзвуком | [100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) |
+| `creak_0.ogg` | Корни Хозяина чащи: скрип дерева | Kenney: `OGG/creak1.ogg`, тон ×0.6, срез выше 2500 Гц | [50-rpg-sound-effects](https://opengameart.org/content/50-rpg-sound-effects) |
+| `creak_1.ogg` | Корни Хозяина чащи: скрип дерева | Kenney: `OGG/creak2.ogg`, тон ×0.6, срез выше 2500 Гц | [50-rpg-sound-effects](https://opengameart.org/content/50-rpg-sound-effects) |
+| `creak_2.ogg` | Корни Хозяина чащи: скрип дерева | Kenney: `OGG/creak3.ogg`, тон ×0.6, срез выше 2500 Гц | [50-rpg-sound-effects](https://opengameart.org/content/50-rpg-sound-effects) |
 | `break_0.ogg` | голем сломан: механический взрыв, падает железо | Spring Spring: `mechanical_explosion.wav` | [mechanical-explosion](https://opengameart.org/content/mechanical-explosion) |
 | `break_1.ogg` | голем сломан: механический взрыв, падает железо | rubberduck: `bfh1_metal_falling_01.ogg`, срез выше 5000 Гц | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
 | `break_2.ogg` | голем сломан: механический взрыв, падает железо | rubberduck: `bfh1_metal_falling_02.ogg`, срез выше 5000 Гц | [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
