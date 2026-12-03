@@ -30,6 +30,9 @@ pub const OIL: u8 = 2;
 pub const CRUST: u8 = 3;
 /// Кадило: how many rounds the smoke holds (awoken, the whole battle).
 pub const SMOKE: u32 = 3;
+/// Смоляной горшок: how many of the first rounds the enemy's front stands stuck in the tar (held longer, it was
+/// worse for the Foundry: the battle waits, and only the Architect's walls gain by it — docs/BALANCE.md, «Артефакты»).
+pub const TAR_HOLD: u32 = 1;
 /// How many artifacts there are (`Battle::marks`).
 const ARTS: usize = Artifact::ALL.len();
 /// How many scraps the Maniac pulls out of the oil a battle, how much the Devourer heals a cell of oil it drinks.
@@ -1448,7 +1451,7 @@ impl Battle {
                     }
                 }
                 if !self.units[j].t.has(Trait::Unstoppable) {
-                    self.units[j].stuck_until = self.units[j].stuck_until.max(1);
+                    self.units[j].stuck_until = self.units[j].stuck_until.max(TAR_HOLD);
                     self.note(s, Artifact::Smola, 1);
                 }
                 if lit && !self.units[j].t.armor_type.immune(Dmg::Fire) {

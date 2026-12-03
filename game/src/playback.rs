@@ -834,7 +834,8 @@ impl Record {
                                     A::Tsep => fx.push(fx_at("hit-spark", tx, ty - 14.0, m.frame, false)),
                                     _ => {}
                                 }
-                                let text = t_(&format!("art.{}", a.key()));
+                                // the mirror goes off only as the glint (its pair with the spyglass): named so
+                                let text = if a == A::Zerkalo { t_("pair.glint") } else { t_(&format!("art.{}", a.key())) };
                                 nums.push(Number { text, style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
                             }
                         }
