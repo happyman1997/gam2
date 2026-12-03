@@ -345,6 +345,65 @@ pub struct Finds {
 #[serde(transparent)]
 pub struct Fit(pub BTreeMap<String, Vec<(f32, f32)>>);
 
+/// An event of the run (events.ron, CONCEPT.md «События»): once a run; offered at a fork among those that fit —
+/// the class, the leader, the act's faction, a flag set by an event before (a chain), from a battle on.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Event {
+    pub key: String,
+    #[serde(default)]
+    pub class: Option<crate::run::Class>,
+    /// The leader's key in units.ron.
+    #[serde(default)]
+    pub leader: Option<String>,
+    /// The faction of the world (run.ron key) whose act it comes in.
+    #[serde(default)]
+    pub faction: Option<String>,
+    /// A flag an event set before (`Effect::Flag`), at least three battles ago.
+    #[serde(default)]
+    pub needs: Option<String>,
+    /// The first battle it can come before.
+    #[serde(default)]
+    pub from: u32,
+    /// Its options, each a list of what it does (an empty one — leave with nothing).
+    pub options: Vec<Vec<crate::run::Effect>>,
+}
+
+/// How much experience a run brings (unlocks.ron): for every battle won, more for every boss, for a run won, for every
+/// level of Heat a won run was at.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct XpRates {
+    pub battle: u32,
+    pub boss: u32,
+    pub win: u32,
+    pub heat: u32,
+}
+
+/// A step of the unlocks: the experience it needs (in all) and the keys it opens.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Tier {
+    pub xp: u32,
+    pub open: Vec<String>,
+}
+
+/// Открытия (unlocks.ron, CONCEPT.md «Открытия»): what is shut at first and opens with the experience of runs.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Unlocks {
+    pub xp: XpRates,
+    pub tiers: Vec<Tier>,
+}
+
+impl Unlocks {
+    /// Every key still shut at `xp` of experience.
+    pub fn locked(&self, xp: u32) -> Vec<String> {
+        self.tiers.iter().filter(|t| t.xp > xp).flat_map(|t| t.open.iter().cloned()).collect()
+    }
+
+    /// The experience the next step needs, if there is one left.
+    pub fn next(&self, xp: u32) -> Option<&Tier> {
+        self.tiers.iter().filter(|t| t.xp > xp).min_by_key(|t| t.xp)
+    }
+}
+
 struct Data {
     units: BTreeMap<String, Template>,
     modules: BTreeMap<String, Ability>,
@@ -355,6 +414,8 @@ struct Data {
     curve: Curve,
     rules: RunRules,
     fit: Fit,
+    events: Vec<Event>,
+    unlocks: Unlocks,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> T {
@@ -371,7 +432,19 @@ static DATA: LazyLock<Data> = LazyLock::new(|| Data {
     curve: parse("curve.ron", include_str!("../data/curve.ron")),
     rules: parse("run.ron", include_str!("../data/run.ron")),
     fit: parse("fit.ron", include_str!("../data/fit.ron")),
+    events: parse("events.ron", include_str!("../data/events.ron")),
+    unlocks: parse("unlocks.ron", include_str!("../data/unlocks.ron")),
 });
+
+/// The run's events (events.ron), in their order (a road's `event` is an index here).
+pub fn events() -> &'static [Event] {
+    &DATA.events
+}
+
+/// What opens with experience (unlocks.ron).
+pub fn unlocks() -> &'static Unlocks {
+    &DATA.unlocks
+}
 
 /// The whole table of enemy sizes (fit.ron).
 pub fn fit_table() -> &'static BTreeMap<String, Vec<(f32, f32)>> {
@@ -579,6 +652,101 @@ pub fn check() -> Result<(), String> {
             if !DATA.units.contains_key(f) {
                 return Err(format!("finds.ron \"{}\": no unit \"{f}\" in units.ron", m.key));
             }
+        }
+    }
+    check_events()?;
+    check_unlocks()
+}
+
+/// The events: keys once each, two or three options, the leaders, factions, units and flags they name there.
+fn check_events() -> Result<(), String> {
+    use crate::run::Effect;
+    let mut keys = std::collections::BTreeSet::new();
+    let mut flags_set = std::collections::BTreeSet::new();
+    fn walk<'a>(fx: &'a [Effect], out: &mut Vec<&'a Effect>) {
+        for e in fx {
+            out.push(e);
+            if let Effect::Chance(_, a, b) = e {
+                walk(a, out);
+                walk(b, out);
+            }
+        }
+    }
+    for ev in &DATA.events {
+        let at = format!("events.ron \"{}\"", ev.key);
+        if !keys.insert(ev.key.as_str()) {
+            return Err(format!("{at}: the key twice"));
+        }
+        if !(2..=3).contains(&ev.options.len()) {
+            return Err(format!("{at}: two or three options"));
+        }
+        if let Some(l) = &ev.leader {
+            if !DATA.units.contains_key(l) {
+                return Err(format!("{at}: no leader \"{l}\" in units.ron"));
+            }
+        }
+        if let Some(f) = &ev.faction {
+            if faction(f).is_none() {
+                return Err(format!("{at}: no faction \"{f}\" in run.ron"));
+            }
+        }
+        let mut all = vec![];
+        for o in &ev.options {
+            walk(o, &mut all);
+        }
+        for e in all {
+            match e {
+                Effect::Ally(u) if !DATA.units.contains_key(u) => return Err(format!("{at}: no unit \"{u}\" in units.ron")),
+                Effect::Chance(p, _, _) if !(1..=99).contains(p) => return Err(format!("{at}: a chance is 1–99")),
+                Effect::Hurt(n) if !(1..=2).contains(n) => return Err(format!("{at}: Hurt is 1 or 2")),
+                Effect::Flag(f) => {
+                    flags_set.insert(f.clone());
+                }
+                _ => {}
+            }
+        }
+    }
+    for ev in &DATA.events {
+        if let Some(n) = &ev.needs {
+            if !flags_set.contains(n) {
+                return Err(format!("events.ron \"{}\": no event sets the flag \"{n}\"", ev.key));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The unlocks: every key a leader, a module, a mutation, an artifact or an event; the steps by growing experience;
+/// the start leaves each class two leaders and each pool something to offer.
+fn check_unlocks() -> Result<(), String> {
+    let u = &DATA.unlocks;
+    let mut last = 0;
+    for t in &u.tiers {
+        if t.xp <= last {
+            return Err("unlocks.ron: the steps must need more and more experience".into());
+        }
+        last = t.xp;
+        for k in &t.open {
+            let known = DATA.units.contains_key(k)
+                || DATA.finds.modules.iter().any(|m| &m.key == k)
+                || DATA.finds.mutations.iter().any(|m| &m.key == k)
+                || crate::model::Artifact::ALL.iter().any(|a| a.key() == k)
+                || DATA.events.iter().any(|e| &e.key == k);
+            if !known {
+                return Err(format!("unlocks.ron: \"{k}\" is no leader, module, mutation, artifact or event"));
+            }
+        }
+    }
+    let shut = u.locked(0);
+    for class in [crate::run::Class::Foundry, crate::run::Class::Swarm] {
+        let open = class.leader_keys().iter().filter(|k| !shut.iter().any(|s| s == *k)).count();
+        if open < 2 {
+            return Err(format!("unlocks.ron: fewer than two {class:?} leaders open at the start"));
+        }
+    }
+    for (leader, _) in DATA.units.iter().filter(|(k, _)| DATA.finds.mutations.iter().any(|m| &m.leader == *k)) {
+        if pool(leader).filter(|m| !shut.contains(&m.key)).count() < 3 {
+            return Err(format!("unlocks.ron: \"{leader}\" keeps fewer than three mutations open at the start"));
         }
     }
     Ok(())

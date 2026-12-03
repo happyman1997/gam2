@@ -59,6 +59,22 @@ pub fn t(key: &str) -> String {
     tb.lines.get(key).or_else(|| tb.base.get(key)).cloned().unwrap_or_else(|| key.to_string())
 }
 
+/// Whether there is a line for the key (in the language or in Russian).
+pub fn has(key: &str) -> bool {
+    let tb = TEXT.read().unwrap_or_else(|e| e.into_inner());
+    tb.lines.contains_key(key) || tb.base.contains_key(key)
+}
+
+/// A class's own line (`key.0` the Foundry's, `key.1` the swarm's) if it has one, else the line for both.
+pub fn t_of(key: &str, c: usize) -> String {
+    let own = format!("{key}.{c}");
+    if has(&own) {
+        t(&own)
+    } else {
+        t(key)
+    }
+}
+
 pub fn tf(key: &str, args: &[(&str, &dyn Display)]) -> String {
     let mut s = t(key);
     for (k, v) in args {

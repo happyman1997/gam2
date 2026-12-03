@@ -10,15 +10,19 @@
 use crate::assets::{Align, Assets};
 use crate::game::{Ask, CampStage, From, Game, Overlay, Screen, Targeting};
 use crate::gfx::Image;
-use crate::text::{t, tf};
+use crate::text::{t, t_of, tf};
 use crate::ui::{self, cell, heading, para, plate, text, Key, Rect, Ui, ACID, ACID2, BLUE, BRASS, EDGE, GOLD, INK, MUTED, PALE, RED, TITLE_F, TITLE_S, VIOLET};
 use sim::model::{Ability, Dmg, Template};
-use sim::run::{form_of, Artifact, Class, Pair, Effect, Find, Kind, Offer, Reward, Run, Target, EVENTS, FIGHTS};
+use sim::run::{form_of, Artifact, Burden, Class, Effect, Find, Kind, Offer, Pair, Reward, Run, Target, FIGHTS};
 
 pub enum Act {
     NewRun,
     Continue,
     Settings,
+    /// What is open and what is shut (from the menu, the end of a run).
+    Unlocks,
+    /// The level of Heat on the leaders' screen a step up or down.
+    Heat(i32),
     About,
     Quit,
     ToClass,
@@ -53,7 +57,16 @@ pub enum Act {
     BuyArtifact(usize),
     BuyService,
     LeaveStop,
+    /// The trader: the goods drawn anew; the stall turned to selling and back; an artifact of the army sold (its
+    /// index); a mutation digested (its index in `Run::mutations`); the whetting begun (a golem to pick).
+    Reroll,
+    SellMode,
+    Sell(usize),
+    Digest(usize),
+    Whet,
     EventChoose(usize),
+    /// The event's outcome read: on to its ambush, its spoils, or the next fork.
+    LeaveEvent,
     CampRest,
     CampUp,
     CampPick(usize),
@@ -390,6 +403,7 @@ fn part_icon(o: &Offer) -> Option<(String, String)> {
     match &o.find {
         Find::Module(k) => Some((format!("module/{k}"), k.clone())),
         Find::Mutation(k) => Some((format!("swarm/{k}"), k.clone())),
+        Find::Raise => Some(("glyph/рост".to_string(), "whet".to_string())),
         Find::Units => None,
     }
 }
@@ -453,7 +467,7 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
     let tag = match &o.find {
         Find::Module(k) => sim::data::finds().modules.iter().find(|m| &m.key == k).and_then(|m| m.tag),
         Find::Mutation(k) => sim::data::finds().mutations.iter().find(|m| &m.key == k).and_then(|m| m.tag),
-        Find::Units => None,
+        Find::Units | Find::Raise => None,
     };
     let set = tag.map(|e| format!(" · {} {}/{}", t(&format!("set.{}.tag", e.key())), run.set_count(e).min(sim::run::SET_NEED), sim::run::SET_NEED)).unwrap_or_default();
     let kind = match &o.find {
@@ -609,6 +623,7 @@ fn target_overlay(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, tg: &Targe
     let (icon, key) = part_icon(&tg.offer)?;
     let (title, sub) = match tg.offer.find {
         Find::Module(_) => ("target.module", "target.sub.module"),
+        Find::Raise => ("target.whet", "target.sub.whet"),
         _ => ("target.mutation", "target.sub.mutation"),
     };
     heading(cv, a, &t(title), 480, 56, 24, cols(cls), Align::Center);
@@ -645,6 +660,15 @@ fn target_overlay(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, tg: &Targe
             if run.raises(*i, k) {
                 let lv = m.mods.iter().position(|x| x == k).map(|p| m.level(p) + 1).unwrap_or(2);
                 text(cv, a, &tf("target.raise", &[("n", &t(&format!("lvl.{lv}")))]), r.cx(), r.y + r.h + 6, GOLD, Align::Center);
+            }
+        }
+        // the whetting: which of its modules goes up, to what
+        if let (Target::Member(_), Find::Raise) = (to, &tg.offer.find) {
+            if let Some(j) = (0..m.mods.len()).filter(|&j| m.level(j) < sim::run::MAX_LEVEL).min_by_key(|&j| m.level(j)) {
+                let line = format!("{} {}", t(&format!("find.{}", m.mods[j])), t(&format!("lvl.{}", m.level(j) + 1)));
+                for (k, l) in a.fonts["text16"].wrap(&line, cw + 10).into_iter().take(2).enumerate() {
+                    text(cv, a, &l, r.cx(), r.y + r.h + 6 + 18 * k as i32, GOLD, Align::Center);
+                }
             }
         }
         if hit || ui.key(Key::Digit(j as u8 + 1)) {
@@ -710,6 +734,25 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &st
         }
     }
     x -= 16;
+    // Heat and the curses: a flame with the level (and a mark for each curse), what weighs on the run under the mouse
+    let burdens = run.burdens();
+    if !burdens.is_empty() {
+        let label = if run.heat > 0 { roman(run.heat) } else { String::new() };
+        let curses = run.curses.len() as i32;
+        let w = 22 + a.fonts["title16"].width(&label) + curses * 10;
+        let r = Rect::new(x - w, 8, w, 28);
+        ui.icon(cv, a, "glyph/огонь", r.x, 12, 2, 1.0);
+        a.fonts["title16"].draw(cv, &label, r.x + 20, 13, [255, 140, 70], Some(EDGE), Align::Left, 1.0);
+        for k in 0..curses {
+            let cx = r.x + r.w - 8 - k * 10;
+            cv.fill(cx, 16, 6, 12, [150, 60, 200, 255]);
+            cv.fill(cx + 1, 17, 4, 4, [220, 160, 255, 255]);
+        }
+        if ui.hot("burdens", r).0 {
+            ui.tooltip(burden_tip(run.heat, &run.curses));
+        }
+        x -= w + 18;
+    }
     let fight = tf("bar.fight", &[("n", &run.next_fight().min(FIGHTS)), ("all", &FIGHTS)]);
     text(cv, a, &fight, x, 14, MUTED, Align::Right);
     x -= a.fonts["text16"].width(&fight) + 22;
@@ -734,6 +777,34 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &st
     if ui.hot("money", r).0 {
         ui.tooltip(vec![(t(&format!("cur.{}", ci(cls))), GOLD)]);
     }
+}
+
+/// A tooltip's lines, each with its colour.
+type Tip = Vec<(String, [u8; 3])>;
+
+/// A number in Roman figures (the levels of Heat, up to 8).
+pub fn roman(n: u8) -> String {
+    ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"].get(n as usize).copied().unwrap_or("").to_string()
+}
+
+/// What weighs on a run: its level of Heat and each burden it brings, then the curses.
+pub fn burden_tip(heat: u8, curses: &[Burden]) -> Vec<(String, [u8; 3])> {
+    let mut v = vec![];
+    if heat > 0 {
+        v.push((tf("heat.name", &[("n", &roman(heat))]), [255, 140, 70]));
+        for b in sim::run::HEAT.iter().take(heat as usize) {
+            v.push((format!("· {}", t(&format!("burden.{}.l", b.key()))), INK));
+        }
+    } else {
+        v.push((t("heat.none"), MUTED));
+    }
+    if !curses.is_empty() {
+        v.push((t("curse.title"), VIOLET));
+        for b in curses {
+            v.push((format!("· {}: {}", t(&format!("burden.{}", b.key())), t(&format!("burden.{}.l", b.key()))), INK));
+        }
+    }
+    v
 }
 
 /// The bottom: the forge's sill / the hive's foot.
@@ -851,21 +922,21 @@ impl Game {
             let ui = &mut self.ui;
             let run = self.run.as_ref();
             act = match &mut self.screen {
-                Screen::Menu => menu(ui, cv, a, self.saved),
+                Screen::Menu => menu(ui, cv, a, self.saved, &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
-                Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen),
+                Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
                 Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
                 Screen::Battle { .. } => None,
                 Screen::Rewards { list, pick } => {
                     if let (Some(r), Some(sum)) = (run, &self.summary) {
                         summary(ui, cv, a, r.class, sum);
                     }
-                    run.and_then(|r| rewards(ui, cv, a, r, list, *pick))
+                    run.and_then(|r| rewards(ui, cv, a, r, list, *pick, self.spoils))
                 }
-                Screen::Shop(shop) => run.and_then(|r| shop_screen(ui, cv, a, r, shop)),
+                Screen::Shop(shop) => run.and_then(|r| shop_screen(ui, cv, a, r, shop, self.shop_sell)),
                 Screen::Event { id, done } => run.and_then(|r| event(ui, cv, a, r, *id, done)),
                 Screen::Camp { stage, said } => run.and_then(|r| camp(ui, cv, a, r, *stage, said, &self.hive)),
-                Screen::End { victory } => run.and_then(|r| end(ui, cv, a, r, *victory)),
+                Screen::End { victory } => run.and_then(|r| end(ui, cv, a, r, *victory, self.ending.as_ref())),
             }
             .or(act);
         }
@@ -920,6 +991,7 @@ impl Game {
                 Overlay::Help => help(ui, cv, a, cls, help_tab),
                 Overlay::Hint(h) => hint(ui, cv, a, cls, h),
                 Overlay::About => about(ui, cv, a, cls),
+                Overlay::Unlocks => unlocks(ui, cv, a, cls, &self.profile),
             };
             if r.is_some() {
                 act = r;
@@ -991,6 +1063,20 @@ impl Game {
             Act::Settings => {
                 self.overlays.push(Overlay::Settings);
                 self.ui.opened = self.ui.t;
+            }
+            Act::Unlocks => {
+                self.overlays.push(Overlay::Unlocks);
+                self.ui.opened = self.ui.t;
+            }
+            Act::Heat(d) => {
+                if let Screen::Leaders { class, .. } = self.screen {
+                    let c = ci(class);
+                    let open = self.profile.heat_open[c] as i32;
+                    let now = (self.profile.heat[c] as i32).min(open);
+                    self.profile.heat[c] = (now + d).clamp(0, open) as u8;
+                    self.profile.save();
+                    self.ui.sound("toggle");
+                }
             }
             Act::About => {
                 self.overlays.push(Overlay::About);
@@ -1143,6 +1229,11 @@ impl Game {
                         (From::Shop(i), Screen::Shop(shop)) => {
                             run.buy_offer(shop, i, Some(&to));
                         }
+                        (From::Whet, Screen::Shop(shop)) => {
+                            if let Target::Member(m) = to {
+                                run.buy_whet(shop, m);
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -1164,17 +1255,53 @@ impl Game {
                 }
             }
             Act::LeaveStop => self.leave_stop(),
-            Act::EventChoose(o) => {
-                if let (Some(run), Screen::Event { id, done }) = (&mut self.run, &mut self.screen) {
-                    if done.is_none() && run.event_can(*id, o) {
-                        let got = run.event_choose(*id, o);
-                        *done = Some(match got {
-                            Some(art) => tf("event.got", &[("name", &t(&format!("art.{}", art.key())))]),
-                            None => t("event.done"),
-                        });
+            Act::Reroll => {
+                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
+                    if run.reroll(shop) {
+                        self.ui.entered = self.ui.t;
+                        self.demo.ui_sound("toggle");
                     }
                 }
             }
+            Act::SellMode => self.shop_sell = !self.shop_sell,
+            Act::Sell(i) => {
+                if let Some(run) = &mut self.run {
+                    if let Some(&art) = run.artifacts.get(i) {
+                        if run.sell_artifact(art) {
+                            self.demo.ui_sound("toggle");
+                        }
+                    }
+                }
+            }
+            Act::Digest(i) => {
+                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
+                    if let Some((k, _)) = run.mutations.get(i).cloned() {
+                        if run.digest(shop, &k) {
+                            self.demo.ui_sound("heal");
+                        }
+                    }
+                }
+            }
+            Act::Whet => {
+                if let (Some(run), Screen::Shop(shop)) = (&self.run, &self.screen) {
+                    let o = run.whet_offer();
+                    if !shop.raised && run.money >= o.price && !run.targets(&o).is_empty() {
+                        self.targeting = Some(Targeting { offer: o, from: From::Whet });
+                        self.ui.opened = self.ui.t;
+                    }
+                }
+            }
+            Act::EventChoose(o) => {
+                if let (Some(run), Screen::Event { id, done }) = (&mut self.run, &mut self.screen) {
+                    if done.is_none() && run.event_can(*id, o) {
+                        let out = run.event_choose(*id, o);
+                        let said = event_said(run, *id, o, &out);
+                        *done = Some(crate::game::EventDone { said, rewards: out.rewards, fight: out.fight });
+                        self.demo.ui_sound("toggle");
+                    }
+                }
+            }
+            Act::LeaveEvent => self.leave_event(),
             Act::CampRest => {
                 if let (Some(run), Screen::Camp { stage, said }) = (&mut self.run, &mut self.screen) {
                     let n = run.camp_rest();
@@ -1318,7 +1445,7 @@ pub fn build() -> String {
     option_env!("GAM2_BUILD").map(|s| s.chars().take(7).collect()).filter(|s: &String| !s.is_empty()).unwrap_or_else(|| "dev".to_string())
 }
 
-fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<(u32, Class)>) -> Option<Act> {
+fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<(u32, Class)>, profile: &crate::game::Profile) -> Option<Act> {
     ui::motes(cv, ui.t, Rect::new(250, 120, 300, 300), 26, Class::Foundry, 1.0);
     ui::motes(cv, ui.t, Rect::new(680, 160, 240, 260), 14, Class::Swarm, 0.8);
     a.fonts["text16"].draw(cv, &t("menu.title"), 480, 48, [176, 150, 112], Some(EDGE), Align::Center, 1.0);
@@ -1344,6 +1471,11 @@ fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<(u32, Class)>) ->
     }
     if ui.tag(cv, a, "quit", 650, 492, &t("menu.quit"), "rust", true) {
         act = Some(Act::Quit);
+    }
+    // what the runs have opened: the button above the others, the experience on it
+    let label = tf("menu.unlocks", &[("n", &profile.xp)]);
+    if ui.tag(cv, a, "unlocks", 24, 412, &label, "brass", true) {
+        act = Some(Act::Unlocks);
     }
     // which build: up in the corner, clear of the buttons
     text(cv, a, &tf("menu.version", &[("v", &build())]), 948, 8, PALE, Align::Right);
@@ -1388,10 +1520,18 @@ fn class_pick(ui: &mut Ui, cv: &mut Image, a: &Assets) -> Option<Act> {
     act
 }
 
-fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usize) -> Option<Act> {
+fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usize, profile: &crate::game::Profile) -> Option<Act> {
     let f6 = ((ui.t * 8.0) as usize) % 6;
     let c = ci(cls);
     let mut act = None;
+    let shut = profile.locked();
+    let need = |i: usize| -> Option<u32> {
+        let key = cls.leader_keys()[i];
+        sim::data::unlocks().tiers.iter().find(|t| t.open.iter().any(|k| k == key)).map(|t| t.xp).filter(|_| shut.iter().any(|k| k == key))
+    };
+    if need(*chosen).is_some() {
+        *chosen = (0..4).find(|&i| need(i).is_none()).unwrap_or(0);
+    }
     for i in 0..4 {
         let rect = match cls {
             Class::Foundry => Rect::new(14 + i as i32 * 236, 54, 227, 402),
@@ -1418,7 +1558,16 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
         let sel = i == *chosen;
         let name = t(&format!("leader.{c}.{i}.name"));
         let epi = t(&format!("leader.{c}.{i}.epi"));
-        let rule = t(&format!("leader.{c}.{i}.rule"));
+        // a leader still shut: dark, and how much experience opens it in place of its rule
+        let shut_at = need(i);
+        let rule = match shut_at {
+            Some(xp) => tf("leaders.locked", &[("n", &xp), ("have", &profile.xp)]),
+            None => t(&format!("leader.{c}.{i}.rule")),
+        };
+        if shut_at.is_some() {
+            cv.fill(rect.x + 6, rect.y + 40, rect.w - 12, rect.h - 120, [6, 4, 8, 190]);
+            ui.icon(cv, a, "glyph/прикован", rect.cx() - 16, rect.cy() - 40, 4, 0.9);
+        }
         match cls {
             Class::Foundry => {
                 let cx = rect.cx();
@@ -1451,14 +1600,34 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
             items.sort_by_key(|it| !it.t.has(sim::model::Trait::Leader));
             act = Some(Act::Inspect(t(&format!("leader.{c}.{i}.name")), items, 0));
         }
-        if over && ui.clicked(rect) {
+        if over && ui.clicked(rect) && shut_at.is_none() {
             *chosen = i;
             ui.sound("toggle");
         }
     }
     for d in 0..4u8 {
-        if ui.key(Key::Digit(d + 1)) {
+        if ui.key(Key::Digit(d + 1)) && need(d as usize).is_none() {
             *chosen = d as usize;
+        }
+    }
+    // the level of Heat, once a win has opened one: arrows either side, what it puts on under the mouse
+    let open = profile.heat_open[c];
+    if open > 0 {
+        let h = profile.heat[c].min(open);
+        let label = if h > 0 { tf("heat.name", &[("n", &roman(h))]) } else { t("heat.zero") };
+        let w = a.fonts["title16"].width(&label);
+        let (cx, y) = (480, 476);
+        let r = Rect::new(cx - w / 2 - 8, y - 4, w + 16, 26);
+        cv.fill(r.x, r.y, r.w, r.h, [12, 8, 10, 200]);
+        a.fonts["title16"].draw(cv, &label, cx, y + 1, if h > 0 { [255, 140, 70] } else { MUTED }, Some(EDGE), Align::Center, 1.0);
+        if ui.hot("heatlbl", r).0 {
+            ui.tooltip(burden_tip(h, &[]));
+        }
+        if h > 0 && arrow(ui, cv, a, "heatdn", r.x - 26, y, true) {
+            act = Some(Act::Heat(-1));
+        }
+        if h < open && arrow(ui, cv, a, "heatup", r.x + r.w + 6, y, false) {
+            act = Some(Act::Heat(1));
         }
     }
     match cls {
@@ -1484,7 +1653,7 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
             }
         }
     }
-    rmb_hint(ui, cv, a, "hint.rmb.leader", 480, 504, Align::Center);
+    rmb_hint(ui, cv, a, "hint.rmb.leader", 480, if profile.heat_open[c] > 0 { 508 } else { 504 }, Align::Center);
     act
 }
 
@@ -1498,6 +1667,7 @@ fn road_state(k: Kind) -> &'static str {
         Kind::Merchant => "trophy",
         Kind::Event => "new",
         Kind::Camp => "hi",
+        Kind::Ambush => "rare",
     }
 }
 
@@ -1524,6 +1694,7 @@ fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
             Kind::Merchant => t("node.merchant"),
             Kind::Event => t("node.event"),
             Kind::Camp => t(&format!("node.camp.{c}")),
+            Kind::Ambush => t("node.ambush"),
         };
         let hc = match node.kind {
             Kind::Elite => (GOLD, [140, 96, 40]),
@@ -1717,11 +1888,18 @@ fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
 
 // ---------------------------------------------------------------- the spoils
 
-fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Reward, bool)], pick: Option<usize>) -> Option<Act> {
+#[allow(clippy::too_many_arguments)]
+fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Reward, bool)], pick: Option<usize>, from: crate::game::Spoils) -> Option<Act> {
+    use crate::game::Spoils;
     let cls = run.class;
     let c = ci(cls);
-    ui::motes(cv, ui.t, Rect::new(0, 60, 960, 400), 24, cls, 0.6);
-    top(ui, cv, a, run, &t(&format!("rewards.title.{c}")), &t("rewards.sub"));
+    ui::motes(cv, ui.t, Rect::new(0, 60, 960, 400), 24, cls, if from == Spoils::Retreat { 0.2 } else { 0.6 });
+    let (title, sub) = match from {
+        Spoils::Battle => (t(&format!("rewards.title.{c}")), t("rewards.sub")),
+        Spoils::Event => (t("rewards.title.event"), t("rewards.sub.event")),
+        Spoils::Retreat => (t("rewards.title.retreat"), t("rewards.sub.retreat")),
+    };
+    top(ui, cv, a, run, &title, &sub);
     bottom(ui, cv, a, cls);
     let mut act = None;
     let panel = Rect::new(258, 66, 444, 390);
@@ -1729,7 +1907,8 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
         plate(ui, cv, a, cls, panel);
     }
     if pick.is_none() {
-        heading(cv, a, &t("battle.loot"), panel.cx(), panel.y + 22, 24, cols(cls), Align::Center);
+        let head = if from == Spoils::Retreat { t("battle.retreat") } else { t("battle.loot") };
+        heading(cv, a, &head, panel.cx(), panel.y + 22, 24, cols(cls), Align::Center);
     }
     let mut y = panel.y + 70;
     let mut left = 0;
@@ -1809,7 +1988,9 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
         }
         y += 60;
     }
-    if left == 0 {
+    if left == 0 && from == Spoils::Retreat && list.is_empty() {
+        para(cv, a, &t("rewards.none.retreat"), panel.x + 30, panel.y + 80, panel.w - 60, MUTED);
+    } else if left == 0 {
         text(cv, a, "·", panel.cx(), panel.y + 90, PALE, Align::Center);
     } else {
         text(cv, a, &tf("rewards.left", &[("n", &left)]), 24, 492, MUTED, Align::Left);
@@ -1926,7 +2107,7 @@ fn summary(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, s: &crate::game:
 
 // ---------------------------------------------------------------- the trader
 
-fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::run::Shop) -> Option<Act> {
+fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::run::Shop, sell: bool) -> Option<Act> {
     let cls = run.class;
     let c = ci(cls);
     top(ui, cv, a, run, &t("shop.title"), &t(&format!("shop.sub.{c}")));
@@ -1961,55 +2142,128 @@ fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::r
         }
     }
     let y2 = 350;
-    heading(cv, a, &t("shop.artifacts"), 60, y2 - 8, 16, cols(cls), Align::Left);
-    for (i, (art, price, sold)) in shop.artifacts.iter().enumerate() {
-        let r = Rect::new(60 + i as i32 * 232, y2 + 8, 222, 78);
-        let can = !sold && run.money >= *price;
-        let (over, _, hit) = ui.card(cv, a, cls, &format!("shopart{i}"), r, "rare", !sold);
-        let sock = if cls == Class::Foundry { "foundry/artifact_socket_normal" } else { "swarm/artifact_cell_normal" };
-        ui.put(cv, a, sock, r.x + 12, r.y + 10, 1.0);
-        artifact_icon(ui, cv, a, *art, r.x + 10, r.y + 8, 2);
-        text(cv, a, &t(&format!("art.{}", art.key())), r.x + 54, r.y + 8, GOLD, Align::Left);
-        // its other half is carried: bought, the pair is made — said in place of the second line
-        let pair = run.artifacts.contains(&art.partner());
-        let mut yy = r.y + 28;
-        for l in a.fonts["text16"].wrap(&art_line(*art), r.w - 66).into_iter().take(if pair { 1 } else { 2 }) {
-            text(cv, a, &l, r.x + 54, yy, INK, Align::Left);
-            yy += 18;
+    heading(cv, a, &t(if sell { "shop.sell" } else { "shop.artifacts" }), 60, y2 - 8, 16, cols(cls), Align::Left);
+    // the stall turned: what the army carries, bought back (the swarm's mutations digested)
+    let turn = if sell { t("shop.buy.tab") } else { t(&format!("shop.sell.tab.{c}")) };
+    let tw = a.fonts["text16"].width(&turn) + 24;
+    let tr = Rect::new(514 - tw, y2 - 12, tw, 22);
+    let (tov, tk) = ui.hot("selltab", tr);
+    cv.fill(tr.x, tr.y, tr.w, tr.h, [20, 16, 20, (170.0 + 60.0 * tk) as u8]);
+    cv.fill(tr.x, tr.y + tr.h - 1, tr.w, 1, if cls == Class::Foundry { [200, 140, 70, 255] } else { [120, 200, 60, 255] });
+    text(cv, a, &turn, tr.cx(), tr.y + 2, if tov { GOLD } else { INK }, Align::Center);
+    if ui.clicked(tr) {
+        ui.sound("toggle");
+        act = Some(Act::SellMode);
+    }
+    if sell {
+        // the army's artifacts, then (the swarm) its mutations: a cell each, the price under it
+        let mut items: Vec<(String, i32, bool, Tip, Act)> = vec![];
+        for (i, art) in run.artifacts.iter().enumerate() {
+            let p = run.sell_price(*art);
+            let mut tip = artifact_tip(run, *art);
+            tip.push((tf("shop.sell.for", &[("n", &p), ("cur", &t(&format!("cur.gen.{c}")))]), GOLD));
+            items.push((String::new(), p, true, tip, Act::Sell(i)));
         }
-        if pair {
-            text(cv, a, &tf("art.pair.ready", &[("pair", &t(&format!("pair.{}", Pair::of(*art).key())))]), r.x + 54, yy, BLUE, Align::Left);
+        if cls == Class::Swarm {
+            for (i, (k, lv)) in run.mutations.iter().enumerate() {
+                let p = sim::run::DIGEST * *lv as i32;
+                let tip = vec![
+                    (format!("{} {}", t(&format!("find.{k}")), t(&format!("lvl.{lv}"))), GOLD),
+                    (tf("shop.digest.l", &[("n", &p), ("cur", &t(&format!("cur.gen.{c}")))]), INK),
+                ];
+                items.push((k.clone(), p, !shop.raised, tip, Act::Digest(i)));
+            }
         }
-        if *sold {
-            sold_stamp(ui, cv, a, r);
-        } else {
-            price_tag(ui, cv, a, cls, r.x + 30, r.y + r.h + 4, *price, can);
+        if items.is_empty() {
+            text(cv, a, &t("shop.sell.none"), 60, y2 + 20, MUTED, Align::Left);
         }
-        if over {
-            ui.tooltip(artifact_tip(run, *art));
+        for (j, (mkey, p, on, tip, act_of)) in items.into_iter().enumerate() {
+            let (col, row) = (j as i32 % 8, j as i32 / 8);
+            let r = Rect::new(60 + col * 56, y2 + 6 + row * 64, 50, 46);
+            let (over, _, hit) = ui.card(cv, a, cls, &format!("sell{j}"), r, if on { "normal" } else { "locked" }, on);
+            if mkey.is_empty() {
+                if let Some(art) = run.artifacts.get(j) {
+                    artifact_icon(ui, cv, a, *art, r.x + 9, r.y + 7, 2);
+                }
+            } else {
+                ui.icon(cv, a, &format!("swarm/{mkey}"), r.x + 9, r.y + 7, 2, if on { 1.0 } else { 0.4 });
+            }
+            a.fonts["text16"].draw(cv, &format!("+{p}"), r.cx(), r.y + r.h + 1, if on { GOLD } else { PALE }, Some(EDGE), Align::Center, 1.0);
+            if over {
+                ui.tooltip(tip);
+            }
+            if hit {
+                act = Some(act_of);
+            }
         }
-        if hit && can {
-            act = Some(Act::BuyArtifact(i));
+    } else {
+        for (i, (art, price, sold)) in shop.artifacts.iter().enumerate() {
+            let r = Rect::new(60 + i as i32 * 232, y2 + 8, 222, 78);
+            let can = !sold && run.money >= *price;
+            let (over, _, hit) = ui.card(cv, a, cls, &format!("shopart{i}"), r, "rare", !sold);
+            let sock = if cls == Class::Foundry { "foundry/artifact_socket_normal" } else { "swarm/artifact_cell_normal" };
+            ui.put(cv, a, sock, r.x + 12, r.y + 10, 1.0);
+            artifact_icon(ui, cv, a, *art, r.x + 10, r.y + 8, 2);
+            text(cv, a, &t(&format!("art.{}", art.key())), r.x + 54, r.y + 8, GOLD, Align::Left);
+            // its other half is carried: bought, the pair is made — said in place of the second line
+            let pair = run.artifacts.contains(&art.partner());
+            let mut yy = r.y + 28;
+            for l in a.fonts["text16"].wrap(&art_line(*art), r.w - 66).into_iter().take(if pair { 1 } else { 2 }) {
+                text(cv, a, &l, r.x + 54, yy, INK, Align::Left);
+                yy += 18;
+            }
+            if pair {
+                text(cv, a, &tf("art.pair.ready", &[("pair", &t(&format!("pair.{}", Pair::of(*art).key())))]), r.x + 54, yy, BLUE, Align::Left);
+            }
+            if *sold {
+                sold_stamp(ui, cv, a, r);
+            } else {
+                price_tag(ui, cv, a, cls, r.x + 30, r.y + r.h + 4, *price, can);
+            }
+            if over {
+                ui.tooltip(artifact_tip(run, *art));
+            }
+            if hit && can {
+                act = Some(Act::BuyArtifact(i));
+            }
         }
     }
+    // the services: a row each — the repair (the swarm's clutch), the goods drawn anew, the Foundry's whetting
     heading(cv, a, &t("shop.service"), 540, y2 - 8, 16, cols(cls), Align::Left);
-    let r = Rect::new(540, y2 + 8, 360, 78);
+    let row = |k: i32| Rect::new(540, y2 + 6 + k * 42, 360, 36);
+    let service_row = |ui: &mut Ui, cv: &mut Image, id: &str, r: Rect, icon: &str, label: &str, note: Option<&str>, price: i32, on: bool, used: bool| -> bool {
+        let can = on && !used && run.money >= price;
+        let (_, _, hit) = ui.card(cv, a, cls, id, r, if on && !used { "trophy" } else { "locked" }, on && !used);
+        ui.icon(cv, a, icon, r.x + 10, r.y + 8, 2, if on { 1.0 } else { 0.4 });
+        text(cv, a, label, r.x + 40, r.y + 9, if on && !used { INK } else { MUTED }, Align::Left);
+        if let Some(n) = note {
+            text(cv, a, n, r.x + r.w - 12, r.y + 9, MUTED, Align::Right);
+        } else if used {
+            text(cv, a, &t("shop.done"), r.x + r.w - 12, r.y + 9, MUTED, Align::Right);
+        } else {
+            price_tag(ui, cv, a, cls, r.x + r.w - 44, r.y + 5, price, can);
+        }
+        hit && can
+    };
     let needed = cls == Class::Swarm || run.broken() > 0;
-    let can = !shop.service_used && needed && run.money >= shop.service;
-    let (_, _, hit) = ui.card(cv, a, cls, "svc", r, "trophy", !shop.service_used && needed);
     let icon = if cls == Class::Foundry { "glyph/ремонт" } else { "swarm/clutch" };
-    ui.icon(cv, a, icon, r.x + 16, r.y + 20, if cls == Class::Foundry { 3 } else { 2 }, 1.0);
-    text(cv, a, &t(&format!("shop.service.{c}")), r.x + 60, r.y + 16, INK, Align::Left);
-    if !needed {
-        text(cv, a, &t("shop.service.none"), r.x + 60, r.y + 38, MUTED, Align::Left);
-    }
-    if shop.service_used {
-        sold_stamp(ui, cv, a, r);
-    } else if needed {
-        price_tag(ui, cv, a, cls, r.x + r.w - 60, r.y + 10, shop.service, can);
-    }
-    if hit && can {
+    let none = t("shop.service.none");
+    if service_row(ui, cv, "svc", row(0), icon, &t(&format!("shop.service.{c}")), (!needed).then_some(none.as_str()), shop.service, needed, shop.service_used) {
         act = Some(Act::BuyService);
+    }
+    if service_row(ui, cv, "reroll", row(1), "glyph/выбор", &t("shop.reroll"), None, run.reroll_price(shop), true, false) {
+        act = Some(Act::Reroll);
+    }
+    if cls == Class::Foundry {
+        let can = (0..run.army.len()).any(|i| run.whets(i));
+        let nothing = t("shop.whet.none");
+        if service_row(ui, cv, "whet", row(2), "glyph/рост", &t("shop.whet"), (!can).then_some(nothing.as_str()), run.price(sim::run::WHET), can, shop.raised) {
+            act = Some(Act::Whet);
+        }
+    } else {
+        if !sell {
+            text(cv, a, &t("shop.digest.hint"), 548, row(2).y + 9, MUTED, Align::Left);
+        }
     }
     if ui.minor(cv, a, cls, "leave", 790, 482, &t("shop.leave"), true) || ui.key(Key::Enter) {
         act = Some(Act::LeaveStop);
@@ -2020,24 +2274,170 @@ fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::r
 
 // ---------------------------------------------------------------- an event
 
-fn effect_good(e: Effect) -> bool {
-    !matches!(e, Effect::Hurt(_) | Effect::TradeUnit | Effect::BuyArtifact(_) | Effect::Money(i32::MIN..=-1))
+/// What an option's effects come to, in words (the line under it; what came of a chance): «+12 металла · голем
+/// сломан». Nothing — «ничего».
+pub fn fx_line(cls: Class, fx: &[Effect]) -> String {
+    let c = ci(cls);
+    let cur = t(&format!("cur.gen.{c}"));
+    let parts: Vec<String> = fx
+        .iter()
+        .filter_map(|e| {
+            Some(match e {
+                Effect::Money(n) if *n >= 0 => tf("fx.gain", &[("n", n), ("cur", &cur)]),
+                Effect::Money(n) => tf("fx.pay", &[("n", &-n), ("cur", &cur)]),
+                Effect::Artifact => t("fx.artifact"),
+                Effect::Relic(a) => t(&format!("art.{}", a.key())),
+                Effect::Cursed => t("fx.cursed"),
+                Effect::Curse => t("fx.curse"),
+                Effect::Cure => t("fx.cure"),
+                Effect::Awaken => t("fx.awaken"),
+                Effect::Hurt(n) => t(&format!("fx.hurt.{c}.{n}")),
+                Effect::Give => t(&format!("fx.give.{c}")),
+                Effect::Raise => t(&format!("fx.raise.{c}")),
+                Effect::Find => t(&format!("fx.find.{c}")),
+                Effect::Grow => t("fx.grow"),
+                Effect::Recruit => t(&format!("fx.recruit.{c}")),
+                Effect::Ally(k) => tf("fx.ally", &[("name", &sim::data::unit(k).name)]),
+                Effect::Lead(n) => tf(&format!("fx.lead.{c}"), &[("n", &if cls == Class::Swarm { 5 * n } else { *n })]),
+                Effect::Feast(n) => tf(&format!("fx.feast.{c}"), &[("n", n)]),
+                Effect::Repair => t(&format!("fx.repair.{c}")),
+                Effect::Feed => t("fx.feed"),
+                Effect::Fight => t("fx.fight"),
+                Effect::Flag(_) => return None,
+                Effect::Chance(p, good, bad) => tf("fx.chance", &[("p", p), ("a", &fx_line(cls, good)), ("b", &fx_line(cls, bad))]),
+            })
+        })
+        .collect();
+    if parts.is_empty() {
+        t("fx.none")
+    } else {
+        parts.join(" · ")
+    }
+}
+
+/// Whether an option is mostly good for the army (its line gold), mostly a cost (red), or nothing (grey).
+fn fx_tone(run: &Run, fx: &[Effect]) -> Option<bool> {
+    if fx.iter().all(|e| matches!(e, Effect::Flag(_))) {
+        return None;
+    }
+    Some(run.worth(fx) >= 0.0)
+}
+
+/// One of the army in an event's scene: a golem / a body of the swarm.
+fn ours(cls: Class, i: usize) -> &'static str {
+    match cls {
+        Class::Foundry => ["Страж_5_idle", "Механик_3_idle", "Мудрец_4_idle"][i % 3],
+        Class::Swarm => ["Особь.m_guard_1_idle", "Муравей (рабочая)_0_idle", "Особь.horn_1_idle"][i % 3],
+    }
+}
+
+/// The land of the act under its sky: the Order's dusk over fields, the graveyard's cold, the thicket's dark wood.
+fn outdoors(sc: &mut Image, land: usize, floor: i32, t: f32) {
+    let (w, h) = (sc.w, sc.h);
+    let (sky, far, ground) = match land {
+        0 => ([[64, 44, 52], [96, 60, 56], [150, 92, 64]], [52, 40, 44], [46, 40, 30]),
+        1 => ([[26, 30, 40], [36, 42, 54], [54, 60, 72]], [30, 34, 40], [32, 34, 34]),
+        _ => ([[18, 26, 22], [26, 38, 30], [40, 54, 40]], [20, 30, 24], [28, 32, 22]),
+    };
+    // the sky in three bands, dithered at the seams (no smooth gradient)
+    let band = floor / 3;
+    for y in 0..floor {
+        let b = (y / band).min(2) as usize;
+        let edge = y % band < 3 && b > 0 && (y + (y / 2)) % 2 == 0;
+        for x in 0..w {
+            let c = if edge && x % 2 == 0 { sky[b - 1] } else { sky[b] };
+            sc.blend_px(x, y, [c[0], c[1], c[2], 255], 1.0);
+        }
+    }
+    // the far land: a ridge of hills / stones / tree tops
+    for x in 0..w {
+        let hgt = match land {
+            0 => 10 + ((x as f32 * 0.05).sin() * 6.0) as i32,
+            1 => 6 + ((x as f32 * 0.09).sin() * 3.0) as i32 + if x % 37 < 4 { 8 } else { 0 },
+            _ => 26 + ((x as f32 * 0.21).sin() * 8.0 + (x as f32 * 0.07).cos() * 6.0) as i32,
+        };
+        sc.fill(x, floor - hgt, 1, hgt, [far[0], far[1], far[2], 255]);
+    }
+    if land == 2 {
+        for tx in [8, 46, 132, 170] {
+            sc.fill(tx, 0, 7, floor, [16, 20, 16, 255]);
+        }
+    }
+    sc.fill(0, floor, w, h - floor, [ground[0], ground[1], ground[2], 255]);
+    sc.fill(0, floor, w, 1, [ground[0] + 16, ground[1] + 14, ground[2] + 10, 255]);
+    // the Order's sun going down / the graveyard's moon
+    match land {
+        0 => sc.glow(w as f32 * 0.8, (floor - 14) as f32, 40.0, [255, 170, 90], 0.35),
+        1 => {
+            sc.glow(w as f32 * 0.78, 26.0, 18.0, [200, 220, 255], 0.4);
+            sc.fill((w as f32 * 0.78) as i32 - 3, 23, 6, 6, [220, 226, 236, 255]);
+        }
+        _ => {
+            for i in 0..8u32 {
+                let ph = ((t * 0.1) + i as f32 * 0.13).fract();
+                let k = (ph * std::f32::consts::PI).sin();
+                sc.blend_px(((i * 41) % w as u32) as i32, floor - 20 - ((i * 17) % 50) as i32, [220, 240, 120, 255], 0.8 * k);
+            }
+        }
+    }
+}
+
+/// A standing stone (a grave's, a shrine's, a wall), rounded at the top.
+fn stone(sc: &mut Image, cx: i32, floor: i32, w: i32, h: i32, c: [u8; 3]) {
+    for y in 0..h {
+        let top = h - y;
+        let round = if top < w / 2 { w / 2 - (((w / 2) * (w / 2) - (w / 2 - top) * (w / 2 - top)) as f32).sqrt() as i32 } else { 0 };
+        let shade = if y % 5 == 0 { 8 } else { 0 };
+        sc.fill(cx - w / 2 + round, floor - y, w - 2 * round, 1, [c[0] - shade, c[1] - shade, c[2] - shade, 255]);
+    }
+    sc.fill(cx - w / 2 + 1, floor - h + 2, 2, h - 4, [c[0] + 14, c[1] + 14, c[2] + 14, 255]);
+}
+
+/// Ground fog drifting.
+fn fog(sc: &mut Image, floor: i32, t: f32) {
+    let w = sc.w;
+    for i in 0..60u32 {
+        let x = (((i * 53) as f32 + t * 6.0) % w as f32) as i32;
+        let y = floor - 4 + ((i * 7) % 10) as i32;
+        sc.fill(x, y, 6, 1, [170, 180, 200, 40]);
+    }
+}
+
+/// A thin ring of light.
+fn ring(sc: &mut Image, cx: i32, cy: i32, r: f32, c: [u8; 3], k: f32) {
+    let n = (r * 6.0) as i32;
+    for i in 0..n {
+        let an = i as f32 / n as f32 * std::f32::consts::TAU;
+        sc.blend_px(cx + (an.cos() * r) as i32, cy + (an.sin() * r * 0.5) as i32, [c[0], c[1], c[2], 255], k);
+    }
 }
 
 /// The event's picture: a scene of the game's own bodies and props, drawn at 1× and shown twice as large (as the
-/// battle's camera would show them up close), on the class's own wall.
+/// battle's camera would show them up close), on the class's own wall or out in the land of the act.
 fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cls: Class, r: Rect) {
     let t = ui.t;
     let wall = if cls == Class::Foundry { "forge" } else { "hive" };
     let mut sc = Image::new(r.w / 2, r.h / 2);
     let (w, h) = (sc.w, sc.h);
-    if let Some(bg) = a.bg.get(wall) {
-        sc.blit_region(bg, 120, 160, w, h, 0, 0, false, 1.0);
-    }
-    sc.dim(0, 0, w, h, 0.75);
     let floor = h - 34;
-    sc.fill(0, floor, w, h - floor, [24, 19, 22, 255]);
-    sc.fill(0, floor, w, 1, [44, 36, 40, 255]);
+    // out on the road (the world's factions and their chains) — the sky and the land of the act; at home — the wall
+    let land = match key {
+        "knight" | "chapel" | "convoy" | "knight_debt" | "knight_brood" => Some(0),
+        "open_grave" | "wailer" | "barrow" => Some(1),
+        "bear" | "ravens" | "den" | "bear_return" => Some(2),
+        _ => None,
+    };
+    match land {
+        Some(l) => outdoors(&mut sc, l, floor, t),
+        None => {
+            if let Some(bg) = a.bg.get(wall) {
+                sc.blit_region(bg, 120, 160, w, h, 0, 0, false, 1.0);
+            }
+            sc.dim(0, 0, w, h, 0.75);
+            sc.fill(0, floor, w, h - floor, [24, 19, 22, 255]);
+            sc.fill(0, floor, w, 1, [44, 36, 40, 255]);
+        }
+    }
     let put = |sc: &mut Image, name: &str, x: i32, y: i32| {
         if let Some(p) = a.ui.get(name) {
             sc.blit(&p.img, x, y, false, 1.0);
@@ -2109,6 +2509,260 @@ fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cls: Class, r
                 sc.blend_px(((i * 97) % w as u32) as i32, h - (ph * h as f32) as i32, [130, 110, 160, 255], 0.4 * (1.0 - ph));
             }
         }
+        "shrine" => {
+            // a stone with a hollow in it, a light in the hollow; one of ours before it
+            stone(&mut sc, w / 2 + 20, floor, 22, 44, [70, 66, 74]);
+            sc.fill(w / 2 + 14, floor - 30, 12, 10, [16, 12, 20, 255]);
+            let k = 0.7 + 0.3 * (t * 3.0).sin();
+            sc.glow((w / 2 + 20) as f32, (floor - 25) as f32, 26.0, [200, 150, 255], 0.5 * k);
+            sc.fill(w / 2 + 19, floor - 27, 2, 4, [255, 230, 255, 255]);
+            body(&mut sc, ours(cls, 0), w / 2 - 34, floor + 6, false);
+        }
+        "gambler" => {
+            // a barrel for a table, three bones on it, a man of the road across it
+            sc.fill(w / 2 - 14, floor - 22, 28, 22, [92, 62, 38, 255]);
+            sc.fill(w / 2 - 14, floor - 16, 28, 2, [60, 52, 50, 255]);
+            sc.fill(w / 2 - 14, floor - 7, 28, 2, [60, 52, 50, 255]);
+            sc.fill(w / 2 - 15, floor - 23, 30, 2, [120, 84, 52, 255]);
+            for (i, dx) in [-8, -1, 6].iter().enumerate() {
+                let up = ((t * 2.0 + i as f32).sin() > 0.6) as i32 * 2;
+                sc.fill(w / 2 + dx, floor - 28 - up, 4, 4, [226, 218, 200, 255]);
+                sc.blend_px(w / 2 + dx + 1, floor - 27 - up, [20, 10, 10, 255], 1.0);
+            }
+            sc.glow((w / 2) as f32, (floor - 30) as f32, 30.0, [255, 190, 100], 0.25);
+            body(&mut sc, "Арбалетчик_2_idle", w / 2 + 40, floor + 6, true);
+            body(&mut sc, ours(cls, 1), w / 2 - 44, floor + 6, false);
+        }
+        "cursed_chest" => {
+            let (cx, cy) = (w / 2, floor);
+            sc.glow(cx as f32, (cy - 12) as f32, 60.0, [150, 80, 220], 0.35 + 0.1 * (t * 2.0).sin());
+            sc.fill(cx - 22, cy - 22, 44, 22, [74, 46, 30, 255]);
+            sc.fill(cx - 23, cy - 30, 46, 9, [96, 60, 38, 255]);
+            for dx in [-16, 13] {
+                sc.fill(cx + dx, cy - 30, 3, 30, [150, 118, 60, 255]);
+            }
+            sc.fill(cx - 3, cy - 24, 6, 6, [190, 150, 70, 255]);
+            // the lid ajar, the light through the gap
+            sc.fill(cx - 21, cy - 22, 42, 1, [220, 180, 255, 255]);
+            for i in 0..18u32 {
+                let ph = ((t * 0.4) + i as f32 * 0.13).fract();
+                sc.blend_px(cx - 20 + ((i * 29) % 40) as i32, cy - 24 - (ph * 70.0) as i32, [200, 160, 255, 255], 0.7 * (1.0 - ph));
+            }
+        }
+        "crossroads" => {
+            // a post at the meeting of two roads, its boards pointing both ways
+            sc.fill(w / 2 - 1, floor - 56, 3, 56, [96, 70, 44, 255]);
+            sc.fill(w / 2 - 22, floor - 50, 24, 7, [120, 90, 56, 255]);
+            sc.fill(w / 2 + 1, floor - 40, 24, 7, [110, 82, 50, 255]);
+            sc.fill(0, floor + 10, w, 6, [40, 32, 30, 255]);
+            sc.fill(w / 2 - 6, floor, 12, h - floor, [40, 32, 30, 255]);
+            body(&mut sc, ours(cls, 2), w / 2 - 50, floor + 8, false);
+        }
+        "knight" => {
+            // a knight of the Order fallen by the road, his shield beside him
+            body(&mut sc, "Щитоносец_1_dead", w / 2 + 10, floor + 8, false);
+            sc.glow((w / 2 + 10) as f32, (floor - 6) as f32, 30.0, [255, 200, 140], 0.15);
+            body(&mut sc, ours(cls, 0), w / 2 - 44, floor + 6, false);
+        }
+        "chapel" => {
+            // a chapel by the road: walls, an arch, warm light inside, the chaplain at its door
+            let (x0, ww) = (w / 2 - 10, 70);
+            stone(&mut sc, x0 + ww / 2, floor, ww, 60, [84, 78, 72]);
+            sc.fill(x0 + ww / 2 - 2, floor - 84, 4, 22, [150, 128, 80, 255]);
+            sc.fill(x0 + ww / 2 - 7, floor - 78, 14, 3, [150, 128, 80, 255]);
+            sc.fill(x0 + ww / 2 - 9, floor - 30, 18, 30, [40, 24, 14, 255]);
+            sc.glow((x0 + ww / 2) as f32, (floor - 14) as f32, 30.0, [255, 190, 100], 0.4 + 0.05 * (t * 6.0).sin());
+            body(&mut sc, "Капеллан_0_idle", x0 - 16, floor + 6, false);
+        }
+        "convoy" => {
+            // a cart of the Order on the road, its guard walking beside
+            let cx = w / 2 + 6;
+            sc.fill(cx - 30, floor - 26, 60, 16, [104, 74, 44, 255]);
+            sc.fill(cx - 32, floor - 40, 64, 14, [170, 150, 110, 255]);
+            for dx in [-20, 20] {
+                for yy in -6..=6 {
+                    let hw = ((36 - yy * yy) as f32).sqrt() as i32;
+                    sc.fill(cx + dx - hw, floor - 6 + yy, 2 * hw, 1, [92, 66, 40, 255]);
+                }
+                sc.fill(cx + dx - 1, floor - 7, 3, 3, [40, 30, 22, 255]);
+            }
+            body(&mut sc, "Пикинёр_0_idle", cx - 52, floor + 6, false);
+            body(&mut sc, "Арбалетчик_0_idle", cx + 52, floor + 6, true);
+        }
+        "open_grave" => {
+            // a grave dug open, the earth heaped, what lay in it beside
+            for yy in 0..14 {
+                let hw = (36.0 * (1.0 - (yy as f32 / 14.0).powi(2)).sqrt()) as i32;
+                sc.fill(w / 2 + 24 - hw, floor - yy, 2 * hw, 1, [52, 40, 32, 255]);
+            }
+            sc.fill(w / 2 - 40, floor + 2, 40, 10, [10, 8, 10, 255]);
+            stone(&mut sc, w / 2 - 20, floor, 14, 30, [96, 98, 104]);
+            body(&mut sc, "Скелет_0_dead", w / 2 + 30, floor + 10, false);
+            fog(&mut sc, floor, t);
+        }
+        "wailer" => {
+            // the weeping one among the stones, cold light, the tears falling
+            stone(&mut sc, 30, floor, 14, 26, [86, 90, 98]);
+            stone(&mut sc, w - 30, floor, 16, 32, [80, 84, 92]);
+            sc.glow((w / 2) as f32, (floor - 30) as f32, 50.0, [130, 170, 255], 0.3 + 0.06 * (t * 2.0).sin());
+            body(&mut sc, "Плакальщица_0_idle", w / 2, floor + 6, false);
+            for i in 0..10u32 {
+                let ph = ((t * 0.7) + i as f32 * 0.1).fract();
+                sc.blend_px(w / 2 - 8 + ((i * 7) % 16) as i32, floor - 40 + (ph * 40.0) as i32, [180, 210, 255, 255], 0.8 * (1.0 - ph));
+            }
+            fog(&mut sc, floor, t);
+        }
+        "barrow" => {
+            // a barrow and its black door; its keeper stands out of it
+            for yy in 0..40 {
+                let hw = (70.0 * (1.0 - (yy as f32 / 40.0).powi(2)).sqrt()) as i32;
+                sc.fill(w / 2 - hw, floor - yy, 2 * hw, 1, [44 + (yy % 3) as u8, 50, 40, 255]);
+            }
+            sc.fill(w / 2 - 10, floor - 18, 20, 18, [6, 6, 8, 255]);
+            sc.fill(w / 2 - 12, floor - 20, 24, 2, [90, 90, 96, 255]);
+            body(&mut sc, "Курганник_0_idle", w / 2 + 34, floor + 8, true);
+            fog(&mut sc, floor, t);
+        }
+        "bear" => {
+            // a bear caught by the paw, the trap's jaws shut on it
+            body(&mut sc, "Медведь_0_idle", w / 2 + 6, floor + 6, true);
+            sc.fill(w / 2 - 20, floor + 2, 22, 3, [120, 120, 126, 255]);
+            for dx in (-20..2).step_by(4) {
+                sc.fill(w / 2 + dx, floor - 1, 2, 3, [170, 170, 176, 255]);
+            }
+            sc.fill(w / 2 - 30, floor + 3, 10, 1, [90, 90, 96, 255]);
+        }
+        "ravens" => {
+            body(&mut sc, "Волк_3_dead", w / 2, floor + 8, false);
+            for (i, (dx, dy)) in [(-30, 4), (8, 0), (34, 6)].iter().enumerate() {
+                let pose = if (t * 2.5 + i as f32 * 1.3) as i32 % 3 == 0 { "attack" } else { "idle" };
+                body(&mut sc, &format!("Вороньё_{}_{pose}", i % 4), w / 2 + dx, floor + dy, *dx > 0);
+            }
+        }
+        "den" => {
+            // a hole under the roots; eyes in it
+            for yy in 0..36 {
+                let hw = (44.0 * (1.0 - (yy as f32 / 36.0).powi(2)).sqrt()) as i32;
+                sc.fill(w / 2 - hw, floor - yy, 2 * hw, 1, [34, 30, 24, 255]);
+            }
+            for yy in 0..22 {
+                let hw = (24.0 * (1.0 - (yy as f32 / 22.0).powi(2)).sqrt()) as i32;
+                sc.fill(w / 2 - hw, floor - yy, 2 * hw, 1, [6, 6, 6, 255]);
+            }
+            let blink = (t * 0.7).fract() < 0.93;
+            if blink {
+                for (ex, ey) in [(-10, -10), (-5, -10), (6, -14), (11, -14)] {
+                    sc.fill(w / 2 + ex, floor + ey, 2, 1, [255, 200, 80, 255]);
+                }
+            }
+            body(&mut sc, ours(cls, 1), w / 2 + 60, floor + 6, true);
+        }
+        "knight_debt" | "knight_brood" => {
+            // the knight once helped: up on his feet, his shield on his arm
+            body(&mut sc, "Щитоносец_2_idle", w / 2 + 24, floor + 6, true);
+            sc.glow((w / 2 + 24) as f32, (floor - 30) as f32, 36.0, [255, 220, 160], 0.2);
+            if key == "knight_brood" {
+                for (i, dx) in [-60, -44, -30].iter().enumerate() {
+                    body(&mut sc, "Личинка_idle", w / 2 + dx, floor + 4 + (i as i32 % 2) * 3, false);
+                }
+            }
+            body(&mut sc, ours(cls, 0), w / 2 - 34, floor + 6, false);
+        }
+        "bear_return" => {
+            body(&mut sc, "Медведь_1_idle", w / 2 + 20, floor + 6, true);
+            body(&mut sc, ours(cls, 2), w / 2 - 44, floor + 6, false);
+        }
+        "smelter" => {
+            // a furnace as tall as the wall, its mouth white
+            sc.fill(w / 2 - 26, floor - 70, 52, 70, [60, 46, 40, 255]);
+            sc.fill(w / 2 - 14, floor - 30, 28, 20, [255, 200, 120, 255]);
+            sc.glow((w / 2) as f32, (floor - 20) as f32, 70.0, [255, 110, 40], 0.5 + 0.1 * (t * 7.0).sin());
+            ui::motes(&mut sc, t, Rect::new(w / 2 - 30, 0, 60, floor - 40), 12, Class::Foundry, 1.0);
+            body(&mut sc, "Горн_4_idle", w / 2 + 54, floor + 6, true);
+        }
+        "blueprint" | "notes" => {
+            put(&mut sc, "foundry/blueprint", 12, 14);
+            sc.glow(50.0, 40.0, 40.0, [140, 190, 255], 0.2);
+            let who = if key == "notes" { "Изобретатель_3_idle" } else { "Механик_3_idle" };
+            body(&mut sc, who, w - 50, floor + 6, true);
+        }
+        "molt" => {
+            // the old skin left on the floor, the new one beside it, wet
+            body(&mut sc, "Особь.m_guard_0_dead", w / 2 - 20, floor + 6, false);
+            body(&mut sc, "Особь.m_guard_2_idle", w / 2 + 24, floor + 6, true);
+            sc.glow((w / 2 + 24) as f32, (floor - 10) as f32, 26.0, [170, 240, 90], 0.25 + 0.05 * (t * 3.0).sin());
+        }
+        "spores" => {
+            for (dx, hh) in [(-40, 10), (-20, 16), (14, 12), (40, 18)] {
+                sc.fill(w / 2 + dx - 1, floor - hh, 3, hh, [180, 170, 150, 255]);
+                sc.fill(w / 2 + dx - 7, floor - hh - 5, 15, 6, [130, 150, 70, 255]);
+            }
+            for i in 0..40u32 {
+                let ph = ((t * 0.25) + i as f32 * 0.047).fract();
+                let x = 10 + ((i * 37) % (w as u32 - 20)) as i32 + ((ph * 9.0).sin() * 3.0) as i32;
+                sc.blend_px(x, floor - 6 - (ph * 120.0) as i32, [200, 240, 120, 255], 0.8 * (1.0 - ph));
+            }
+            body(&mut sc, "Особь.m_spores_1_idle", w / 2 + 60, floor + 6, true);
+        }
+        "heart" => {
+            // the wreck of an old colossus: plates and a limb half in the ground, the heart still beating among them
+            for (dx, ww, hh, c) in [(-62, 26, 18, 70u8), (-34, 40, 34, 78), (8, 34, 24, 66), (40, 22, 40, 74), (66, 30, 14, 62)] {
+                sc.fill(w / 2 + dx, floor - hh, ww, hh, [c, c + 2, c + 8, 255]);
+                sc.fill(w / 2 + dx, floor - hh, ww, 2, [c + 30, c + 32, c + 38, 255]);
+                sc.fill(w / 2 + dx + 3, floor - hh + 5, 2, 2, [40, 40, 46, 255]);
+                sc.fill(w / 2 + dx + ww - 5, floor - hh + 5, 2, 2, [40, 40, 46, 255]);
+            }
+            let k = 0.5 + 0.5 * (t * 4.0).sin().max(0.0);
+            let (hx, hy) = (w / 2 - 6, floor - 40);
+            sc.glow(hx as f32, hy as f32, 30.0, [255, 80, 50], 0.4 + 0.4 * k);
+            sc.fill(hx - 6, hy - 5, 12, 10, [170, 40, 30, 255]);
+            sc.fill(hx - 4, hy - 3, 8, 6, [255, 120 + (60.0 * k) as u8, 80, 255]);
+        }
+        "cage" => {
+            // a beast behind bars, the Maniac's hand on the lock
+            body(&mut sc, "Волк_2_idle", w / 2 + 20, floor + 4, true);
+            for dx in (-6..52).step_by(8) {
+                sc.fill(w / 2 + dx, floor - 46, 2, 46, [110, 104, 100, 255]);
+            }
+            sc.fill(w / 2 - 6, floor - 48, 60, 3, [130, 120, 110, 255]);
+            body(&mut sc, "Маньяк_4_idle", w / 2 - 40, floor + 6, false);
+        }
+        "quarry" => {
+            for (i, (dx, rr)) in [(18, 26), (60, 34), (150, 30)].iter().enumerate() {
+                stone(&mut sc, *dx, floor, *rr, rr + 6, [88 + i as u8 * 6, 80, 72]);
+            }
+            body(&mut sc, "Каменщик_2_idle", w / 2 + 40, floor + 6, true);
+            body(&mut sc, "Зодчий_4_idle", w / 2 - 30, floor + 6, false);
+        }
+        "flight" => {
+            body(&mut sc, "Матка_idle", w / 2 + 40, floor + 6, false);
+            for i in 0..6u32 {
+                let ph = ((t * 0.2) + i as f32 * 0.17).fract();
+                let x = (w as f32 * (0.2 + 0.6 * ph)) as i32 + (i as i32 * 9) % 20;
+                let y = 30 + ((i * 13) % 40) as i32 - (ph * 20.0) as i32;
+                body(&mut sc, "Особь.wings_1_idle", x, y, false);
+            }
+        }
+        "echo" => {
+            body(&mut sc, "Разум улья_idle", w / 2, floor + 6, false);
+            for i in 0..3 {
+                let ph = ((t * 0.5) + i as f32 / 3.0).fract();
+                ring(&mut sc, w / 2, floor - 26, 10.0 + ph * 70.0, [200, 150, 255], 0.6 * (1.0 - ph));
+            }
+        }
+        "giant" => {
+            body(&mut sc, "Медведь_3_dead", w / 2 + 30, floor + 8, false);
+            body(&mut sc, "Пожиратель_0_idle", w / 2 - 34, floor + 6, false);
+        }
+        "well" => {
+            // a well: a ring of stones, black water deep in it
+            for yy in 0..18 {
+                sc.fill(w / 2 - 26, floor - yy, 52, 1, [70 + (yy % 4) as u8 * 4, 68, 66, 255]);
+            }
+            sc.fill(w / 2 - 20, floor - 20, 40, 4, [6, 10, 12, 255]);
+            sc.glow((w / 2) as f32, (floor - 18) as f32, 24.0, [120, 200, 160], 0.2 + 0.06 * (t * 1.5).sin());
+            body(&mut sc, "Чума_idle", w / 2 + 50, floor + 6, true);
+        }
         _ => {
             // the deserter: one of the other side's, sitting it out by the road
             sc.glow(w as f32 / 2.0, floor as f32, 60.0, [200, 160, 110], 0.2);
@@ -2125,9 +2779,13 @@ fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cls: Class, r
     cv.fill(r.x, r.y + r.h - 2, r.w, 2, [0, 0, 0, 255]);
 }
 
-fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &Option<String>) -> Option<Act> {
+fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &Option<crate::game::EventDone>) -> Option<Act> {
     let cls = run.class;
-    let (key, _, effects) = EVENTS[id];
+    let c = ci(cls);
+    let Some(ev) = run.event(id) else {
+        return ui.action(cv, a, cls, "next", 652, 478, &t("event.next"), true).then_some(Act::LeaveStop);
+    };
+    let key = ev.key.as_str();
     top(ui, cv, a, run, &t("event.title"), &t(&format!("event.{key}.title")));
     bottom(ui, cv, a, cls);
     let mut act = None;
@@ -2136,40 +2794,86 @@ fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &O
     event_scene(ui, cv, a, key, cls, left.inset(18));
     let x = 446;
     heading(cv, a, &t(&format!("event.{key}.title")), x, 70, 24, cols(cls), Align::Left);
-    let mut y = para(cv, a, &t(&format!("event.{key}.body")), x, 112, 490, INK) + 14;
+    let mut y = para(cv, a, &t_of(&format!("event.{key}.body"), c), x, 112, 490, INK) + 14;
     match done {
         None => {
-            for (o, eff) in effects.iter().enumerate() {
-                let r = Rect::new(x, y + ui.rise(o + 1), 494, 58);
+            for (o, fx) in ev.options.iter().enumerate() {
                 let can = run.event_can(id, o);
+                let line = if can { fx_line(cls, fx) } else { t("event.cant") };
+                let lines = a.fonts["text16"].wrap(&line, 436);
+                let h = 40 + 18 * lines.len() as i32;
+                let r = Rect::new(x, y + ui.rise(o + 1), 494, h);
                 let (_, _, hit) = ui.card(cv, a, cls, &format!("opt{o}"), r, if can { "normal" } else { "locked" }, can);
-                a.fonts["title16"].draw(cv, &format!("{}", o + 1), r.x + 18, r.y + 20, if can { GOLD } else { PALE }, Some(EDGE), Align::Left, 1.0);
-                text(cv, a, &t(&format!("event.{key}.{o}")), r.x + 46, r.y + 10, if can { INK } else { MUTED }, Align::Left);
-                let fx = if can { t(&format!("event.{key}.{o}.fx")) } else { t("event.cant") };
-                let fc = if !can {
-                    PALE
-                } else if *eff == Effect::Leave {
-                    MUTED
-                } else if effect_good(*eff) {
-                    GOLD
-                } else {
-                    RED
+                a.fonts["title16"].draw(cv, &format!("{}", o + 1), r.x + 18, r.y + 12, if can { GOLD } else { PALE }, Some(EDGE), Align::Left, 1.0);
+                text(cv, a, &t_of(&format!("event.{key}.{o}"), c), r.x + 46, r.y + 10, if can { INK } else { MUTED }, Align::Left);
+                let fc = match (can, fx_tone(run, fx)) {
+                    (false, _) => PALE,
+                    (true, None) => MUTED,
+                    (true, Some(true)) => GOLD,
+                    (true, Some(false)) => RED,
                 };
-                text(cv, a, &fx, r.x + 46, r.y + 30, fc, Align::Left);
-                if hit || (can && ui.key(Key::Digit(o as u8 + 1))) {
+                for (k, l) in lines.iter().enumerate() {
+                    text(cv, a, l, r.x + 46, r.y + 30 + 18 * k as i32, fc, Align::Left);
+                }
+                if can && (hit || ui.key(Key::Digit(o as u8 + 1))) {
                     act = Some(Act::EventChoose(o));
                 }
-                y += 66;
+                y += h + 8;
             }
         }
-        Some(said) => {
-            text(cv, a, said, x, y + 6, GOLD, Align::Left);
-            if ui.action(cv, a, cls, "next", 652, 478, &t("event.next"), true) || ui.key(Key::Enter) {
-                act = Some(Act::LeaveStop);
+        Some(d) => {
+            for (line, good) in &d.said {
+                for l in a.fonts["text16"].wrap(line, 490) {
+                    text(cv, a, &l, x, y + 6, if *good { GOLD } else { RED }, Align::Left);
+                    y += 20;
+                }
+            }
+            let next = if d.fight.is_some() { t("event.fight") } else { t("event.next") };
+            if ui.action(cv, a, cls, "next", 652, 478, &next, true) || ui.key(Key::Enter) {
+                act = Some(Act::LeaveEvent);
             }
         }
     }
     act
+}
+
+/// What came of an event's option, in lines: luck, the artifacts, the curses, what waits on the spoils' screen or
+/// ahead; nothing to say — «so it was done».
+pub fn event_said(run: &Run, id: usize, option: usize, out: &sim::run::EventOut) -> Vec<(String, bool)> {
+    let cls = run.class;
+    let mut said = vec![];
+    if let Some(lucky) = out.lucky {
+        let branch = run.event(id).and_then(|e| e.options.get(option)).and_then(|fx| {
+            fx.iter().find_map(|e| match e {
+                Effect::Chance(_, good, bad) => Some(if lucky { good.clone() } else { bad.clone() }),
+                _ => None,
+            })
+        });
+        let words = branch.map(|b| fx_line(cls, &b)).unwrap_or_default();
+        said.push((tf(if lucky { "event.lucky" } else { "event.unlucky" }, &[("fx", &words)]), lucky));
+    }
+    for art in &out.got {
+        said.push((tf("event.got", &[("name", &t(&format!("art.{}", art.key())))]), true));
+    }
+    for art in &out.woke {
+        said.push((tf("rewards.awoke", &[("name", &t(&format!("art.{}", art.key())))]), true));
+    }
+    for b in &out.cursed {
+        said.push((tf("event.cursed", &[("name", &t(&format!("burden.{}", b.key())))]), false));
+    }
+    if let Some(b) = out.cured {
+        said.push((tf("event.cured", &[("name", &t(&format!("burden.{}", b.key())))]), true));
+    }
+    if !out.rewards.is_empty() {
+        said.push((t("event.spoils"), true));
+    }
+    if out.fight.is_some() {
+        said.push((t("event.ambush"), false));
+    }
+    if said.is_empty() {
+        said.push((t("event.done"), true));
+    }
+    said
 }
 
 // ---------------------------------------------------------------- the camp
@@ -2400,7 +3104,7 @@ fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(us
 
 // ---------------------------------------------------------------- the end of the run
 
-fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, victory: bool) -> Option<Act> {
+fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, victory: bool, ending: Option<&crate::game::Ending>) -> Option<Act> {
     let cls = run.class;
     if !victory {
         cv.fill(0, 0, 960, 540, [20, 30, 50, 70]);
@@ -2438,10 +3142,29 @@ fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, victory: bool) -> Opt
         artifact_icon(ui, cv, a, *art, panel.x + 150 + i as i32 * 36, panel.y + 132, 2);
     }
     army_strip(cv, a, run, panel.x + 30, panel.y + 214, panel.w - 60);
+    // what the run brought between runs: its experience, what that opened, the level of Heat a win opened
+    let mut opened = false;
+    if let Some(e) = ending {
+        let line = tf("end.xp", &[("n", &e.xp)]);
+        a.fonts["title16"].draw(cv, &line, 480, panel.y + panel.h + 8, GOLD, Some(EDGE), Align::Center, 1.0);
+        let mut said: Vec<String> = e.opened.iter().map(|k| unlock_name(k)).collect();
+        if let Some(h) = e.heat_up {
+            said.push(tf("heat.name", &[("n", &roman(h))]));
+        }
+        if !said.is_empty() {
+            opened = true;
+            let all = tf("end.opened", &[("what", &said.join(", "))]);
+            let line = if a.fonts["text16"].width(&all) <= 700 { all } else { tf("end.opened.n", &[("n", &said.len())]) };
+            text(cv, a, &line, 480, panel.y + panel.h + 30, ACID2, Align::Center);
+        }
+    }
     bottom(ui, cv, a, cls);
     let mut act = None;
     if ui.minor(cv, a, cls, "menu", 20, 482, &t("end.menu"), true) {
         act = Some(Act::ToMenu);
+    }
+    if opened && ui.minor(cv, a, cls, "unlocks", 360, 482, &t("end.unlocks"), true) {
+        act = Some(Act::Unlocks);
     }
     if ui.action(cv, a, cls, "again", 652, 478, &t("end.again"), true) || ui.key(Key::Enter) {
         act = Some(Act::NewRun);
@@ -2565,6 +3288,8 @@ pub fn icon_label(key: &str) -> Option<String> {
         "glyph/тяжхитин" => "alt.hide",
         "glyph/яд" => "dmg.poison",
         "glyph/заражение" => "alt.infect",
+        "glyph/огонь" => "alt.heat",
+        "glyph/прикован" => "alt.locked",
         _ => return None,
     };
     Some(t(k))
@@ -3314,6 +4039,130 @@ fn sheet(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, it: &SheetItem, r:
             }
         }
         y += 20;
+    }
+}
+
+/// What a key of the unlocks is: a leader, a module, a mutation, an artifact or an event.
+enum Unlock {
+    Leader(Class, usize),
+    Module,
+    Mutation,
+    Artifact(Artifact),
+    Event,
+}
+
+fn unlock_kind(key: &str) -> Unlock {
+    for cls in [Class::Foundry, Class::Swarm] {
+        if let Some(i) = cls.leader_keys().iter().position(|k| *k == key) {
+            return Unlock::Leader(cls, i);
+        }
+    }
+    if sim::data::finds().modules.iter().any(|m| m.key == key) {
+        return Unlock::Module;
+    }
+    if sim::data::finds().mutations.iter().any(|m| m.key == key) {
+        return Unlock::Mutation;
+    }
+    match Artifact::ALL.iter().find(|a| a.key() == key) {
+        Some(&art) => Unlock::Artifact(art),
+        None => Unlock::Event,
+    }
+}
+
+/// A key of the unlocks in words.
+pub fn unlock_name(key: &str) -> String {
+    match unlock_kind(key) {
+        Unlock::Leader(cls, i) => t(&format!("leader.{}.{i}.name", ci(cls))),
+        Unlock::Module | Unlock::Mutation => t(&format!("find.{key}")),
+        Unlock::Artifact(art) => t(&format!("art.{}", art.key())),
+        Unlock::Event => t(&format!("event.{key}.title")),
+    }
+}
+
+/// A key of the unlocks as a chip: its icon, its name; what it does under the mouse. Its width.
+fn unlock_chip(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, x: i32, y: i32, on: bool) -> i32 {
+    let kind = unlock_kind(key);
+    let name = unlock_name(key);
+    let font = &a.fonts["text16"];
+    let w = 26 + font.width(&name) + 10;
+    let r = Rect::new(x, y, w, 22);
+    cv.fill(r.x, r.y, r.w, r.h, if on { [30, 24, 30, 220] } else { [14, 12, 16, 200] });
+    let alpha = if on { 1.0 } else { 0.4 };
+    match &kind {
+        Unlock::Leader(..) => ui.icon(cv, a, "glyph/дух", x + 4, y + 2, 2, alpha),
+        Unlock::Module => ui.icon(cv, a, &format!("module/{key}"), x + 4, y + 3, 1, alpha),
+        Unlock::Mutation => ui.icon(cv, a, &format!("swarm/{key}"), x + 4, y + 3, 1, alpha),
+        Unlock::Artifact(art) => {
+            artifact_icon(ui, cv, a, *art, x + 4, y + 3, 1);
+            if !on {
+                cv.fill(x + 4, y + 3, 16, 16, [14, 12, 16, 150]);
+            }
+        }
+        Unlock::Event => ui.icon(cv, a, "glyph/выбор", x + 4, y + 2, 2, alpha),
+    }
+    font.draw(cv, &name, x + 26, y + 3, if on { INK } else { PALE }, Some(EDGE), Align::Left, 1.0);
+    if ui.hot(&format!("unl:{key}"), r).0 {
+        let what = match kind {
+            Unlock::Leader(cls, i) => (t(&format!("unlock.leader.{}", ci(cls))), t(&format!("leader.{}.{i}.rule", ci(cls)))),
+            Unlock::Module => (t("unlock.module"), t(&format!("find.{key}.l"))),
+            Unlock::Mutation => (t("unlock.mutation"), t(&format!("find.{key}.l"))),
+            Unlock::Artifact(art) => (t("unlock.artifact"), art_line(art)),
+            Unlock::Event => (t("unlock.event"), String::new()),
+        };
+        let mut tip = vec![(name, GOLD), (what.0, MUTED)];
+        if !what.1.is_empty() {
+            tip.push((what.1, INK));
+        }
+        ui.tooltip(tip);
+    }
+    w
+}
+
+/// What the runs have opened and what is still shut: the experience, the levels of Heat, the steps — each with what
+/// it opens, the shut ones dark.
+fn unlocks(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, profile: &crate::game::Profile) -> Option<Act> {
+    let r = Rect::new(90, 30, 780, 480);
+    plate(ui, cv, a, cls, r);
+    heading(cv, a, &t("unlocks.title"), 480, r.y + 18, 24, cols(cls), Align::Center);
+    let u = sim::data::unlocks();
+    let mut line = tf("unlocks.xp", &[("n", &profile.xp)]);
+    if let Some(next) = u.next(profile.xp) {
+        line = format!("{line} · {}", tf("unlocks.next", &[("n", &(next.xp - profile.xp))]));
+    } else {
+        line = format!("{line} · {}", t("unlocks.all"));
+    }
+    a.fonts["title16"].draw(cv, &line, 480, r.y + 54, GOLD, Some(EDGE), Align::Center, 1.0);
+    let heat = |c: usize| if profile.heat_open[c] > 0 { roman(profile.heat_open[c]) } else { t("unlocks.heat.none") };
+    let hl = format!("{} · {}", tf("unlocks.heat.0", &[("n", &heat(0))]), tf("unlocks.heat.1", &[("n", &heat(1))]));
+    text(cv, a, &hl, 480, r.y + 76, [255, 140, 70], Align::Center);
+    if ui.hot("unl:heat", Rect::new(r.x + 100, r.y + 74, r.w - 200, 20)).0 {
+        ui.tooltip(vec![(t("unlocks.heat.how"), INK)]);
+    }
+    cv.fill(r.x + 20, r.y + 100, r.w - 40, 1, [180, 140, 70, 255]);
+    let (x0, x1) = (r.x + 110, r.x + r.w - 24);
+    let mut y = r.y + 112;
+    for tier in &u.tiers {
+        let on = profile.xp >= tier.xp;
+        let label = tf("unlocks.tier", &[("n", &tier.xp)]);
+        a.fonts["title16"].draw(cv, &label, r.x + 92, y + 3, if on { GOLD } else { PALE }, Some(EDGE), Align::Right, 1.0);
+        if !on {
+            ui.icon(cv, a, "glyph/прикован", r.x + 22, y + 4, 1, 0.8);
+        }
+        let mut x = x0;
+        for key in &tier.open {
+            let w = 26 + a.fonts["text16"].width(&unlock_name(key)) + 10;
+            if x + w > x1 && x > x0 {
+                x = x0;
+                y += 26;
+            }
+            x += unlock_chip(ui, cv, a, key, x, y, on) + 6;
+        }
+        y += 34;
+    }
+    if ui.minor(cv, a, cls, "back", r.cx() - 60, r.y + r.h - 56, &t("unlocks.back"), true) {
+        Some(Act::CloseOverlay)
+    } else {
+        None
     }
 }
 

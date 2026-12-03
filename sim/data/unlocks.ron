@@ -1,0 +1,18 @@
+#![enable(implicit_some)]
+// Открытия (docs/CONCEPT.md, «Открытия»): первый поход идёт с ядром — по два лидера у класса, двенадцать модулей,
+// четыре-пять мутаций в пуле каждого лидера, десять артефактов, большая часть событий; остальное открывается опытом
+// походов. Опыт за поход: battle — за выигранный бой, boss — ещё за каждого побеждённого босса, win — за пройденный
+// поход, heat — за каждый уровень Жара, если поход пройден.
+// tiers — сколько опыта нужно всего и что открывается: лидеры (ключи units.ron), модули и мутации (finds.ron),
+// артефакты (их ключи), события (events.ron). Чего нет ни в одной ступени — открыто с самого начала.
+(
+    xp: (battle: 1, boss: 2, win: 5, heat: 2),
+    tiers: [
+        (xp: 6, open: ["manyak", "pozhiratel", "drum", "chain"]),
+        (xp: 15, open: ["tower", "counter", "m_vivi", "m_psi_last", "mirror", "gambler"]),
+        (xp: 26, open: ["zodchiy", "kukushka", "cursed_chest", "crossroads"]),
+        (xp: 40, open: ["ram", "rod", "worm", "bones", "spyglass", "censer"]),
+        (xp: 56, open: ["hot", "c_catapult", "scythes", "m_mirage", "trap"]),
+        (xp: 75, open: ["evo_formic", "m_puppet", "m_nest", "m_strider", "echo", "giant"]),
+    ],
+)

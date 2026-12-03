@@ -1305,8 +1305,11 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     if rec.weather != sim::model::Weather::Clear {
         under.push((crate::text::t(&format!("weather.{}", rec.weather.key())), [150, 190, 255]));
     }
-    if rec.affix != sim::model::Affix::None {
-        under.push((crate::text::t(&format!("affix.{}", rec.affix.key())), [255, 196, 110]));
+    for af in [rec.affix, rec.affix2] {
+        if af == sim::model::Affix::None {
+            continue;
+        }
+        under.push((crate::text::t(&format!("affix.{}", af.key())), [255, 196, 110]));
     }
     if !under.is_empty() {
         let line = under.iter().map(|(w, _)| w.as_str()).collect::<Vec<_>>().join(" · ");

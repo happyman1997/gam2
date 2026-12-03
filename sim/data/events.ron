@@ -1,0 +1,65 @@
+#![enable(implicit_some)]
+// События похода (docs/CONCEPT.md, «События»). Каждое — раз за поход; на развилке среди тех, что подходят:
+// class — только этому классу (Foundry / Swarm), leader — только с этим лидером (ключ units.ron), faction — только
+// в акте этой фракции мира (ключ run.ron), needs — только после события, поставившего этот флаг (Flag), и не раньше
+// чем через три боя после него (цепочка через акты), from — не раньше этого боя. key — ключ слов в игре:
+// event.<key>.title / .body / .<вариант> (у класса может быть своё: .body.0 / .body.1, .<вариант>.0 / .1).
+// options — два-три варианта, каждый — список действий (пустой — уйти ни с чем); строку «что будет» игра собирает
+// из самих действий, отдельно её не пишут.
+//
+// Действия: Money(n) — валюта (минус — цена, без неё вариант закрыт); Artifact — новый артефакт; Relic(а) — этот
+// артефакт (если он уже есть или закрыт — любой новый); Cursed — артефакт и проклятие; Curse — проклятие; Cure —
+// снять проклятие; Awaken — спящий артефакт армии пробуждается; Hurt(n) — n големов сломано / n десятых роя гибнет;
+// Give — голем уходит навсегда / пятая часть роя; Raise — модуль / мутация на уровень выше; Find — находка на выбор
+// из трёх; Grow — развитие лидера сейчас; Recruit — голем / новая мутация; Ally(ключ) — этот боец в армию;
+// Lead(n) — лидерства +n / предела роя +5n навсегда; Feast(n) — всем +n здоровья; Repair — сломанные в строй / рой до
+// предела; Feed — Пожиратель сыт; Fight — бой с засадой (как элита; проигрыш не кончает поход, павшие остаются
+// павшими); Flag(ключ) — запомнить для цепочки; Chance(процент, удача, неудача).
+[
+    // ---------------------------------------------------------------- общие
+    (key: "shadow", options: [[Give, Artifact], [Money(-15), Artifact], []]),
+    (key: "deserter", options: [[Recruit], [Money(6)], []]),
+    (key: "shrine", options: [[Hurt(1), Awaken], [Money(-10), Awaken], []]),
+    (key: "gambler", options: [[Chance(50, [Artifact], [Money(-10)])], [Chance(50, [Money(12)], [Money(-6)])], []]),
+    (key: "cursed_chest", from: 3, options: [[Cursed], [Money(10)], []]),
+    (key: "crossroads", from: 4, options: [[Money(-10), Cure], [Money(-12), Find], []]),
+
+    // ---------------------------------------------------------------- Орден
+    (key: "knight", faction: "order", options: [[Money(-4), Flag("knight")], [Money(10)], []]),
+    (key: "chapel", faction: "order", options: [[Cursed], [Feast(2)], []]),
+    (key: "convoy", faction: "order", options: [[Fight], [Money(8), Hurt(1)], []]),
+    // ---------------------------------------------------------------- Погост
+    (key: "open_grave", faction: "graveyard", options: [[Chance(50, [Artifact], [Hurt(1)])], [Money(6)], []]),
+    (key: "wailer", faction: "graveyard", options: [[Give, Raise, Raise], []]),
+    (key: "barrow", faction: "graveyard", options: [[Fight], [Money(5)], []]),
+    // ---------------------------------------------------------------- Чаща
+    (key: "bear", faction: "thicket", options: [[Flag("bear")], [Relic(Kapkan)], [Money(8)]]),
+    (key: "ravens", faction: "thicket", options: [[Money(8)], [Chance(60, [Find], [Hurt(1)])], []]),
+    (key: "den", faction: "thicket", options: [[Fight], [Feast(1)], []]),
+
+    // ---------------------------------------------------------------- цепочки: возвращаются через акт
+    (key: "knight_debt", class: Foundry, needs: "knight", options: [[Ally("shchitonosets")], [Artifact]]),
+    (key: "knight_brood", class: Swarm, needs: "knight", options: [[Lead(2)], [Money(15)]]),
+    (key: "bear_return", needs: "bear", options: [[Find], [Feast(3)]]),
+
+    // ---------------------------------------------------------------- Литейщик
+    (key: "forge", class: Foundry, options: [[Money(12)], [Raise], []]),
+    (key: "rockfall", class: Foundry, options: [[Money(15), Hurt(1)], [Chance(50, [Money(20)], [Hurt(1)])], []]),
+    (key: "smelter", class: Foundry, options: [[Give, Find], [Money(6)], []]),
+    (key: "blueprint", class: Foundry, options: [[Lead(2)], [Money(10)], []]),
+    // ---------------------------------------------------------------- рой
+    (key: "nest", class: Swarm, options: [[Money(14), Hurt(1)], [Lead(1)], []]),
+    (key: "carcass", class: Swarm, options: [[Money(8)], [Feast(2)], []]),
+    (key: "molt", class: Swarm, options: [[Give, Raise], []]),
+    (key: "spores", class: Swarm, options: [[Chance(50, [Find], [Hurt(2)])], []]),
+
+    // ---------------------------------------------------------------- лидеры
+    (key: "heart", leader: "otets_kolossa", options: [[Hurt(2), Grow], [Money(15)], []]),
+    (key: "notes", leader: "izobretatel", options: [[Money(-8), Find], [Chance(50, [Raise, Raise], [Hurt(1)])], []]),
+    (key: "cage", leader: "manyak", options: [[Chance(50, [Recruit, Raise], [Hurt(2)])], [Money(8)], []]),
+    (key: "quarry", leader: "zodchiy", options: [[Money(-10), Ally("kamenshchik")], [Lead(1)], []]),
+    (key: "flight", leader: "matka", options: [[Give, Lead(3)], []]),
+    (key: "echo", leader: "razum", options: [[Raise, Raise, Curse], [Money(8)], []]),
+    (key: "giant", leader: "pozhiratel", options: [[Feed], [Feast(2)], []]),
+    (key: "well", leader: "kukushka", options: [[Chance(70, [Raise], [Hurt(1)])], [Money(6)], []]),
+]

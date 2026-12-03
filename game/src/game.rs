@@ -130,6 +130,71 @@ pub fn load_run() -> Option<Run> {
     std::fs::read_to_string(save_path()).ok().and_then(|s| serde_json::from_str(&s).ok())
 }
 
+/// What the player has made of all the runs (profile.json beside the settings): the experience that opens what was
+/// shut (CONCEPT.md, «Открытия»), the levels of Heat each class has opened by winning (CONCEPT.md, «Жар»).
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Profile {
+    #[serde(default)]
+    pub xp: u32,
+    /// The highest level of Heat open for each class (0 — the Foundry, 1 — the swarm).
+    #[serde(default)]
+    pub heat_open: [u8; 2],
+    /// The level last chosen for each class.
+    #[serde(default)]
+    pub heat: [u8; 2],
+    #[serde(default)]
+    pub runs: u32,
+    #[serde(default)]
+    pub wins: u32,
+}
+
+impl Profile {
+    /// The player's own (the tests and the screenshots: one with everything open, never written).
+    pub fn load() -> Profile {
+        if cfg!(test) {
+            return Profile::all_open();
+        }
+        std::fs::read_to_string(data_dir().join("profile.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        if cfg!(test) {
+            return;
+        }
+        let _ = std::fs::create_dir_all(data_dir());
+        let _ = std::fs::write(data_dir().join("profile.json"), serde_json::to_string_pretty(self).unwrap_or_default());
+    }
+
+    /// Everything open, every level of Heat.
+    pub fn all_open() -> Profile {
+        let max = sim::data::unlocks().tiers.iter().map(|t| t.xp).max().unwrap_or(0);
+        let h = sim::run::HEAT.len() as u8;
+        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0 }
+    }
+
+    /// The keys still shut.
+    pub fn locked(&self) -> Vec<String> {
+        sim::data::unlocks().locked(self.xp)
+    }
+}
+
+/// What a finished run brought: its experience, what it opened, the level of Heat its win opened.
+#[derive(Clone, Default)]
+pub struct Ending {
+    pub xp: u32,
+    pub opened: Vec<String>,
+    pub heat_up: Option<u8>,
+}
+
+/// What an event's option came to: the lines said (each good or bad), then what is left — the spoils to choose, an
+/// ambush to fight.
+#[derive(Clone)]
+pub struct EventDone {
+    pub said: Vec<(String, bool)>,
+    pub rewards: Vec<Reward>,
+    pub fight: Option<Node>,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum CampStage {
     Choose,
@@ -150,7 +215,7 @@ pub enum Screen {
     Rewards { list: Vec<(Reward, bool)>, pick: Option<usize> },
     Shop(Shop),
     /// An event; `done` — what came of the option taken.
-    Event { id: usize, done: Option<String> },
+    Event { id: usize, done: Option<EventDone> },
     Camp { stage: CampStage, said: String },
     End { victory: bool },
 }
@@ -166,6 +231,8 @@ pub struct Targeting {
 pub enum From {
     Reward(usize),
     Shop(usize),
+    /// The trader's whetting (a golem to pick).
+    Whet,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -182,6 +249,8 @@ pub enum Overlay {
     Hint(u8),
     /// «Are you sure?» before something that cannot be undone.
     Confirm(Ask),
+    /// What is open and what is still shut, the levels of Heat (`Game::profile`).
+    Unlocks,
 }
 
 /// What is asked about before it is done.
@@ -245,6 +314,24 @@ pub struct Game {
     pub help_tab: usize,
     /// How far down the picked body's sheet is scrolled (lines).
     pub sheet_top: usize,
+    /// The player's experience and Heat, kept between runs.
+    pub profile: Profile,
+    /// What the run that just ended brought (for the end's screen).
+    pub ending: Option<Ending>,
+    /// The trader's stall shows the army's artifacts (and the swarm's mutations) to sell, not the goods.
+    pub shop_sell: bool,
+    /// Whose spoils the spoils' screen shows: a battle's, an event's, a lost ambush's.
+    pub spoils: Spoils,
+}
+
+/// Where the spoils on the spoils' screen came from.
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
+pub enum Spoils {
+    #[default]
+    Battle,
+    Event,
+    /// An ambush lost: no spoils but what woke, the run goes on.
+    Retreat,
 }
 
 impl Game {
@@ -283,6 +370,10 @@ impl Game {
             pending_run: None,
             fork_due: false,
             targeting: None,
+            profile: Profile::load(),
+            ending: None,
+            shop_sell: false,
+            spoils: Spoils::Battle,
         };
         g.apply_volume();
         g
@@ -352,9 +443,13 @@ impl Game {
         if matches!(s, Screen::Menu | Screen::Class | Screen::Leaders { .. }) {
             self.money_seen = None;
         }
+        if matches!(s, Screen::Shop(_)) {
+            self.shop_sell = false;
+        }
         if matches!(s, Screen::Fork) {
             if let Some((c, l, seed)) = self.pending_run.take() {
-                self.run = Some(Run::new(c, l, seed));
+                let heat = self.profile.heat[c as usize].min(self.profile.heat_open[c as usize]);
+                self.run = Some(Run::start(c, l, seed, heat, self.profile.locked()));
             }
             if std::mem::take(&mut self.fork_due) {
                 if let Some(run) = &mut self.run {
@@ -414,8 +509,9 @@ impl Game {
         let seed = run.battle_seed();
         let mut rec = playback::record_in(seed, &me, &node.enemy, node.weather);
         rec.affix = node.affix;
+        rec.affix2 = node.affix2;
         rec.ground = match node.kind {
-            run::Kind::Elite => 1,
+            run::Kind::Elite | run::Kind::Ambush => 1,
             run::Kind::Boss => 2,
             _ => 0,
         };
@@ -423,7 +519,11 @@ impl Game {
         self.demo.load(rec);
         self.demo.view.speed = self.settings.speed.max(1);
         let won = self.demo.rec.outcome.winner == Some(0);
-        let key = if won { "battle.loot" } else { "battle.end" };
+        let key = match (won, node.kind) {
+            (true, _) => "battle.loot",
+            (false, run::Kind::Ambush) => "battle.retreat",
+            (false, _) => "battle.end",
+        };
         self.demo.view.end = Some((crate::text::t(key), "Enter".to_string()));
     }
 
@@ -459,9 +559,11 @@ impl Game {
         let rec = &self.demo.rec;
         let best = (0..fighters.len().min(rec.kills.len())).filter(|&i| rec.kills[i] > 0).max_by_key(|&i| (rec.kills[i], std::cmp::Reverse(i))).map(|i| (fighters[i].clone(), rec.kills[i]));
         self.summary = Some(Summary { rounds: rec.outcome.rounds, kills: res.kills, lost, best });
+        self.spoils = if !res.won && node.kind == run::Kind::Ambush { Spoils::Retreat } else { Spoils::Battle };
         let rewards = run.after_battle(&node, &res);
         if run.over == Some(false) {
             self.forget_save();
+            self.finish_run(false);
             self.go(Screen::End { victory: false });
         } else {
             self.go(Screen::Rewards { list: rewards.into_iter().map(|r| (r, false)).collect(), pick: None });
@@ -473,6 +575,7 @@ impl Game {
         let Some(run) = &mut self.run else { return };
         if run.over == Some(true) {
             self.forget_save();
+            self.finish_run(true);
             self.go(Screen::End { victory: true });
         } else {
             self.fork_due = true;
@@ -495,7 +598,51 @@ impl Game {
         }
         self.overlays.clear();
         self.forget_save();
+        self.finish_run(false);
         self.go(Screen::End { victory: false });
+    }
+
+    /// A run over: its experience to the profile, what that opens, the next level of Heat if it was won at the highest.
+    fn finish_run(&mut self, victory: bool) {
+        let Some(run) = &self.run else { return };
+        let u = sim::data::unlocks();
+        let bosses = run.fight / run::BOSS_EVERY;
+        let xp = u.xp.battle * run.fight + u.xp.boss * bosses + if victory { u.xp.win + u.xp.heat * run.heat as u32 } else { 0 };
+        let before = self.profile.locked();
+        let p = &mut self.profile;
+        p.xp += xp;
+        p.runs += 1;
+        let c = run.class as usize;
+        let mut heat_up = None;
+        if victory {
+            p.wins += 1;
+            if run.heat >= p.heat_open[c] && (run.heat as usize) < run::HEAT.len() {
+                p.heat_open[c] = run.heat + 1;
+                heat_up = Some(run.heat + 1);
+            }
+        }
+        let after = self.profile.locked();
+        let opened = before.into_iter().filter(|k| !after.contains(k)).collect();
+        self.ending = Some(Ending { xp, opened, heat_up });
+        self.profile.save();
+    }
+
+    /// An event left: to its ambush, to the spoils it gave to choose, or on to the next fork.
+    pub fn leave_event(&mut self) {
+        let Screen::Event { done: Some(d), .. } = &self.screen else {
+            self.leave_stop();
+            return;
+        };
+        let d = d.clone();
+        if let Some(node) = d.fight {
+            self.go(Screen::Battle { node });
+        } else if !d.rewards.is_empty() {
+            self.summary = None;
+            self.spoils = Spoils::Event;
+            self.go(Screen::Rewards { list: d.rewards.into_iter().map(|r| (r, false)).collect(), pick: None });
+        } else {
+            self.leave_stop();
+        }
     }
 
     /// To the menu. The run stays as it was saved when its last fork came up: saving in the middle of a step (after

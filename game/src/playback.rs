@@ -169,6 +169,8 @@ pub struct Record {
     pub weather: Weather,
     /// What its elite enemy is besides its numbers (set by the run's road).
     pub affix: sim::model::Affix,
+    /// A second one (Heat: elites with two).
+    pub affix2: sim::model::Affix,
     /// The side it is heard from (its end's jingle, a win or a loss): the player's, 0, in a run; the demo is watched
     /// from the swarm's, 1.
     pub mine: u8,
@@ -301,6 +303,7 @@ pub fn record_in(seed: u64, a: &[Template], b: &[Template], weather: Weather) ->
         marks: res.marks,
         weather,
         affix: sim::model::Affix::None,
+        affix2: sim::model::Affix::None,
         mine: 0,
     };
     rec.died_at = vec![None; rec.units.len()];

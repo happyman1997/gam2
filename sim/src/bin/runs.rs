@@ -1,7 +1,7 @@
 //! Whole runs by a simple bot, many per leader: how often a run is won, where it is lost (the battle, and the world's
 //! faction it was against: О — the Order, П — the Graveyard, Ч — the Thicket), how many bodies the army brings to the
 //! bosses, and how full the enemy's side gets. Two bots: one takes every find, one passes them all.
-//! `cargo run --release --bin runs -- 40 [takes|both] [foundry|swarm]`
+//! `cargo run --release --bin runs -- 40 [takes|both] [foundry|swarm]`; `HEAT=n` — at that level of Heat.
 
 use rayon::prelude::*;
 use sim::run::{self, Class, Kind, Reward, Run, ROOM};
@@ -37,8 +37,43 @@ fn road(r: &Run) -> usize {
     }
 }
 
+/// The spoils taken: the Foundry a golem while its leadership holds one, else a module; the swarm a mutation (the
+/// dull bot passes every find); the leader's first growth; the rest as it comes.
+fn spoils(r: &mut Run, rewards: &[Reward], takes: bool) {
+    let class = r.class;
+    for rw in rewards {
+        match rw {
+            Reward::Find(offers) => {
+                let mut took = false;
+                if takes {
+                    let body_first = class == Class::Foundry;
+                    let mut order: Vec<&run::Offer> = offers.iter().collect();
+                    order.sort_by_key(|o| (o.find == run::Find::Units) != body_first);
+                    for o in order {
+                        let to = r.targets(o).into_iter().next();
+                        if (o.find == run::Find::Units || to.is_some()) && r.take_find(o, to.as_ref()) {
+                            took = true;
+                            break;
+                        }
+                    }
+                }
+                if !took {
+                    r.pass_find();
+                }
+            }
+            Reward::Growth(keys) => r.grow(&keys[0]),
+            other => {
+                if r.can_take(other) {
+                    r.take(other)
+                }
+            }
+        }
+    }
+}
+
 fn play(class: Class, leader: usize, seed: u64, takes: bool) -> Out {
-    let mut r = Run::new(class, leader, seed);
+    let heat: u8 = std::env::var("HEAT").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let mut r = Run::start(class, leader, seed, heat, vec![]);
     let mut boss = vec![];
     let (mut full, mut seen) = (0, 0);
     let mut lost_at = None;
@@ -69,36 +104,7 @@ fn play(class: Class, leader: usize, seed: u64, takes: bool) -> Out {
                     lost_at = Some((r.next_fight(), node.kind, node.danger, f));
                 }
                 let rewards = r.after_battle(&node, &res);
-                for rw in &rewards {
-                    match rw {
-                        Reward::Find(offers) => {
-                            let mut took = false;
-                            if takes {
-                                // the Foundry a golem while its leadership holds one, else a module; the swarm a
-                                // mutation for the breed, else bodies
-                                let body_first = class == Class::Foundry;
-                                let mut order: Vec<&run::Offer> = offers.iter().collect();
-                                order.sort_by_key(|o| (o.find == run::Find::Units) != body_first);
-                                for o in order {
-                                    let to = r.targets(o).into_iter().next();
-                                    if (o.find == run::Find::Units || to.is_some()) && r.take_find(o, to.as_ref()) {
-                                        took = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if !took {
-                                r.pass_find();
-                            }
-                        }
-                        Reward::Growth(keys) => r.grow(&keys[0]),
-                        other => {
-                            if r.can_take(other) {
-                                r.take(other)
-                            }
-                        }
-                    }
-                }
+                spoils(&mut r, &rewards, takes);
                 r.fork();
             }
             Kind::Merchant => {
@@ -113,8 +119,16 @@ fn play(class: Class, leader: usize, seed: u64, takes: bool) -> Out {
                 r.left_stop();
             }
             Kind::Event => {
-                let opt = (0..3).find(|&o| r.event_can(node.event, o)).unwrap();
-                r.event_choose(node.event, opt);
+                // the taking bot the option that looks worth most; the dull one the first it can
+                let opt = if takes { r.bot_option(node.event) } else { (0..3).find(|&o| r.event_can(node.event, o)).unwrap_or(0) };
+                let out = r.event_choose(node.event, opt);
+                spoils(&mut r, &out.rewards, takes);
+                if let Some(amb) = out.fight {
+                    let (me, _) = r.fighters();
+                    let res = run::play_in(&me, &amb.enemy, r.battle_seed(), amb.weather);
+                    let rewards = r.after_battle(&amb, &res);
+                    spoils(&mut r, &rewards, takes);
+                }
                 r.left_stop();
             }
             Kind::Camp => {
@@ -124,7 +138,7 @@ fn play(class: Class, leader: usize, seed: u64, takes: bool) -> Out {
             _ => unreachable!(),
         }
     }
-    Out { won: r.over == Some(true), battles: r.stats.won, lost_at, boss, full, seen }
+    Out { won: r.over == Some(true), battles: r.fight, lost_at, boss, full, seen }
 }
 
 fn main() {

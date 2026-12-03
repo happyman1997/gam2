@@ -36,6 +36,13 @@ impl Class {
             Class::Swarm => Class::Foundry,
         }
     }
+    /// The four leaders' own keys in units.ron, in the order of `leaders`.
+    pub fn leader_keys(self) -> [&'static str; 4] {
+        match self {
+            Class::Foundry => ["otets_kolossa", "izobretatel", "manyak", "zodchiy"],
+            Class::Swarm => ["matka", "razum", "pozhiratel", "kukushka"],
+        }
+    }
     /// The start armies of the four leaders (armies.ron).
     pub fn leaders(self) -> [&'static str; 4] {
         match self {
@@ -185,6 +192,8 @@ pub enum Find {
     Units,
     Module(String),
     Mutation(String),
+    /// The trader's whetting: a golem's lowest module a level up (to place, not to take).
+    Raise,
 }
 
 /// Where a module or a mutation goes: a golem of the army (its index), a breed (its form's name).
@@ -219,11 +228,13 @@ pub enum Kind {
     Merchant,
     Event,
     Camp,
+    /// An event's ambush (`Effect::Fight`): not one of the run's battles — lost, the run goes on.
+    Ambush,
 }
 
 impl Kind {
     pub fn is_battle(self) -> bool {
-        matches!(self, Kind::Fight | Kind::Elite | Kind::Boss)
+        matches!(self, Kind::Fight | Kind::Elite | Kind::Boss | Kind::Ambush)
     }
 }
 
@@ -247,6 +258,9 @@ pub struct Node {
     /// What an elite enemy is besides its numbers (armored, blazing…); its army is fitted with it.
     #[serde(default)]
     pub affix: Affix,
+    /// A second one (Heat: elites with two affixes).
+    #[serde(default)]
+    pub affix2: Affix,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -273,43 +287,140 @@ pub struct Stats {
     pub lost: u32,
 }
 
-/// The trader's stall: recruits, artifacts, one service (repairs for the Foundry, a clutch of workers for the swarm).
+/// The trader's stall: recruits, artifacts, one service (repairs for the Foundry, a clutch of workers for the swarm);
+/// the goods drawn anew for a price, the army's artifacts bought back, the Foundry's whetting (a golem's module a
+/// level up), the swarm's digesting (a mutation given back for biomass).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Shop {
     pub offers: Vec<(Offer, bool)>,
     pub artifacts: Vec<(Artifact, i32, bool)>,
     pub service: i32,
     pub service_used: bool,
+    /// How many times the goods were drawn anew.
+    #[serde(default)]
+    pub rerolls: u32,
+    /// The whetting or the digesting done (once a visit).
+    #[serde(default)]
+    pub raised: bool,
 }
 
-/// What an event offers: each option's effect (the game words them).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What the Foundry's whetting at the trader costs (a module a level up).
+pub const WHET: i32 = 8;
+/// What the trader pays for an artifact, and for an awoken one.
+pub const SELL: (i32, i32) = (8, 12);
+/// The biomass a digested mutation gives back, for each of its levels.
+pub const DIGEST: i32 = 4;
+
+/// What an event's option does (events.ron; the game words each, CONCEPT.md «События»).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Effect {
+    /// Currency: a minus is a price (without it the option is shut).
     Money(i32),
-    /// Pay currency for an artifact.
-    BuyArtifact(i32),
-    /// Give a random fighter (not the leader) for an artifact.
-    TradeUnit,
-    /// A random golem broken / random creatures lost, for currency.
-    Hurt(i32),
-    /// Recruits join: a golem (Foundry) or a clutch of workers (swarm).
-    Join,
-    /// One fighter joins: a golem (Foundry) or a soldier of some form (swarm).
+    /// A new artifact.
+    Artifact,
+    /// This artifact (carried already or shut — any new one).
+    Relic(Artifact),
+    /// An artifact and a curse with it.
+    Cursed,
+    /// A curse (a burden for the rest of the run).
+    Curse,
+    /// A curse lifted.
+    Cure,
+    /// A sleeping artifact of the army wakes.
+    Awaken,
+    /// The Foundry: so many golems broken; the swarm: so many tenths of it dead.
+    Hurt(u8),
+    /// The Foundry: a golem gone for good; the swarm: a fifth of it.
+    Give,
+    /// A module (the Foundry) or a mutation (the swarm) a level up.
+    Raise,
+    /// A find, one of three (on the spoils' screen).
+    Find,
+    /// The leader's growth, now (on the spoils' screen).
+    Grow,
+    /// The Foundry: a golem the leadership holds; the swarm: a new mutation.
     Recruit,
-    /// All fighters +health.
-    Feast,
-    Leave,
+    /// This fighter (units.ron) joins.
+    Ally(String),
+    /// The Foundry's leadership +n, the swarm's limit +5n, for good.
+    Lead(i32),
+    /// Every body of the army +n health, for good.
+    Feast(i32),
+    /// The Foundry: every broken golem mended; the swarm: bodies up to the limit.
+    Repair,
+    /// The Devourer fed now (its hunger over).
+    Feed,
+    /// An ambush to fight: an enemy as strong as an elite; won — an elite's spoils, lost — the fallen stay fallen and
+    /// the run goes on.
+    Fight,
+    /// Remembered for a chain (`data::Event::needs`).
+    Flag(String),
+    /// A chance in a hundred of the first, else the second.
+    Chance(u8, Vec<Effect>, Vec<Effect>),
 }
 
-/// The events: (key — the game's words for it, the class it is for or None for both, its options).
-pub const EVENTS: [(&str, Option<Class>, [Effect; 3]); 6] = [
-    ("forge", Some(Class::Foundry), [Effect::Money(12), Effect::Feast, Effect::Leave]),
-    ("rockfall", Some(Class::Foundry), [Effect::Hurt(15), Effect::Money(-4), Effect::Leave]),
-    ("nest", Some(Class::Swarm), [Effect::Hurt(14), Effect::Join, Effect::Leave]),
-    ("carcass", Some(Class::Swarm), [Effect::Money(8), Effect::Feast, Effect::Leave]),
-    ("shadow", None, [Effect::TradeUnit, Effect::BuyArtifact(15), Effect::Leave]),
-    ("deserter", None, [Effect::Recruit, Effect::Money(6), Effect::Leave]),
-];
+/// A burden of the run (CONCEPT.md, «Жар»): the levels of Heat put them on from the start, a curse puts one on in the
+/// middle of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Burden {
+    /// Elites come with two affixes.
+    Twin,
+    /// Weather from the first battle, on half the roads.
+    Storms,
+    /// The trader's prices and the repairs half again as dear.
+    Dear,
+    /// Battles pay a quarter less.
+    Greed,
+    /// Every enemy a tenth stronger.
+    Horde,
+    /// Bosses a fifth stronger, and with an affix.
+    Tyrant,
+    /// Finds after a battle: two to choose from, not three.
+    Scarce,
+    /// The Foundry's leadership 2 less, the swarm's limit 10 less, for good.
+    Lean,
+    /// (a curse only) every body of the army a tenth less health.
+    Frail,
+}
+
+impl Burden {
+    pub fn key(self) -> &'static str {
+        match self {
+            Burden::Twin => "twin",
+            Burden::Storms => "storms",
+            Burden::Dear => "dear",
+            Burden::Greed => "greed",
+            Burden::Horde => "horde",
+            Burden::Tyrant => "tyrant",
+            Burden::Scarce => "scarce",
+            Burden::Lean => "lean",
+            Burden::Frail => "frail",
+        }
+    }
+}
+
+/// The levels of Heat: each puts the next of these on, on top of those before.
+pub const HEAT: [Burden; 8] = [Burden::Twin, Burden::Storms, Burden::Dear, Burden::Greed, Burden::Horde, Burden::Tyrant, Burden::Scarce, Burden::Lean];
+/// The curses an event can put on (those not on the run already).
+pub const CURSES: [Burden; 5] = [Burden::Greed, Burden::Dear, Burden::Scarce, Burden::Frail, Burden::Twin];
+
+/// What an event's option came to, for the game to say and do next.
+#[derive(Clone, Debug, Default)]
+pub struct EventOut {
+    /// An option of chance: whether luck was with it.
+    pub lucky: Option<bool>,
+    /// The artifacts it gave.
+    pub got: Vec<Artifact>,
+    /// The artifacts it woke.
+    pub woke: Vec<Artifact>,
+    /// The curses it put on, the one it lifted.
+    pub cursed: Vec<Burden>,
+    pub cured: Option<Burden>,
+    /// What is to be chosen on the spoils' screen (a find, the leader's growth).
+    pub rewards: Vec<Reward>,
+    /// An ambush to fight.
+    pub fight: Option<Node>,
+}
 
 /// What a battle did to the player's army: who of `fighters()` was killed, how many of the enemy fell.
 #[derive(Clone, Debug, Default)]
@@ -345,6 +456,28 @@ pub struct Run {
     /// The hidden pairs the player has seen: one half carried, the other met (offered or taken).
     #[serde(default)]
     pub met: Vec<Pair>,
+    /// The level of Heat the run was begun at (CONCEPT.md, «Жар»): the first `heat` burdens of `HEAT` are on it.
+    #[serde(default)]
+    pub heat: u8,
+    /// The curses the events put on in the run.
+    #[serde(default)]
+    pub curses: Vec<Burden>,
+    /// What the events remember for their chains: (flag, the battle it was set before).
+    #[serde(default)]
+    pub flags: Vec<(String, u32)>,
+    /// The events taken in the run (each comes once).
+    #[serde(default)]
+    pub seen: Vec<String>,
+    /// What is still shut for the player (CONCEPT.md, «Открытия»): keys of modules, mutations, artifacts, events —
+    /// the run offers none of them.
+    #[serde(default)]
+    pub locked: Vec<String>,
+    /// The Foundry's leadership the events gave, for good.
+    #[serde(default)]
+    pub lead_bonus: i32,
+    /// The Devourer fed by an event: its hunger is over.
+    #[serde(default)]
+    pub fed: bool,
     /// The swarm's mutations (CONCEPT.md, «Рой — масса и мутации»): (key, level), in the order taken — on every body
     /// of the swarm and every brood after (a leader's own — the Devourer's — on the leader).
     #[serde(default)]
@@ -377,6 +510,8 @@ pub struct Run {
     fit_weather: Weather,
     #[serde(skip)]
     fit_affix: Affix,
+    #[serde(skip)]
+    fit_affix2: Affix,
     /// Fit the enemy by battles now (the `fit` tool that writes fit.ron), not by the table; `fit_hint` — where to start
     /// looking (the size found for the budget before).
     #[serde(skip)]
@@ -392,7 +527,13 @@ pub struct Run {
 }
 
 impl Run {
+    /// A run with everything open, at no Heat (the tools, the tests).
     pub fn new(class: Class, leader: usize, seed: u64) -> Run {
+        Self::start(class, leader, seed, 0, vec![])
+    }
+
+    /// A run at a level of Heat, with these keys still shut for the player (CONCEPT.md, «Жар», «Открытия»).
+    pub fn start(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Run {
         let army = data::army(class.leaders()[leader]);
         let mut run = Run {
             class,
@@ -415,6 +556,13 @@ impl Run {
             artifacts: vec![],
             wake: vec![],
             met: vec![],
+            heat: heat.min(HEAT.len() as u8),
+            curses: vec![],
+            flags: vec![],
+            seen: vec![],
+            locked,
+            lead_bonus: 0,
+            fed: false,
             acts: vec![],
             path: vec![],
             stopped: false,
@@ -422,6 +570,7 @@ impl Run {
             over: None,
             fit_weather: Weather::Clear,
             fit_affix: Affix::None,
+            fit_affix2: Affix::None,
             live_fit: false,
             fit_hint: None,
             fit_steps: 0,
@@ -455,6 +604,30 @@ impl Run {
         let all = &data::rules().factions;
         let act = ((self.next_fight().max(1) - 1) / 5) as usize;
         self.acts.get(act.min(self.acts.len().saturating_sub(1))).and_then(|k| data::faction(k)).unwrap_or(&all[act % all.len()])
+    }
+
+    /// The burdens on the run: its Heat's, then its curses.
+    pub fn burdens(&self) -> Vec<Burden> {
+        HEAT.iter().copied().take(self.heat as usize).chain(self.curses.iter().copied()).collect()
+    }
+
+    /// Whether a burden is on the run.
+    pub fn burdened(&self, b: Burden) -> bool {
+        HEAT.iter().take(self.heat as usize).any(|&x| x == b) || self.curses.contains(&b)
+    }
+
+    /// Whether a key (a module, a mutation, an artifact, an event) is still shut for the player.
+    pub fn is_locked(&self, key: &str) -> bool {
+        self.locked.iter().any(|k| k == key)
+    }
+
+    /// A price as the burdens make it (the trader dear: half again).
+    pub fn price(&self, p: i32) -> i32 {
+        if self.burdened(Burden::Dear) {
+            (p * 3 + 1) / 2
+        } else {
+            p
+        }
     }
 
     fn add(&mut self, t: Template) {
@@ -571,10 +744,14 @@ impl Run {
                 t.abilities.push(Ability::Pandemic { n: self.stats.won / PANDEMIC_EVERY });
             }
         }
-        // the Devourer is hungry at the start of a run, till its swarm has killed enough
+        // the Devourer is hungry at the start of a run, till its swarm has killed enough (or an event fed it)
         let fed = data::rules().devourer_fed;
-        if self.is_leader(m) && t.has(Trait::Grows) && self.stats.kills < fed {
+        if self.is_leader(m) && t.has(Trait::Grows) && self.stats.kills < fed && !self.fed {
             t.traits.push(Trait::Hungry { left: fed - self.stats.kills });
+        }
+        // a curse: every body a tenth less health
+        if self.burdened(Burden::Frail) {
+            t.hp = (t.hp - t.hp / 10).max(1);
         }
         t
     }
@@ -603,10 +780,9 @@ impl Run {
         let r = data::rules();
         let key = self.leader_key();
         let start = r.lead_start.get(key).copied().unwrap_or(10);
-        if r.lead_fixed.iter().any(|k| k == key) {
-            return start;
-        }
-        start + r.lead_fight * self.fight + r.lead_boss * self.bosses_won()
+        let lean = if self.burdened(Burden::Lean) { 2 } else { 0 };
+        let cap = if r.lead_fixed.iter().any(|k| k == key) { start } else { start + r.lead_fight * self.fight + r.lead_boss * self.bosses_won() };
+        (cap as i32 + self.lead_bonus - lean).max(0) as u32
     }
 
     /// What a body costs in leadership: a golem by its kind, a smaller frame one less; leaders and summons nothing.
@@ -625,7 +801,8 @@ impl Run {
     pub fn limit(&self) -> u32 {
         let r = data::rules();
         let start = r.limit_start.get(self.leader_key()).copied().unwrap_or(100);
-        start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won() + self.extra
+        let lean = if self.burdened(Burden::Lean) { 10 } else { 0 };
+        (start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won() + self.extra).saturating_sub(lean)
     }
 
     /// What a body of the swarm costs of its limit: a body 1 (bigger ones — enemies and the balance tools' — 3, 6).
@@ -689,7 +866,7 @@ impl Run {
 
     /// The mutations the swarm can take now: its leader's pool, below their highest level.
     pub fn mutations_open(&self) -> Vec<&'static data::MutationFind> {
-        data::pool(self.leader_key()).filter(|m| self.mutation_level(&m.key) < m.max()).collect()
+        data::pool(self.leader_key()).filter(|m| self.mutation_level(&m.key) < m.max() && !self.is_locked(&m.key)).collect()
     }
 
     /// A mutation taken: the next level of it.
@@ -750,12 +927,30 @@ impl Run {
         m.mods.iter().position(|x| x == key).is_some_and(|j| m.level(j) < MAX_LEVEL)
     }
 
+    /// Whether a member has a module below III (the whetting can raise it).
+    pub fn whets(&self, i: usize) -> bool {
+        self.army.get(i).is_some_and(|m| (0..m.mods.len()).any(|j| m.level(j) < MAX_LEVEL))
+    }
+
+    /// A member's lowest module a level up (the first of the lowest).
+    fn whet(&mut self, i: usize) -> bool {
+        if !self.whets(i) {
+            return false;
+        }
+        let m = &mut self.army[i];
+        let Some(j) = (0..m.mods.len()).filter(|&j| m.level(j) < MAX_LEVEL).min_by_key(|&j| m.level(j)) else { return false };
+        let lv = m.level(j) + 1;
+        m.set_level(j, lv);
+        true
+    }
+
     pub fn targets(&self, o: &Offer) -> Vec<Target> {
         match &o.find {
             Find::Units => vec![],
             Find::Module(k) => (0..self.army.len()).filter(|&i| self.fits(i, k) || self.raises(i, k)).map(Target::Member).collect(),
             Find::Mutation(k) if self.mutations_open().iter().any(|m| &m.key == k) => vec![Target::Form(SWARM.to_string())],
             Find::Mutation(_) => vec![],
+            Find::Raise => (0..self.army.len()).filter(|&i| self.whets(i)).map(Target::Member).collect(),
         }
     }
 
@@ -782,6 +977,7 @@ impl Run {
                 true
             }
             (Find::Mutation(k), Some(to @ Target::Form(_))) if self.targets(o).contains(to) => self.mutate(k),
+            (Find::Raise, Some(Target::Member(i))) => self.whet(*i),
             _ => false,
         }
     }
@@ -866,7 +1062,7 @@ impl Run {
         let base = row[(fight.max(1) as usize - 1).min(row.len() - 1)];
         base * match (kind, danger) {
             (Kind::Boss, _) => c.boss,
-            (Kind::Elite, _) => c.elite,
+            (Kind::Elite | Kind::Ambush, _) => c.elite,
             (_, 2) => c.danger,
             _ => 1.0,
         }
@@ -876,7 +1072,14 @@ impl Run {
     /// prefix that the class's reference army of the curve's size still beats half the time — as strong as the
     /// curve says, whatever the player brings.
     fn enemy(&mut self, kind: Kind, danger: u8, weather: Weather, affix: Affix) -> (Vec<Template>, String) {
-        let b = Self::budget(self.class, self.next_fight(), kind, danger);
+        let mut b = Self::budget(self.class, self.next_fight(), kind, danger);
+        // Heat: every enemy a tenth stronger, the bosses a fifth more
+        if self.burdened(Burden::Horde) {
+            b *= 1.1;
+        }
+        if kind == Kind::Boss && self.burdened(Burden::Tyrant) {
+            b *= 1.2;
+        }
         self.fit_weather = weather;
         self.fit_affix = affix;
         let out = self.enemy_of(kind, b);
@@ -888,7 +1091,9 @@ impl Run {
     /// The sky over a battle road: from the second battle on, one road in three has weather — a thunderstorm, an
     /// earthquake or the night.
     fn weather(&mut self) -> Weather {
-        if self.next_fight() < 2 || self.roll(3) != 0 {
+        // Heat: storms from the first battle, on half the roads
+        let storms = self.burdened(Burden::Storms);
+        if (!storms && self.next_fight() < 2) || self.roll(if storms { 2 } else { 3 }) != 0 {
             return Weather::Clear;
         }
         [Weather::Storm, Weather::Quake, Weather::Night][self.roll(3)]
@@ -973,7 +1178,7 @@ impl Run {
             keep += 1;
         }
         ladder.truncate(keep.max(1));
-        let affix = self.fit_affix;
+        let (affix, affix2) = (self.fit_affix, self.fit_affix2);
         let with = |n: usize| -> Vec<Template> {
             let mut a = base.clone();
             for step in &ladder[..n] {
@@ -981,16 +1186,18 @@ impl Run {
             }
             for t in &mut a {
                 affix.apply(t);
+                affix2.apply(t);
             }
             a
         };
         let (mut lo, mut hi) = (if base.is_empty() { 1 } else { 0 }, ladder.len());
         // the table's size, as the faction's scale puts it for the class; an elite's affix makes each of them stronger,
-        // so a tenth fewer of them
+        // so a tenth fewer of them for each
         if let Some(steps) = table {
             let cname = if self.class == Class::Foundry { "foundry" } else { "swarm" };
             let scale = self.fit_scale.unwrap_or_else(|| faction.scale.get(cname).copied().unwrap_or(1.0));
-            let steps = steps * scale * if affix == Affix::None { 1.0 } else { 0.9 };
+            let faced = [affix, affix2].iter().filter(|&&x| x != Affix::None).count() as f32;
+            let steps = steps * scale * (1.0 - 0.1 * faced);
             let n = (steps.round() as usize).clamp(lo, hi);
             self.fit_steps = n;
             return (with(n), key);
@@ -1097,8 +1304,10 @@ impl Run {
                 self.path.push(b);
             } else {
                 let weather = self.weather();
-                let (enemy, key) = self.enemy(Kind::Boss, 3, weather, Affix::None);
-                self.path.push(Node { kind: Kind::Boss, enemy, enemy_key: key, reward: 25 + fight as i32, event: 0, danger: 3, weather, affix: Affix::None });
+                // Heat: a tyrant boss has an affix of his own
+                let affix = if self.burdened(Burden::Tyrant) { Affix::ALL[self.roll(Affix::ALL.len())] } else { Affix::None };
+                let (enemy, key) = self.enemy(Kind::Boss, 3, weather, affix);
+                self.path.push(Node { kind: Kind::Boss, enemy, enemy_key: key, reward: 25 + fight as i32, event: 0, danger: 3, weather, affix, affix2: Affix::None });
             }
             return;
         }
@@ -1109,15 +1318,18 @@ impl Run {
             let kind = if k == 1 && elite { Kind::Elite } else { Kind::Fight };
             let danger = if k == 1 { 2 } else { 1 };
             let weather = self.weather();
-            // an elite has a face: one affix of its own
+            // an elite has a face: one affix of its own (Heat: two)
             let affix = if kind == Kind::Elite { Affix::ALL[self.roll(Affix::ALL.len())] } else { Affix::None };
+            let affix2 = if kind == Kind::Elite && self.burdened(Burden::Twin) { self.other_affix(affix) } else { Affix::None };
+            self.fit_affix2 = affix2;
             let (enemy, key) = self.enemy(kind, danger, weather, affix);
+            self.fit_affix2 = Affix::None;
             let reward = match (kind, danger) {
                 (Kind::Elite, _) => 14,
                 (_, 2) => 11,
                 _ => 7,
             } + fight as i32 / 2;
-            self.path.push(Node { kind, enemy, enemy_key: key, reward, event: 0, danger, weather, affix });
+            self.path.push(Node { kind, enemy, enemy_key: key, reward, event: 0, danger, weather, affix, affix2 });
         }
         if !self.stopped && fight > 1 {
             let kind = [Kind::Merchant, Kind::Event, Kind::Event, Kind::Camp][self.roll(4)];
@@ -1127,12 +1339,54 @@ impl Run {
     }
 
     fn stop(&mut self, kind: Kind) -> Node {
+        let mut kind = kind;
         let mut event = 0;
         if kind == Kind::Event {
-            let fit: Vec<usize> = (0..EVENTS.len()).filter(|&i| EVENTS[i].1.is_none_or(|c| c == self.class)).collect();
-            event = fit[self.roll(fit.len())];
+            // the events that fit now; a chain's next link (its flag set) weighs three
+            let fit = self.events_fit();
+            let total: usize = fit.iter().map(|&(_, w)| w).sum();
+            if total == 0 {
+                kind = Kind::Merchant;
+            } else {
+                let mut r = self.roll(total);
+                for (i, w) in fit {
+                    if r < w {
+                        event = i;
+                        break;
+                    }
+                    r -= w;
+                }
+            }
         }
-        Node { kind, enemy: vec![], enemy_key: String::new(), reward: 0, event, danger: 0, weather: Weather::Clear, affix: Affix::None }
+        Node { kind, enemy: vec![], enemy_key: String::new(), reward: 0, event, danger: 0, weather: Weather::Clear, affix: Affix::None, affix2: Affix::None }
+    }
+
+    /// The events that can come now (index in `data::events`, weight): the class, the leader, the act's faction, a flag
+    /// set three battles ago or more, from their battle on; not taken in this run, not shut.
+    pub fn events_fit(&self) -> Vec<(usize, usize)> {
+        let lead = self.leader_key();
+        let faction = self.faction().key.as_str();
+        let next = self.next_fight();
+        data::events()
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                e.class.is_none_or(|c| c == self.class)
+                    && e.leader.as_deref().is_none_or(|l| l == lead)
+                    && e.faction.as_deref().is_none_or(|f| f == faction)
+                    && e.needs.as_deref().is_none_or(|n| self.flags.iter().any(|(f, at)| f == n && next >= at + 3))
+                    && next >= e.from
+                    && !self.seen.contains(&e.key)
+                    && !self.is_locked(&e.key)
+            })
+            .map(|(i, e)| (i, if e.needs.is_some() { 3 } else { 1 }))
+            .collect()
+    }
+
+    /// An affix other than this one.
+    fn other_affix(&mut self, a: Affix) -> Affix {
+        let rest: Vec<Affix> = Affix::ALL.into_iter().filter(|&x| x != a).collect();
+        rest[self.roll(rest.len())]
     }
 
     /// A stop taken: the next fork has battles only.
@@ -1169,7 +1423,11 @@ impl Run {
             self.army.remove(m);
         }
         self.stats.kills += res.kills;
-        self.stopped = false;
+        // an event's ambush is part of its stop: the next fork is still battles only
+        let ambush = node.kind == Kind::Ambush;
+        if !ambush {
+            self.stopped = false;
+        }
         self.learn(res);
         // what the artifacts did, toward their awakening: one that wakes now is shown with the spoils
         self.wake.resize(Artifact::ALL.len(), 0);
@@ -1182,16 +1440,24 @@ impl Run {
             }
         }
         if !res.won {
+            // an ambush lost: the fallen stay fallen, the run goes on
+            if ambush {
+                return woke.into_iter().map(Reward::Awoke).collect();
+            }
             self.over = Some(false);
             self.path.clear();
             return vec![];
         }
-        self.fight += 1;
+        if !ambush {
+            self.fight += 1;
+        }
         self.stats.won += 1;
-        let mut rewards = vec![Reward::Money(node.reward)];
+        // Heat (a curse): battles pay a quarter less
+        let pay = if self.burdened(Burden::Greed) { node.reward * 3 / 4 } else { node.reward };
+        let mut rewards = vec![Reward::Money(pay)];
         rewards.extend(woke.into_iter().map(Reward::Awoke));
         match self.class {
-            Class::Foundry if self.broken() > 0 => rewards.push(Reward::Repair(2 * self.broken() as i32)),
+            Class::Foundry if self.broken() > 0 => rewards.push(Reward::Repair(self.price(2 * self.broken() as i32))),
             Class::Swarm => {
                 // everything hatches (CONCEPT.md, «Рой — масса и мутации»): the fallen again and new bodies past the
                 // limit — the swarm overflows it and eats the extra (a body is nothing, the limit and the mutations
@@ -1213,8 +1479,10 @@ impl Run {
                 rewards.push(Reward::Growth(g));
             }
         }
-        // a find: three to choose from (the swarm: three mutations of its pool — none when all are at their highest)
-        let find = self.find(3, node.kind == Kind::Boss || node.danger >= 2);
+        // a find: three to choose from (the swarm: three mutations of its pool — none when all are at their highest);
+        // Heat (a curse): two
+        let n = if self.burdened(Burden::Scarce) { 2 } else { 3 };
+        let find = self.find(n, node.kind == Kind::Boss || node.danger >= 2);
         if !find.is_empty() {
             rewards.push(Reward::Find(find));
         }
@@ -1223,7 +1491,7 @@ impl Run {
             self.meet(a);
             rewards.push(Reward::Artifact(a));
         }
-        if self.fight >= FIGHTS {
+        if self.fight >= FIGHTS && !ambush {
             self.over = Some(true);
         }
         rewards
@@ -1368,7 +1636,7 @@ impl Run {
 
     /// The artifacts this run's class can be offered: the swarm, without shooters, not the lantern and the spyglass.
     pub fn artifact_pool(&self) -> Vec<Artifact> {
-        Artifact::ALL.into_iter().filter(|a| self.class == Class::Foundry || !a.shooters_only()).collect()
+        Artifact::ALL.into_iter().filter(|a| (self.class == Class::Foundry || !a.shooters_only()) && !self.is_locked(a.key())).collect()
     }
 
     fn new_artifact(&mut self) -> Artifact {
@@ -1415,8 +1683,12 @@ impl Run {
         let finds = data::finds();
         match self.class {
             Class::Foundry => {
-                let fit: Vec<&str> =
-                    finds.modules.iter().filter(|f| (0..self.army.len()).any(|i| self.fits(i, &f.key) || self.raises(i, &f.key))).map(|f| f.key.as_str()).collect();
+                let fit: Vec<&str> = finds
+                    .modules
+                    .iter()
+                    .filter(|f| !self.is_locked(&f.key) && (0..self.army.len()).any(|i| self.fits(i, &f.key) || self.raises(i, &f.key)))
+                    .map(|f| f.key.as_str())
+                    .collect();
                 if fit.is_empty() {
                     return None;
                 }
@@ -1457,36 +1729,108 @@ impl Run {
     }
 
     pub fn shop(&mut self) -> Shop {
+        let offers = self.shop_offers();
+        let mut artifacts = vec![];
+        for _ in 0..2 {
+            let a = self.new_artifact();
+            if !artifacts.iter().any(|(x, _, _)| *x == a) {
+                let r = self.roll(8) as i32;
+                let price = self.price(16 + r);
+                self.meet(a);
+                artifacts.push((a, price, false));
+            }
+        }
+        let service = self.price(match self.class {
+            Class::Foundry => 2 * self.broken().max(1) as i32,
+            Class::Swarm => 6,
+        });
+        Shop { offers, artifacts, service, service_used: false, rerolls: 0, raised: false }
+    }
+
+    /// The trader's recruits and finds: the Foundry's modules in the last two places; the swarm's trader sells
+    /// mutations, and a clutch last.
+    fn shop_offers(&mut self) -> Vec<(Offer, bool)> {
         let mut offers: Vec<(Offer, bool)> = vec![];
         for _ in 0..8 {
             if offers.len() >= 4 {
                 break;
             }
-            // the Foundry's modules in the last two places; the swarm's trader sells mutations, and a clutch last
             let wants = match self.class {
                 Class::Foundry => offers.len() >= 2,
                 Class::Swarm => offers.len() < 3,
             };
             let part = if wants { self.part().filter(|p| offers.iter().all(|(x, _)| x.key != p.key)) } else { None };
-            let o = part.unwrap_or_else(|| self.offer(false));
+            let mut o = part.unwrap_or_else(|| self.offer(false));
+            o.price = self.price(o.price);
             if offers.iter().all(|(x, _)| x.key != o.key) {
                 offers.push((o, false));
             }
         }
-        let mut artifacts = vec![];
-        for _ in 0..2 {
-            let a = self.new_artifact();
-            if !artifacts.iter().any(|(x, _, _)| *x == a) {
-                let price = 16 + self.roll(8) as i32;
-                self.meet(a);
-                artifacts.push((a, price, false));
-            }
+        offers
+    }
+
+    /// What drawing the trader's goods anew costs now: dearer each time.
+    pub fn reroll_price(&self, shop: &Shop) -> i32 {
+        self.price(3 + 2 * shop.rerolls as i32)
+    }
+
+    /// The recruits and the finds drawn anew (the artifacts stay).
+    pub fn reroll(&mut self, shop: &mut Shop) -> bool {
+        let p = self.reroll_price(shop);
+        if self.money < p {
+            return false;
         }
-        let service = match self.class {
-            Class::Foundry => 2 * self.broken().max(1) as i32,
-            Class::Swarm => 6,
-        };
-        Shop { offers, artifacts, service, service_used: false }
+        self.money -= p;
+        shop.offers = self.shop_offers();
+        shop.rerolls += 1;
+        true
+    }
+
+    /// What the trader pays for one of the army's artifacts.
+    pub fn sell_price(&self, a: Artifact) -> i32 {
+        if self.awake(a) {
+            SELL.1
+        } else {
+            SELL.0
+        }
+    }
+
+    /// An artifact of the army sold (what it did toward its awakening stays with it, should it come back).
+    pub fn sell_artifact(&mut self, a: Artifact) -> bool {
+        let Some(i) = self.artifacts.iter().position(|&x| x == a) else { return false };
+        let p = self.sell_price(a);
+        self.artifacts.remove(i);
+        self.earn(p);
+        true
+    }
+
+    /// The Foundry's whetting: a golem's lowest module a level up, once a visit.
+    pub fn buy_whet(&mut self, shop: &mut Shop, member: usize) -> bool {
+        let p = self.price(WHET);
+        if self.class != Class::Foundry || shop.raised || self.money < p || !self.whet(member) {
+            return false;
+        }
+        self.money -= p;
+        shop.raised = true;
+        true
+    }
+
+    /// The whetting as a good to place (`Find::Raise`).
+    pub fn whet_offer(&self) -> Offer {
+        Offer { key: "whet".to_string(), units: vec![], price: self.price(WHET), find: Find::Raise }
+    }
+
+    /// The swarm's digesting at the trader: a mutation given back whole, its biomass back (`DIGEST` a level), once a
+    /// visit — to rid the swarm of one whose price is too high now.
+    pub fn digest(&mut self, shop: &mut Shop, key: &str) -> bool {
+        let lv = self.mutation_level(key);
+        if self.class != Class::Swarm || shop.raised || lv == 0 {
+            return false;
+        }
+        self.mutations.retain(|(k, _)| k != key);
+        self.earn(DIGEST * lv as i32);
+        shop.raised = true;
+        true
     }
 
     /// A good bought: bodies join; a module or a mutation goes where `to` says (and is not sold if it can't).
@@ -1578,57 +1922,126 @@ impl Run {
         }
     }
 
-    /// An event's option taken; returns how much currency changed (for the game to say).
-    pub fn event_choose(&mut self, event: usize, option: usize) -> Option<Artifact> {
-        let eff = EVENTS[event].2[option];
-        match eff {
-            Effect::Money(n) => self.earn(n),
-            Effect::BuyArtifact(p) => {
-                if self.money >= p {
-                    self.money -= p;
-                    let a = self.new_artifact();
-                    self.gain(a);
-                    return Some(a);
+    /// An event by its index (`Node::event`), if there is one.
+    pub fn event(&self, id: usize) -> Option<&'static data::Event> {
+        data::events().get(id)
+    }
+
+    /// An event's option taken: what it did, and what is left to do — a find or the leader's growth to choose on the
+    /// spoils' screen, an ambush to fight.
+    pub fn event_choose(&mut self, id: usize, option: usize) -> EventOut {
+        let mut out = EventOut::default();
+        let Some(ev) = self.event(id) else { return out };
+        let Some(fx) = ev.options.get(option) else { return out };
+        if !self.seen.contains(&ev.key) {
+            self.seen.push(ev.key.clone());
+        }
+        self.stopped = true;
+        for e in fx {
+            self.effect(e, &mut out);
+        }
+        out
+    }
+
+    fn effect(&mut self, e: &Effect, out: &mut EventOut) {
+        match e {
+            Effect::Money(n) => self.earn(*n),
+            Effect::Artifact => {
+                let a = self.new_artifact();
+                self.gain(a);
+                out.got.push(a);
+            }
+            Effect::Relic(a) => {
+                let a = if self.artifacts.contains(a) || self.is_locked(a.key()) || !self.artifact_pool().contains(a) { self.new_artifact() } else { *a };
+                self.gain(a);
+                out.got.push(a);
+            }
+            Effect::Cursed => {
+                self.effect(&Effect::Artifact, out);
+                self.effect(&Effect::Curse, out);
+            }
+            Effect::Curse => {
+                let free: Vec<Burden> = CURSES.into_iter().filter(|&b| !self.burdened(b)).collect();
+                if !free.is_empty() {
+                    let b = free[self.roll(free.len())];
+                    self.curses.push(b);
+                    out.cursed.push(b);
                 }
             }
-            Effect::TradeUnit => {
-                let pick: Vec<usize> = (0..self.army.len()).filter(|&i| !self.is_leader(&self.army[i])).collect();
-                if !pick.is_empty() {
-                    let i = pick[self.roll(pick.len())];
-                    self.army.remove(i);
-                    let a = self.new_artifact();
-                    self.gain(a);
-                    return Some(a);
+            Effect::Cure => {
+                if let Some(b) = self.curses.pop() {
+                    out.cured = Some(b);
                 }
             }
-            Effect::Hurt(n) => {
-                self.earn(n);
-                match self.class {
-                    Class::Foundry => {
+            Effect::Awaken => {
+                let sleeping: Vec<Artifact> = self.artifacts.iter().copied().filter(|&a| !self.awake(a)).collect();
+                if !sleeping.is_empty() {
+                    let a = sleeping[self.roll(sleeping.len())];
+                    self.wake.resize(Artifact::ALL.len(), 0);
+                    self.wake[a.idx()] = self.wake_need(a);
+                    out.woke.push(a);
+                }
+            }
+            Effect::Hurt(n) => match self.class {
+                Class::Foundry => {
+                    for _ in 0..*n {
                         let pick: Vec<usize> = (0..self.army.len()).filter(|&i| !self.is_leader(&self.army[i]) && !self.army[i].broken).collect();
                         if !pick.is_empty() {
                             let i = pick[self.roll(pick.len())];
                             self.army[i].broken = true;
                         }
                     }
-                    Class::Swarm => {
-                        for _ in 0..3 {
-                            let pick: Vec<usize> = (0..self.army.len()).filter(|&i| !self.is_leader(&self.army[i])).collect();
-                            if pick.len() > 1 {
-                                let i = pick[self.roll(pick.len())];
-                                self.army.remove(i);
-                            }
-                        }
+                }
+                Class::Swarm => {
+                    let bodies = self.army.iter().filter(|m| !self.is_leader(m)).count();
+                    self.lose_bodies((bodies / 10).max(3) * *n as usize);
+                }
+            },
+            Effect::Give => match self.class {
+                Class::Foundry => {
+                    let pick: Vec<usize> = (0..self.army.len()).filter(|&i| !self.is_leader(&self.army[i])).collect();
+                    if !pick.is_empty() {
+                        let i = pick[self.roll(pick.len())];
+                        self.army.remove(i);
                     }
                 }
-            }
-            Effect::Join => match self.class {
-                Class::Foundry => match self.golem_fitting(false) {
-                    Some(g) => self.add(g),
-                    None => self.earn(10),
-                },
-                Class::Swarm => self.service_effect(),
+                Class::Swarm => {
+                    let bodies = self.army.iter().filter(|m| !self.is_leader(m)).count();
+                    self.lose_bodies((bodies / 5).max(5));
+                }
             },
+            Effect::Raise => match self.class {
+                Class::Foundry => {
+                    let pick: Vec<usize> = (0..self.army.len()).filter(|&i| self.whets(i)).collect();
+                    if !pick.is_empty() {
+                        let i = pick[self.roll(pick.len())];
+                        self.whet(i);
+                    }
+                }
+                Class::Swarm => {
+                    let pick: Vec<String> = self.mutations.iter().filter(|(k, lv)| data::mutation(k).is_some_and(|m| *lv < m.max())).map(|(k, _)| k.clone()).collect();
+                    if !pick.is_empty() {
+                        let k = pick[self.roll(pick.len())].clone();
+                        self.mutate(&k);
+                    }
+                }
+            },
+            Effect::Find => {
+                let find = self.find(3, true);
+                if find.is_empty() {
+                    self.earn(10);
+                } else {
+                    out.rewards.push(Reward::Find(find));
+                }
+            }
+            Effect::Grow => {
+                let g = self.growth_offer();
+                if g.is_empty() {
+                    self.earn(10);
+                } else {
+                    out.rewards.push(Reward::Growth(g));
+                }
+            }
             Effect::Recruit => match self.class {
                 Class::Foundry => match self.golem_fitting(false) {
                     Some(g) => self.add(g),
@@ -1645,24 +2058,126 @@ impl Run {
                     }
                 }
             },
-            Effect::Feast => {
+            Effect::Ally(k) => self.add(data::unit(k)),
+            Effect::Lead(n) => match self.class {
+                Class::Foundry => self.lead_bonus += n,
+                Class::Swarm => self.extra = (self.extra as i32 + 5 * n).max(0) as u32,
+            },
+            Effect::Feast(n) => {
                 for m in &mut self.army {
-                    m.t.hp += 2;
+                    m.t.hp += n;
                 }
             }
-            Effect::Leave => {}
+            Effect::Repair => self.service_effect(),
+            Effect::Feed => self.fed = true,
+            Effect::Fight => {
+                let weather = self.weather();
+                let affix = Affix::ALL[self.roll(Affix::ALL.len())];
+                let (enemy, key) = self.enemy(Kind::Ambush, 2, weather, affix);
+                let reward = 10 + self.next_fight() as i32 / 2;
+                out.fight = Some(Node { kind: Kind::Ambush, enemy, enemy_key: key, reward, event: 0, danger: 2, weather, affix, affix2: Affix::None });
+            }
+            Effect::Flag(f) => {
+                if !self.flags.iter().any(|(x, _)| x == f) {
+                    self.flags.push((f.clone(), self.next_fight()));
+                }
+            }
+            Effect::Chance(p, good, bad) => {
+                let lucky = self.roll(100) < *p as usize;
+                out.lucky = Some(lucky);
+                for e in if lucky { good } else { bad } {
+                    self.effect(e, out);
+                }
+            }
         }
-        None
     }
 
-    /// Whether an event's option can be taken now (enough currency, someone to give).
-    pub fn event_can(&self, event: usize, option: usize) -> bool {
-        match EVENTS[event].2[option] {
-            Effect::BuyArtifact(p) => self.money >= p,
-            Effect::Money(n) => n >= 0 || self.money >= -n,
-            Effect::TradeUnit => self.army.iter().any(|m| !self.is_leader(m)),
+    /// What an option looks worth to the bots of the tools and the tests (a rough guess, not balance): finds and
+    /// artifacts high, losses low, a chance by its odds.
+    pub fn worth(&self, fx: &[Effect]) -> f32 {
+        fx.iter()
+            .map(|e| match e {
+                Effect::Money(n) => *n as f32 / 5.0,
+                Effect::Artifact | Effect::Relic(_) | Effect::Find => 4.0,
+                Effect::Cursed => 1.5,
+                Effect::Curse => -3.0,
+                Effect::Cure | Effect::Awaken | Effect::Raise | Effect::Recruit | Effect::Ally(_) | Effect::Feed => 3.0,
+                Effect::Grow => 5.0,
+                Effect::Hurt(n) => -3.0 * *n as f32,
+                Effect::Give => -4.0,
+                Effect::Lead(n) => 2.0 * *n as f32,
+                Effect::Feast(n) => *n as f32,
+                Effect::Repair => 1.0,
+                Effect::Fight => 2.0,
+                Effect::Flag(_) => 1.0,
+                Effect::Chance(p, a, b) => {
+                    let p = *p as f32 / 100.0;
+                    p * self.worth(a) + (1.0 - p) * self.worth(b)
+                }
+            })
+            .sum()
+    }
+
+    /// The option a bot takes: the one it can that looks worth the most.
+    pub fn bot_option(&self, id: usize) -> usize {
+        let n = self.event(id).map_or(0, |e| e.options.len());
+        (0..n)
+            .filter(|&o| self.event_can(id, o))
+            .max_by(|&a, &b| {
+                let fx = |o: usize| self.event(id).map_or(0.0, |e| self.worth(&e.options[o]));
+                fx(a).total_cmp(&fx(b)).then(b.cmp(&a))
+            })
+            .unwrap_or(0)
+    }
+
+    /// So many bodies of the swarm gone (never the last few: a swarm is left).
+    fn lose_bodies(&mut self, n: usize) {
+        for _ in 0..n {
+            let pick: Vec<usize> = (0..self.army.len()).filter(|&i| !self.is_leader(&self.army[i])).collect();
+            if pick.len() <= 3 {
+                break;
+            }
+            let i = pick[self.roll(pick.len())];
+            self.army.remove(i);
+        }
+    }
+
+    /// Whether an event's option can be taken now: the currency there (the worst its chance can ask), someone to give,
+    /// something to raise, to wake, to lift; a growth left; a golem the leadership holds.
+    pub fn event_can(&self, id: usize, option: usize) -> bool {
+        let Some(fx) = self.event(id).and_then(|e| e.options.get(option)) else { return false };
+        self.money >= Self::cost(fx) && fx.iter().all(|e| self.effect_can(e))
+    }
+
+    /// The most currency a list of effects can take (its chances' worse branch).
+    fn cost(fx: &[Effect]) -> i32 {
+        fx.iter()
+            .map(|e| match e {
+                Effect::Money(n) if *n < 0 => -n,
+                Effect::Chance(_, a, b) => Self::cost(a).max(Self::cost(b)),
+                _ => 0,
+            })
+            .sum()
+    }
+
+    fn effect_can(&self, e: &Effect) -> bool {
+        let bodies = self.army.iter().filter(|m| !self.is_leader(m)).count();
+        match e {
+            Effect::Give => match self.class {
+                Class::Foundry => bodies > 0,
+                Class::Swarm => bodies >= 10,
+            },
+            Effect::Raise => match self.class {
+                Class::Foundry => (0..self.army.len()).any(|i| self.whets(i)),
+                Class::Swarm => self.mutations.iter().any(|(k, lv)| data::mutation(k).is_some_and(|m| *lv < m.max())),
+            },
+            Effect::Awaken => self.artifacts.iter().any(|&a| !self.awake(a)),
+            Effect::Cure => !self.curses.is_empty(),
+            Effect::Grow => data::growth(self.leader_key()).iter().any(|g| !self.growth.contains(&g.key)),
+            Effect::Feed => !self.fed && self.stats.kills < data::rules().devourer_fed,
             // a golem joins only if the leadership holds the cheapest one
-            Effect::Join | Effect::Recruit if self.class == Class::Foundry => self.lead_cap() >= self.lead_used() + 3,
+            Effect::Recruit if self.class == Class::Foundry => self.lead_cap() >= self.lead_used() + 3,
+            Effect::Ally(k) if self.class == Class::Foundry => self.lead_cap() >= self.lead_used() + Self::lead_cost(&data::unit(k)),
             _ => true,
         }
     }

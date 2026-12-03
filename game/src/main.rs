@@ -633,13 +633,20 @@ mod flow {
                                 }
                                 g.apply(Act::LeaveRewards);
                             }
-                            Screen::Shop(shop) => {
-                                let (no, na) = (shop.offers.len(), shop.artifacts.len());
-                                for _ in 0..3 {
-                                    match rnd(3) {
+                            Screen::Shop(_) => {
+                                for _ in 0..4 {
+                                    let Screen::Shop(shop) = &g.screen else { unreachable!() };
+                                    let (no, na) = (shop.offers.len(), shop.artifacts.len());
+                                    let r = g.run.as_ref().unwrap();
+                                    let (arts, muts) = (r.artifacts.len(), r.mutations.len());
+                                    match rnd(7) {
                                         0 => g.apply(Act::BuyOffer(rnd(no))),
                                         1 => g.apply(Act::BuyArtifact(rnd(na))),
-                                        _ => g.apply(Act::BuyService),
+                                        2 => g.apply(Act::BuyService),
+                                        3 => g.apply(Act::Reroll),
+                                        4 => g.apply(Act::Sell(rnd(arts))),
+                                        5 if cls == Class::Swarm => g.apply(Act::Digest(rnd(muts))),
+                                        _ => g.apply(Act::Whet),
                                     }
                                     frame(&mut g);
                                     if let Some(tg) = g.targeting.clone() {
@@ -654,7 +661,8 @@ mod flow {
                                 let can: Vec<usize> = (0..3).filter(|&o| g.run.as_ref().unwrap().event_can(*id, o)).collect();
                                 g.apply(Act::EventChoose(can[rnd(can.len())]));
                                 frame(&mut g);
-                                g.apply(Act::LeaveStop);
+                                // on to its ambush, its spoils, or the next fork
+                                g.apply(Act::LeaveEvent);
                             }
                             Screen::Camp { .. } => {
                                 if cls == Class::Foundry {
@@ -698,6 +706,178 @@ mod flow {
         }
         let _ = std::fs::remove_dir_all(&tmp);
 
+    }
+
+    /// An event's ambush: fought, lost — the spoils' screen says so (no spoils, the fallen stay fallen), the run goes
+    /// on; an event's spoils come on the same screen, named as the road's; the trader by the mouse: its goods drawn
+    /// anew, an artifact sold, the swarm's mutation digested.
+    #[test]
+    fn the_road_ambushes_and_the_trader_buys_back() {
+        use crate::game::Spoils;
+        use sim::run::{Effect, Find, Run};
+        let tmp = std::env::temp_dir().join(format!("gam2-road-{}", std::process::id()));
+        std::env::set_var("APPDATA", &tmp);
+        let evs = sim::data::events();
+        for cls in [Class::Foundry, Class::Swarm] {
+            let mut g = Game::new(crate::Demo::new(184).unwrap());
+            let mut run = Run::new(cls, 0, 31);
+            // the swarm with a mutation to digest
+            for _ in 0..6 {
+                if let Some(o) = run.find(3, false).into_iter().find(|o| matches!(o.find, Find::Mutation(_))) {
+                    let to = run.targets(&o).into_iter().next();
+                    run.take_find(&o, to.as_ref());
+                    break;
+                }
+            }
+            run.fight = 6;
+            run.fork();
+            // the Order's convoy: a fight
+            let id = evs.iter().position(|e| e.key == "convoy").unwrap();
+            assert_eq!(evs[id].options[0], vec![Effect::Fight]);
+            g.run = Some(run);
+            g.screen = Screen::Event { id, done: None };
+            frame(&mut g);
+            g.apply(Act::EventChoose(0));
+            frame(&mut g);
+            let Screen::Event { done: Some(d), .. } = &g.screen else { panic!("no outcome") };
+            assert!(d.fight.is_some());
+            g.apply(Act::LeaveEvent);
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::Battle { .. }), "the ambush is not fought");
+            // the ambush as lost, however it went
+            g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
+            frame(&mut g);
+            g.demo.rec.outcome.winner = Some(1);
+            let fight = g.run.as_ref().unwrap().fight;
+            g.battle_done();
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::Rewards { .. }) && g.spoils == Spoils::Retreat, "{cls:?}: a lost ambush ended the run");
+            frame(&mut g);
+            let r = g.run.as_ref().unwrap();
+            assert_eq!(r.fight, fight);
+            assert!(r.over.is_none());
+            g.apply(Act::LeaveRewards);
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::Fork));
+            // an event's spoils: a find to choose, on the spoils' screen as the road's
+            let id = evs.iter().position(|e| e.key == "crossroads").unwrap();
+            g.run.as_mut().unwrap().money = 40;
+            g.screen = Screen::Event { id, done: None };
+            frame(&mut g);
+            g.apply(Act::EventChoose(1));
+            frame(&mut g);
+            g.apply(Act::LeaveEvent);
+            settle(&mut g);
+            assert!(matches!(&g.screen, Screen::Rewards { list, .. } if !list.is_empty()) && g.spoils == Spoils::Event);
+            frame(&mut g);
+            // the trader: its goods drawn anew for a price, an artifact sold, a mutation digested
+            let r = g.run.as_mut().unwrap();
+            r.money = 60;
+            r.artifacts = vec![sim::run::Artifact::Znamya];
+            let shop = r.shop();
+            let before = shop.offers.iter().map(|o| o.0.key.clone()).collect::<Vec<_>>();
+            g.screen = Screen::Shop(shop);
+            frame(&mut g);
+            g.apply(Act::Reroll);
+            frame(&mut g);
+            let Screen::Shop(shop) = &g.screen else { unreachable!() };
+            assert_eq!(shop.rerolls, 1);
+            let after = shop.offers.iter().map(|o| o.0.key.clone()).collect::<Vec<_>>();
+            assert!(before != after || before.is_empty(), "the goods are the same");
+            g.apply(Act::SellMode);
+            frame(&mut g);
+            let m = g.run.as_ref().unwrap().money;
+            g.apply(Act::Sell(0));
+            frame(&mut g);
+            let r = g.run.as_ref().unwrap();
+            assert!(r.artifacts.is_empty() && r.money > m, "the artifact not sold");
+            if cls == Class::Swarm && !r.mutations.is_empty() {
+                let n = r.mutations.len();
+                g.apply(Act::Digest(0));
+                frame(&mut g);
+                assert_eq!(g.run.as_ref().unwrap().mutations.len(), n - 1, "the mutation not digested");
+            }
+            if cls == Class::Swarm {
+                assert!(g.run.as_ref().unwrap().mutations.is_empty(), "nothing digested");
+            }
+            g.apply(Act::LeaveStop);
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// What the runs open: a profile at the start shuts the leaders of the later steps (not to be chosen, by the
+    /// mouse or the keys); a run takes the level of Heat chosen and the shut keys with it; a won run gives its
+    /// experience, opens what it reaches and the next level of Heat; the overlay of the unlocks shows and closes.
+    #[test]
+    fn the_unlocks_and_the_heat() {
+        use crate::game::{Overlay, Profile};
+        use crate::ui::Key;
+        let tmp = std::env::temp_dir().join(format!("gam2-unlocks-{}", std::process::id()));
+        std::env::set_var("APPDATA", &tmp);
+        let mut g = Game::new(crate::Demo::new(184).unwrap());
+        g.profile = Profile::default();
+        let shut = g.profile.locked();
+        assert!(shut.iter().any(|k| k == "manyak"), "the Maniac is open at the start");
+        // the Maniac (third) by a click and by its key: not chosen
+        g.screen = Screen::Leaders { class: Class::Foundry, chosen: 2 };
+        frame(&mut g);
+        assert!(matches!(g.screen, Screen::Leaders { chosen, .. } if chosen != 2), "a shut leader stays chosen");
+        g.ui.keys.push(Key::Digit(3));
+        frame(&mut g);
+        assert!(matches!(g.screen, Screen::Leaders { chosen, .. } if chosen != 2), "a shut leader chosen by its key");
+        // no Heat open yet: the selector does nothing
+        g.apply(Act::Heat(1));
+        assert_eq!(g.profile.heat[0], 0);
+        g.profile.heat_open[0] = 2;
+        g.apply(Act::Heat(1));
+        g.apply(Act::Heat(1));
+        g.apply(Act::Heat(1));
+        assert_eq!(g.profile.heat[0], 2, "Heat past what is open");
+        frame(&mut g);
+        g.apply(Act::Heat(-1));
+        assert_eq!(g.profile.heat[0], 1);
+        g.apply(Act::StartRun(Class::Foundry, 1));
+        settle(&mut g);
+        let r = g.run.as_ref().unwrap();
+        assert_eq!(r.heat, 1);
+        assert_eq!(r.locked, shut);
+        // a won run: its experience, what it opened, the next level of Heat (above the highest open, 2? no — it ran at 1)
+        let r = g.run.as_mut().unwrap();
+        r.fight = 15;
+        r.over = Some(true);
+        g.screen = Screen::Rewards { list: vec![], pick: None };
+        g.apply(Act::LeaveRewards);
+        settle(&mut g);
+        assert!(matches!(g.screen, Screen::End { victory: true }));
+        let e = g.ending.clone().expect("no ending");
+        let u = sim::data::unlocks();
+        assert_eq!(e.xp, u.xp.battle * 15 + u.xp.boss * 3 + u.xp.win + u.xp.heat);
+        assert_eq!(g.profile.xp, e.xp);
+        assert!(e.opened.iter().any(|k| k == "manyak"), "{:?}", e.opened);
+        assert_eq!(e.heat_up, None, "a win below the highest level opened the next");
+        frame(&mut g);
+        // the unlocks from the end screen, then closed
+        g.apply(Act::Unlocks);
+        assert!(matches!(g.overlays.last(), Some(Overlay::Unlocks)));
+        frame(&mut g);
+        g.apply(Act::CloseOverlay);
+        assert!(g.overlays.is_empty());
+        // a win at the highest level opens the next
+        g.apply(Act::ToMenu);
+        settle(&mut g);
+        g.profile.heat[0] = 2;
+        g.apply(Act::StartRun(Class::Foundry, 0));
+        settle(&mut g);
+        let r = g.run.as_mut().unwrap();
+        assert_eq!(r.heat, 2);
+        r.fight = 15;
+        r.over = Some(true);
+        g.screen = Screen::Rewards { list: vec![], pick: None };
+        g.apply(Act::LeaveRewards);
+        settle(&mut g);
+        assert_eq!(g.ending.as_ref().unwrap().heat_up, Some(3));
+        assert_eq!(g.profile.heat_open, [3, 0]);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// First-time hints: one comes up over a screen it has, Enter (or Esc) puts it away for good, and with the hints
@@ -1182,6 +1362,13 @@ mod flow {
                         g.apply(Act::BuyOffer(0));
                         g.apply(Act::BuyArtifact(0));
                         g.apply(Act::BuyService);
+                        // the goods drawn anew, a module raised (the Foundry), the other side of the counter seen
+                        g.apply(Act::Reroll);
+                        g.apply(Act::Whet);
+                        place_first(&mut g);
+                        g.apply(Act::SellMode);
+                        frame(&mut g);
+                        g.apply(Act::SellMode);
                         frame(&mut g);
                         g.apply(Act::LeaveStop);
                     }
@@ -1189,7 +1376,8 @@ mod flow {
                         let o = (0..3).find(|&o| g.run.as_ref().unwrap().event_can(*id, o)).unwrap();
                         g.apply(Act::EventChoose(o));
                         frame(&mut g);
-                        g.apply(Act::LeaveStop);
+                        assert!(matches!(g.screen, Screen::Event { done: Some(_), .. }), "the event's option did not take");
+                        g.apply(Act::LeaveEvent);
                     }
                     Screen::Camp { .. } => {
                         g.apply(Act::CampUp);

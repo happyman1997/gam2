@@ -3,7 +3,7 @@
 //! 1920×1080. For a look at the screens from the cloud.
 
 use crate::camera::{self, Frame};
-use crate::game::{CampStage, From, Game, Overlay, Screen, Targeting};
+use crate::game::{CampStage, Ending, EventDone, From, Game, Overlay, Profile, Screen, Targeting};
 use crate::gfx::Image;
 use crate::render::{H, W};
 use crate::Demo;
@@ -79,6 +79,16 @@ pub fn run(demo: Demo, dir: &str) {
     snap(&mut g, dir, "03_leaders_foundry", (600, 300));
     set(&mut g, Screen::Leaders { class: Class::Swarm, chosen: 2 });
     snap(&mut g, dir, "04_leaders_swarm", (300, 300));
+    // a profile partway: two leaders still shut, the first level of Heat open for the Foundry, what is open and shut
+    let all = g.profile.clone();
+    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1 };
+    set(&mut g, Screen::Leaders { class: Class::Foundry, chosen: 0 });
+    snap(&mut g, dir, "04b_leaders_locked", (480, 498));
+    set(&mut g, Screen::Menu);
+    g.overlays.push(Overlay::Unlocks);
+    g.ui.opened = g.ui.t;
+    snap(&mut g, dir, "05_unlocks", (300, 200));
+    g.profile = all;
     for (cls, leader, tag) in [(Class::Foundry, 1, "f"), (Class::Swarm, 0, "s")] {
         let mut run = Run::new(cls, leader, 21);
         run.artifacts = vec![Artifact::Znamya, Artifact::Grani];
@@ -172,13 +182,41 @@ pub fn run(demo: Demo, dir: &str) {
             set(&mut g, Screen::Shop(shop));
             snap(&mut g, dir, "13b_s_shop_devourer", (370, 200));
         }
-        // an event of the class
-        let ev = sim::run::EVENTS.iter().position(|e| e.1 == Some(cls)).unwrap_or(0);
-        g.run = Some(run.clone());
+        // the trader's other side: what it buys back
+        let mut r3 = run.clone();
+        let shop = r3.shop();
+        g.run = Some(r3);
+        set(&mut g, Screen::Shop(shop));
+        g.shop_sell = true;
+        snap(&mut g, dir, &format!("13c_{tag}_shop_sell"), (300, 200));
+        g.shop_sell = false;
+        // an event of the class, a shared one, then one with what it came to said — under Heat and a curse
+        let evs = sim::data::events();
+        let ev = evs.iter().position(|e| e.class == Some(cls) && e.leader.is_none() && e.needs.is_none()).unwrap_or(0);
+        let mut hot = run.clone();
+        hot.heat = 2;
+        hot.curses = vec![sim::run::Burden::Greed];
+        g.run = Some(hot.clone());
         set(&mut g, Screen::Event { id: ev, done: None });
         snap(&mut g, dir, &format!("14_{tag}_event"), (600, 330));
-        set(&mut g, Screen::Event { id: 4, done: None });
+        // the road's own: an event of each land of the world, one of the leader's
+        let keys: &[&str] = if cls == Class::Foundry { &["knight", "wailer", "bear", "heart"] } else { &["convoy", "barrow", "den", "giant"] };
+        for key in keys {
+            if let Some(id) = evs.iter().position(|e| e.key == *key) {
+                set(&mut g, Screen::Event { id, done: None });
+                snap(&mut g, dir, &format!("14b_{tag}_event_{key}"), (40, 20));
+            }
+        }
+        let shadow = evs.iter().position(|e| e.key == "shadow").unwrap_or(0);
+        set(&mut g, Screen::Event { id: shadow, done: None });
         snap(&mut g, dir, &format!("15_{tag}_event_shadow"), (600, 400));
+        let chest = evs.iter().position(|e| e.key == "cursed_chest").unwrap_or(0);
+        let mut re = hot.clone();
+        let out = re.event_choose(chest, 0);
+        let said = crate::screens::event_said(&re, chest, 0, &out);
+        g.run = Some(re);
+        set(&mut g, Screen::Event { id: chest, done: Some(EventDone { said, rewards: out.rewards, fight: out.fight }) });
+        snap(&mut g, dir, &format!("15b_{tag}_event_done"), (40, 20));
         // the camp
         set(&mut g, Screen::Camp { stage: CampStage::Choose, said: String::new() });
         snap(&mut g, dir, &format!("16_{tag}_camp"), (660, 250));
@@ -209,8 +247,10 @@ pub fn run(demo: Demo, dir: &str) {
         r4.stats.earned = 188;
         r4.stats.lost = 9;
         g.run = Some(r4);
+        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None } });
         set(&mut g, Screen::End { victory: tag == "f" });
         snap(&mut g, dir, &format!("18_{tag}_end"), (700, 500));
+        g.ending = None;
         // the overlays over the fork
         g.run = Some(run.clone());
         set(&mut g, Screen::Fork);

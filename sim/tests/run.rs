@@ -5,6 +5,35 @@
 use sim::run::{self, Class, Kind, Reward, Run};
 use std::time::Instant;
 
+/// The spoils: the first find that can go somewhere (bodies join, a part onto its first target), the leader's first
+/// growth, the rest as it comes.
+fn spoils(r: &mut Run, rewards: &[Reward]) {
+    for rw in rewards {
+        match rw {
+            Reward::Find(offers) => {
+                // up to three to choose from (fewer when little is left: the swarm's pool late in a run, a Father of
+                // the Colossus with two modules that fit)
+                assert!((1..=3).contains(&offers.len()), "{} finds", offers.len());
+                for o in offers {
+                    let to = r.targets(o).into_iter().next();
+                    if (o.find == run::Find::Units || to.is_some()) && r.take_find(o, to.as_ref()) {
+                        break;
+                    }
+                }
+            }
+            Reward::Growth(keys) => {
+                assert!(!keys.is_empty() && keys.len() <= 2);
+                r.grow(&keys[0]);
+            }
+            other => {
+                if r.can_take(other) {
+                    r.take(other)
+                }
+            }
+        }
+    }
+}
+
 fn play_run(class: Class, leader: usize, seed: u64) -> (Run, f64) {
     let mut r = Run::new(class, leader, seed);
     let mut fork_secs = 0.0f64;
@@ -21,33 +50,10 @@ fn play_run(class: Class, leader: usize, seed: u64) -> (Run, f64) {
                 let seed = r.battle_seed();
                 let res = run::play_in(&me, &node.enemy, seed, node.weather);
                 let rewards = r.after_battle(&node, &res);
-                for rw in &rewards {
-                    match rw {
-                        Reward::Find(offers) => {
-                            // up to three to choose from (fewer when little is left: the swarm's pool late in a run, a
-                            // Father of the Colossus with two modules that fit)
-                            assert!((1..=3).contains(&offers.len()), "{} finds", offers.len());
-                            // the first find that can go somewhere: bodies join, a part onto its first target
-                            for o in offers {
-                                let to = r.targets(o).into_iter().next();
-                                if (o.find == run::Find::Units || to.is_some()) && r.take_find(o, to.as_ref()) {
-                                    break;
-                                }
-                            }
-                        }
-                        Reward::Growth(keys) => {
-                            assert!(node.kind == Kind::Boss, "a leader grows after a boss only");
-                            assert_eq!(keys.len(), 2);
-                            assert!(keys[0] != keys[1]);
-                            r.grow(&keys[0]);
-                        }
-                        other => {
-                            if r.can_take(other) {
-                                r.take(other)
-                            }
-                        }
-                    }
+                if rewards.iter().any(|x| matches!(x, Reward::Growth(_))) {
+                    assert!(node.kind == Kind::Boss, "a leader grows after a boss only");
                 }
+                spoils(&mut r, &rewards);
                 let t = Instant::now();
                 r.fork();
                 fork_secs = fork_secs.max(t.elapsed().as_secs_f64());
@@ -62,8 +68,21 @@ fn play_run(class: Class, leader: usize, seed: u64) -> (Run, f64) {
                 r.left_stop();
             }
             Kind::Event => {
-                let opt = (0..3).find(|&o| r.event_can(node.event, o)).unwrap();
-                r.event_choose(node.event, opt);
+                let opt = r.bot_option(node.event);
+                assert!(r.event_can(node.event, opt), "the bot's option can be taken");
+                let out = r.event_choose(node.event, opt);
+                spoils(&mut r, &out.rewards);
+                if let Some(amb) = out.fight {
+                    assert_eq!(amb.kind, Kind::Ambush);
+                    let (me, _) = r.fighters();
+                    let seed = r.battle_seed();
+                    let res = run::play_in(&me, &amb.enemy, seed, amb.weather);
+                    let fight = r.fight;
+                    let rewards = r.after_battle(&amb, &res);
+                    assert_eq!(r.fight, fight, "an ambush is not one of the run's battles");
+                    assert!(r.over.is_none(), "an ambush does not end the run");
+                    spoils(&mut r, &rewards);
+                }
                 r.left_stop();
             }
             Kind::Camp => {
