@@ -211,6 +211,9 @@ pub enum Trait {
     /// A wall segment of the Architect's (Стена): stands, does not strike, holds a whole cell; no army. The enemy goes
     /// round it, and breaks it only when there is nothing else beside to strike; shooters do not waste shots on it.
     Wall,
+    /// A building of the defense (docs/DEFENSE.md): stands where it was built, never moves, flees or falls apart in
+    /// fear; no army — but the enemy goes for it like for any body of the player's, and breaks it.
+    Building,
     /// Метаморфоз (the Mother): a larva of her side that has lived three rounds pupates and comes out as the form that
     /// has killed the most in this battle — the brood turns into whatever wins.
     Metamorph,
@@ -896,10 +899,10 @@ impl Template {
         self.traits.iter().filter(|x| **x == t).count() as u32
     }
 
-    /// Whether it counts as its side's army: a midge cloud, a ghost of a mirage, a puppet machine and a wall do not (a side of
+    /// Whether it counts as its side's army: a midge cloud, a ghost of a mirage, a puppet machine, a wall and a building do not (a side of
     /// them alone has lost; they are not counted as fallen).
     pub fn is_army(&self) -> bool {
-        !self.has(Trait::Cloud) && !self.has(Trait::Ghost) && !self.has(Trait::Puppet) && !self.has(Trait::Wall) && !self.has(Trait::Raised)
+        !self.has(Trait::Cloud) && !self.has(Trait::Ghost) && !self.has(Trait::Puppet) && !self.has(Trait::Wall) && !self.has(Trait::Raised) && !self.has(Trait::Building)
     }
 
     pub fn fear(&self) -> Option<(u32, u32)> {

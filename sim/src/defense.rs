@@ -1,0 +1,1019 @@
+//! The defense (docs/DEFENSE.md): one endless battle at the player's base. The base's core (the Foundry's foundry, the
+//! swarm's hive) makes the army, the buildings round it each do three things — their own deed, something for their
+//! neighbours, something under a blow — and the world's factions come in waves from the right, five a faction, every
+//! fifth a boss, stronger and stronger. The player spends what the fallen pay on buildings, golems cast and the
+//! trader's goods; the run is over when the core falls.
+//!
+//! Deterministic: a seed and the list of orders by round (`Defense::orders`) play the same defense again.
+
+use crate::battle::{footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE, AURA_REACH, H, ZONE};
+use crate::data::{self, BuildingDef};
+use crate::model::{Dmg, Template, Trait};
+use crate::rng::Rng;
+use crate::run::{Class, Find, Kind, Member, Run, Shop, Target, BOSS_EVERY};
+
+/// Golems the foundry can cast (units.ron keys), plain — their modules come from the trader.
+pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhanik"];
+/// The highest level of a building.
+pub const MAX_LEVEL: u8 = 3;
+
+/// What the player orders between two rounds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Order {
+    /// A building of `key` (defense.ron) with its top left corner at `(x, y)`.
+    Build { key: String, x: i32, y: i32 },
+    /// Building `b` (an index into `Defense::buildings`) a level up.
+    Upgrade { b: usize },
+    /// The Foundry: a golem of `key` (`CASTABLE`) into the casting queue.
+    Cast { key: String },
+    /// The trader's offer `i`, put to `to` (a module's golem, the swarm).
+    Buy { i: usize, to: Option<Target> },
+    /// The trader's artifact `i`.
+    BuyArtifact { i: usize },
+    /// The trader's goods drawn anew.
+    Reroll,
+    /// After a boss: the leader grows (one of `Defense::growth`).
+    Grow { key: String },
+}
+
+/// A building standing (or fallen) on the field.
+#[derive(Clone, Debug)]
+pub struct Building {
+    pub key: String,
+    /// Its body in the battle.
+    pub unit: usize,
+    pub level: u8,
+    /// What it casts now (the foundry and a slipway): a golem's key, the rounds left.
+    pub casting: Option<(String, u32)>,
+    /// Its blow-time deed has gone off (the repair pit's mechanic climbs out once).
+    pub fired: bool,
+    pub ruined: bool,
+}
+
+/// What the defense has done, for the tools and the end screen.
+#[derive(Clone, Debug, Default)]
+pub struct DefStats {
+    pub kills: u32,
+    pub earned: i32,
+    pub built: u32,
+    pub cast: u32,
+    pub hatched: u32,
+    pub lost_buildings: u32,
+}
+
+pub struct Defense {
+    pub run: Run,
+    pub bt: Battle,
+    /// The buildings in the order built; the first is the core.
+    pub buildings: Vec<Building>,
+    /// Waves sent, and waves broken (all of them dead or fled).
+    pub wave: u32,
+    pub broken: u32,
+    /// The round the next wave comes.
+    pub next_wave: u32,
+    /// How strong the waves are against the curve: the class's `wave_scale` (defense.ron); the tools may change it.
+    pub wave_scale: f32,
+    /// The waves on the field: each one's number and its bodies still there.
+    waves: Vec<(u32, Vec<usize>)>,
+    /// A wave's bodies that found no room at the right edge: each comes on as room frees (its wave, its body, what
+    /// it pays fallen).
+    pub pending: Vec<(u32, Template, f32)>,
+    /// What each body of the battle pays fallen (the waves' bodies), and the fraction of metal not yet paid.
+    worth: Vec<f32>,
+    purse: f32,
+    /// The round the last wave came.
+    pub wave_at: u32,
+    /// The trader while he is here, and the round he leaves.
+    pub shop: Option<Shop>,
+    pub trader_until: u32,
+    /// The leader's growth to choose after a boss.
+    pub growth: Vec<String>,
+    /// The Foundry's golems waiting to be cast.
+    pub queue: Vec<String>,
+    /// Members hauled back after falling: (member, the round they come out again).
+    pub returning: Vec<(usize, u32)>,
+    /// Each body of the battle: the run's member it is, if it is one (golems and leaders).
+    member_of: Vec<Option<usize>>,
+    /// Who was on the field after the last round.
+    seen: Vec<bool>,
+    /// The swarm's body as it hatches now (its mutations, its artifacts).
+    body: Option<Template>,
+    rng: Rng,
+    /// Every order given, with the round it was given before (0 — before the first).
+    pub orders: Vec<(u32, Order)>,
+    pub over: bool,
+    pub stats: DefStats,
+}
+
+fn class_key(c: Class) -> &'static str {
+    match c {
+        Class::Foundry => "foundry",
+        Class::Swarm => "swarm",
+    }
+}
+
+impl Defense {
+    /// A defense for a class's leader: the core on the left edge, the leader's start army before it.
+    pub fn new(class: Class, leader: usize, seed: u64) -> Defense {
+        let run = Run::new(class, leader, seed);
+        let bt = Battle::new(seed).endless();
+        Self::with(run, bt)
+    }
+
+    /// The same with the battle's event log on (the game's picture).
+    pub fn with_log(class: Class, leader: usize, seed: u64) -> Defense {
+        let run = Run::new(class, leader, seed);
+        let bt = Battle::new(seed).endless().with_log();
+        Self::with(run, bt)
+    }
+
+    fn with(mut run: Run, bt: Battle) -> Defense {
+        run.path.clear();
+        let r = data::defense();
+        let seed = run.seed;
+        let wave_scale = r.wave_scale.get(class_key(run.class)).copied().unwrap_or(1.0);
+        let mut d = Defense {
+            run,
+            bt,
+            buildings: vec![],
+            wave: 0,
+            broken: 0,
+            next_wave: r.first_wave,
+            wave_scale,
+            waves: vec![],
+            pending: vec![],
+            worth: vec![],
+            purse: 0.0,
+            wave_at: 0,
+            shop: None,
+            trader_until: 0,
+            growth: vec![],
+            queue: vec![],
+            returning: vec![],
+            member_of: vec![],
+            seen: vec![],
+            body: None,
+            rng: Rng::new(seed ^ 0x0DEF_E25E),
+            orders: vec![],
+            over: false,
+            stats: DefStats::default(),
+        };
+        let core = r.buildings.iter().find(|b| b.core && b.class == class_key(d.run.class)).expect("defense.ron: no core for the class");
+        let f = footprint(core.body.size);
+        let u = d.bt.arrive(0, core.body.clone(), 0, (H - f) / 2, 0).expect("room for the core");
+        d.buildings.push(Building { key: core.key.clone(), unit: u, level: 1, casting: None, fired: false, ruined: false });
+        let (army, idx) = d.run.fighters();
+        let first = d.bt.units.len();
+        d.bt.deploy(0, &army, &[]);
+        d.member_of.resize(d.bt.units.len(), None);
+        for u in first..d.bt.units.len() {
+            if let Some(s) = d.bt.units[u].src {
+                d.member_of[u] = Some(idx[s]);
+            }
+        }
+        d.seen = d.bt.units.iter().map(|u| u.present()).collect();
+        d
+    }
+
+    /// The core's body in the battle.
+    pub fn core(&self) -> usize {
+        self.buildings[0].unit
+    }
+
+    /// The buildings the player's class can build (defense.ron), the core aside.
+    pub fn buildable(&self) -> Vec<&'static BuildingDef> {
+        data::defense().buildings.iter().filter(|b| !b.core && b.class == class_key(self.run.class)).collect()
+    }
+
+    /// The Foundry's power left: the foundry's own, less what the standing buildings eat (a generator gives).
+    pub fn power_free(&self) -> i32 {
+        data::defense().power - self.buildings.iter().filter(|b| !b.ruined).map(|b| data::building(&b.key).power).sum::<i32>()
+    }
+
+    /// The buildings standing beside `u` (within a cell), of `key`.
+    fn beside(&self, u: usize, key: &str) -> usize {
+        self.buildings.iter().filter(|b| !b.ruined && b.key == key && b.unit != u && self.bt.units[b.unit].present() && self.bt.dist(b.unit, u) <= 1).count()
+    }
+
+    /// Whether a building of `key` may go at `(x, y)`: the player's zone, room, the money, the Foundry's power, the
+    /// swarm's chambers grown from the hive (beside it or another chamber).
+    pub fn can_build(&self, key: &str, x: i32, y: i32) -> bool {
+        let Some(def) = self.buildable().into_iter().find(|b| b.key == key) else { return false };
+        let f = footprint(def.body.size);
+        if self.over || x < 0 || x + f > ZONE || self.run.money < def.cost || !self.bt.fits(0, def.body.size, x, y) {
+            return false;
+        }
+        match self.run.class {
+            Class::Foundry => self.power_free() >= def.power,
+            Class::Swarm => self.buildings.iter().any(|b| {
+                let u = &self.bt.units[b.unit];
+                !b.ruined && u.present() && rect_dist(x, y, f, u.x, u.y, u.fp()) <= 1
+            }),
+        }
+    }
+
+    /// What a building a level up costs (its price again for II, twice for III).
+    pub fn upgrade_price(&self, b: usize) -> i32 {
+        let bl = &self.buildings[b];
+        data::building(&bl.key).cost.max(10) * bl.level as i32
+    }
+
+    /// The leadership the Foundry's army and its queue hold.
+    fn lead_held(&self) -> u32 {
+        let casting: u32 = self.buildings.iter().filter_map(|b| b.casting.as_ref()).map(|(k, _)| Run::lead_cost(&data::unit(k))).sum();
+        self.run.lead_used() + casting + self.queue.iter().map(|k| Run::lead_cost(&data::unit(k))).sum::<u32>()
+    }
+
+    /// What casting a golem of `key` costs.
+    pub fn cast_price(key: &str) -> i32 {
+        data::defense().cast_price * Run::lead_cost(&data::unit(key)) as i32
+    }
+
+    /// Whether a golem of `key` can be queued: the Foundry, the money, the leadership.
+    pub fn can_cast(&self, key: &str) -> bool {
+        self.run.class == Class::Foundry
+            && !self.over
+            && CASTABLE.contains(&key)
+            && self.run.money >= Self::cast_price(key)
+            && self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap()
+    }
+
+    // ---------------------------------------------------------------- orders
+
+    /// An order given before the next round; false (and nothing done) if it cannot be.
+    pub fn order(&mut self, o: Order) -> bool {
+        let ok = match &o {
+            Order::Build { key, x, y } => self.build(key, *x, *y),
+            Order::Upgrade { b } => self.upgrade(*b),
+            Order::Cast { key } => {
+                if self.can_cast(key) {
+                    self.run.money -= Self::cast_price(key);
+                    self.queue.push(key.clone());
+                    true
+                } else {
+                    false
+                }
+            }
+            Order::Buy { i, to } => self.buy(*i, to.as_ref()),
+            Order::BuyArtifact { i } => {
+                let Some(mut shop) = self.shop.take() else { return false };
+                let ok = self.run.buy_artifact(&mut shop, *i);
+                self.shop = Some(shop);
+                if ok {
+                    self.refit_all();
+                }
+                ok
+            }
+            Order::Reroll => {
+                let Some(mut shop) = self.shop.take() else { return false };
+                let ok = self.run.reroll(&mut shop);
+                self.shop = Some(shop);
+                ok
+            }
+            Order::Grow { key } => {
+                if !self.growth.contains(key) {
+                    return false;
+                }
+                let before = self.run.army.len();
+                self.run.grow(key);
+                self.growth.clear();
+                self.refit_all();
+                for m in before..self.run.army.len() {
+                    self.come_out(m);
+                }
+                true
+            }
+        };
+        if ok {
+            self.orders.push((self.bt.round, o));
+        }
+        ok
+    }
+
+    fn build(&mut self, key: &str, x: i32, y: i32) -> bool {
+        if !self.can_build(key, x, y) {
+            return false;
+        }
+        let def = data::building(key);
+        let Some(u) = self.bt.arrive(0, def.body.clone(), x, y, 0) else { return false };
+        self.run.money -= def.cost;
+        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false });
+        self.stats.built += 1;
+        self.track();
+        true
+    }
+
+    fn upgrade(&mut self, b: usize) -> bool {
+        if b >= self.buildings.len() || self.buildings[b].ruined || self.buildings[b].level >= MAX_LEVEL || self.over {
+            return false;
+        }
+        let price = self.upgrade_price(b);
+        if self.run.money < price {
+            return false;
+        }
+        self.run.money -= price;
+        let bl = &mut self.buildings[b];
+        bl.level += 1;
+        let base = data::building(&bl.key).body.clone();
+        let mut body = base.clone();
+        body.hp = base.hp + base.hp * (bl.level as i32 - 1) / 2;
+        let u = bl.unit;
+        self.bt.refit(u, body);
+        true
+    }
+
+    fn buy(&mut self, i: usize, to: Option<&Target>) -> bool {
+        let Some(mut shop) = self.shop.take() else { return false };
+        let Some((o, sold)) = shop.offers.get(i).cloned() else {
+            self.shop = Some(shop);
+            return false;
+        };
+        let ok = match (&o.find, self.run.class) {
+            // a clutch of the swarm: the bodies hatch at once (past the limit — the hive takes them in later)
+            (Find::Units, Class::Swarm) => {
+                if sold || self.run.money < o.price {
+                    false
+                } else {
+                    self.run.money -= o.price;
+                    shop.offers[i].1 = true;
+                    for _ in 0..o.units.len() {
+                        self.hatch_one();
+                    }
+                    true
+                }
+            }
+            (Find::Units, Class::Foundry) => {
+                let before = self.run.army.len();
+                let ok = self.run.buy_offer(&mut shop, i, None);
+                for m in before..self.run.army.len() {
+                    self.come_out(m);
+                }
+                ok
+            }
+            _ => {
+                let ok = self.run.buy_offer(&mut shop, i, to);
+                if ok {
+                    self.refit_all();
+                }
+                ok
+            }
+        };
+        self.shop = Some(shop);
+        ok
+    }
+
+    /// Every body of the player's army made again as the run has it now (a module, a mutation, an artifact, a growth).
+    fn refit_all(&mut self) {
+        self.body = None;
+        let body = self.swarm_body();
+        let osob = data::osob().name;
+        for u in 0..self.bt.units.len() {
+            if self.bt.units[u].side != 0 || !self.bt.units[u].present() || self.bt.units[u].t.has(Trait::Building) {
+                continue;
+            }
+            if let Some(m) = self.member_of.get(u).copied().flatten() {
+                let t = self.run.body(&self.run.army[m]);
+                self.bt.refit(u, t);
+            } else if self.run.class == Class::Swarm && self.bt.units[u].t.name == osob {
+                self.bt.refit(u, body.clone());
+            }
+        }
+    }
+
+    /// The swarm's body as it hatches now.
+    fn swarm_body(&mut self) -> Template {
+        if self.body.is_none() {
+            let m = Member { id: u32::MAX, t: data::osob(), broken: false, mods: vec![], levels: vec![] };
+            self.body = Some(self.run.body(&m));
+        }
+        self.body.clone().unwrap()
+    }
+
+    /// The bodies put on the field since the last look get their slot in `member_of` and `seen`.
+    fn track(&mut self) {
+        let n = self.bt.units.len();
+        self.member_of.resize(n, None);
+        self.worth.resize(n, 0.0);
+        while self.seen.len() < n {
+            let u = self.seen.len();
+            self.seen.push(self.bt.units[u].present());
+        }
+    }
+
+    /// Member `m` comes out of the core (cast, bought, back from the repair) — or out of `at`.
+    fn come_out_at(&mut self, m: usize, at: usize) -> Option<usize> {
+        let body = self.run.body(&self.run.army[m]);
+        let (x, y, f) = (self.bt.units[at].x, self.bt.units[at].y, self.bt.units[at].fp());
+        let u = self.bt.arrive(0, body, x + f, y + f / 2, 6)?;
+        self.track();
+        self.member_of[u] = Some(m);
+        self.run.army[m].broken = false;
+        Some(u)
+    }
+
+    fn come_out(&mut self, m: usize) -> Option<usize> {
+        let core = self.core();
+        self.come_out_at(m, core)
+    }
+
+    /// One body of the swarm hatched: at the nest nearest the enemy, else at the hive.
+    fn hatch_one(&mut self) -> Option<usize> {
+        let at = self
+            .buildings
+            .iter()
+            .filter(|b| !b.ruined && b.key == "gnezdo" && self.bt.units[b.unit].present())
+            .max_by_key(|b| (self.bt.units[b.unit].x, b.unit))
+            .map(|b| b.unit)
+            .unwrap_or(self.core());
+        self.hatch_at(at)
+    }
+
+    fn hatch_at(&mut self, at: usize) -> Option<usize> {
+        let body = self.swarm_body();
+        let (x, y, f) = (self.bt.units[at].x, self.bt.units[at].y, self.bt.units[at].fp());
+        let u = self.bt.arrive(0, body, x + f, y + f / 2, 5)?;
+        self.track();
+        self.stats.hatched += 1;
+        Some(u)
+    }
+
+    /// The swarm's points on the field now (its leader is free).
+    fn swarm_points(&self) -> u32 {
+        self.bt
+            .live()
+            .map(|k| &self.bt.units[k])
+            .filter(|u| u.side == 0 && u.present() && u.t.is_army() && !u.t.has(Trait::Leader))
+            .map(|u| Run::points(&u.t))
+            .sum()
+    }
+
+    // ---------------------------------------------------------------- the round
+
+    /// One round of the defense: a wave if it is due, the base makes the army and does its deeds, the battle's round,
+    /// then the fallen are counted. False once the core has fallen.
+    pub fn step(&mut self) -> bool {
+        if self.over {
+            return false;
+        }
+        let round = self.bt.round + 1;
+        // a wave still waiting to come on holds the next back
+        if round >= self.next_wave && self.pending.is_empty() {
+            self.send_wave();
+        }
+        if self.shop.is_some() && round > self.trader_until {
+            self.shop = None;
+        }
+        self.bring_on();
+        self.produce();
+        self.deeds();
+        // the army waits at its line while a wave comes on and when there is no one to fight; a wave that stands
+        // off (shooters, a leader behind his men) it goes out after
+        self.bt.holding = self.waves.is_empty() || round < self.wave_at + data::defense().hold_rounds;
+        self.bt.step();
+        self.track();
+        self.after_round();
+        !self.over
+    }
+
+    /// The next wave: its number's strength on the class's curve, its act's faction, a boss every fifth.
+    fn send_wave(&mut self) {
+        let r = data::defense();
+        self.wave += 1;
+        let n = self.wave;
+        let kind = if n.is_multiple_of(BOSS_EVERY) { Kind::Boss } else { Kind::Fight };
+        let last = data::curve().foundry.len() as u32;
+        let budget = Run::budget(self.run.class, n.min(last), kind, 0) * self.wave_scale * r.wave_growth.powi(n.saturating_sub(last) as i32);
+        // five waves a faction, round and round the run's order
+        let act = ((n - 1) / BOSS_EVERY) as usize;
+        while self.run.acts.len() <= act {
+            let k = self.run.acts[self.run.acts.len() - 3].clone();
+            self.run.acts.push(k);
+        }
+        let won = self.run.fight;
+        self.run.fight = n - 1;
+        let army = self.run.wave_army(kind, budget);
+        self.run.fight = won;
+        // what its fallen pay, shared by their health
+        let pool = r.bounty + r.bounty_growth * (n - 1) as f32;
+        let hp: f32 = army.iter().map(|t| t.hp.max(1) as f32).sum();
+        for t in army {
+            let w = pool * t.hp.max(1) as f32 / hp.max(1.0);
+            self.pending.push((n, t, w));
+        }
+        self.waves.push((n, vec![]));
+        self.bring_on();
+        self.wave_at = self.bt.round + 1;
+        self.next_wave = self.wave_at + r.wave_rounds;
+    }
+
+    /// The waves' bodies still waiting come on at the right edge, as many as find room.
+    fn bring_on(&mut self) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let bodies: Vec<Template> = self.pending.iter().map(|p| p.1.clone()).collect();
+        let ids = self.bt.enter(1, &bodies);
+        self.track();
+        let mut placed = vec![false; bodies.len()];
+        for u in ids {
+            let i = self.bt.units[u].src.expect("entered from the list");
+            placed[i] = true;
+            let (n, _, w) = self.pending[i];
+            self.worth[u] = w;
+            if let Some(wave) = self.waves.iter_mut().find(|(k, _)| *k == n) {
+                wave.1.push(u);
+            }
+        }
+        let mut i = 0;
+        self.pending.retain(|_| {
+            i += 1;
+            !placed[i - 1]
+        });
+    }
+
+    /// The base makes the army: the fallen come back, the Foundry casts, the swarm hatches.
+    fn produce(&mut self) {
+        let r = data::defense();
+        let round = self.bt.round + 1;
+        let due: Vec<usize> = self.returning.iter().filter(|(_, at)| *at <= round).map(|(m, _)| *m).collect();
+        self.returning.retain(|(_, at)| *at > round);
+        for m in due {
+            if self.come_out(m).is_none() {
+                self.returning.push((m, round + 1));
+            }
+        }
+        match self.run.class {
+            Class::Foundry => {
+                for b in 0..self.buildings.len() {
+                    let bl = &self.buildings[b];
+                    if bl.ruined || !(b == 0 || bl.key == "stapel") || !self.bt.units[bl.unit].present() {
+                        continue;
+                    }
+                    let u = bl.unit;
+                    if self.buildings[b].casting.is_none() && !self.queue.is_empty() {
+                        let k = self.queue.remove(0);
+                        self.buildings[b].casting = Some((k, r.cast_rounds));
+                    }
+                    // a slipway beside a slipway casts twice as fast, and beside a generator
+                    let fast = 1 + u32::from(self.beside(u, "stapel") > 0) + u32::from(self.beside(u, "generator") > 0);
+                    if let Some((k, left)) = self.buildings[b].casting.clone() {
+                        let left = left.saturating_sub(fast);
+                        if left == 0 {
+                            self.buildings[b].casting = None;
+                            self.run.add(data::unit(&k));
+                            let m = self.run.army.len() - 1;
+                            if self.come_out_at(m, u).is_some() {
+                                self.stats.cast += 1;
+                            } else {
+                                self.returning.push((m, round + 1));
+                            }
+                        } else {
+                            self.buildings[b].casting = Some((k, left));
+                        }
+                    }
+                }
+            }
+            Class::Swarm => {
+                let clutches: u32 = self
+                    .buildings
+                    .iter()
+                    .filter(|b| !b.ruined && b.key == "kladka" && self.bt.units[b.unit].present())
+                    // a clutch beside a clutch lays one more
+                    .map(|b| b.level as u32 + u32::from(self.beside(b.unit, "kladka") > 0))
+                    .sum();
+                let limit = self.run.limit();
+                let pts = self.swarm_points();
+                for p in pts..pts + r.hatch + clutches {
+                    if p >= limit || self.hatch_one().is_none() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The buildings' deeds before the round: their own, for their neighbours, and under a blow (an enemy beside).
+    fn deeds(&mut self) {
+        for u in &mut self.bt.units {
+            u.aura = 0;
+        }
+        let units = self.bt.units.len();
+        for b in 0..self.buildings.len() {
+            let (key, u, lv) = {
+                let bl = &self.buildings[b];
+                (bl.key.clone(), bl.unit, bl.level as i32)
+            };
+            if self.buildings[b].ruined || !self.bt.units[u].present() {
+                continue;
+            }
+            // beside a generator a building does its deed twice
+            let times = 1 + i32::from(key != "generator" && self.beside(u, "generator") > 0);
+            let near = |d: &Defense, r: i32| -> (Vec<usize>, Vec<usize>) {
+                let (mut mine, mut foes) = (vec![], vec![]);
+                for k in d.bt.live() {
+                    if k == u || !d.bt.units[k].present() || d.bt.dist(u, k) > r {
+                        continue;
+                    }
+                    if d.bt.units[k].side == 0 {
+                        mine.push(k);
+                    } else {
+                        foes.push(k);
+                    }
+                }
+                (mine, foes)
+            };
+            let (mine, foes) = near(self, 1);
+            let golems: Vec<usize> = mine.iter().copied().filter(|&k| machine(&self.bt.units[k].t) && !self.bt.units[k].t.has(Trait::Building)).collect();
+            let builds: Vec<usize> = mine.iter().copied().filter(|&k| self.bt.units[k].t.has(Trait::Building)).collect();
+            let bodies: Vec<usize> = mine.iter().copied().filter(|&k| !self.bt.units[k].t.has(Trait::Building)).collect();
+            match key.as_str() {
+                // the foundry: golems beside it mended; an enemy at its doors catches the furnace's heat
+                "liteynya" => {
+                    for &k in &golems {
+                        self.bt.mend(u, k, 2 * lv * times);
+                    }
+                    for &k in &foes {
+                        self.bt.set_burning(k, 2);
+                    }
+                }
+                // the forge: enemies at it burn; its own beside it strike with fire
+                "gorn" => {
+                    for &k in &foes {
+                        self.bt.set_burning(k, 1 + lv as u32);
+                    }
+                    for &k in &bodies {
+                        self.bt.units[k].aura |= AURA_FIRE;
+                    }
+                }
+                // the gun tower shoots by itself (its body); the shooters beside it reach a cell farther
+                "bashnya" => {
+                    for &k in &bodies {
+                        self.bt.units[k].aura |= AURA_REACH;
+                    }
+                }
+                // the wall holds (its body); those beside it are under its cover: shots at them half as strong
+                "stena" => {
+                    for &k in &mine {
+                        self.bt.units[k].aura |= AURA_COVER;
+                    }
+                }
+                // the scrap yard: it pays for the fallen round it (after the round); its neighbours mended from scrap
+                "sklad" => {
+                    for &k in &builds {
+                        self.bt.mend(u, k, 2 * lv * times);
+                    }
+                }
+                // the repair pit: golems beside it mended; under a blow, a mechanic climbs out of it (once)
+                "yama" => {
+                    for &k in &golems {
+                        self.bt.mend(u, k, 3 * lv * times);
+                    }
+                    let half = self.bt.units[u].hp * 2 < self.bt.units[u].t.hp;
+                    if half && !self.buildings[b].fired {
+                        self.buildings[b].fired = true;
+                        let (x, y) = (self.bt.units[u].x, self.bt.units[u].y);
+                        if self.bt.arrive(0, data::unit("mekhanik"), x + 2, y, 3).is_some() {
+                            self.track();
+                        }
+                    }
+                }
+                // the hive: bodies beside it heal; an enemy at it — it throws bodies out at it
+                "uley" => {
+                    for &k in &bodies {
+                        self.bt.mend(u, k, lv * times);
+                    }
+                    if !foes.is_empty() {
+                        for _ in 0..2 {
+                            if self.swarm_points() < self.run.limit() {
+                                self.hatch_at(u);
+                            }
+                        }
+                    }
+                }
+                // a nest: the hatching comes out here (`hatch_one`); an enemy at it — a body leaps out at it
+                "gnezdo" => {
+                    if !foes.is_empty() && self.swarm_points() < self.run.limit() {
+                        self.hatch_at(u);
+                    }
+                }
+                // the feeding chamber: drags the dead round it in (they rise no more) — an enemy's pays half again
+                // its worth in biomass; its neighbours heal
+                "kormovaya" => {
+                    let reach = 5;
+                    let mut dragged = 0;
+                    for k in 0..units {
+                        if dragged >= 2 * lv * times {
+                            break;
+                        }
+                        let v = &self.bt.units[k];
+                        if !v.alive && !v.spent && v.on_field && v.inside.is_none() && v.t.is_army() && rect_dist(v.x, v.y, v.fp(), self.bt.units[u].x, self.bt.units[u].y, self.bt.units[u].fp()) <= reach {
+                            self.bt.units[k].spent = true;
+                            let w = self.worth[k];
+                            self.pay(w / 2.0);
+                            dragged += 1;
+                        }
+                    }
+                    for &k in &builds {
+                        self.bt.mend(u, k, 3 * times);
+                    }
+                }
+                // the chitin rampart: it heals itself; its cover halves shots at those beside; it bites who is at it
+                "val" => {
+                    self.bt.mend(u, u, 3 * lv * times);
+                    for &k in &mine {
+                        self.bt.units[k].aura |= AURA_COVER;
+                    }
+                    for &k in &foes {
+                        let raw = self.rng.damage(4, 0);
+                        self.bt.hurt(k, raw, Dmg::Pierce);
+                    }
+                }
+                // the gland: spits acid at the enemies within 3; the chambers beside it spit too
+                "zheleza" => {
+                    let (_, far) = near(self, 3);
+                    for &k in far.iter().take((2 + lv) as usize) {
+                        for _ in 0..times {
+                            let raw = self.rng.damage(4, lv);
+                            self.bt.hurt(k, raw, Dmg::Acid);
+                        }
+                    }
+                    for &c in &builds {
+                        let target = self.bt.live().filter(|&k| self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.dist(c, k) <= 2).min_by_key(|&k| (self.bt.dist(c, k), k));
+                        if let Some(k) = target {
+                            let raw = self.rng.damage(3, 0);
+                            self.bt.hurt(k, raw, Dmg::Acid);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// After the round: the enemy's fallen pay, the player's fallen golems and leaders are hauled back, the fallen
+    /// buildings do their last deed, a wave broken pays and brings the trader; the core fallen ends it all.
+    fn after_round(&mut self) {
+        let r = data::defense();
+        let round = self.bt.round;
+        for u in 0..self.bt.units.len() {
+            let was = self.seen[u];
+            let now = self.bt.units[u].present();
+            self.seen[u] = now;
+            if !was || now {
+                continue;
+            }
+            let (side, alive) = (self.bt.units[u].side, self.bt.units[u].alive);
+            if side == 1 {
+                if !alive && self.bt.units[u].t.is_army() {
+                    // the scrap yard: the fallen within 4 of it pay half again a level
+                    let yards: i32 = self
+                        .buildings
+                        .iter()
+                        .filter(|b| !b.ruined && b.key == "sklad" && self.bt.units[b.unit].present() && self.bt.dist(b.unit, u) <= 4)
+                        .map(|b| b.level as i32)
+                        .sum();
+                    self.pay(self.worth[u] * (1.0 + 0.5 * yards as f32));
+                    self.stats.kills += 1;
+                    self.run.stats.kills += 1;
+                }
+                continue;
+            }
+            if let Some(b) = self.buildings.iter().position(|b| b.unit == u) {
+                self.ruin(b);
+                continue;
+            }
+            if let Some(m) = self.member_of[u] {
+                // a golem broken, a leader fallen: hauled back, out again later (the repair pit makes it twice as soon)
+                let lead = self.run.is_leader(&self.run.army[m]);
+                let pits = self.buildings.iter().any(|b| !b.ruined && b.key == "yama" && self.bt.units[b.unit].present());
+                let wait = if lead { r.leader_return } else { r.return_rounds };
+                let wait = if pits && !lead { wait / 2 } else { wait };
+                self.run.army[m].broken = true;
+                self.member_of[u] = None;
+                self.returning.push((m, round + wait.max(1)));
+            }
+        }
+        if self.over {
+            return;
+        }
+        // the waves broken: all of a wave's bodies dead or fled, none still to come
+        let mut done = vec![];
+        for (n, ids) in &mut self.waves {
+            ids.retain(|&u| self.bt.units[u].present());
+            if ids.is_empty() && !self.pending.iter().any(|p| p.0 == *n) {
+                done.push(*n);
+            }
+        }
+        self.waves.retain(|(n, _)| !done.contains(n));
+        for n in done {
+            let boss = n.is_multiple_of(BOSS_EVERY);
+            self.broken += 1;
+            self.run.fight = self.broken;
+            let pay = r.wave_bonus + if boss { r.boss_bonus } else { 0 };
+            self.run.money += pay;
+            self.stats.earned += pay;
+            if boss {
+                // the lull after a boss (its full rest is to come): the leader grows, the base is mended
+                self.growth = self.run.growth_offer();
+                for b in 0..self.buildings.len() {
+                    let u = self.buildings[b].unit;
+                    if !self.buildings[b].ruined {
+                        let hp = self.bt.units[u].t.hp;
+                        self.bt.mend(u, u, hp);
+                    }
+                }
+            }
+            if self.broken.is_multiple_of(r.trader_every) {
+                self.shop = Some(self.run.shop());
+                self.trader_until = round + r.trader_rounds;
+            }
+            // no wave left on the field: the next after a breather (a longer one after a boss), if not sooner
+            if self.waves.is_empty() {
+                self.next_wave = self.next_wave.min(round + 1 + if boss { 3 * r.breather } else { r.breather });
+            }
+        }
+    }
+
+    /// Metal / biomass paid: the whole of it now, a fraction kept for the next.
+    fn pay(&mut self, amount: f32) {
+        self.purse += amount;
+        let whole = self.purse.floor();
+        self.purse -= whole;
+        self.run.money += whole as i32;
+        self.stats.earned += whole as i32;
+    }
+
+    /// A building fallen: its last deed; the core's fall ends the defense.
+    fn ruin(&mut self, b: usize) {
+        self.buildings[b].ruined = true;
+        self.stats.lost_buildings += 1;
+        if b == 0 {
+            self.over = true;
+            return;
+        }
+        let (key, u, lv) = (self.buildings[b].key.clone(), self.buildings[b].unit, self.buildings[b].level as i32);
+        let foes = |d: &Defense, r: i32| -> Vec<usize> {
+            d.bt.live().filter(|&k| d.bt.units[k].side == 1 && d.bt.units[k].present() && d.bt.dist(u, k) <= r).collect()
+        };
+        match key.as_str() {
+            // a slipway: the golem it was casting comes out as it is — half made
+            "stapel" => {
+                if let Some((k, _)) = self.buildings[b].casting.take() {
+                    self.run.add(data::unit(&k));
+                    let m = self.run.army.len() - 1;
+                    if let Some(g) = self.come_out_at(m, u) {
+                        let hp = self.bt.units[g].hp;
+                        self.bt.units[g].hp = (hp / 2).max(1);
+                    }
+                }
+            }
+            // the forge spills its melt: fire round it
+            "gorn" => {
+                for k in foes(self, 2) {
+                    let raw = self.rng.damage(6, 2 * lv);
+                    self.bt.hurt(k, raw, Dmg::Fire);
+                    self.bt.set_burning(k, 2);
+                }
+            }
+            // a wall falls on those at it: they are stunned under the rubble
+            "stena" => {
+                for k in foes(self, 1) {
+                    self.bt.stun(k);
+                }
+            }
+            // the scrap yard caves in: the scrap knocks those at it down
+            "sklad" => {
+                for k in foes(self, 1) {
+                    let raw = self.rng.damage(6, 0);
+                    self.bt.hurt(k, raw, Dmg::Blunt);
+                    self.bt.stun(k);
+                }
+            }
+            // a generator bursts: lightning into everyone within 2 — its own too: metal carries it
+            "generator" => {
+                let all: Vec<usize> = self.bt.live().filter(|&k| k != u && self.bt.units[k].present() && self.bt.dist(u, k) <= 2).collect();
+                for k in all {
+                    let raw = self.rng.damage(8, 2);
+                    self.bt.hurt(k, raw, Dmg::Shock);
+                }
+            }
+            // a clutch bursts: its bodies come out at once
+            "kladka" => {
+                for _ in 0..4 * lv {
+                    self.hatch_at(u);
+                }
+            }
+            // the feeding chamber and the gland burst with acid
+            "kormovaya" | "zheleza" => {
+                for k in foes(self, 2) {
+                    let raw = self.rng.damage(6, lv);
+                    self.bt.hurt(k, raw, Dmg::Acid);
+                }
+            }
+            _ => {}
+        }
+        self.track();
+    }
+
+    // ---------------------------------------------------------------- the bot
+
+    /// A simple player for the tools: grows its leader, buys at the trader, casts golems, builds after a plan —
+    /// economy near the core, towers and walls toward the line.
+    pub fn bot(&mut self) {
+        if self.over {
+            return;
+        }
+        if let Some(k) = self.growth.first().cloned() {
+            self.order(Order::Grow { key: k });
+        }
+        // the trader: the finds first (to the first place they go), then bodies, an artifact with money to spare
+        if let Some(shop) = self.shop.clone() {
+            for (i, (o, sold)) in shop.offers.iter().enumerate() {
+                if *sold || self.run.money < o.price {
+                    continue;
+                }
+                let to = self.run.targets(o).first().cloned();
+                if matches!(o.find, Find::Module(_) | Find::Mutation(_)) && to.is_none() {
+                    continue;
+                }
+                self.order(Order::Buy { i, to });
+            }
+            for i in 0..shop.artifacts.len() {
+                if self.run.money >= shop.artifacts[i].1 + 15 {
+                    self.order(Order::BuyArtifact { i });
+                }
+            }
+        }
+        // golems: the Foundry casts what its leadership holds, a guard in every three
+        if self.run.class == Class::Foundry && self.queue.is_empty() {
+            let pick = CASTABLE[(self.stats.cast as usize + self.queue.len()) % CASTABLE.len()];
+            if self.can_cast(pick) {
+                self.order(Order::Cast { key: pick.to_string() });
+            }
+        }
+        // the plan: what to build next
+        let plan: &[&str] = match self.run.class {
+            Class::Foundry => &["bashnya", "stena", "sklad", "gorn", "bashnya", "generator", "stena", "yama", "stapel", "bashnya", "stena", "generator", "bashnya", "gorn", "stena", "bashnya"],
+            Class::Swarm => &["kladka", "gnezdo", "zheleza", "val", "kladka", "kormovaya", "zheleza", "val", "kladka", "gnezdo", "zheleza", "val", "kladka", "zheleza"],
+        };
+        let built = self.buildings.iter().filter(|b| !b.ruined).count() - 1;
+        // a ruined one is built again first, then the plan goes on
+        let Some(&key) = plan.get(built.min(plan.len() - 1)) else { return };
+        let key = if built >= plan.len() { plan[(built - plan.len()) % plan.len()] } else { key };
+        if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money >= data::building("generator").cost {
+            if let Some((x, y)) = self.spot("generator") {
+                self.order(Order::Build { key: "generator".to_string(), x, y });
+            }
+            return;
+        }
+        if self.run.money >= data::building(key).cost {
+            if let Some((x, y)) = self.spot(key) {
+                self.order(Order::Build { key: key.to_string(), x, y });
+            }
+        }
+        // money to spare: the core and the buildings up a level
+        if self.run.money > 40 {
+            if let Some(b) = (0..self.buildings.len()).filter(|&b| !self.buildings[b].ruined && self.buildings[b].level < MAX_LEVEL).min_by_key(|&b| (self.buildings[b].level, b)) {
+                self.order(Order::Upgrade { b });
+            }
+        }
+    }
+
+    /// Where the bot puts a building of `key`: walls and ramparts at the front of the zone, towers, forges and
+    /// glands a little behind, the rest by the core; rows from the middle out.
+    fn spot(&self, key: &str) -> Option<(i32, i32)> {
+        let f = footprint(data::building(key).body.size);
+        let col = match key {
+            "stena" | "val" | "gnezdo" => ZONE - f,
+            "bashnya" | "gorn" | "zheleza" => ZONE - f - 3,
+            _ => 5,
+        };
+        let mid = (H - f) / 2;
+        let mut rows = vec![mid];
+        for k in 1..H {
+            for y in [mid - k, mid + k] {
+                if y >= 0 && y + f <= H {
+                    rows.push(y);
+                }
+            }
+        }
+        let cols: Vec<i32> = (0..ZONE).flat_map(|d| [col - d, col + d]).filter(|&x| x >= 0 && x + f <= ZONE).collect();
+        for &y in &rows {
+            for &x in cols.iter().take(6) {
+                if self.can_build(key, x, y) {
+                    return Some((x, y));
+                }
+            }
+        }
+        cols.iter().find_map(|&x| rows.iter().find(|&&y| self.can_build(key, x, y)).map(|&y| (x, y)))
+    }
+
+    /// Plays the defense with the bot to its end, to `waves` waves broken, or to `max_rounds`; the waves broken.
+    pub fn play_bot(&mut self, waves: u32, max_rounds: u32) -> u32 {
+        while !self.over && self.bt.round < max_rounds && self.broken < waves {
+            self.bot();
+            self.step();
+        }
+        self.broken
+    }
+}

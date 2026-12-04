@@ -630,7 +630,7 @@ impl Run {
         }
     }
 
-    fn add(&mut self, t: Template) {
+    pub(crate) fn add(&mut self, t: Template) {
         self.army.push(Member { id: self.next_id, t, broken: false, mods: vec![], levels: vec![] });
         self.next_id += 1;
     }
@@ -1234,6 +1234,38 @@ impl Run {
         }
         self.fit_steps = lo;
         (with(lo), key)
+    }
+
+    /// A wave of the defense (docs/DEFENSE.md): the act's faction as strong as `budget`, sized by `fit.ron` as a
+    /// battle's enemy is (a boss: his escort first) — but not cut to its zone: the defense brings on later what finds
+    /// no room. Its affixes, if any, on all of it.
+    pub fn wave_army(&mut self, kind: Kind, budget: f32) -> Vec<Template> {
+        let faction = self.faction();
+        let boss = kind == Kind::Boss;
+        let mut army = vec![];
+        let mut ladder: Vec<Vec<Template>> = vec![];
+        if boss {
+            let mut b = data::unit(&faction.boss);
+            b.traits.push(Trait::Boss);
+            army.push(b);
+            ladder.extend(faction.escort.iter().map(|k| vec![data::unit(k)]));
+        }
+        let cname = if self.class == Class::Foundry { "foundry" } else { "swarm" };
+        let scale = faction.scale.get(cname).copied().unwrap_or(1.0);
+        let steps = data::fit_steps(self.class, &faction.key, boss, budget).unwrap_or(1.0) * scale;
+        let n = (steps.round() as usize).max(usize::from(!boss));
+        if ladder.len() < n {
+            let more = self.ladder(kind, n - ladder.len());
+            ladder.extend(more);
+        }
+        ladder.truncate(n);
+        army.extend(ladder.into_iter().flatten());
+        let (a, b) = (self.fit_affix, self.fit_affix2);
+        for t in &mut army {
+            a.apply(t);
+            b.apply(t);
+        }
+        army
     }
 
     /// Additions to an enemy army, one step each: fighters of the act's faction drawn by their weights — the small ones

@@ -404,6 +404,43 @@ impl Unlocks {
     }
 }
 
+/// The defense (docs/DEFENSE.md, defense.ron): the waves, the economy, the buildings.
+#[derive(Clone, Debug, Deserialize)]
+pub struct DefenseRules {
+    pub first_wave: u32,
+    pub wave_rounds: u32,
+    pub breather: u32,
+    pub hold_rounds: u32,
+    pub wave_scale: BTreeMap<String, f32>,
+    pub wave_growth: f32,
+    pub bounty: f32,
+    pub bounty_growth: f32,
+    pub wave_bonus: i32,
+    pub boss_bonus: i32,
+    pub trader_every: u32,
+    pub trader_rounds: u32,
+    pub cast_price: i32,
+    pub cast_rounds: u32,
+    pub return_rounds: u32,
+    pub leader_return: u32,
+    pub hatch: u32,
+    pub power: i32,
+    pub buildings: Vec<BuildingDef>,
+}
+
+/// A building of the defense: whose (`foundry`, `swarm`), the core or not, its price, the power it eats (the
+/// Foundry's; a generator's is negative) and its body on the field.
+#[derive(Clone, Debug, Deserialize)]
+pub struct BuildingDef {
+    pub key: String,
+    pub class: String,
+    #[serde(default)]
+    pub core: bool,
+    pub cost: i32,
+    pub power: i32,
+    pub body: Template,
+}
+
 struct Data {
     units: BTreeMap<String, Template>,
     modules: BTreeMap<String, Ability>,
@@ -416,6 +453,7 @@ struct Data {
     fit: Fit,
     events: Vec<Event>,
     unlocks: Unlocks,
+    defense: DefenseRules,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> T {
@@ -434,7 +472,18 @@ static DATA: LazyLock<Data> = LazyLock::new(|| Data {
     fit: parse("fit.ron", include_str!("../data/fit.ron")),
     events: parse("events.ron", include_str!("../data/events.ron")),
     unlocks: parse("unlocks.ron", include_str!("../data/unlocks.ron")),
+    defense: parse("defense.ron", include_str!("../data/defense.ron")),
 });
+
+/// The defense's rules and buildings (defense.ron).
+pub fn defense() -> &'static DefenseRules {
+    &DATA.defense
+}
+
+/// A building of the defense by its key.
+pub fn building(key: &str) -> &'static BuildingDef {
+    DATA.defense.buildings.iter().find(|b| b.key == key).unwrap_or_else(|| panic!("sim/data/defense.ron: no building \"{key}\""))
+}
 
 /// The run's events (events.ron), in their order (a road's `event` is an index here).
 pub fn events() -> &'static [Event] {

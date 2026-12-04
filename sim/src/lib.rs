@@ -3,6 +3,7 @@
 
 pub mod battle;
 pub mod data;
+pub mod defense;
 pub mod model;
 pub mod power;
 pub mod rng;

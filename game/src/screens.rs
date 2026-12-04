@@ -3604,6 +3604,7 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Tesla => n("tr.tesla", "tr.tesla.l"),
         T::Trophies => n("tr.trophies", "tr.trophies.l"),
         T::Wall => n("tr.wall", "tr.wall.l"),
+        T::Building => n("tr.building", "tr.building.l"),
         T::Metamorph => n("tr.metamorph", "tr.metamorph.l"),
         T::Contagion => n("tr.contagion", "tr.contagion.l"),
         T::Grounded => n("tr.grounded", "tr.grounded.l"),

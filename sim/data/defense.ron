@@ -1,0 +1,101 @@
+// The defense (docs/DEFENSE.md): one endless battle at the player's base — the buildings, the waves, the economy.
+// Draft numbers, for the `defense` tool's bot to tune (docs/BALANCE.md).
+#![enable(implicit_some)]
+(
+    // the waves: the first comes at `first_wave`; the next when the last is broken and `breather` rounds have passed,
+    // or `wave_rounds` after it came, whichever is sooner. A wave is as strong as the run's curve says for a battle of
+    // its number (curve.ron; every fifth a boss), times the class's `wave_scale`; past the curve's end `wave_growth`
+    // more a wave. Five waves a faction of the world, in the run's order, round and round. A wave too big for the
+    // enemy's zone comes on as room frees; the next does not come while one still waits to.
+    first_wave: 3,
+    wave_rounds: 16,
+    breather: 3,
+    // the army holds its line for `hold_rounds` as a wave comes on; after that it goes out after those standing off
+    hold_rounds: 8,
+    wave_scale: {"foundry": 1.5, "swarm": 0.7},
+    wave_growth: 1.1,
+    // what the enemy pays: metal / biomass for its fallen — a wave's are worth `bounty` and `bounty_growth` more for
+    // every wave before it, shared among its bodies by their health (the summoned and the risen pay nothing) — and
+    // for a wave broken, a boss's more
+    bounty: 15.0,
+    bounty_growth: 1.0,
+    wave_bonus: 4,
+    boss_bonus: 10,
+    // the trader comes as every `trader_every`-th wave is broken and stays `trader_rounds` rounds
+    trader_every: 2,
+    trader_rounds: 10,
+    // the Foundry: a golem cast costs `cast_price` metal for every point of its leadership and takes `cast_rounds`;
+    // a broken golem is hauled back and comes out again after `return_rounds`
+    cast_price: 2,
+    cast_rounds: 6,
+    return_rounds: 10,
+    // a fallen leader comes back out of the core after this many rounds
+    leader_return: 12,
+    // the swarm: the hive hatches `hatch` bodies a round while the swarm is under its limit
+    hatch: 3,
+    // the Foundry's power: what the foundry gives (every building eats its `power`, a generator's is negative)
+    power: 6,
+    // a building's level II and III cost its price again and twice again; each level half its health again
+    // the buildings: the class's (`class`), what they cost and eat, their body on the field. What each does — its own
+    // deed, to its neighbours, under a blow — is the defense's code (sim/src/defense.rs, `Building`)
+    buildings: [
+        // ---- Литейщик
+        (key: "liteynya", class: "foundry", core: true, cost: 0, power: 0, body: (
+            name: "Литейня", size: 7, hp: 400, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 4, morale: 99, speed: 0,
+            range: 1, armor_type: Cast, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        (key: "stapel", class: "foundry", cost: 12, power: 2, body: (
+            name: "Стапель", size: 5, hp: 70, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
+            range: 1, armor_type: Cast, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        (key: "gorn", class: "foundry", cost: 8, power: 2, body: (
+            name: "Горн", size: 5, hp: 80, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
+            range: 1, armor_type: Cast, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        (key: "bashnya", class: "foundry", cost: 10, power: 1, body: (
+            name: "Орудийная башня", size: 5, hp: 80, die: 8, bonus: 2, dmg: Blunt, init: 3, armor: 3, morale: 99, speed: 0,
+            range: 6, armor_type: Cast, golem: false,
+            traits: [Building, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [PointBlank])),
+        (key: "stena", class: "foundry", cost: 5, power: 0, body: (
+            name: "Стена", size: 5, hp: 120, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 5, morale: 99, speed: 0,
+            range: 1, armor_type: Stone, golem: false,
+            traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "sklad", class: "foundry", cost: 8, power: 1, body: (
+            name: "Склад лома", size: 5, hp: 70, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 2, morale: 99, speed: 0,
+            range: 1, armor_type: Iron, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "yama", class: "foundry", cost: 8, power: 1, body: (
+            name: "Ремонтная яма", size: 5, hp: 60, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 2, morale: 99, speed: 0,
+            range: 1, armor_type: Iron, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "generator", class: "foundry", cost: 10, power: -4, body: (
+            name: "Генератор", size: 5, hp: 60, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
+            range: 1, armor_type: Cast, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        // ---- Рой
+        (key: "uley", class: "swarm", core: true, cost: 0, power: 0, body: (
+            name: "Улей", size: 7, hp: 320, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 2, morale: 99, speed: 0,
+            range: 1, armor_type: HeavyChitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "kladka", class: "swarm", cost: 8, power: 0, body: (
+            name: "Кладка", size: 5, hp: 45, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "gnezdo", class: "swarm", cost: 6, power: 0, body: (
+            name: "Гнездо", size: 5, hp: 40, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "kormovaya", class: "swarm", cost: 8, power: 0, body: (
+            name: "Кормовая камера", size: 5, hp: 45, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "val", class: "swarm", cost: 5, power: 0, body: (
+            name: "Хитиновый вал", size: 5, hp: 100, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 4, morale: 99, speed: 0,
+            range: 1, armor_type: HeavyChitin, golem: false,
+            traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "zheleza", class: "swarm", cost: 10, power: 0, body: (
+            name: "Железа", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+    ],
+)

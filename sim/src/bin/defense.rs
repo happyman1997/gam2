@@ -1,0 +1,97 @@
+//! The defense played by its bot (docs/DEFENSE.md), many times per leader: how many waves the base holds, where it
+//! falls (the wave, and the world's faction: О — the Order, П — the Graveyard, Ч — the Thicket), what it built and
+//! made, how long a defense takes to play.
+//! `cargo run --release --bin defense -- 8 [foundry|swarm|both] [cap]` — `cap` waves at most (40 by default);
+//! `WAVES=x` — the waves `x` times the curve instead of the class's `wave_scale`.
+
+use rayon::prelude::*;
+use sim::data;
+use sim::defense::Defense;
+use sim::run::Class;
+use std::time::Instant;
+
+struct Out {
+    broken: u32,
+    fell: Option<(u32, char)>,
+    built: u32,
+    cast: u32,
+    hatched: u32,
+    kills: u32,
+    rounds: u32,
+    units: usize,
+    secs: f32,
+}
+
+fn letter(key: &str) -> char {
+    match key {
+        "order" => 'О',
+        "graveyard" => 'П',
+        "thicket" => 'Ч',
+        _ => '?',
+    }
+}
+
+fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
+    let t0 = Instant::now();
+    let mut d = Defense::new(class, leader, seed);
+    if let Some(x) = std::env::var("WAVES").ok().and_then(|s| s.parse().ok()) {
+        d.wave_scale = x;
+    }
+    let broken = d.play_bot(cap, cap * 60);
+    let fell = d.over.then(|| {
+        let act = ((d.wave.max(1) - 1) / 5) as usize;
+        (d.wave, d.run.acts.get(act).map(|k| letter(k)).unwrap_or('?'))
+    });
+    Out {
+        broken,
+        fell,
+        built: d.stats.built,
+        cast: d.stats.cast,
+        hatched: d.stats.hatched,
+        kills: d.stats.kills,
+        rounds: d.bt.round,
+        units: d.bt.units.len(),
+        secs: t0.elapsed().as_secs_f32(),
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let n: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(8);
+    let which = args.get(2).map(String::as_str).unwrap_or("both");
+    let cap: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(40);
+    let classes: Vec<Class> = match which {
+        "foundry" => vec![Class::Foundry],
+        "swarm" => vec![Class::Swarm],
+        _ => vec![Class::Foundry, Class::Swarm],
+    };
+    let r = data::defense();
+    println!("defense: {n} per leader, at most {cap} waves; waves {} rounds apart, ×{} past the curve", r.wave_rounds, r.wave_growth);
+    let names = ["Отец колосса", "Изобретатель", "Маньяк", "Зодчий", "Матка", "Разум улья", "Пожиратель", "Чума"];
+    for class in classes {
+        for li in 0..class.leaders().len() {
+            let name = names[li + if class == Class::Foundry { 0 } else { 4 }];
+            let outs: Vec<Out> = (0..n).into_par_iter().map(|s| play(class, li, 1000 + s * 7919, cap)).collect();
+            let mut waves: Vec<u32> = outs.iter().map(|o| o.broken).collect();
+            waves.sort();
+            let mean = waves.iter().sum::<u32>() as f32 / n as f32;
+            let held15 = outs.iter().filter(|o| o.broken >= 15).count() as f32 / n as f32 * 100.0;
+            let falls: Vec<String> = outs.iter().filter_map(|o| o.fell.map(|(w, c)| format!("{w}{c}"))).collect();
+            let avg = |f: &dyn Fn(&Out) -> f32| outs.iter().map(f).sum::<f32>() / n as f32;
+            println!(
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {}",
+                waves[waves.len() / 2],
+                waves[0],
+                waves[waves.len() - 1],
+                avg(&|o| o.built as f32),
+                avg(&|o| o.cast as f32),
+                avg(&|o| o.hatched as f32),
+                avg(&|o| o.kills as f32),
+                avg(&|o| o.rounds as f32),
+                avg(&|o| o.units as f32),
+                avg(&|o| o.secs),
+                falls.join(" ")
+            );
+        }
+    }
+}
