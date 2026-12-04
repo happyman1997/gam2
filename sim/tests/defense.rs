@@ -217,3 +217,126 @@ fn a_seed_and_its_orders_play_the_same_defense() {
     }
     assert_eq!((a.wave, a.broken, a.run.money, a.bt.units.len()), (b.wave, b.broken, b.run.money, b.bt.units.len()));
 }
+
+#[test]
+fn every_building_stands_still_and_fears_nothing() {
+    // the Building trait relies on the body: no speed, no fear, nothing pushes it
+    for b in &sim::data::defense().buildings {
+        let t = &b.body;
+        assert!(t.has(Trait::Building), "{}: a building", b.key);
+        assert_eq!(t.speed, 0, "{}: it never moves", b.key);
+        assert!(t.has(Trait::Mindless) && t.has(Trait::Unstoppable), "{}: no fear, no push", b.key);
+        assert!(!t.is_army(), "{}: no army", b.key);
+    }
+}
+
+/// The Foundry's money and a trader with a golem for sale that needs no more than `lead` leadership.
+fn golem_on_sale(d: &mut Defense, lead: u32) -> usize {
+    d.run.money = 1000;
+    for _ in 0..200 {
+        let shop = d.run.shop();
+        let fits = |o: &sim::run::Offer| o.find == sim::run::Find::Units && o.units.iter().map(sim::run::Run::lead_cost).sum::<u32>() <= lead;
+        if let Some(i) = shop.offers.iter().position(|(o, _)| fits(o)) {
+            d.shop = Some(shop);
+            return i;
+        }
+    }
+    panic!("no such golem at the trader");
+}
+
+#[test]
+fn a_golem_bought_with_no_room_waits_and_comes_out() {
+    // the Inventor: 10 of his 14 leadership held — room for a golem of 4
+    let mut d = Defense::new(Class::Foundry, 1, 35);
+    d.next_wave = u32::MAX;
+    let free = d.run.lead_cap() - d.run.lead_used();
+    let i = golem_on_sale(&mut d, free);
+    // every cell round the core taken: walls, then small bodies in the gaps
+    let mut walls = vec![];
+    for body in [sim::data::building("stena").body.clone(), sim::data::osob()] {
+        for x in 0..2 * ZONE {
+            for y in 0..30 {
+                while let Some(u) = d.bt.arrive(0, body.clone(), x, y, 0) {
+                    walls.push(u);
+                }
+            }
+        }
+    }
+    let army = d.run.army.len();
+    assert!(d.order(Order::Buy { i, to: None }));
+    assert_eq!(d.run.army.len(), army + 1, "bought");
+    assert_eq!(d.returning.len(), 1, "no room: it waits");
+    for u in walls {
+        d.bt.withdraw(u);
+    }
+    d.step();
+    assert!(d.returning.is_empty(), "room again: out it comes");
+    assert!(d.bt.units.iter().any(|u| u.side == 0 && u.present() && u.t.name == d.run.army[army].t.name), "on the field");
+}
+
+#[test]
+fn the_casting_queue_holds_its_leadership_against_a_golem_bought() {
+    // the Inventor: 10 of 14 held; a mechanic (3) queued — a golem bought would go past 14
+    let mut d = Defense::new(Class::Foundry, 1, 37);
+    d.next_wave = u32::MAX;
+    let free = d.run.lead_cap() - d.run.lead_used();
+    let i = golem_on_sale(&mut d, free);
+    assert!(d.order(Order::Cast { key: "mekhanik".into() }));
+    let lead: u32 = d.shop.as_ref().unwrap().offers[i].0.units.iter().map(sim::run::Run::lead_cost).sum();
+    assert!(lead + 3 > free, "the two would not fit together");
+    assert!(!d.order(Order::Buy { i, to: None }), "the queue has the leadership");
+    // and as the mechanic comes out, nothing went past the leadership
+    steps(&mut d, 7);
+    assert!(d.run.lead_used() <= d.run.lead_cap());
+}
+
+#[test]
+fn the_bot_builds_again_what_fell() {
+    let mut d = Defense::new(Class::Foundry, 0, 39);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    for _ in 0..6 {
+        d.bot();
+    }
+    let wall = d.buildings.iter().position(|b| b.key == "stena").expect("the bot built a wall");
+    let u = d.buildings[wall].unit;
+    d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert!(d.buildings[wall].ruined);
+    let before = d.buildings.len();
+    d.run.money = 1000;
+    d.bot();
+    assert!(d.buildings.len() > before, "the bot built");
+    assert_eq!(d.buildings[before].key, "stena", "the fallen wall first");
+}
+
+#[test]
+fn a_clutch_bought_with_no_room_hatches_later() {
+    let mut d = Defense::new(Class::Swarm, 0, 41);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let shop = d.run.shop();
+    let i = shop.offers.iter().position(|(o, _)| o.find == sim::run::Find::Units).expect("a clutch at the trader");
+    let n = shop.offers[i].0.units.len() as u32;
+    d.shop = Some(shop);
+    // every cell taken
+    let mut taken = vec![];
+    for body in [sim::data::building("val").body.clone(), sim::data::osob()] {
+        for x in 0..2 * ZONE {
+            for y in 0..30 {
+                while let Some(u) = d.bt.arrive(0, body.clone(), x, y, 0) {
+                    taken.push(u);
+                }
+            }
+        }
+    }
+    let hatched = d.stats.hatched;
+    assert!(d.order(Order::Buy { i, to: None }));
+    assert_eq!((d.stats.hatched, d.owed), (hatched, n), "no room: owed");
+    for u in taken {
+        d.bt.withdraw(u);
+    }
+    d.step();
+    assert_eq!(d.owed, 0, "room again: hatched");
+    assert!(d.stats.hatched >= hatched + n);
+}

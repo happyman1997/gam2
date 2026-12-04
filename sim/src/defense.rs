@@ -90,6 +90,8 @@ pub struct Defense {
     pub growth: Vec<String>,
     /// The Foundry's golems waiting to be cast.
     pub queue: Vec<String>,
+    /// The swarm's bodies bought that found no room to hatch: they hatch first, as soon as there is.
+    pub owed: u32,
     /// Members hauled back after falling: (member, the round they come out again).
     pub returning: Vec<(usize, u32)>,
     /// Each body of the battle: the run's member it is, if it is one (golems and leaders).
@@ -149,6 +151,7 @@ impl Defense {
             trader_until: 0,
             growth: vec![],
             queue: vec![],
+            owed: 0,
             returning: vec![],
             member_of: vec![],
             seen: vec![],
@@ -171,7 +174,7 @@ impl Defense {
                 d.member_of[u] = Some(idx[s]);
             }
         }
-        d.seen = d.bt.units.iter().map(|u| u.present()).collect();
+        d.track();
         d
     }
 
@@ -278,8 +281,9 @@ impl Defense {
                 self.run.grow(key);
                 self.growth.clear();
                 self.refit_all();
+                let core = self.core();
                 for m in before..self.run.army.len() {
-                    self.come_out(m);
+                    self.come_out_or_wait(m, core);
                 }
                 true
             }
@@ -337,18 +341,26 @@ impl Defense {
                     self.run.money -= o.price;
                     shop.offers[i].1 = true;
                     for _ in 0..o.units.len() {
-                        self.hatch_one();
+                        if self.hatch_one().is_none() {
+                            self.owed += 1;
+                        }
                     }
                     true
                 }
             }
             (Find::Units, Class::Foundry) => {
-                let before = self.run.army.len();
-                let ok = self.run.buy_offer(&mut shop, i, None);
-                for m in before..self.run.army.len() {
-                    self.come_out(m);
+                let lead: u32 = o.units.iter().map(Run::lead_cost).sum();
+                if self.lead_held() + lead > self.run.lead_cap() {
+                    false
+                } else {
+                    let before = self.run.army.len();
+                    let ok = self.run.buy_offer(&mut shop, i, None);
+                    let core = self.core();
+                    for m in before..self.run.army.len() {
+                        self.come_out_or_wait(m, core);
+                    }
+                    ok
                 }
-                ok
             }
             _ => {
                 let ok = self.run.buy_offer(&mut shop, i, to);
@@ -416,6 +428,16 @@ impl Defense {
         self.come_out_at(m, core)
     }
 
+    /// Member `m` out of `at` now — or, with no room there, it waits and comes out of the core as soon as there is.
+    fn come_out_or_wait(&mut self, m: usize, at: usize) -> Option<usize> {
+        let u = self.come_out_at(m, at);
+        if u.is_none() {
+            self.run.army[m].broken = true;
+            self.returning.push((m, self.bt.round + 1));
+        }
+        u
+    }
+
     /// One body of the swarm hatched: at the nest nearest the enemy, else at the hive.
     fn hatch_one(&mut self) -> Option<usize> {
         let at = self
@@ -481,7 +503,10 @@ impl Defense {
         self.wave += 1;
         let n = self.wave;
         let kind = if n.is_multiple_of(BOSS_EVERY) { Kind::Boss } else { Kind::Fight };
-        let last = data::curve().foundry.len() as u32;
+        let last = match self.run.class {
+            Class::Foundry => data::curve().foundry.len(),
+            Class::Swarm => data::curve().swarm.len(),
+        } as u32;
         let budget = Run::budget(self.run.class, n.min(last), kind, 0) * self.wave_scale * r.wave_growth.powi(n.saturating_sub(last) as i32);
         // five waves a faction, round and round the run's order
         let act = ((n - 1) / BOSS_EVERY) as usize;
@@ -506,29 +531,34 @@ impl Defense {
         self.next_wave = self.wave_at + r.wave_rounds;
     }
 
-    /// The waves' bodies still waiting come on at the right edge, as many as find room.
+    /// The waves' bodies still waiting come on at the right edge, as many as find room — `BATCH` at a time, the next
+    /// batch only while the last one all found room (a wave of thousands is not tried body by body every round).
     fn bring_on(&mut self) {
-        if self.pending.is_empty() {
-            return;
-        }
-        let bodies: Vec<Template> = self.pending.iter().map(|p| p.1.clone()).collect();
-        let ids = self.bt.enter(1, &bodies);
-        self.track();
-        let mut placed = vec![false; bodies.len()];
-        for u in ids {
-            let i = self.bt.units[u].src.expect("entered from the list");
-            placed[i] = true;
-            let (n, _, w) = self.pending[i];
-            self.worth[u] = w;
-            if let Some(wave) = self.waves.iter_mut().find(|(k, _)| *k == n) {
-                wave.1.push(u);
+        const BATCH: usize = 200;
+        while !self.pending.is_empty() {
+            let to = BATCH.min(self.pending.len());
+            let bodies: Vec<Template> = self.pending[..to].iter().map(|p| p.1.clone()).collect();
+            let ids = self.bt.enter(1, &bodies);
+            self.track();
+            let mut placed = vec![false; bodies.len()];
+            for &u in &ids {
+                let i = self.bt.units[u].src.expect("entered from the list");
+                placed[i] = true;
+                let (n, _, w) = self.pending[i];
+                self.worth[u] = w;
+                if let Some(wave) = self.waves.iter_mut().find(|(k, _)| *k == n) {
+                    wave.1.push(u);
+                }
+            }
+            let mut i = 0;
+            self.pending.retain(|_| {
+                i += 1;
+                !(i <= to && placed[i - 1])
+            });
+            if ids.len() < bodies.len() {
+                break;
             }
         }
-        let mut i = 0;
-        self.pending.retain(|_| {
-            i += 1;
-            !placed[i - 1]
-        });
     }
 
     /// The base makes the army: the fallen come back, the Foundry casts, the swarm hatches.
@@ -562,11 +592,8 @@ impl Defense {
                             self.buildings[b].casting = None;
                             self.run.add(data::unit(&k));
                             let m = self.run.army.len() - 1;
-                            if self.come_out_at(m, u).is_some() {
-                                self.stats.cast += 1;
-                            } else {
-                                self.returning.push((m, round + 1));
-                            }
+                            self.stats.cast += 1;
+                            self.come_out_or_wait(m, u);
                         } else {
                             self.buildings[b].casting = Some((k, left));
                         }
@@ -581,6 +608,10 @@ impl Defense {
                     // a clutch beside a clutch lays one more
                     .map(|b| b.level as u32 + u32::from(self.beside(b.unit, "kladka") > 0))
                     .sum();
+                // the bodies bought and owed first (past the limit, as bought)
+                while self.owed > 0 && self.hatch_one().is_some() {
+                    self.owed -= 1;
+                }
                 let limit = self.run.limit();
                 let pts = self.swarm_points();
                 for p in pts..pts + r.hatch + clutches {
@@ -763,6 +794,11 @@ impl Defense {
                 continue;
             }
             let (side, alive) = (self.bt.units[u].side, self.bt.units[u].alive);
+            // one swallowed whole (the Devourer) is still there to be counted: digested, it pays; out again, it fights
+            if alive && self.bt.units[u].inside.is_some() {
+                self.seen[u] = true;
+                continue;
+            }
             if side == 1 {
                 if !alive && self.bt.units[u].t.is_army() {
                     // the scrap yard: the fallen within 4 of it pay half again a level
@@ -799,7 +835,10 @@ impl Defense {
         // the waves broken: all of a wave's bodies dead or fled, none still to come
         let mut done = vec![];
         for (n, ids) in &mut self.waves {
-            ids.retain(|&u| self.bt.units[u].present());
+            ids.retain(|&u| {
+                let v = &self.bt.units[u];
+                v.alive && (v.on_field || v.inside.is_some())
+            });
             if ids.is_empty() && !self.pending.iter().any(|p| p.0 == *n) {
                 done.push(*n);
             }
@@ -861,7 +900,7 @@ impl Defense {
                 if let Some((k, _)) = self.buildings[b].casting.take() {
                     self.run.add(data::unit(&k));
                     let m = self.run.army.len() - 1;
-                    if let Some(g) = self.come_out_at(m, u) {
+                    if let Some(g) = self.come_out_or_wait(m, u) {
                         let hp = self.bt.units[g].hp;
                         self.bt.units[g].hp = (hp / 2).max(1);
                     }
@@ -956,10 +995,28 @@ impl Defense {
             Class::Foundry => &["bashnya", "stena", "sklad", "gorn", "bashnya", "generator", "stena", "yama", "stapel", "bashnya", "stena", "generator", "bashnya", "gorn", "stena", "bashnya"],
             Class::Swarm => &["kladka", "gnezdo", "zheleza", "val", "kladka", "kormovaya", "zheleza", "val", "kladka", "gnezdo", "zheleza", "val", "kladka", "zheleza"],
         };
-        let built = self.buildings.iter().filter(|b| !b.ruined).count() - 1;
-        // a ruined one is built again first, then the plan goes on
-        let Some(&key) = plan.get(built.min(plan.len() - 1)) else { return };
-        let key = if built >= plan.len() { plan[(built - plan.len()) % plan.len()] } else { key };
+        // the first the plan (round and round) wants more of than there stand: a ruined one is built again first,
+        // then the plan goes on
+        let standing = |k: &str| self.buildings.iter().skip(1).filter(|b| !b.ruined && b.key == k).count();
+        let mut wanted: Vec<(&str, usize)> = vec![];
+        let mut key = plan[0];
+        for i in 0..plan.len() * 8 {
+            let k = plan[i % plan.len()];
+            let n = match wanted.iter_mut().find(|(w, _)| *w == k) {
+                Some(w) => {
+                    w.1 += 1;
+                    w.1
+                }
+                None => {
+                    wanted.push((k, 1));
+                    1
+                }
+            };
+            if n > standing(k) {
+                key = k;
+                break;
+            }
+        }
         if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money >= data::building("generator").cost {
             if let Some((x, y)) = self.spot("generator") {
                 self.order(Order::Build { key: "generator".to_string(), x, y });

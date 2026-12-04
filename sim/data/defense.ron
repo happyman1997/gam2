@@ -12,7 +12,7 @@
     breather: 3,
     // the army holds its line for `hold_rounds` as a wave comes on; after that it goes out after those standing off
     hold_rounds: 8,
-    wave_scale: {"foundry": 1.5, "swarm": 0.7},
+    wave_scale: {"foundry": 2.0, "swarm": 0.7},
     wave_growth: 1.1,
     // what the enemy pays: metal / biomass for its fallen — a wave's are worth `bounty` and `bounty_growth` more for
     // every wave before it, shared among its bodies by their health (the summoned and the risen pay nothing) — and
