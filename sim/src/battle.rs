@@ -384,11 +384,15 @@ struct Grid {
     side: Vec<i8>,
     /// The size of those sharing a cell: small ones and big ones never stand in one cell together.
     size: Vec<u8>,
+    /// The defense's buildings, on a layer of their own: the side whose building stands on a cell, -1 none. Its own
+    /// walk through it (a gate for them), the enemy does not get in.
+    block: Vec<i8>,
 }
 
 impl Grid {
     fn new() -> Self {
-        Grid { used: vec![0; (W * H) as usize], side: vec![-1; (W * H) as usize], size: vec![0; (W * H) as usize] }
+        let n = (W * H) as usize;
+        Grid { used: vec![0; n], side: vec![-1; n], size: vec![0; n], block: vec![-1; n] }
     }
     fn idx(x: i32, y: i32) -> usize {
         (y * W + x) as usize
@@ -409,6 +413,9 @@ impl Grid {
                 if self.side[i] != -1 && self.side[i] != side as i8 {
                     return false;
                 }
+                if self.block[i] != -1 && self.block[i] != side as i8 {
+                    return false; // the enemy's building
+                }
                 if self.used[i] + c > cap.max(c) {
                     return false;
                 }
@@ -427,6 +434,33 @@ impl Grid {
                 self.used[i] += cell_cost(size);
                 self.side[i] = side as i8;
                 self.size[i] = size as u8;
+            }
+        }
+    }
+    /// Whether a building of `size` goes at `(x, y)`: on the field, nobody and no building on its cells.
+    fn can_build(&self, size: u32, x: i32, y: i32) -> bool {
+        let f = footprint(size);
+        if x < 0 || y < 0 || x + f > W || y + f > H {
+            return false;
+        }
+        (y..y + f).all(|yy| (x..x + f).all(|xx| {
+            let i = Grid::idx(xx, yy);
+            self.used[i] == 0 && self.block[i] == -1
+        }))
+    }
+    fn add_block(&mut self, side: u8, size: u32, x: i32, y: i32) {
+        let f = footprint(size);
+        for yy in y..y + f {
+            for xx in x..x + f {
+                self.block[Grid::idx(xx, yy)] = side as i8;
+            }
+        }
+    }
+    fn sub_block(&mut self, size: u32, x: i32, y: i32) {
+        let f = footprint(size);
+        for yy in y..y + f {
+            for xx in x..x + f {
+                self.block[Grid::idx(xx, yy)] = -1;
             }
         }
     }
@@ -541,6 +575,9 @@ pub struct Battle {
     /// the puppeteer's) — and the points each side holds this round.
     pub cap: [Option<u32>; 2],
     held: [u32; 2],
+    /// «В атаку!» (the defense): side 0's army goes for everyone a step faster — no line, no waiting behind walls
+    /// or behind its own.
+    pub charge: bool,
 }
 
 impl Battle {
@@ -588,6 +625,7 @@ impl Battle {
             began: 0,
             cap: [None, None],
             held: [0, 0],
+            charge: false,
         }
     }
 
@@ -802,7 +840,11 @@ impl Battle {
             .iter()
             .find_map(|a| if let Ability::Plates(n) = a { Some(*n) } else { None })
             .unwrap_or(0);
-        self.grid.add(side, t.size, x, y);
+        if t.has(Trait::Building) {
+            self.grid.add_block(side, t.size, x, y);
+        } else {
+            self.grid.add(side, t.size, x, y);
+        }
         self.live.push(id);
         self.units.push(Unit {
             id,
@@ -937,10 +979,39 @@ impl Battle {
         self.grid.can_place(side, size, x, y)
     }
 
+    /// Whether a building of `size` goes at `(x, y)`: no one and nothing stands on its cells.
+    pub fn fits_building(&self, size: u32, x: i32, y: i32) -> bool {
+        self.grid.can_build(size, x, y)
+    }
+
+    /// A unit's cells freed (it has fallen, left, been taken off): a building's layer or the bodies'.
+    fn lift(&mut self, t: usize) {
+        let (size, x, y) = (self.units[t].t.size, self.units[t].x, self.units[t].y);
+        if self.units[t].t.has(Trait::Building) {
+            self.grid.sub_block(size, x, y);
+        } else {
+            self.grid.sub(size, x, y);
+        }
+    }
+
     /// A body put on the field mid-battle (a building, a golem cast, a body hatched), as close to `(x, y)` as there is
-    /// room within `radius`; its index, or None without room.
+    /// room within `radius`; its index, or None without room. A building wants its cells empty.
     pub fn arrive(&mut self, side: u8, t: Template, x: i32, y: i32, radius: i32) -> Option<usize> {
-        let (nx, ny) = self.free_spot_near(side, t.size, x, y, radius)?;
+        let spot = if t.has(Trait::Building) {
+            let mut best: Option<(i32, i32, i32)> = None;
+            for dy in -radius..=radius {
+                for dx in -radius..=radius {
+                    let d = dx * dx + dy * dy;
+                    if self.grid.can_build(t.size, x + dx, y + dy) && best.is_none_or(|b| d < b.0) {
+                        best = Some((d, x + dx, y + dy));
+                    }
+                }
+            }
+            best.map(|b| (b.1, b.2))
+        } else {
+            self.free_spot_near(side, t.size, x, y, radius)
+        };
+        let (nx, ny) = spot?;
         let id = self.place(side, t, nx, ny);
         self.ev(Event::Summon { u: id });
         Some(id)
@@ -1059,8 +1130,7 @@ impl Battle {
     /// `t` taken off the field without dying (a golem hauled back to the foundry): its place is free.
     pub fn withdraw(&mut self, t: usize) {
         if self.units[t].present() {
-            let (size, x, y) = (self.units[t].t.size, self.units[t].x, self.units[t].y);
-            self.grid.sub(size, x, y);
+            self.lift(t);
             self.units[t].on_field = false;
         }
     }
@@ -1225,9 +1295,11 @@ impl Battle {
                 }
             }
         }
-        for step in 1..=3u32 {
+        for step in 1..=4u32 {
             for i in 0..self.units.len() {
-                if !self.units[i].present() || self.units[i].t.speed < step || self.units[i].glued_until >= self.round || self.units[i].stuck_until >= self.round {
+                // three steps a round at most; «В атаку!»: side 0's army a step more
+                let speed = self.units[i].t.speed.min(3) + u32::from(self.charge && self.units[i].side == 0 && self.units[i].t.speed > 0);
+                if !self.units[i].present() || speed < step || self.units[i].glued_until >= self.round || self.units[i].stuck_until >= self.round {
                     continue;
                 }
                 if self.mired(i) {
@@ -1346,7 +1418,8 @@ impl Battle {
         // a leader who stands at the back is no tank: he stays behind his army while it stands, steps out only to
         // meet an enemy that has come within two cells, or when no one of his is left
         // (the defense's waves come one after another — an enemy leader waiting for his men to fall would wait for ever)
-        if role(&self.units[i].t) == Role::LeaderBack && d > reach + 1 && !(self.endless && side == 1) {
+        let charging = self.charge && side == 0;
+        if role(&self.units[i].t) == Role::LeaderBack && d > reach + 1 && !(self.endless && side == 1) && !charging {
             let guarded = self.live.iter().copied().any(|k| {
                 k != i && self.units[k].side == side && self.units[k].present() && !self.units[k].t.has(Trait::Leader)
             });
@@ -1355,7 +1428,7 @@ impl Battle {
             }
         }
         // Гарнизон: the Architect's army waits behind his walls while they stand, and steps out only to an enemy close by
-        if d > 3 && self.garrison[side as usize % 2] {
+        if d > 3 && self.garrison[side as usize % 2] && !charging {
             return;
         }
         // Удержание: caught within two cells of an enemy's close fighter, it cannot slip past it — no going round to
@@ -1432,11 +1505,12 @@ impl Battle {
     /// Гарнизон: the side's Architect with his blueprint stands, and a wall of his still stands — up to round
     /// `GARRISON_ROUNDS`, then his army goes out whatever stands.
     fn garrisoned(&self, side: u8) -> bool {
-        if self.round > GARRISON_ROUNDS {
+        if self.round > self.began + GARRISON_ROUNDS {
             return false;
         }
-        let architect = self.units.iter().any(|u| u.side == side && u.present() && u.t.has_ability(|a| matches!(a, Ability::Blueprint { .. })));
-        architect && self.units.iter().any(|u| u.side == side && u.present() && u.t.has(Trait::Wall))
+        let mine = || self.live.iter().map(|&k| &self.units[k]).filter(|u| u.side == side && u.present());
+        let architect = mine().any(|u| u.t.has_ability(|a| matches!(a, Ability::Blueprint { .. })));
+        architect && mine().any(|u| u.t.has(Trait::Wall))
     }
 
     /// Whether `j` holds the enemies near it (Удержание): a fighter of the close fight on its feet — it strikes in
@@ -2415,6 +2489,15 @@ impl Battle {
         } else {
             mine.iter().map(|&k| self.units[k].x).min().unwrap() - 2
         };
+        // the defense: his walls go up in his own zone, however far his army has gone (not across the field, where
+        // the waves come in)
+        let x = if !self.endless {
+            x
+        } else if side == 0 {
+            x.min(ZONE)
+        } else {
+            x.max(W - ZONE - 1)
+        };
         let (top, bottom) = (mine.iter().map(|&k| self.units[k].y).min().unwrap(), mine.iter().map(|&k| self.units[k].y + self.units[k].fp()).max().unwrap());
         let mid = (top + bottom) / 2;
         let wall = crate::data::unit("stena");
@@ -2508,6 +2591,12 @@ impl Battle {
         else {
             return;
         };
+        self.bolt_on(g, fallen, m);
+    }
+
+    /// Трофеи: a part torn off the fallen `fallen` bolted on `g` (by `m`, the Maniac or his scrap heap) — its wings, its
+    /// venom, its blades, a golem's module, something sharp.
+    pub fn bolt_on(&mut self, g: usize, fallen: usize, m: usize) {
         let f = self.units[fallen].t.clone();
         let mut got = true;
         {
@@ -2515,8 +2604,8 @@ impl Battle {
             let has = |t: &Template, x: Trait| t.traits.contains(&x);
             if f.has(Trait::Leader) && t.fear().is_none() {
                 t.traits.push(Trait::Fear { die: 6, radius: 2 }); // its head on a pike
-            } else if f.has(Trait::Flyer) && !has(t, Trait::Flyer) {
-                t.traits.push(Trait::Flyer); // a wasp's wings: the golem flies
+            } else if f.has(Trait::Flyer) && !has(t, Trait::Flyer) && !has(t, Trait::Building) {
+                t.traits.push(Trait::Flyer); // a wasp's wings: the golem flies (a building stays where it stands)
             } else if let Some(die) = f.traits.iter().find_map(|x| if let Trait::Venom { die } = x { Some(*die) } else { None }).filter(|_| !t.traits.iter().any(|x| matches!(x, Trait::Venom { .. }))) {
                 t.traits.push(Trait::Venom { die });
             } else if f.has(Trait::TwinBlades) && !has(t, Trait::TwinBlades) && t.range <= 1 {
@@ -3992,7 +4081,7 @@ impl Battle {
         }
         let (size, x, y, side, on) = (u.t.size, u.x, u.y, u.side, u.on_field);
         if u.on_field {
-            self.grid.sub(size, x, y);
+            self.lift(t);
         }
         self.units[t].alive = false;
         self.ev(Event::Kill { t });
@@ -4376,7 +4465,13 @@ impl Battle {
     }
 
     /// The sickness of `by`'s side takes `v` — not the dead (`Trait::Undead`). Whether it took.
-    fn infect(&mut self, v: usize, by: u8) -> bool {
+    /// The Devourer `a` eats (the defense's stomach brings him a corpse): fed, healed by his devouring, grown.
+    pub fn feed(&mut self, a: usize) {
+        self.eat(a);
+    }
+
+    /// `v` infected by side `by` (not the undead); whether it took.
+    pub fn infect(&mut self, v: usize, by: u8) -> bool {
         if self.units[v].t.has(Trait::Undead) {
             return false;
         }
@@ -4691,7 +4786,8 @@ impl Battle {
             let nodes: Vec<usize> = self.live.iter().copied()
                 .filter(|&k| {
                     let u = &self.units[k];
-                    u.side == side && u.present() && (u.t.golem || k == inv) && u.t.is_army()
+                    // the golems and the net's own (the Inventor; the defense's tesla towers)
+                    u.side == side && u.present() && ((u.t.golem && u.t.is_army()) || k == inv || u.t.has(Trait::Tesla))
                 })
                 .collect();
             let mut links: Vec<(usize, usize)> = vec![];

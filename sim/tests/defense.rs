@@ -76,9 +76,10 @@ fn the_fallen_pay_their_waves_worth() {
         d.step();
     }
     assert_eq!(d.broken, 1);
-    // its bodies are worth `bounty` together (those that fled pay nothing), its breaking `wave_bonus`
-    let earned = d.run.money - start;
-    assert!(earned >= r.wave_bonus + r.bounty as i32 / 2 && earned <= r.wave_bonus + r.bounty as i32, "earned {earned}");
+    // its bodies are worth `bounty` together (those that fled pay nothing), its coming `stipend`, its breaking
+    // `wave_bonus`
+    let earned = d.run.money - start - r.stipend - r.wave_bonus;
+    assert!(earned >= r.bounty as i32 / 2 && earned <= r.bounty as i32, "earned {earned}");
 }
 
 #[test]
@@ -452,4 +453,61 @@ fn the_field_clear_is_a_battle_over() {
     assert_eq!((d.bt.units[u].growth, d.bt.units[u].meals), (0, 0), "the battle's growth is gone");
     assert_eq!(d.bt.units[u].t.hp, base, "his body as the run has it");
     assert!(d.bt.marks[0].iter().all(|&m| m == 0), "the artifacts' marks went to the run");
+}
+
+// ---------------------------------------------------------------- the way through, the charge
+
+#[test]
+fn its_own_walk_through_a_building_the_enemy_does_not() {
+    let mut bt = sim::Battle::new(7).endless();
+    let wall = bt.place(0, sim::data::building("stena").body.clone(), 10, 10);
+    let golem = sim::data::unit("strazh");
+    assert!(bt.fits(0, 1, 10, 10) && bt.fits(0, golem.size, 10, 10), "its own stand in its building's cells");
+    assert!(!bt.fits(1, 1, 10, 10) && !bt.fits(1, 1, 11, 11), "the enemy does not get in");
+    assert!(!bt.fits_building(5, 11, 11), "no building on a building");
+    // a body of its own in there: no building on it either; the building fallen, the enemy may come in
+    bt.place(0, sim::data::osob(), 10, 10);
+    assert!(!bt.fits_building(5, 9, 9), "no building on a body");
+    bt.hurt(wall, 100_000, sim::model::Dmg::Blunt);
+    assert!(!bt.units[wall].alive);
+    assert!(bt.fits(1, 1, 11, 11), "the wall's cells are free of it");
+    // the army's way to the enemy goes straight through its own line of walls
+    let mut bt = sim::Battle::new(9).endless();
+    for y in (0..30).step_by(2) {
+        bt.place(0, sim::data::building("stena").body.clone(), 6, y);
+    }
+    let me = bt.place(0, sim::data::unit("strazh"), 2, 14);
+    bt.place(1, sim::data::unit("mechnik"), 30, 14);
+    for _ in 0..8 {
+        bt.step();
+    }
+    assert!(bt.units[me].x >= 8, "through the line of walls: at {}", bt.units[me].x);
+}
+
+#[test]
+fn the_charge_takes_the_army_off_its_line_and_waits_to_be_ordered_again() {
+    let mut d = Defense::new(Class::Foundry, 1, 47);
+    d.next_wave = u32::MAX; // no wave: the army would hold its line
+    assert!(d.order(Order::Charge));
+    assert!(!d.order(Order::Charge), "not again so soon");
+    d.step();
+    assert!(d.bt.charge && !d.bt.holding, "charging: no line");
+    let r = sim::data::defense();
+    steps(&mut d, r.charge_rounds);
+    assert!(!d.bt.charge && d.bt.holding, "the charge over: back to the line");
+    while d.bt.round < r.charge_every {
+        assert!(!d.can_charge());
+        d.step();
+    }
+    assert!(d.can_charge(), "ready again");
+}
+
+#[test]
+fn every_wave_pays_its_stipend_as_it_comes() {
+    let mut d = Defense::new(Class::Swarm, 0, 49);
+    steps(&mut d, 2);
+    let before = d.run.money;
+    d.step();
+    assert_eq!(d.wave, 1);
+    assert!(d.run.money >= before + sim::data::defense().stipend, "{} → {}", before, d.run.money);
 }

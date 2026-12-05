@@ -425,6 +425,9 @@ pub struct DefenseRules {
     pub leader_return: u32,
     pub hatch: u32,
     pub power: i32,
+    pub charge_rounds: u32,
+    pub charge_every: u32,
+    pub stipend: i32,
     pub buildings: Vec<BuildingDef>,
 }
 

@@ -34,6 +34,8 @@ pub enum Order {
     Reroll,
     /// After a boss: the leader grows (one of `Defense::growth`).
     Grow { key: String },
+    /// «В атаку!»: the army leaves its line for a few rounds and goes for everyone a step faster (then a wait).
+    Charge,
 }
 
 /// A building standing (or fallen) on the field.
@@ -107,6 +109,12 @@ pub struct Defense {
     /// The Devourer fallen in the battle going on: his member, his growth and his meals — he comes back with them.
     kept: Option<(usize, u32, u32)>,
     rng: Rng,
+    /// «В атаку!»: the last round of the charge going on, and the first round a new one may be ordered.
+    pub charge_until: u32,
+    pub charge_ready: u32,
+    /// A wave has been broken since the screen last looked: the game pauses for the player to build (the screen
+    /// clears it).
+    pub pause: bool,
     /// Every order given, with the round it was given before (0 — before the first).
     pub orders: Vec<(u32, Order)>,
     pub over: bool,
@@ -166,6 +174,9 @@ impl Defense {
             eaten_from: 0,
             kept: None,
             rng: Rng::new(seed ^ 0x0DEF_E25E),
+            charge_until: 0,
+            charge_ready: 0,
+            pause: false,
             orders: vec![],
             over: false,
             stats: DefStats::default(),
@@ -212,7 +223,7 @@ impl Defense {
     pub fn can_build(&self, key: &str, x: i32, y: i32) -> bool {
         let Some(def) = self.buildable().into_iter().find(|b| b.key == key) else { return false };
         let f = footprint(def.body.size);
-        if self.over || x < 0 || x + f > ZONE || self.run.money < def.cost || !self.bt.fits(0, def.body.size, x, y) {
+        if self.over || x < 0 || x + f > ZONE || self.run.money < def.cost || !self.bt.fits_building(def.body.size, x, y) {
             return false;
         }
         match self.run.class {
@@ -248,6 +259,16 @@ impl Defense {
             && CASTABLE.contains(&key)
             && self.run.money >= Self::cast_price(key)
             && self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap()
+    }
+
+    /// Whether «В атаку!» can be ordered now.
+    pub fn can_charge(&self) -> bool {
+        !self.over && self.bt.round >= self.charge_ready
+    }
+
+    /// Whether the army is charging this coming round.
+    pub fn charging(&self) -> bool {
+        self.bt.round < self.charge_until
     }
 
     // ---------------------------------------------------------------- orders
@@ -295,6 +316,16 @@ impl Defense {
                     self.come_out_or_wait(m, core);
                 }
                 true
+            }
+            Order::Charge => {
+                if self.can_charge() {
+                    let r = data::defense();
+                    self.charge_until = self.bt.round + r.charge_rounds;
+                    self.charge_ready = self.bt.round + r.charge_every;
+                    true
+                } else {
+                    false
+                }
             }
         };
         if ok {
@@ -511,7 +542,8 @@ impl Defense {
         self.deeds();
         // the army waits at its line while a wave comes on and when there is no one to fight; a wave that stands
         // off (shooters, a leader behind his men) it goes out after
-        self.bt.holding = self.waves.is_empty() || round < self.wave_at + data::defense().hold_rounds;
+        self.bt.charge = self.charging();
+        self.bt.holding = !self.bt.charge && (self.waves.is_empty() || round < self.wave_at + data::defense().hold_rounds);
         // the swarm's limit holds the larvae out of the enemy's bodies too
         self.bt.cap[0] = (self.run.class == Class::Swarm).then(|| self.run.limit());
         // with no wave on the field there is nothing to eat: the Devourer does not starve between battles
@@ -553,6 +585,9 @@ impl Defense {
             self.pending.push((n, t, w));
         }
         self.waves.push((n, vec![]));
+        // every wave pays a little as it comes, however the fight goes
+        self.run.money += r.stipend;
+        self.stats.earned += r.stipend;
         self.bring_on();
         // a wave is a battle: what happens as a battle begins happens now for everyone on the field; the Devourer
         // comes to it fed
@@ -890,6 +925,9 @@ impl Defense {
         }
         self.waves.retain(|(n, _)| !done.contains(n));
         let cleared = !done.is_empty() && self.waves.is_empty();
+        if !done.is_empty() {
+            self.pause = true;
+        }
         for n in done {
             let boss = n.is_multiple_of(BOSS_EVERY);
             self.broken += 1;
@@ -1072,6 +1110,10 @@ impl Defense {
                     self.order(Order::BuyArtifact { i });
                 }
             }
+        }
+        // «В атаку!» when a wave stands: it has been on the field well past the army's hold
+        if self.can_charge() && !self.waves.is_empty() && self.bt.round >= self.wave_at + data::defense().hold_rounds + 4 {
+            self.order(Order::Charge);
         }
         // golems: the Foundry casts what its leadership holds, a guard in every three
         if self.run.class == Class::Foundry && self.queue.is_empty() {

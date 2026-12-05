@@ -35,6 +35,12 @@
     hatch: 3,
     // the Foundry's power: what the foundry gives (every building eats its `power`, a generator's is negative)
     power: 6,
+    // «В атаку!»: the army leaves its line for `charge_rounds` rounds and goes for everyone a step faster; again after
+    // `charge_every` rounds
+    charge_rounds: 5,
+    charge_every: 20,
+    // what every wave pays as it comes, whatever the fight goes like (a sinking defense is not left with nothing)
+    stipend: 3,
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`), what they cost and eat, their body on the field. What each does — its own
     // deed, to its neighbours, under a blow — is the defense's code (sim/src/defense.rs, `Building`)
@@ -54,7 +60,7 @@
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
         (key: "bashnya", class: "foundry", cost: 10, power: 1, body: (
             name: "Орудийная башня", size: 5, hp: 80, die: 8, bonus: 2, dmg: Blunt, init: 3, armor: 3, morale: 99, speed: 0,
-            range: 6, armor_type: Cast, golem: false,
+            range: 8, armor_type: Cast, golem: false,
             traits: [Building, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [PointBlank])),
         (key: "stena", class: "foundry", cost: 5, power: 0, body: (
             name: "Стена", size: 5, hp: 120, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 5, morale: 99, speed: 0,
