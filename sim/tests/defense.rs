@@ -426,7 +426,7 @@ fn the_devourer_starves_only_in_a_battle_and_comes_back_fed_and_grown() {
 }
 
 #[test]
-fn the_field_clear_is_a_battle_over() {
+fn a_wave_broken_is_a_battle_over() {
     let mut d = Defense::new(Class::Swarm, 2, 45);
     while d.wave == 0 {
         d.step();
@@ -510,4 +510,192 @@ fn every_wave_pays_its_stipend_as_it_comes() {
     d.step();
     assert_eq!(d.wave, 1);
     assert!(d.run.money >= before + sim::data::defense().stipend, "{} → {}", before, d.run.money);
+}
+
+// ---------------------------------------------------------------- the leaders' own buildings
+
+#[test]
+fn each_leader_has_a_building_of_his_own_one_at_a_time() {
+    for class in [Class::Foundry, Class::Swarm] {
+        for leader in 0..4 {
+            let mut d = Defense::new(class, leader, 51);
+            let own: Vec<_> = d.buildable().into_iter().filter(|b| b.leader.is_some()).collect();
+            assert_eq!(own.len(), 1, "{:?} {leader}: one of his own", class);
+            assert_eq!(own[0].leader.as_deref(), Some(d.leader()));
+            let key = own[0].key.clone();
+            d.run.money = 1000;
+            let (x, y) = free(&d, &key);
+            assert!(d.order(Order::Build { key: key.clone(), x, y }));
+            assert!((0..ZONE).all(|x| (0..30).all(|y| !d.can_build(&key, x, y))), "{key}: one at a time");
+        }
+    }
+}
+
+#[test]
+fn the_fathers_foundry_casts_nothing_his_dock_makes_the_colossus() {
+    let mut d = Defense::new(Class::Foundry, 0, 53);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    assert!(!d.can_cast("mekhanik"), "the Father's metal goes into the Colossus");
+    let colossus = |d: &Defense| (0..d.bt.units.len()).find(|&u| d.bt.units[u].present() && d.bt.units[u].t.name == "Отец колосса").unwrap();
+    let c = colossus(&d);
+    let (hp, bonus) = (d.bt.units[c].t.hp, d.bt.units[c].t.bonus);
+    let (x, y) = free(&d, "dok");
+    assert!(d.order(Order::Build { key: "dok".into(), x, y }));
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp * 3 / 10, bonus + 1), "the dock I");
+    let b = d.buildings.iter().position(|b| b.key == "dok").unwrap();
+    assert!(d.order(Order::Upgrade { b }));
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp * 6 / 10, bonus + 2), "the dock II");
+    let u = d.buildings[b].unit;
+    d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp, bonus), "the dock fallen");
+}
+
+#[test]
+fn the_scrap_heap_bolts_the_fallen_on_its_neighbours() {
+    let mut d = Defense::new(Class::Foundry, 2, 55);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    assert!(d.order(Order::Build { key: "svalka".into(), x: 8, y: 2 }));
+    assert!(d.order(Order::Build { key: "stena".into(), x: 10, y: 2 }));
+    let wall = d.buildings.last().unwrap().unit;
+    let foe = d.bt.arrive(1, sim::data::unit("volk"), 12, 2, 3).unwrap();
+    d.step();
+    d.bt.hurt(foe, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    let heap = d.buildings[1].unit;
+    assert_eq!(d.bt.units[wall].trophies + d.bt.units[heap].trophies, 1, "a part of the wolf bolted on beside the heap");
+}
+
+#[test]
+fn the_bastion_and_the_masons_mend_the_walls() {
+    let mut d = Defense::new(Class::Foundry, 3, 57);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    assert!(d.order(Order::Build { key: "stena".into(), x: 12, y: 0 }));
+    let wall = d.buildings.last().unwrap().unit;
+    d.bt.units[wall].hp = 10;
+    d.step();
+    let alone = d.bt.units[wall].hp;
+    assert!(d.order(Order::Build { key: "bastion".into(), x: 9, y: 0 }));
+    d.step();
+    assert!(d.bt.units[wall].hp >= alone + 4, "the bastion mends the wall within 3: {alone} → {}", d.bt.units[wall].hp);
+    // a mason beside a wall mends it, wherever it stands
+    let mason = d.bt.units.iter().position(|u| u.present() && u.t.name == "Каменщик").expect("the Architect's masons");
+    let (mx, my) = (d.bt.units[mason].x, d.bt.units[mason].y);
+    let w2 = d.bt.arrive(0, sim::data::unit("stena"), mx + 1, my, 2).unwrap();
+    d.bt.units[w2].hp = 1;
+    d.step();
+    assert!(d.bt.units[w2].hp > 1 || d.bt.dist(mason, w2) > 1, "the mason mended the wall beside him");
+}
+
+#[test]
+fn the_incubator_makes_the_clutches_beside_it_lay_more() {
+    let hatched = |incubator: bool| {
+        let mut d = Defense::new(Class::Swarm, 0, 59);
+        d.next_wave = u32::MAX;
+        d.run.money = 1000;
+        // the swarm far under its limit
+        for k in 0..d.bt.units.len() {
+            if d.bt.units[k].side == 0 && d.bt.units[k].t.name == sim::data::osob().name {
+                d.bt.withdraw(k);
+            }
+        }
+        let core = d.core();
+        let (cx, cy) = (d.bt.units[core].x, d.bt.units[core].y);
+        assert!(d.order(Order::Build { key: "kladka".into(), x: cx + 4, y: cy }));
+        if incubator {
+            assert!(d.order(Order::Build { key: "inkubator".into(), x: cx + 6, y: cy }));
+        }
+        let before = d.stats.hatched;
+        d.step();
+        d.stats.hatched - before
+    };
+    assert_eq!(hatched(true), hatched(false) + 1, "the incubator I: one more a round");
+}
+
+#[test]
+fn the_psi_spire_muddles_the_spore_pod_infects_the_stomach_feeds() {
+    // the Hive Mind's spire: enemies near it strike their own
+    let mut d = Defense::new(Class::Swarm, 1, 61);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "psi");
+    assert!(d.order(Order::Build { key: "psi".into(), x, y }));
+    let foe = d.bt.arrive(1, sim::data::unit("mechnik"), x + 3, y, 3).unwrap();
+    steps(&mut d, 3);
+    assert!(d.bt.units[foe].muddled > 0, "muddled by the spire");
+    // the Plague's spore pod: enemies passing are infected
+    let mut d = Defense::new(Class::Swarm, 3, 63);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "sporovnik");
+    assert!(d.order(Order::Build { key: "sporovnik".into(), x, y }));
+    let foe = d.bt.arrive(1, sim::data::unit("mechnik"), x + 3, y, 3).unwrap();
+    d.step();
+    assert_eq!(d.bt.units[foe].infected, Some(0), "infected by the spore pod");
+    // the Devourer's stomach: a corpse near it is a meal for him
+    let mut d = Defense::new(Class::Swarm, 2, 65);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "zheludok");
+    assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
+    let foe = d.bt.arrive(1, sim::data::unit("mechnik"), x + 3, y, 3).unwrap();
+    d.bt.hurt(foe, 100_000, sim::model::Dmg::Blunt);
+    let dv = devourer(&d).unwrap();
+    let meals = d.bt.units[dv].meals;
+    d.step();
+    assert!(d.bt.units[foe].spent, "the stomach took the corpse");
+    assert_eq!(d.bt.units[dv].meals, meals + 1, "a meal for the Devourer");
+}
+
+#[test]
+fn the_tesla_tower_is_a_node_of_the_inventors_net() {
+    let mut d = Defense::with_log(Class::Foundry, 1, 67);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "tesla");
+    let near_golem = (0..ZONE).flat_map(|x| (0..30).map(move |y| (x, y))).find(|&(x, y)| {
+        d.can_build("tesla", x, y) && d.bt.units.iter().any(|u| u.side == 0 && u.present() && u.t.golem && sim::battle::rect_dist(x, y, 2, u.x, u.y, u.fp()) <= 3)
+    });
+    let (x, y) = near_golem.unwrap_or((x, y));
+    assert!(d.order(Order::Build { key: "tesla".into(), x, y }));
+    let tower = d.buildings.last().unwrap().unit;
+    d.bt.log.as_mut().unwrap().clear();
+    d.step();
+    let arcs = d.bt.log.as_ref().unwrap().iter().any(|e| matches!(e, sim::Event::Arc { a, b } if *a == tower || *b == tower));
+    assert!(arcs, "lightning runs to the tower");
+}
+
+// ---------------------------------------------------------------- the small things: the summary, the pause, a plan
+
+#[test]
+fn every_battle_over_is_told_and_pauses_the_game() {
+    let mut d = Defense::new(Class::Foundry, 1, 69);
+    while d.broken == 0 && !d.over && d.bt.round < 300 {
+        d.bot();
+        d.step();
+        if d.broken == 0 {
+            assert!(!d.pause, "no pause before a wave is broken");
+        }
+    }
+    assert!(d.pause, "a wave broken: the game pauses for the player");
+    let s = &d.summaries[0];
+    assert!(s.wave == 1 && s.rounds > 0 && s.kills > 0, "{s:?}");
+    assert!(!s.dealt.is_empty() && s.dealt.windows(2).all(|w| w[0].1 >= w[1].1), "who did the most, first: {:?}", s.dealt);
+}
+
+#[test]
+fn the_bot_builds_its_own_plan_when_given_one() {
+    let mut d = Defense::new(Class::Foundry, 1, 71);
+    d.next_wave = u32::MAX;
+    d.plan = Some(vec!["stena".into()]);
+    d.run.money = 300;
+    for _ in 0..10 {
+        d.bot();
+        d.step();
+    }
+    assert!(d.buildings.len() > 3, "the bot built");
+    assert!(d.buildings.iter().skip(1).all(|b| b.key == "stena"), "walls alone: {:?}", d.buildings.iter().map(|b| &b.key).collect::<Vec<_>>());
 }

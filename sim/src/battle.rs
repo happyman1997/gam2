@@ -578,6 +578,9 @@ pub struct Battle {
     /// «В атаку!» (the defense): side 0's army goes for everyone a step faster — no line, no waiting behind walls
     /// or behind its own.
     pub charge: bool,
+    /// The damage each unit has done with its blows (and the defense's buildings with their deeds), for the defense's
+    /// summary of a battle.
+    pub dealt: Vec<i32>,
 }
 
 impl Battle {
@@ -626,6 +629,7 @@ impl Battle {
             cap: [None, None],
             held: [0, 0],
             charge: false,
+            dealt: vec![],
         }
     }
 
@@ -846,6 +850,7 @@ impl Battle {
             self.grid.add(side, t.size, x, y);
         }
         self.live.push(id);
+        self.dealt.push(0);
         self.units.push(Unit {
             id,
             side,
@@ -1058,6 +1063,15 @@ impl Battle {
         self.ev(Event::Nature { t, dmg: d });
         if self.units[t].alive && self.units[t].hp <= 0 {
             self.kill(t);
+        }
+        d
+    }
+
+    /// The same, done by `a` (a building's deed): it counts toward what `a` has dealt.
+    pub fn hurt_by(&mut self, a: usize, t: usize, raw: i32, dmg: Dmg) -> i32 {
+        let d = self.hurt(t, raw, dmg);
+        if let Some(x) = self.dealt.get_mut(a) {
+            *x += d.max(0);
         }
         d
     }
@@ -3266,6 +3280,9 @@ impl Battle {
         self.units[t].hp -= d;
         self.units[t].last_dmg = Some(h.dmg);
         self.ev(Event::Hit { a: h.attacker, t, dmg: d });
+        if let Some(x) = self.dealt.get_mut(h.attacker) {
+            *x += d.max(0);
+        }
         // Зеркало одиночества, awoken: a blow at a lone one strikes its striker back with half of it
         let back = d / 2;
         if back > 0 && foe0 && h.melee && self.units[t].t.has(Trait::Awake { a: Artifact::Zerkalo }) && self.allies_adjacent(t) == 0 && self.units[h.attacker].present() {
@@ -4465,6 +4482,13 @@ impl Battle {
     }
 
     /// The sickness of `by`'s side takes `v` — not the dead (`Trait::Undead`). Whether it took.
+    /// `t` muddled the coming round (the defense's psi spire): it strikes its own. Not the undead.
+    pub fn muddle(&mut self, t: usize) {
+        if self.units[t].present() && !self.units[t].t.has(Trait::Undead) {
+            self.units[t].muddled = self.units[t].muddled.max(self.round + 1);
+        }
+    }
+
     /// The Devourer `a` eats (the defense's stomach brings him a corpse): fed, healed by his devouring, grown.
     pub fn feed(&mut self, a: usize) {
         self.eat(a);

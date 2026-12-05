@@ -41,9 +41,12 @@
     charge_every: 20,
     // what every wave pays as it comes, whatever the fight goes like (a sinking defense is not left with nothing)
     stipend: 3,
+    // the leaders whose foundry casts nothing: the Father of the Colossus — his metal goes into the Colossus (the dock)
+    no_cast: ["otets_kolossa"],
     // a building's level II and III cost its price again and twice again; each level half its health again
-    // the buildings: the class's (`class`), what they cost and eat, their body on the field. What each does — its own
-    // deed, to its neighbours, under a blow — is the defense's code (sim/src/defense.rs, `Building`)
+    // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
+    // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code
+    // (sim/src/defense.rs, `Building`)
     buildings: [
         // ---- Литейщик
         (key: "liteynya", class: "foundry", core: true, cost: 0, power: 0, body: (
@@ -78,6 +81,23 @@
             name: "Генератор", size: 5, hp: 60, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        // ---- Литейщик: свои постройки лидеров
+        (key: "dok", class: "foundry", leader: "otets_kolossa", cost: 12, power: 2, body: (
+            name: "Док титана", size: 5, hp: 90, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 4, morale: 99, speed: 0,
+            range: 1, armor_type: Cast, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        (key: "tesla", class: "foundry", leader: "izobretatel", cost: 10, power: 2, body: (
+            name: "Тесла-вышка", size: 5, hp: 70, die: 1, bonus: 0, dmg: Shock, init: 0, armor: 3, morale: 99, speed: 0,
+            range: 1, armor_type: Iron, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, Tesla], abilities: [])),
+        (key: "svalka", class: "foundry", leader: "manyak", cost: 8, power: 1, body: (
+            name: "Свалка трофеев", size: 5, hp: 80, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 2, morale: 99, speed: 0,
+            range: 1, armor_type: Iron, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "bastion", class: "foundry", leader: "zodchiy", cost: 12, power: 1, body: (
+            name: "Бастион", size: 5, hp: 150, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 6, morale: 99, speed: 0,
+            range: 1, armor_type: Stone, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
         // ---- Рой
         (key: "uley", class: "swarm", core: true, cost: 0, power: 0, body: (
             name: "Улей", size: 7, hp: 320, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 2, morale: 99, speed: 0,
@@ -101,6 +121,23 @@
             traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
         (key: "zheleza", class: "swarm", cost: 10, power: 0, body: (
             name: "Железа", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        // ---- Рой: свои камеры лидеров
+        (key: "inkubator", class: "swarm", leader: "matka", cost: 8, power: 0, body: (
+            name: "Инкубатор", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "psi", class: "swarm", leader: "razum", cost: 10, power: 0, body: (
+            name: "Пси-шпиль", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "zheludok", class: "swarm", leader: "pozhiratel", cost: 8, power: 0, body: (
+            name: "Желудок", size: 5, hp: 55, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "sporovnik", class: "swarm", leader: "kukushka", cost: 10, power: 0, body: (
+            name: "Споровник", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
     ],

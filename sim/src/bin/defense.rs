@@ -2,7 +2,8 @@
 //! falls (the wave, and the world's faction: О — the Order, П — the Graveyard, Ч — the Thicket), what it built and
 //! made, how long a defense takes to play.
 //! `cargo run --release --bin defense -- 8 [foundry|swarm|both] [cap]` — `cap` waves at most (40 by default);
-//! `WAVES=x` — the waves `x` times the curve instead of the class's `wave_scale`.
+//! `WAVES=x` — the waves `x` times the curve instead of the class's `wave_scale`; `PLAN=stena,val` — the bot builds
+//! these (round and round) instead of its class's plan and its leader's own building.
 
 use rayon::prelude::*;
 use sim::data;
@@ -20,6 +21,8 @@ struct Out {
     rounds: u32,
     units: usize,
     secs: f32,
+    /// The damage done by each kind of the player's bodies and buildings over the defense.
+    dealt: Vec<(String, i32)>,
 }
 
 fn letter(key: &str) -> char {
@@ -37,12 +40,25 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     if let Some(x) = std::env::var("WAVES").ok().and_then(|s| s.parse().ok()) {
         d.wave_scale = x;
     }
+    if let Ok(p) = std::env::var("PLAN") {
+        d.plan = Some(p.split(',').map(str::to_string).collect());
+    }
     let broken = d.play_bot(cap, cap * 60);
     let fell = d.over.then(|| {
         let act = ((d.wave.max(1) - 1) / 5) as usize;
         (d.wave, d.run.acts.get(act).map(|k| letter(k)).unwrap_or('?'))
     });
+    let mut dealt: Vec<(String, i32)> = vec![];
+    for s in &d.summaries {
+        for (k, n) in &s.dealt {
+            match dealt.iter_mut().find(|e| &e.0 == k) {
+                Some(e) => e.1 += n,
+                None => dealt.push((k.clone(), *n)),
+            }
+        }
+    }
     Out {
+        dealt,
         broken,
         fell,
         built: d.stats.built,
@@ -78,8 +94,21 @@ fn main() {
             let held15 = outs.iter().filter(|o| o.broken >= 15).count() as f32 / n as f32 * 100.0;
             let falls: Vec<String> = outs.iter().filter_map(|o| o.fell.map(|(w, c)| format!("{w}{c}"))).collect();
             let avg = |f: &dyn Fn(&Out) -> f32| outs.iter().map(f).sum::<f32>() / n as f32;
+            // who did the most: the three kinds that dealt the most damage, their share
+            let mut dealt: Vec<(String, i32)> = vec![];
+            for o in &outs {
+                for (k, v) in &o.dealt {
+                    match dealt.iter_mut().find(|e| &e.0 == k) {
+                        Some(e) => e.1 += v,
+                        None => dealt.push((k.clone(), *v)),
+                    }
+                }
+            }
+            dealt.sort_by_key(|e| std::cmp::Reverse(e.1));
+            let total: i32 = dealt.iter().map(|e| e.1).sum::<i32>().max(1);
+            let top: Vec<String> = dealt.iter().take(3).map(|(k, v)| format!("{k} {:.0} %", *v as f32 * 100.0 / total as f32)).collect();
             println!(
-                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {}",
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {}",
                 waves[waves.len() / 2],
                 waves[0],
                 waves[waves.len() - 1],
@@ -90,7 +119,8 @@ fn main() {
                 avg(&|o| o.rounds as f32),
                 avg(&|o| o.units as f32),
                 avg(&|o| o.secs),
-                falls.join(" ")
+                falls.join(" "),
+                top.join(", ")
             );
         }
     }

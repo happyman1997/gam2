@@ -428,15 +428,19 @@ pub struct DefenseRules {
     pub charge_rounds: u32,
     pub charge_every: u32,
     pub stipend: i32,
+    /// The leaders whose foundry casts nothing (their metal goes into their own building).
+    pub no_cast: Vec<String>,
     pub buildings: Vec<BuildingDef>,
 }
 
-/// A building of the defense: whose (`foundry`, `swarm`), the core or not, its price, the power it eats (the
-/// Foundry's; a generator's is negative) and its body on the field.
+/// A building of the defense: whose (`foundry`, `swarm`; a leader's own — one of it at a time), the core or not, its
+/// price, the power it eats (the Foundry's; a generator's is negative) and its body on the field.
 #[derive(Clone, Debug, Deserialize)]
 pub struct BuildingDef {
     pub key: String,
     pub class: String,
+    #[serde(default)]
+    pub leader: Option<String>,
     #[serde(default)]
     pub core: bool,
     pub cost: i32,

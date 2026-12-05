@@ -61,6 +61,22 @@ pub struct DefStats {
     pub cast: u32,
     pub hatched: u32,
     pub lost_buildings: u32,
+    /// The army's bodies fallen (golems broken, leaders fallen, the swarm's dead).
+    pub lost: u32,
+}
+
+/// A wave's battle told: how long it took; what it cost and paid, who did the most since the last wave was broken.
+/// For the screen after a wave and for the tools.
+#[derive(Clone, Debug)]
+pub struct Summary {
+    pub wave: u32,
+    pub rounds: u32,
+    pub kills: u32,
+    pub lost: u32,
+    pub lost_buildings: u32,
+    pub earned: i32,
+    /// The damage done by each kind of the player's bodies and buildings (its name), the most first.
+    pub dealt: Vec<(String, i32)>,
 }
 
 pub struct Defense {
@@ -102,13 +118,21 @@ pub struct Defense {
     seen: Vec<bool>,
     /// The swarm's body as it hatches now (its mutations, its artifacts).
     body: Option<Template>,
-    /// A wave is a battle: the first body of the battle going on (all the waves since the field was last clear), and
-    /// how much the Devourer had eaten before it — what the run learns from it when the field is clear again.
+    /// A wave is a battle: the first body since the last wave was broken, and how much the Devourer had eaten by then
+    /// — what the run learns from when the next is broken.
     battle_from: usize,
     eaten_from: usize,
     /// The Devourer fallen in the battle going on: his member, his growth and his meals — he comes back with them.
     kept: Option<(usize, u32, u32)>,
+    /// The stats and what each had dealt as the last wave was broken; the round each wave on the field came.
+    from_stats: DefStats,
+    from_dealt: Vec<i32>,
+    came: Vec<(u32, u32)>,
+    /// Every battle over so far, told.
+    pub summaries: Vec<Summary>,
     rng: Rng,
+    /// The bot's own building plan instead of the class's (the tools: what a plan of walls alone holds).
+    pub plan: Option<Vec<String>>,
     /// «В атаку!»: the last round of the charge going on, and the first round a new one may be ordered.
     pub charge_until: u32,
     pub charge_ready: u32,
@@ -173,7 +197,12 @@ impl Defense {
             battle_from: 0,
             eaten_from: 0,
             kept: None,
+            from_stats: DefStats::default(),
+            from_dealt: vec![],
+            came: vec![],
+            summaries: vec![],
             rng: Rng::new(seed ^ 0x0DEF_E25E),
+            plan: None,
             charge_until: 0,
             charge_ready: 0,
             pause: false,
@@ -203,9 +232,51 @@ impl Defense {
         self.buildings[0].unit
     }
 
-    /// The buildings the player's class can build (defense.ron), the core aside.
+    /// The leader's key (units.ron).
+    pub fn leader(&self) -> &'static str {
+        self.run.class.leader_keys()[self.run.leader]
+    }
+
+    /// The buildings the player's class can build (defense.ron), the core aside: the class's and its leader's own.
     pub fn buildable(&self) -> Vec<&'static BuildingDef> {
-        data::defense().buildings.iter().filter(|b| !b.core && b.class == class_key(self.run.class)).collect()
+        let lead = self.leader();
+        data::defense()
+            .buildings
+            .iter()
+            .filter(|b| !b.core && b.class == class_key(self.run.class) && b.leader.as_deref().is_none_or(|l| l == lead))
+            .collect()
+    }
+
+    /// The highest level of a standing building of `key`, if one stands.
+    pub fn standing(&self, key: &str) -> Option<u32> {
+        self.buildings.iter().filter(|b| !b.ruined && b.key == key && self.bt.units[b.unit].present()).map(|b| b.level as u32).max()
+    }
+
+    /// The levels of the buildings of `key` standing beside `u`, summed.
+    fn beside_levels(&self, u: usize, key: &str) -> u32 {
+        self.buildings
+            .iter()
+            .filter(|b| !b.ruined && b.key == key && b.unit != u && self.bt.units[b.unit].present() && self.bt.dist(b.unit, u) <= 1)
+            .map(|b| b.level as u32)
+            .sum()
+    }
+
+    /// The leader's body on the field, if it is there.
+    fn leader_unit(&self) -> Option<usize> {
+        self.bt.live().find(|&k| self.bt.units[k].present() && self.member_of.get(k).copied().flatten().is_some_and(|m| self.run.is_leader(&self.run.army[m])))
+    }
+
+    /// Member `m`'s body as it comes out: the run's, and the Colossus as strong as his dock makes him (+30 % health and
+    /// +1 to his blow a level of it).
+    fn member_body(&self, m: usize) -> Template {
+        let mut body = self.run.body(&self.run.army[m]);
+        if self.run.is_leader(&self.run.army[m]) {
+            if let Some(lv) = self.standing("dok") {
+                body.hp += body.hp * 3 * lv as i32 / 10;
+                body.bonus += lv as i32;
+            }
+        }
+        body
     }
 
     /// The Foundry's power left: the foundry's own, less what the standing buildings eat (a generator gives).
@@ -222,6 +293,10 @@ impl Defense {
     /// swarm's chambers grown from the hive (beside it or another chamber).
     pub fn can_build(&self, key: &str, x: i32, y: i32) -> bool {
         let Some(def) = self.buildable().into_iter().find(|b| b.key == key) else { return false };
+        // a leader's own: one at a time
+        if def.leader.is_some() && self.buildings.iter().any(|b| !b.ruined && b.key == key) {
+            return false;
+        }
         let f = footprint(def.body.size);
         if self.over || x < 0 || x + f > ZONE || self.run.money < def.cost || !self.bt.fits_building(def.body.size, x, y) {
             return false;
@@ -256,6 +331,7 @@ impl Defense {
     pub fn can_cast(&self, key: &str) -> bool {
         self.run.class == Class::Foundry
             && !self.over
+            && !data::defense().no_cast.iter().any(|k| k == self.leader())
             && CASTABLE.contains(&key)
             && self.run.money >= Self::cast_price(key)
             && self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap()
@@ -344,6 +420,9 @@ impl Defense {
         self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false });
         self.stats.built += 1;
         self.track();
+        if key == "dok" {
+            self.refit_all();
+        }
         true
     }
 
@@ -362,7 +441,11 @@ impl Defense {
         let mut body = base.clone();
         body.hp = base.hp + base.hp * (bl.level as i32 - 1) / 2;
         let u = bl.unit;
+        let dok = bl.key == "dok";
         self.bt.refit(u, body);
+        if dok {
+            self.refit_all();
+        }
         true
     }
 
@@ -424,7 +507,7 @@ impl Defense {
                 continue;
             }
             if let Some(m) = self.member_of.get(u).copied().flatten() {
-                let t = self.run.body(&self.run.army[m]);
+                let t = self.member_body(m);
                 self.bt.refit(u, t);
             } else if self.run.class == Class::Swarm && self.bt.units[u].t.name == osob {
                 self.bt.refit(u, body.clone());
@@ -459,7 +542,7 @@ impl Defense {
             // the Devourer comes back out of the hive fed
             self.run.fed = true;
         }
-        let body = self.run.body(&self.run.army[m]);
+        let body = self.member_body(m);
         let (x, y, f) = (self.bt.units[at].x, self.bt.units[at].y, self.bt.units[at].fp());
         let u = self.bt.arrive(0, body, x + f, y + f / 2, 6)?;
         self.track();
@@ -541,9 +624,10 @@ impl Defense {
         self.produce();
         self.deeds();
         // the army waits at its line while a wave comes on and when there is no one to fight; a wave that stands
-        // off (shooters, a leader behind his men) it goes out after
+        // off (shooters, a leader behind his men) it goes out after — and with an older wave still on the field it
+        // does not go back to its line for the new one
         self.bt.charge = self.charging();
-        self.bt.holding = !self.bt.charge && (self.waves.is_empty() || round < self.wave_at + data::defense().hold_rounds);
+        self.bt.holding = !self.bt.charge && (self.waves.is_empty() || (self.waves.len() == 1 && round < self.wave_at + data::defense().hold_rounds));
         // the swarm's limit holds the larvae out of the enemy's bodies too
         self.bt.cap[0] = (self.run.class == Class::Swarm).then(|| self.run.limit());
         // with no wave on the field there is nothing to eat: the Devourer does not starve between battles
@@ -585,6 +669,7 @@ impl Defense {
             self.pending.push((n, t, w));
         }
         self.waves.push((n, vec![]));
+        self.came.push((n, self.bt.round + 1));
         // every wave pays a little as it comes, however the fight goes
         self.run.money += r.stipend;
         self.stats.earned += r.stipend;
@@ -682,8 +767,8 @@ impl Defense {
                     .buildings
                     .iter()
                     .filter(|b| !b.ruined && b.key == "kladka" && self.bt.units[b.unit].present())
-                    // a clutch beside a clutch lays one more
-                    .map(|b| b.level as u32 + u32::from(self.beside(b.unit, "kladka") > 0))
+                    // a clutch beside a clutch lays one more; beside the Mother's incubator, its level more
+                    .map(|b| b.level as u32 + u32::from(self.beside(b.unit, "kladka") > 0) + self.beside_levels(b.unit, "inkubator"))
                     .sum();
                 // the bodies bought and owed first (past the limit, as bought)
                 while self.owed > 0 && self.hatch_one().is_some() {
@@ -833,7 +918,7 @@ impl Defense {
                     }
                     for &k in &foes {
                         let raw = self.rng.damage(4, 0);
-                        self.bt.hurt(k, raw, Dmg::Pierce);
+                        self.bt.hurt_by(u, k, raw, Dmg::Pierce);
                     }
                 }
                 // the gland: spits acid at the enemies within 3; the chambers beside it spit too
@@ -842,18 +927,82 @@ impl Defense {
                     for &k in far.iter().take((2 + lv) as usize) {
                         for _ in 0..times {
                             let raw = self.rng.damage(4, lv);
-                            self.bt.hurt(k, raw, Dmg::Acid);
+                            self.bt.hurt_by(u, k, raw, Dmg::Acid);
                         }
                     }
                     for &c in &builds {
                         let target = self.bt.live().filter(|&k| self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.dist(c, k) <= 2).min_by_key(|&k| (self.bt.dist(c, k), k));
                         if let Some(k) = target {
                             let raw = self.rng.damage(3, 0);
-                            self.bt.hurt(k, raw, Dmg::Acid);
+                            self.bt.hurt_by(u, k, raw, Dmg::Acid);
                         }
                     }
                 }
+                // the Father's dock: the Colossus beside it mended (his strength from it is in his body, `member_body`)
+                "dok" => {
+                    if let Some(c) = self.leader_unit().filter(|&c| self.bt.dist(u, c) <= 2) {
+                        self.bt.mend(u, c, 4 * lv * times);
+                    }
+                }
+                // the Architect's bastion: the walls within 3 of it mended
+                "bastion" => {
+                    let walls: Vec<usize> = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.is_wall(k) && self.bt.dist(u, k) <= 3).collect();
+                    for k in walls {
+                        self.bt.mend(u, k, 4 * lv * times);
+                    }
+                }
+                // the Hive Mind's psi spire: every third round the enemies nearest it within 4 muddled — they strike
+                // their own (not the undead)
+                "psi" => {
+                    if self.bt.round.is_multiple_of(3) {
+                        let (_, mut far) = near(self, 4);
+                        far.sort_by_key(|&k| (self.bt.dist(u, k), k));
+                        for &k in far.iter().take(((2 + 2 * lv) * times) as usize) {
+                            self.bt.muddle(k);
+                        }
+                    }
+                }
+                // the Devourer's stomach: drags the dead round it in — each a meal for the Devourer (beside the
+                // feeding chamber it reaches farther)
+                "zheludok" => {
+                    let reach = if self.beside(u, "kormovaya") > 0 { 6 } else { 4 };
+                    let dev = self.leader_unit();
+                    let mut dragged = 0;
+                    for k in 0..units {
+                        if dragged >= (1 + lv) * times {
+                            break;
+                        }
+                        let v = &self.bt.units[k];
+                        if !v.alive && !v.spent && v.on_field && v.inside.is_none() && v.t.is_army() && rect_dist(v.x, v.y, v.fp(), self.bt.units[u].x, self.bt.units[u].y, self.bt.units[u].fp()) <= reach {
+                            self.bt.units[k].spent = true;
+                            dragged += 1;
+                            if let Some(dv) = dev {
+                                self.bt.feed(dv);
+                            }
+                        }
+                    }
+                }
+                // the Plague's spore pod: infects the enemies passing within 3
+                "sporovnik" => {
+                    let (_, mut far) = near(self, 3);
+                    far.retain(|&k| self.bt.units[k].infected.is_none() && self.bt.units[k].t.is_army());
+                    far.sort_by_key(|&k| (self.bt.dist(u, k), k));
+                    for &k in far.iter().take(((1 + lv) * times) as usize) {
+                        self.bt.infect(k, 0);
+                    }
+                }
                 _ => {}
+            }
+        }
+        // the Architect's masons mend the walls beside them, wherever they stand
+        if self.leader() == "zodchiy" {
+            let mason = data::unit("kamenshchik").name;
+            let masons: Vec<usize> = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.units[k].t.name == mason).collect();
+            for m in masons {
+                let walls: Vec<usize> = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.is_wall(k) && self.bt.dist(m, k) <= 1).collect();
+                for k in walls {
+                    self.bt.mend(m, k, 3);
+                }
             }
         }
     }
@@ -888,6 +1037,7 @@ impl Defense {
                     self.pay(self.worth[u] * (1.0 + 0.5 * yards as f32));
                     self.stats.kills += 1;
                     self.run.stats.kills += 1;
+                    self.scrap(u);
                 }
                 continue;
             }
@@ -895,12 +1045,16 @@ impl Defense {
                 self.ruin(b);
                 continue;
             }
+            if !alive && self.bt.units[u].t.is_army() {
+                self.stats.lost += 1;
+            }
             if let Some(m) = self.member_of[u] {
                 // a golem broken, a leader fallen: hauled back, out again later (the repair pit makes it twice as soon)
                 let lead = self.run.is_leader(&self.run.army[m]);
                 let pits = self.buildings.iter().any(|b| !b.ruined && b.key == "yama" && self.bt.units[b.unit].present());
                 let wait = if lead { r.leader_return } else { r.return_rounds };
-                let wait = if pits && !lead { wait / 2 } else { wait };
+                // the repair pit hauls the golems back twice as fast, the Father's dock the Colossus
+                let wait = if (pits && !lead) || (lead && self.standing("dok").is_some()) { wait / 2 } else { wait };
                 if lead && self.bt.units[u].t.has(Trait::Grows) {
                     self.kept = Some((m, self.bt.units[u].growth, self.bt.units[u].meals));
                 }
@@ -924,7 +1078,6 @@ impl Defense {
             }
         }
         self.waves.retain(|(n, _)| !done.contains(n));
-        let cleared = !done.is_empty() && self.waves.is_empty();
         if !done.is_empty() {
             self.pause = true;
         }
@@ -954,16 +1107,14 @@ impl Defense {
             if self.waves.is_empty() {
                 self.next_wave = self.next_wave.min(round + 1 + if boss { 3 * r.breather } else { r.breather });
             }
-        }
-        if cleared {
-            self.battle_over();
+            self.battle_over(n);
         }
     }
 
-    /// The field is clear: a battle is over (a wave is a battle). The run learns from it as from a battle won; the
-    /// army's bodies are made again as the run has them now (what the battle bolted on, grew, wore off is gone: the
-    /// Maniac's trophies, the Devourer's growth, the Colossus's plates); what a battle allows once is allowed again.
-    fn battle_over(&mut self) {
+    /// Wave `n` broken: a battle is over (a wave is a battle). The run learns from it as from a battle won; the army's
+    /// bodies are made again as the run has them now (what the battle bolted on, grew, wore off is gone: the Maniac's
+    /// trophies, the Devourer's growth, the Colossus's plates); what a battle allows once is allowed again.
+    fn battle_over(&mut self, n: u32) {
         let mut foe_kills: Vec<(u8, u32)> = vec![];
         for u in self.bt.units[self.battle_from..].iter().filter(|u| u.side == 1 && u.kills > 0) {
             if let Some(k) = u.kind {
@@ -999,6 +1150,54 @@ impl Defense {
         self.kept = None;
         self.battle_from = self.bt.units.len();
         self.eaten_from = self.bt.eaten[0].len();
+        self.tell(n);
+    }
+
+    /// Wave `n`'s battle told (`summaries`): how long since it came; what was done since the last one was broken.
+    fn tell(&mut self, n: u32) {
+        let mut dealt: Vec<(String, i32)> = vec![];
+        for (k, &d) in self.bt.dealt.iter().enumerate() {
+            let d = d - self.from_dealt.get(k).copied().unwrap_or(0);
+            if d <= 0 || self.bt.units[k].side != 0 {
+                continue;
+            }
+            let name = self.bt.units[k].t.name.to_string();
+            match dealt.iter_mut().find(|e| e.0 == name) {
+                Some(e) => e.1 += d,
+                None => dealt.push((name, d)),
+            }
+        }
+        dealt.sort_by_key(|e| (std::cmp::Reverse(e.1), e.0.clone()));
+        let (s, f) = (&self.stats, &self.from_stats);
+        self.summaries.push(Summary {
+            wave: n,
+            rounds: self.came.iter().find(|c| c.0 == n).map(|c| self.bt.round + 1 - c.1).unwrap_or(0),
+            kills: s.kills - f.kills,
+            lost: s.lost - f.lost,
+            lost_buildings: s.lost_buildings - f.lost_buildings,
+            earned: s.earned - f.earned,
+            dealt,
+        });
+        self.came.retain(|c| c.0 != n);
+        self.from_stats = self.stats.clone();
+        self.from_dealt = self.bt.dealt.clone();
+    }
+
+    /// The Maniac's scrap heap: an enemy fallen within 4 of it leaves a part — bolted on a building or golem beside
+    /// the heap (two at most a body; the golems' are gone with the battle, the buildings' stay).
+    fn scrap(&mut self, fallen: usize) {
+        let Some(heap) = self.buildings.iter().find(|b| !b.ruined && b.key == "svalka" && self.bt.units[b.unit].present() && self.bt.dist(b.unit, fallen) <= 4).map(|b| b.unit) else { return };
+        let g = self
+            .bt
+            .live()
+            .filter(|&k| {
+                let v = &self.bt.units[k];
+                v.side == 0 && v.present() && v.trophies < 2 && (v.t.golem || v.t.has(Trait::Building)) && self.bt.dist(heap, k) <= 1
+            })
+            .min_by_key(|&k| (self.bt.dist(heap, k), k));
+        if let Some(g) = g {
+            self.bt.bolt_on(g, fallen, heap);
+        }
     }
 
     /// Metal / biomass paid: the whole of it now, a fraction kept for the next.
@@ -1017,6 +1216,9 @@ impl Defense {
         if b == 0 {
             self.over = true;
             return;
+        }
+        if self.buildings[b].key == "dok" {
+            self.refit_all();
         }
         let (key, u, lv) = (self.buildings[b].key.clone(), self.buildings[b].unit, self.buildings[b].level as i32);
         let foes = |d: &Defense, r: i32| -> Vec<usize> {
@@ -1038,7 +1240,7 @@ impl Defense {
             "gorn" => {
                 for k in foes(self, 2) {
                     let raw = self.rng.damage(6, 2 * lv);
-                    self.bt.hurt(k, raw, Dmg::Fire);
+                    self.bt.hurt_by(u, k, raw, Dmg::Fire);
                     self.bt.set_burning(k, 2);
                 }
             }
@@ -1052,7 +1254,7 @@ impl Defense {
             "sklad" => {
                 for k in foes(self, 1) {
                     let raw = self.rng.damage(6, 0);
-                    self.bt.hurt(k, raw, Dmg::Blunt);
+                    self.bt.hurt_by(u, k, raw, Dmg::Blunt);
                     self.bt.stun(k);
                 }
             }
@@ -1061,7 +1263,7 @@ impl Defense {
                 let all: Vec<usize> = self.bt.live().filter(|&k| k != u && self.bt.units[k].present() && self.bt.dist(u, k) <= 2).collect();
                 for k in all {
                     let raw = self.rng.damage(8, 2);
-                    self.bt.hurt(k, raw, Dmg::Shock);
+                    self.bt.hurt_by(u, k, raw, Dmg::Shock);
                 }
             }
             // a clutch bursts: its bodies come out at once
@@ -1074,7 +1276,7 @@ impl Defense {
             "kormovaya" | "zheleza" => {
                 for k in foes(self, 2) {
                     let raw = self.rng.damage(6, lv);
-                    self.bt.hurt(k, raw, Dmg::Acid);
+                    self.bt.hurt_by(u, k, raw, Dmg::Acid);
                 }
             }
             _ => {}
@@ -1123,13 +1325,25 @@ impl Defense {
             }
         }
         // the plan: what to build next
-        let plan: &[&str] = match self.run.class {
+        let own_plan: Option<Vec<&str>> = self.plan.as_ref().map(|p| p.iter().map(String::as_str).collect());
+        let plan: &[&str] = if let Some(p) = &own_plan { p } else { match self.run.class {
             Class::Foundry => &["bashnya", "stena", "sklad", "gorn", "bashnya", "generator", "stena", "yama", "stapel", "bashnya", "stena", "generator", "bashnya", "gorn", "stena", "bashnya"],
             Class::Swarm => &["kladka", "gnezdo", "zheleza", "val", "kladka", "kormovaya", "zheleza", "val", "kladka", "gnezdo", "zheleza", "val", "kladka", "zheleza"],
-        };
+        } };
         // the first the plan (round and round) wants more of than there stand: a ruined one is built again first,
         // then the plan goes on
         let standing = |k: &str| self.buildings.iter().skip(1).filter(|b| !b.ruined && b.key == k).count();
+        // the leader's own building as the third, and again first when it has fallen
+        if let Some(own) = self.buildable().into_iter().find(|b| b.leader.is_some()).filter(|_| self.plan.is_none()) {
+            if self.buildings.len() >= 3 && standing(&own.key) == 0 {
+                if let Some((x, y)) = self.spot(&own.key) {
+                    if self.run.money >= own.cost {
+                        self.order(Order::Build { key: own.key.clone(), x, y });
+                    }
+                    return;
+                }
+            }
+        }
         let mut wanted: Vec<(&str, usize)> = vec![];
         let mut key = plan[0];
         for i in 0..plan.len() * 8 {
@@ -1174,7 +1388,7 @@ impl Defense {
         let f = footprint(data::building(key).body.size);
         let col = match key {
             "stena" | "val" | "gnezdo" => ZONE - f,
-            "bashnya" | "gorn" | "zheleza" => ZONE - f - 3,
+            "bashnya" | "gorn" | "zheleza" | "tesla" | "svalka" | "bastion" | "psi" | "zheludok" | "sporovnik" => ZONE - f - 3,
             _ => 5,
         };
         let mid = (H - f) / 2;
