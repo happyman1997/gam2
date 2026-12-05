@@ -807,12 +807,7 @@ impl Run {
 
     /// What a body of the swarm costs of its limit: a body 1 (bigger ones — enemies and the balance tools' — 3, 6).
     pub fn points(t: &Template) -> u32 {
-        match t.size {
-            0 | 1 => 1,
-            2 => 3,
-            3 => 6,
-            _ => 10,
-        }
+        crate::battle::body_points(t)
     }
 
     /// The points the swarm holds now (its leader is free).
@@ -1461,16 +1456,7 @@ impl Run {
             self.stopped = false;
         }
         self.learn(res);
-        // what the artifacts did, toward their awakening: one that wakes now is shown with the spoils
-        self.wake.resize(Artifact::ALL.len(), 0);
-        let mut woke = vec![];
-        for a in self.artifacts.clone() {
-            let was = self.awake(a);
-            self.wake[a.idx()] = self.wake[a.idx()].saturating_add(res.marks.get(a.idx()).copied().unwrap_or(0));
-            if !was && self.awake(a) {
-                woke.push(a);
-            }
-        }
+        let woke = self.mark(res);
         if !res.won {
             // an ambush lost: the fallen stay fallen, the run goes on
             if ambush {
@@ -1542,6 +1528,29 @@ impl Run {
                 .count(),
             Class::Swarm => self.mutations.iter().filter(|(k, _)| f.mutations.iter().any(|x| x.key == *k && x.tag == Some(e))).count(),
         }
+    }
+
+    /// What the artifacts did in a battle, toward their awakening; those that woke now.
+    fn mark(&mut self, res: &BattleResult) -> Vec<Artifact> {
+        self.wake.resize(Artifact::ALL.len(), 0);
+        let mut woke = vec![];
+        for a in self.artifacts.clone() {
+            let was = self.awake(a);
+            self.wake[a.idx()] = self.wake[a.idx()].saturating_add(res.marks.get(a.idx()).copied().unwrap_or(0));
+            if !was && self.awake(a) {
+                woke.push(a);
+            }
+        }
+        woke
+    }
+
+    /// The defense (a wave is a battle): a wave held, the field clear — the run takes from it what it takes from a
+    /// battle won: the leader learns (Память роя, Ты — то, что ты ешь), the artifacts wake, the battles won count (the
+    /// Plague's pandemic). Its fallen and its kills are counted as they fall. The artifacts that woke.
+    pub fn after_wave(&mut self, res: &BattleResult) -> Vec<Artifact> {
+        self.learn(res);
+        self.stats.won += 1;
+        self.mark(res)
     }
 
     /// What the leader takes from a battle for the rest of the run: the Hive Mind remembers the kind of enemy that

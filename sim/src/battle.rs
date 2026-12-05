@@ -90,6 +90,16 @@ fn cell_cost(size: u32) -> u8 {
     }
 }
 
+/// What a body takes of the swarm's limit: a small one 1, a mid 3, a big 6, more 10.
+pub fn body_points(t: &Template) -> u32 {
+    match t.size {
+        0 | 1 => 1,
+        2 => 3,
+        3 => 6,
+        _ => 10,
+    }
+}
+
 /// A body of the Foundry: a golem, or one of its leaders in their machines (they break, spill oil, are taken apart).
 pub fn machine(t: &Template) -> bool {
     t.golem || matches!(t.name.as_ref(), "Изобретатель" | "Маньяк" | "Зодчий" | "Отец колосса")
@@ -235,6 +245,8 @@ pub struct Unit {
     pub spent: bool,
     /// Цепь каторжника: chained up to this round (it killed one that carried the chain).
     pub shackled: u32,
+    /// Its modules a level up from an Inventor's augment (once: a new battle's start does not raise them again).
+    pub augmented: bool,
 }
 
 impl Unit {
@@ -522,6 +534,13 @@ pub struct Battle {
     /// The player's army (side 0) holds its ground left of `HOLD_X` this round (the defense says when: as a wave
     /// comes, and with no enemy on the field); else it goes out after the enemy wherever it stands.
     pub holding: bool,
+    /// The round before the battle began: 0, or, in the defense, the round before the last wave came (a wave is a
+    /// battle — what happens as a battle begins happens again as each wave comes).
+    began: u32,
+    /// The swarm's limit in the defense, per side: past it no larva hatches out of an enemy's body (the Plague's,
+    /// the puppeteer's) — and the points each side holds this round.
+    pub cap: [Option<u32>; 2],
+    held: [u32; 2],
 }
 
 impl Battle {
@@ -566,6 +585,9 @@ impl Battle {
             turning: vec![],
             endless: false,
             holding: false,
+            began: 0,
+            cap: [None, None],
+            held: [0, 0],
         }
     }
 
@@ -573,6 +595,17 @@ impl Battle {
     pub fn endless(mut self) -> Self {
         self.endless = true;
         self
+    }
+
+    /// A wave has come (the defense): the next round is as a battle's first — what happens as the battle begins
+    /// happens again for everyone on the field (the sets, the augments, the blueprint, the pandemic, the leap…).
+    pub fn wave_begins(&mut self) {
+        self.began = self.round;
+    }
+
+    /// Whether this round is a battle's first (the defense: the first since the last wave came).
+    pub fn first_round(&self) -> bool {
+        self.round == self.began + 1
     }
 
     /// The web on the field, cell by cell (`y * W + x`): the side that spun it, -1 none.
@@ -824,6 +857,7 @@ impl Battle {
             last_dmg: None,
             spent: false,
             shackled: 0,
+            augmented: false,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -987,12 +1021,39 @@ impl Battle {
 
     /// `t`'s body changed mid-battle (a module bought, a mutation taken): its health and armor move by what the new
     /// body has more or less, the damage it has taken stays.
-    pub fn refit(&mut self, t: usize, body: Template) {
+    pub fn refit(&mut self, t: usize, mut body: Template) {
         let u = &mut self.units[t];
+        // an augment the battle gave stays on the new body
+        if u.augmented {
+            body.abilities = body.abilities.into_iter().map(|a| a.level_up()).collect();
+        }
         let (dhp, darmor) = (body.hp - u.t.hp, body.armor - u.t.armor);
         u.hp = (u.hp + dhp).max(1);
         u.armor = (u.armor + darmor).max(0);
         u.t = body;
+    }
+
+    /// The points a side's army holds on the field (`body_points`; its leader is free).
+    pub fn points_of(&self, side: u8) -> u32 {
+        self.live
+            .iter()
+            .map(|&k| &self.units[k])
+            .filter(|u| u.side == side && u.present() && u.t.is_army() && !u.t.has(Trait::Leader))
+            .map(|u| body_points(&u.t))
+            .sum()
+    }
+
+    /// Whether a side has room under its limit for one more small body (always, with no limit); it takes it.
+    fn room(&mut self, side: u8) -> bool {
+        let s = side as usize % 2;
+        match self.cap[s] {
+            None => true,
+            Some(c) if self.held[s] < c => {
+                self.held[s] += 1;
+                true
+            }
+            Some(_) => false,
+        }
     }
 
     /// `t` taken off the field without dying (a golem hauled back to the foundry): its place is free.
@@ -1045,9 +1106,10 @@ impl Battle {
         if let Some(o) = self.check_end() {
             return Some(o);
         }
-        if self.round == 1 {
+        if self.first_round() {
             self.battle_begins();
         }
+        self.held = [0, 1].map(|s| if self.cap[s].is_some() { self.points_of(s as u8) } else { 0 });
         self.movement();
         self.fear();
         self.turn_over();
@@ -1115,7 +1177,7 @@ impl Battle {
     // ---------------------------------------------------------------- movement
     fn movement(&mut self) {
         self.garrison = [self.garrisoned(0), self.garrisoned(1)];
-        if self.round == 1 {
+        if self.first_round() {
             // Подкидыши: two larvae hatch behind the enemy's lines — beside its rearmost body; at the second level
             // (Из-под ног) they burst out under the enemy's feet, those beside them stunned; at the third (Кукушата)
             // they hatch adult, bodies of the swarm
@@ -1633,7 +1695,7 @@ impl Battle {
                     }
                 }
                 if !self.units[j].t.has(Trait::Unstoppable) {
-                    self.units[j].stuck_until = self.units[j].stuck_until.max(TAR_HOLD);
+                    self.units[j].stuck_until = self.units[j].stuck_until.max(self.began + TAR_HOLD);
                     self.note(s, Artifact::Smola, 1);
                 }
                 if lit && !self.units[j].t.armor_type.immune(Dmg::Fire) {
@@ -1716,7 +1778,17 @@ impl Battle {
 
     /// What happens as the battle begins, the armies stood: the Inventor's augments.
     fn battle_begins(&mut self) {
-        for u in &self.units {
+        // what a side brings is read anew (a wave in the defense: the bodies on the field now)
+        self.memory = [vec![], vec![]];
+        self.sets = [0, 0];
+        self.woke = [0, 0];
+        self.bonds = [0, 0];
+        self.carry = [0, 0];
+        self.army0 = [0, 0];
+        self.bannered = [false, false];
+        self.banner = [false, false];
+        self.overcharge = [false, false];
+        for u in self.units.iter().filter(|u| u.present()) {
             for tr in &u.t.traits {
                 if let Trait::Knows { k } = *tr {
                     self.memory[u.side as usize % 2].push(k);
@@ -1736,8 +1808,8 @@ impl Battle {
                 }
             }
         }
-        for u in &self.units {
-            if u.present() && u.t.is_army() {
+        for u in self.units.iter().filter(|u| u.present()) {
+            if u.t.is_army() {
                 self.army0[u.side as usize % 2] += 1;
             }
             if u.t.has(Trait::Banner) {
@@ -1745,7 +1817,7 @@ impl Battle {
             }
         }
         // a living torch is alight from the start
-        for u in &mut self.units {
+        for u in self.units.iter_mut().filter(|u| u.alive && u.on_field) {
             if u.t.has(Trait::Torch) {
                 u.burn = 3;
             }
@@ -1758,7 +1830,7 @@ impl Battle {
             }
             let eyes: Vec<usize> = self.live.iter().copied().filter(|&j| self.units[j].side != s && self.units[j].present() && self.shooter(j)).collect();
             for j in eyes {
-                self.units[j].blind_until = self.units[j].blind_until.max(2);
+                self.units[j].blind_until = self.units[j].blind_until.max(self.began + 2);
                 self.ev(Event::Cast { u: j, kind: Cast::Relic { a: Artifact::Zerkalo }, t: j });
             }
         }
@@ -1826,11 +1898,16 @@ impl Battle {
                 continue;
             }
             let side = self.units[i].side;
-            let allies: Vec<usize> =
-                self.live.iter().copied().filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem && self.dist(i, k) <= 2).collect();
+            let allies: Vec<usize> = self
+                .live
+                .iter()
+                .copied()
+                .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem && !self.units[k].augmented && self.dist(i, k) <= 2)
+                .collect();
             for k in allies {
                 let up: Vec<Ability> = self.units[k].t.abilities.iter().map(|a| a.level_up()).collect();
                 self.units[k].t.abilities = up;
+                self.units[k].augmented = true;
             }
         }
     }
@@ -3029,7 +3106,7 @@ impl Battle {
         // Кадило: the smoke over the army — the enemy's shots and spells at it half as hard (the first rounds; awoken,
         // the whole battle)
         let t_side = self.units[t].side;
-        if foe0 && !h.melee && self.carries(t_side, Artifact::Kadilo) && (self.round <= SMOKE || self.awake(t_side, Artifact::Kadilo)) {
+        if foe0 && !h.melee && self.carries(t_side, Artifact::Kadilo) && (self.round <= self.began + SMOKE || self.awake(t_side, Artifact::Kadilo)) {
             raw -= raw / 2;
             self.note(t_side, Artifact::Kadilo, 1);
         }
@@ -4083,7 +4160,7 @@ impl Battle {
         if let Some(by) = self.units[t].hooked.or(self.units[t].infected) {
             let lv = self.units.iter().filter(|u| u.side == by && u.present()).map(|u| u.t.level(Trait::Puppeteer)).max().unwrap_or(0);
             let t_ = &self.units[t].t;
-            if lv > 0 && t_.is_army() && !t_.has(Trait::Puppet) && !t_.has(Trait::Leader) && !t_.has(Trait::Boss) && on {
+            if lv > 0 && t_.is_army() && !t_.has(Trait::Puppet) && !t_.has(Trait::Leader) && !t_.has(Trait::Boss) && on && self.room(by) {
                 let mut hull = self.units[t].t.clone();
                 hull.traits.push(Trait::Puppet);
                 // larvae work the body and its weapon; its tricks too only at the mutation's second level (Своё оружие)
@@ -4108,6 +4185,9 @@ impl Battle {
                 None
             };
             for _ in 0..2 {
+                if !self.room(by) {
+                    break;
+                }
                 let mut larva = adult.clone().unwrap_or_else(|| self.larva(by));
                 if lv >= 2 && !larva.traits.iter().any(|x| matches!(x, Trait::Venom { .. })) {
                     larva.traits.push(Trait::Venom { die: 3 });

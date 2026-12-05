@@ -10,7 +10,7 @@ use crate::battle::{footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE
 use crate::data::{self, BuildingDef};
 use crate::model::{Dmg, Template, Trait};
 use crate::rng::Rng;
-use crate::run::{Class, Find, Kind, Member, Run, Shop, Target, BOSS_EVERY};
+use crate::run::{BattleResult, Class, Find, Kind, Member, Run, Shop, Target, BOSS_EVERY};
 
 /// Golems the foundry can cast (units.ron keys), plain — their modules come from the trader.
 pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhanik"];
@@ -100,6 +100,12 @@ pub struct Defense {
     seen: Vec<bool>,
     /// The swarm's body as it hatches now (its mutations, its artifacts).
     body: Option<Template>,
+    /// A wave is a battle: the first body of the battle going on (all the waves since the field was last clear), and
+    /// how much the Devourer had eaten before it — what the run learns from it when the field is clear again.
+    battle_from: usize,
+    eaten_from: usize,
+    /// The Devourer fallen in the battle going on: his member, his growth and his meals — he comes back with them.
+    kept: Option<(usize, u32, u32)>,
     rng: Rng,
     /// Every order given, with the round it was given before (0 — before the first).
     pub orders: Vec<(u32, Order)>,
@@ -156,6 +162,9 @@ impl Defense {
             member_of: vec![],
             seen: vec![],
             body: None,
+            battle_from: 0,
+            eaten_from: 0,
+            kept: None,
             rng: Rng::new(seed ^ 0x0DEF_E25E),
             orders: vec![],
             over: false,
@@ -414,12 +423,29 @@ impl Defense {
 
     /// Member `m` comes out of the core (cast, bought, back from the repair) — or out of `at`.
     fn come_out_at(&mut self, m: usize, at: usize) -> Option<usize> {
+        let kept = self.kept.filter(|k| k.0 == m);
+        if kept.is_some() {
+            // the Devourer comes back out of the hive fed
+            self.run.fed = true;
+        }
         let body = self.run.body(&self.run.army[m]);
         let (x, y, f) = (self.bt.units[at].x, self.bt.units[at].y, self.bt.units[at].fp());
         let u = self.bt.arrive(0, body, x + f, y + f / 2, 6)?;
         self.track();
         self.member_of[u] = Some(m);
         self.run.army[m].broken = false;
+        // …and with the growth of the battle going on
+        if let Some((_, growth, meals)) = kept {
+            self.kept = None;
+            let v = &mut self.bt.units[u];
+            for _ in 0..growth {
+                let gain = v.t.hp / 2;
+                v.t.hp += gain;
+                v.hp += gain;
+            }
+            v.growth = growth;
+            v.meals = meals;
+        }
         Some(u)
     }
 
@@ -461,12 +487,7 @@ impl Defense {
 
     /// The swarm's points on the field now (its leader is free).
     fn swarm_points(&self) -> u32 {
-        self.bt
-            .live()
-            .map(|k| &self.bt.units[k])
-            .filter(|u| u.side == 0 && u.present() && u.t.is_army() && !u.t.has(Trait::Leader))
-            .map(|u| Run::points(&u.t))
-            .sum()
+        self.bt.points_of(0)
     }
 
     // ---------------------------------------------------------------- the round
@@ -491,6 +512,12 @@ impl Defense {
         // the army waits at its line while a wave comes on and when there is no one to fight; a wave that stands
         // off (shooters, a leader behind his men) it goes out after
         self.bt.holding = self.waves.is_empty() || round < self.wave_at + data::defense().hold_rounds;
+        // the swarm's limit holds the larvae out of the enemy's bodies too
+        self.bt.cap[0] = (self.run.class == Class::Swarm).then(|| self.run.limit());
+        // with no wave on the field there is nothing to eat: the Devourer does not starve between battles
+        if self.waves.is_empty() {
+            self.feed();
+        }
         self.bt.step();
         self.track();
         self.after_round();
@@ -527,8 +554,23 @@ impl Defense {
         }
         self.waves.push((n, vec![]));
         self.bring_on();
+        // a wave is a battle: what happens as a battle begins happens now for everyone on the field; the Devourer
+        // comes to it fed
+        self.bt.wave_begins();
+        self.feed();
         self.wave_at = self.bt.round + 1;
         self.next_wave = self.wave_at + r.wave_rounds;
+    }
+
+    /// The Devourer has eaten as of now (he starves only rounds without a meal in a battle).
+    fn feed(&mut self) {
+        let round = self.bt.round;
+        for k in self.bt.live().collect::<Vec<_>>() {
+            let u = &mut self.bt.units[k];
+            if u.side == 0 && u.t.has(Trait::Grows) && u.t.has(Trait::Leader) {
+                u.last_meal = u.last_meal.max(round);
+            }
+        }
     }
 
     /// The waves' bodies still waiting come on at the right edge, as many as find room — `BATCH` at a time, the next
@@ -824,6 +866,9 @@ impl Defense {
                 let pits = self.buildings.iter().any(|b| !b.ruined && b.key == "yama" && self.bt.units[b.unit].present());
                 let wait = if lead { r.leader_return } else { r.return_rounds };
                 let wait = if pits && !lead { wait / 2 } else { wait };
+                if lead && self.bt.units[u].t.has(Trait::Grows) {
+                    self.kept = Some((m, self.bt.units[u].growth, self.bt.units[u].meals));
+                }
                 self.run.army[m].broken = true;
                 self.member_of[u] = None;
                 self.returning.push((m, round + wait.max(1)));
@@ -844,6 +889,7 @@ impl Defense {
             }
         }
         self.waves.retain(|(n, _)| !done.contains(n));
+        let cleared = !done.is_empty() && self.waves.is_empty();
         for n in done {
             let boss = n.is_multiple_of(BOSS_EVERY);
             self.broken += 1;
@@ -871,6 +917,50 @@ impl Defense {
                 self.next_wave = self.next_wave.min(round + 1 + if boss { 3 * r.breather } else { r.breather });
             }
         }
+        if cleared {
+            self.battle_over();
+        }
+    }
+
+    /// The field is clear: a battle is over (a wave is a battle). The run learns from it as from a battle won; the
+    /// army's bodies are made again as the run has them now (what the battle bolted on, grew, wore off is gone: the
+    /// Maniac's trophies, the Devourer's growth, the Colossus's plates); what a battle allows once is allowed again.
+    fn battle_over(&mut self) {
+        let mut foe_kills: Vec<(u8, u32)> = vec![];
+        for u in self.bt.units[self.battle_from..].iter().filter(|u| u.side == 1 && u.kills > 0) {
+            if let Some(k) = u.kind {
+                match foe_kills.iter_mut().find(|e| e.0 == k) {
+                    Some(e) => e.1 += u.kills,
+                    None => foe_kills.push((k, u.kills)),
+                }
+            }
+        }
+        let eaten = self.bt.eaten[0][self.eaten_from.min(self.bt.eaten[0].len())..].iter().filter_map(|&t| self.bt.units[t].kind).collect();
+        let marks = self.bt.marks[0].to_vec();
+        self.bt.marks[0] = [0; crate::model::Artifact::ALL.len()];
+        let res = BattleResult { won: true, dead: vec![], kills: 0, foe_kills, eaten, marks };
+        self.run.after_wave(&res);
+        self.refit_all();
+        for k in self.bt.live().collect::<Vec<_>>() {
+            let u = &mut self.bt.units[k];
+            if u.side != 0 || !u.present() || u.t.has(Trait::Building) {
+                continue;
+            }
+            u.growth = 0;
+            u.meals = 0;
+            u.kills = 0;
+            u.trophies = 0;
+            u.laid = 0;
+            u.charged = false;
+            u.defied = false;
+            u.rewound = false;
+            u.shed = 0;
+            u.zeal = 0;
+            u.plates = u.t.abilities.iter().find_map(|a| if let crate::model::Ability::Plates(n) = a { Some(*n) } else { None }).unwrap_or(0);
+        }
+        self.kept = None;
+        self.battle_from = self.bt.units.len();
+        self.eaten_from = self.bt.eaten[0].len();
     }
 
     /// Metal / biomass paid: the whole of it now, a fraction kept for the next.

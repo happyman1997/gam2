@@ -340,3 +340,116 @@ fn a_clutch_bought_with_no_room_hatches_later() {
     assert_eq!(d.owed, 0, "room again: hatched");
     assert!(d.stats.hatched >= hatched + n);
 }
+
+// ---------------------------------------------------------------- a wave is a battle
+
+#[test]
+fn as_a_wave_comes_the_battle_begins_again() {
+    use sim::model::{Ability, Dmg};
+    let mut bt = sim::Battle::new(3).endless();
+    let inv = bt.place(0, sim::data::unit("izobretatel"), 2, 10);
+    bt.step();
+    bt.step();
+    // after the start: a golem beside the Inventor, a body that brings the pandemic, an enemy
+    let mut gun = sim::data::unit("orudie");
+    gun.abilities = vec![Ability::Bolt { every: 3, die: 6, bonus: 0, dmg: Dmg::Shock, range: 1 }];
+    let g = bt.place(0, gun, 2 + bt.units[inv].fp(), 10);
+    let mut carrier = sim::data::osob();
+    carrier.abilities.push(Ability::Pandemic { n: 1 });
+    bt.place(0, carrier, 0, 0);
+    let foe = bt.place(1, sim::data::unit("mechnik"), 30, 10);
+    bt.step();
+    assert!(!bt.units[g].augmented && bt.units[foe].infected.is_none(), "nothing begins in the middle of a battle");
+    // a wave: the battle begins again for everyone on the field
+    bt.wave_begins();
+    bt.step();
+    let up = Ability::Bolt { every: 2, die: 8, bonus: 0, dmg: Dmg::Shock, range: 1 };
+    assert_eq!(bt.units[g].t.abilities, vec![up], "the augment on the golem cast later");
+    assert_eq!(bt.units[foe].infected, Some(0), "the pandemic on the wave");
+    // the next wave does not raise the augment again; a body made anew keeps it
+    bt.wave_begins();
+    bt.step();
+    assert_eq!(bt.units[g].t.abilities, vec![up]);
+    let mut plain = sim::data::unit("orudie");
+    plain.abilities = vec![Ability::Bolt { every: 3, die: 6, bonus: 0, dmg: Dmg::Shock, range: 1 }];
+    bt.refit(g, plain);
+    assert_eq!(bt.units[g].t.abilities, vec![up], "refit keeps the battle's augment");
+}
+
+#[test]
+fn the_swarms_limit_holds_the_larvae_out_of_the_enemy() {
+    let larvae = |cap: Option<u32>| {
+        let mut bt = sim::Battle::new(5).endless();
+        let foe = bt.place(1, sim::data::unit("mechnik"), 20, 10);
+        bt.units[foe].infected = Some(0);
+        bt.cap[0] = cap;
+        bt.hurt(foe, 100_000, sim::model::Dmg::Blunt);
+        bt.units.iter().filter(|u| u.side == 0 && u.alive).count()
+    };
+    assert_eq!(larvae(None), 2, "no limit (a run's battle): two larvae");
+    assert_eq!(larvae(Some(1)), 1, "room for one");
+    assert_eq!(larvae(Some(0)), 0, "the swarm at its limit: none");
+}
+
+/// The swarm's Devourer on the field.
+fn devourer(d: &Defense) -> Option<usize> {
+    (0..d.bt.units.len()).find(|&u| {
+        let v = &d.bt.units[u];
+        v.side == 0 && v.present() && v.t.has(Trait::Grows) && v.t.has(Trait::Leader)
+    })
+}
+
+#[test]
+fn the_devourer_starves_only_in_a_battle_and_comes_back_fed_and_grown() {
+    let mut d = Defense::new(Class::Swarm, 2, 43);
+    d.next_wave = u32::MAX; // no wave: nothing to eat — and no battle to starve in
+    let u = devourer(&d).unwrap();
+    assert!(d.bt.units[u].t.traits.iter().any(|x| matches!(x, Trait::Hungry { .. })), "hungry at the start");
+    let (hp, base) = (d.bt.units[u].hp, d.bt.units[u].t.hp);
+    steps(&mut d, 10);
+    assert_eq!(d.bt.units[u].hp, hp, "no hunger between battles");
+    // grown twice, he falls: he comes back out of the hive with his growth, fed
+    d.bt.units[u].growth = 2;
+    d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert!(!d.bt.units[u].alive);
+    steps(&mut d, sim::data::defense().leader_return + 1);
+    let v = devourer(&d).expect("back out of the hive");
+    assert_eq!(d.bt.units[v].growth, 2, "his growth kept");
+    let grown = {
+        let a = base + base / 2;
+        a + a / 2
+    };
+    assert_eq!(d.bt.units[v].t.hp, grown);
+    assert!(!d.bt.units[v].t.traits.iter().any(|x| matches!(x, Trait::Hungry { .. })), "fed");
+}
+
+#[test]
+fn the_field_clear_is_a_battle_over() {
+    let mut d = Defense::new(Class::Swarm, 2, 45);
+    while d.wave == 0 {
+        d.step();
+    }
+    d.next_wave = u32::MAX;
+    let u = devourer(&d).unwrap();
+    let base = d.bt.units[u].t.hp;
+    d.bt.units[u].growth = 2;
+    d.bt.units[u].meals = 5;
+    d.bt.units[u].t.hp += 100;
+    // the whole wave falls at once
+    d.pending.clear();
+    for _ in 0..5 {
+        for k in 0..d.bt.units.len() {
+            if d.bt.units[k].side == 1 && d.bt.units[k].present() {
+                d.bt.hurt(k, 100_000, sim::model::Dmg::Blunt);
+            }
+        }
+    }
+    let won = d.run.stats.won;
+    d.step();
+    assert_eq!(d.broken, 1);
+    assert_eq!(d.run.stats.won, won + 1, "the run counts a battle won");
+    assert_eq!((d.bt.units[u].growth, d.bt.units[u].meals), (0, 0), "the battle's growth is gone");
+    assert_eq!(d.bt.units[u].t.hp, base, "his body as the run has it");
+    assert!(d.bt.marks[0].iter().all(|&m| m == 0), "the artifacts' marks went to the run");
+}
