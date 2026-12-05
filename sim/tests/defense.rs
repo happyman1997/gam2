@@ -1,8 +1,8 @@
 //! The defense (docs/DEFENSE.md): the endless battle at the base, its waves, its buildings, its orders.
 
 use sim::battle::{AURA_COVER, AURA_FIRE, AURA_REACH, HOLD_X, ZONE};
-use sim::defense::{Defense, Order};
-use sim::model::Trait;
+use sim::defense::{Defense, Order, ELITE_AT};
+use sim::model::{Trait, Weather};
 use sim::run::{Class, Kind, ROOM};
 
 /// The first place a building of `key` may go, scanning the zone column by column.
@@ -542,10 +542,10 @@ fn the_fathers_foundry_casts_nothing_his_dock_makes_the_colossus() {
     let (hp, bonus) = (d.bt.units[c].t.hp, d.bt.units[c].t.bonus);
     let (x, y) = free(&d, "dok");
     assert!(d.order(Order::Build { key: "dok".into(), x, y }));
-    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp * 3 / 10, bonus + 1), "the dock I");
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp / 2, bonus + 2), "the dock I: half his health again, +2 to his blow");
     let b = d.buildings.iter().position(|b| b.key == "dok").unwrap();
     assert!(d.order(Order::Upgrade { b }));
-    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp * 6 / 10, bonus + 2), "the dock II");
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp * 2 / 2, bonus + 4), "the dock II");
     let u = d.buildings[b].unit;
     d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
     d.step();
@@ -698,4 +698,136 @@ fn the_bot_builds_its_own_plan_when_given_one() {
     }
     assert!(d.buildings.len() > 3, "the bot built");
     assert!(d.buildings.iter().skip(1).all(|b| b.key == "stena"), "walls alone: {:?}", d.buildings.iter().map(|b| &b.key).collect::<Vec<_>>());
+}
+
+/// Steps until wave `n` has been sent (the waves made to come one after another, by the timer).
+fn until_wave(d: &mut Defense, n: u32) {
+    while d.wave < n && !d.over {
+        d.next_wave = d.next_wave.min(d.bt.round + 1);
+        d.step();
+    }
+}
+
+#[test]
+fn the_third_wave_of_a_faction_is_an_elite_with_a_face_heat_twin_two() {
+    for heat in [0u8, 1] {
+        let mut d = Defense::start(Class::Foundry, 1, 41, heat);
+        until_wave(&mut d, ELITE_AT - 1);
+        assert!(d.faces.is_empty(), "a plain wave has no face");
+        until_wave(&mut d, ELITE_AT);
+        let want = if heat == 0 { 1 } else { 2 };
+        assert_eq!(d.faces.len(), want, "Heat {heat}: {:?}", d.faces);
+        assert!(d.faces.len() < 2 || d.faces[0] != d.faces[1]);
+        // an elite is a fifth stronger, as in the run (Heat: twin — half again); a boss a third
+        let elite = if heat == 0 { 1.2 } else { sim::data::defense().heat.twin_elite };
+        assert!((d.budget(3, Kind::Elite) / d.budget(3, Kind::Fight) - elite).abs() < 1e-4);
+        assert!((d.budget(5, Kind::Boss) / d.budget(5, Kind::Fight) - 1.3).abs() < 1e-4);
+    }
+}
+
+#[test]
+fn heat_makes_the_bosses_stronger_the_prices_dearer_the_pay_less_the_waves_sooner() {
+    let h = sim::data::defense().heat;
+    let cold = Defense::new(Class::Foundry, 1, 43);
+    // Heat 6: twin, storms, dear, greed, horde, tyrant
+    let hot = Defense::start(Class::Foundry, 1, 43, 6);
+    let r = |a: f32, b: f32| (a / b * 100.0).round() / 100.0;
+    assert_eq!(r(hot.budget(4, Kind::Fight), cold.budget(4, Kind::Fight)), 1.0, "a plain wave as it was");
+    assert_eq!(r(hot.budget(5, Kind::Boss), cold.budget(5, Kind::Boss)), 1.2, "tyrant: a boss a fifth more");
+    let dear = |p: i32| (p * h.dear as i32 + 9) / 10;
+    assert_eq!(hot.price("bashnya"), dear(cold.price("bashnya")), "dear");
+    assert_eq!(hot.cast_price("strazh"), dear(cold.cast_price("strazh")));
+    // greed: a wave's coming pays less; horde: the next comes sooner
+    let (mut a, mut b) = (cold, hot);
+    let (ma, mb) = (a.run.money, b.run.money);
+    until_wave(&mut a, 1);
+    until_wave(&mut b, 1);
+    let s = sim::data::defense().stipend;
+    assert_eq!(a.run.money - ma, s);
+    assert_eq!(b.run.money - mb, (s as f32 * h.greed).floor() as i32);
+    assert_eq!(a.next_wave - a.bt.round, sim::data::defense().wave_rounds);
+    assert_eq!(b.next_wave - b.bt.round, h.horde_rounds);
+}
+
+#[test]
+fn heat_storms_puts_a_sky_over_every_faction() {
+    let skies = |heat: u8| -> Vec<Weather> {
+        (0..16)
+            .map(|seed| {
+                let mut d = Defense::start(Class::Foundry, 1, 100 + seed, heat);
+                until_wave(&mut d, 1);
+                d.bt.weather
+            })
+            .collect()
+    };
+    assert!(skies(0).iter().all(|&w| w == Weather::Clear), "no weather without Heat");
+    let hot = skies(2);
+    assert!(hot.iter().all(|&w| w != Weather::Clear), "every faction under a sky: {hot:?}");
+    assert!([Weather::Storm, Weather::Quake, Weather::Night].iter().all(|w| hot.contains(w)), "{hot:?}");
+}
+
+#[test]
+fn heat_scarce_the_trader_brings_one_good_less_and_a_wave_pays_nothing_as_it_comes() {
+    let offers = |heat: u8| {
+        let mut d = Defense::start(Class::Foundry, 1, 47, heat);
+        while d.shop.is_none() && !d.over && d.bt.round < 600 {
+            d.bot();
+            d.step();
+        }
+        d.shop.expect("the trader has come").offers.len()
+    };
+    assert_eq!(offers(7), offers(0) - 1);
+    let mut d = Defense::start(Class::Foundry, 1, 47, 7);
+    let m = d.run.money;
+    until_wave(&mut d, 1);
+    assert_eq!(d.run.money, m, "no stipend");
+}
+
+#[test]
+fn heat_lean_the_foundry_has_less_power() {
+    let cold = Defense::new(Class::Foundry, 1, 49);
+    let hot = Defense::start(Class::Foundry, 1, 49, 8);
+    assert_eq!(hot.power_free(), cold.power_free() - 2);
+    assert_eq!(hot.run.lead_cap() + 2, cold.run.lead_cap(), "and the run's leadership 2 less");
+}
+
+#[test]
+fn a_wave_down_to_a_quarter_is_broken_and_the_rest_run() {
+    let mut d = Defense::new(Class::Foundry, 1, 51);
+    while d.wave == 0 || !d.pending.is_empty() {
+        d.step();
+    }
+    d.next_wave = u32::MAX;
+    let foes: Vec<usize> = (0..d.bt.units.len()).filter(|&k| d.bt.units[k].side == 1 && d.bt.units[k].present()).collect();
+    let n = foes.len();
+    let keep = n / 4;
+    assert!(keep >= 2, "a wave big enough: {n}");
+    // one more than a quarter standing: not broken yet
+    for &k in &foes[..n - keep - 1] {
+        d.bt.hurt(k, 100_000, sim::model::Dmg::Blunt);
+    }
+    d.step();
+    assert_eq!(d.broken, 0, "{} of {n} stand", keep + 1);
+    // a quarter: broken, the rest run
+    d.bt.hurt(foes[n - keep - 1], 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert_eq!(d.broken, 1);
+    let left: Vec<usize> = foes[n - keep..].iter().copied().filter(|&k| d.bt.units[k].present()).collect();
+    assert!(!left.is_empty() && left.iter().all(|&k| d.bt.units[k].fleeing), "the rest run");
+}
+
+#[test]
+fn the_architects_walls_do_not_wall_up_the_base() {
+    let mut d = Defense::new(Class::Foundry, 3, 53);
+    let laid = |d: &Defense| d.bt.units.iter().filter(|u| u.side == 0 && u.present() && u.t.has(Trait::Wall) && !u.t.has(Trait::Building)).count();
+    let mut most = 0;
+    while d.wave < 8 && !d.over {
+        d.bot();
+        d.step();
+        most = most.max(laid(&d));
+    }
+    assert!(most > 4 && most <= sim::battle::WALLS_STANDING, "his blueprint and masons' walls standing at most: {most}");
+    // and he builds a quarter cheaper
+    let other = Defense::new(Class::Foundry, 1, 53);
+    assert_eq!(d.price("bashnya"), other.price("bashnya") * 3 / 4);
 }

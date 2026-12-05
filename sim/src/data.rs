@@ -411,8 +411,9 @@ pub struct DefenseRules {
     pub wave_rounds: u32,
     pub breather: u32,
     pub hold_rounds: u32,
-    pub wave_scale: BTreeMap<String, f32>,
-    pub wave_growth: f32,
+    pub rout: f32,
+    /// The waves' own curve, by class (`foundry`, `swarm`).
+    pub curve: BTreeMap<String, WaveCurve>,
     pub bounty: f32,
     pub bounty_growth: f32,
     pub wave_bonus: i32,
@@ -430,7 +431,26 @@ pub struct DefenseRules {
     pub stipend: i32,
     /// The leaders whose foundry casts nothing (their metal goes into their own building).
     pub no_cast: Vec<String>,
+    pub heat: DefenseHeat,
     pub buildings: Vec<BuildingDef>,
+}
+
+/// What Heat's burdens are in the defense where the run's would not do (DEFENSE.md, «Жар в обороне»): prices `dear`
+/// tenths of themselves, pay `greed` of itself, the waves every `horde_rounds`, a twin elite `twin_elite` times a wave.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct DefenseHeat {
+    pub dear: u32,
+    pub greed: f32,
+    pub horde_rounds: u32,
+    pub twin_elite: f32,
+}
+
+/// How strong the defense's waves are, in the class's reference army (as the run's curve, curve.ron): the first
+/// `first`, every next `growth` times the one before.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct WaveCurve {
+    pub first: f32,
+    pub growth: f32,
 }
 
 /// A building of the defense: whose (`foundry`, `swarm`; a leader's own — one of it at a time), the core or not, its

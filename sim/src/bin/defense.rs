@@ -2,8 +2,10 @@
 //! falls (the wave, and the world's faction: О — the Order, П — the Graveyard, Ч — the Thicket), what it built and
 //! made, how long a defense takes to play.
 //! `cargo run --release --bin defense -- 8 [foundry|swarm|both] [cap]` — `cap` waves at most (40 by default);
-//! `WAVES=x` — the waves `x` times the curve instead of the class's `wave_scale`; `PLAN=stena,val` — the bot builds
-//! these (round and round) instead of its class's plan and its leader's own building.
+//! `WAVES=x` — the waves `x` times the curve (defense.ron); `GROWTH=g` — every wave `g` times the last instead of the
+//! curve's; `HEAT=n` — at that level of Heat; `CURSE=dear` — that burden of Heat alone on; `PLAN=stena,val` — the
+//! bot builds these (round and round) instead of its class's plan and its leader's own building; `ONLY=3` — that
+//! leader of the class alone.
 
 use rayon::prelude::*;
 use sim::data;
@@ -36,9 +38,17 @@ fn letter(key: &str) -> char {
 
 fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     let t0 = Instant::now();
-    let mut d = Defense::new(class, leader, seed);
-    if let Some(x) = std::env::var("WAVES").ok().and_then(|s| s.parse().ok()) {
-        d.wave_scale = x;
+    let heat = std::env::var("HEAT").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let mut d = Defense::start(class, leader, seed, heat);
+    if let Ok(k) = std::env::var("CURSE") {
+        let b = sim::run::HEAT.iter().chain(sim::run::CURSES.iter()).find(|b| b.key() == k).expect("a burden's key");
+        d.run.curses.push(*b);
+    }
+    if let Some(x) = std::env::var("WAVES").ok().and_then(|s| s.parse::<f32>().ok()) {
+        d.curve.first *= x;
+    }
+    if let Some(g) = std::env::var("GROWTH").ok().and_then(|s| s.parse::<f32>().ok()) {
+        d.curve.growth = g;
     }
     if let Ok(p) = std::env::var("PLAN") {
         d.plan = Some(p.split(',').map(str::to_string).collect());
@@ -82,10 +92,19 @@ fn main() {
         _ => vec![Class::Foundry, Class::Swarm],
     };
     let r = data::defense();
-    println!("defense: {n} per leader, at most {cap} waves; waves {} rounds apart, ×{} past the curve", r.wave_rounds, r.wave_growth);
+    let c = |k: &str| r.curve[k];
+    println!(
+        "defense: {n} per leader, at most {cap} waves; waves {} rounds apart; curve: foundry {} ×{}, swarm {} ×{}",
+        r.wave_rounds,
+        c("foundry").first,
+        c("foundry").growth,
+        c("swarm").first,
+        c("swarm").growth
+    );
     let names = ["Отец колосса", "Изобретатель", "Маньяк", "Зодчий", "Матка", "Разум улья", "Пожиратель", "Чума"];
     for class in classes {
-        for li in 0..class.leaders().len() {
+        let only: Option<usize> = std::env::var("ONLY").ok().and_then(|s| s.parse().ok());
+        for li in (0..class.leaders().len()).filter(|&l| only.is_none_or(|o| o == l)) {
             let name = names[li + if class == Class::Foundry { 0 } else { 4 }];
             let outs: Vec<Out> = (0..n).into_par_iter().map(|s| play(class, li, 1000 + s * 7919, cap)).collect();
             let mut waves: Vec<u32> = outs.iter().map(|o| o.broken).collect();

@@ -29,6 +29,9 @@ pub const TESLA_REACH: i32 = 5;
 pub const TESLA_DIE: u32 = 4;
 /// How many walls a mason lays in a battle (Кладка стены).
 pub const LAY_MAX: u8 = 3;
+/// The defense (one endless battle, a wave a battle): no more of a side's laid and risen walls stand at once — else
+/// the masons and the Architect's blueprint would wall the base up wave by wave.
+pub const WALLS_STANDING: usize = 12;
 /// Гарнизон: the Architect's army waits behind his walls up to this round at most.
 pub const GARRISON_ROUNDS: u32 = 10;
 /// The ground of a cell (`Battle::ground`): bare, the slime a fallen body of the swarm leaves, the oil a broken
@@ -653,6 +656,13 @@ impl Battle {
     /// The web on the field, cell by cell (`y * W + x`): the side that spun it, -1 none.
     pub fn web(&self) -> &[i8] {
         &self.web
+    }
+
+    /// The sky changed in the middle of a battle (the defense: a faction's weather): an earlier quake's cracks close.
+    pub fn set_weather(&mut self, w: Weather) {
+        self.weather = w;
+        self.rifts = 0;
+        self.rift.iter_mut().for_each(|r| *r = false);
     }
 
     /// The battle under a sky (a road's weather).
@@ -2462,7 +2472,7 @@ impl Battle {
     /// Кладка стены: a wall on a free cell beside the mason, the enemy's side first — under the enemy's nose too. False
     /// if no enemy is near enough to build against, it has laid its share, or there is no room.
     fn lay(&mut self, i: usize) -> bool {
-        if self.units[i].laid >= LAY_MAX {
+        if self.units[i].laid >= LAY_MAX || (self.endless && self.laid_walls(self.units[i].side) >= WALLS_STANDING) {
             return false;
         }
         let Some((_, d)) = self.nearest_enemy(i) else { return false };
@@ -2490,10 +2500,19 @@ impl Battle {
         true
     }
 
+    /// A side's laid and risen walls standing (not the buildings).
+    fn laid_walls(&self, side: u8) -> usize {
+        self.live.iter().filter(|&&k| {
+            let u = &self.units[k];
+            u.side == side && u.present() && u.t.has(Trait::Wall) && !u.t.has(Trait::Building)
+        }).count()
+    }
+
     /// Чертёж: `n` wall segments rise in front of the army — a column two cells before its front, two walls and a gap of
-    /// two, from the middle of the army out.
+    /// two, from the middle of the army out. The defense: as each wave comes, those of the `n` fallen rise again.
     fn blueprint(&mut self, i: usize, n: u32) {
         let side = self.units[i].side;
+        let n = if self.endless { n.min(WALLS_STANDING.saturating_sub(self.laid_walls(side)) as u32) } else { n };
         let mine: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].side == side && self.units[k].present()).collect();
         if mine.is_empty() {
             return;
@@ -3982,10 +4001,10 @@ impl Battle {
     }
 
     /// Гроза: lightning from the sky on one of those on the field, the big and the iron ones far likelier: 1–8, as
-    /// lightning (and through the slime round it).
+    /// lightning (and through the slime round it). The defense: on the buildings too.
     fn strike(&mut self) {
         let cands: Vec<(usize, u32)> = self.live.iter().copied()
-            .filter(|&i| self.units[i].present() && (self.units[i].t.is_army() || self.is_wall(i)))
+            .filter(|&i| self.units[i].present() && (self.units[i].t.is_army() || self.is_wall(i) || (self.endless && self.units[i].t.has(Trait::Building))))
             .map(|i| {
                 let t = &self.units[i].t;
                 let w = 1 + t.size + if t.armor_type.metal() { 6 } else { 0 };

@@ -462,6 +462,8 @@ pub struct Run {
     /// The curses the events put on in the run.
     #[serde(default)]
     pub curses: Vec<Burden>,
+    /// What Heat's dear makes a price, in tenths of it (the run: 15 — half again; the defense its own).
+    pub dear: u32,
     /// What the events remember for their chains: (flag, the battle it was set before).
     #[serde(default)]
     pub flags: Vec<(String, u32)>,
@@ -558,6 +560,7 @@ impl Run {
             met: vec![],
             heat: heat.min(HEAT.len() as u8),
             curses: vec![],
+            dear: 15,
             flags: vec![],
             seen: vec![],
             locked,
@@ -621,10 +624,10 @@ impl Run {
         self.locked.iter().any(|k| k == key)
     }
 
-    /// A price as the burdens make it (the trader dear: half again).
+    /// A price as the burdens make it (the trader dear: half again; the defense's dear: `dear` tenths).
     pub fn price(&self, p: i32) -> i32 {
         if self.burdened(Burden::Dear) {
-            (p * 3 + 1) / 2
+            (p * self.dear as i32 + 9) / 10
         } else {
             p
         }

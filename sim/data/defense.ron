@@ -3,17 +3,22 @@
 #![enable(implicit_some)]
 (
     // the waves: the first comes at `first_wave`; the next when the last is broken and `breather` rounds have passed,
-    // or `wave_rounds` after it came, whichever is sooner. A wave is as strong as the run's curve says for a battle of
-    // its number (curve.ron; every fifth a boss), times the class's `wave_scale`; past the curve's end `wave_growth`
-    // more a wave. Five waves a faction of the world, in the run's order, round and round. A wave too big for the
-    // enemy's zone comes on as room frees; the next does not come while one still waits to.
+    // or `wave_rounds` after it came, whichever is sooner. Five waves a faction of the world, in the run's order, round
+    // and round: the third an elite (an affix on the whole wave), the fifth a boss. A wave too big for the enemy's
+    // zone comes on as room frees; the next does not come while one still waits to.
     first_wave: 3,
     wave_rounds: 16,
     breather: 3,
     // the army holds its line for `hold_rounds` as a wave comes on; after that it goes out after those standing off
     hold_rounds: 8,
-    wave_scale: {"foundry": 2.0, "swarm": 0.7},
-    wave_growth: 1.1,
+    // a wave is broken when no more than this share of the bodies it came with stand, and none is still to come: the
+    // rest run (a boss's wave not while the boss stands) — the stragglers of many waves do not keep them all unbroken
+    rout: 0.25,
+    // how strong the waves are: the defense's own curve, by class, in the class's reference army as the run's
+    // (curve.ron: Forges, swarm points) — the first wave `first`, every next `growth` times the one before; an elite
+    // and a boss more as in the run. A curve of one growth makes a burden of Heat that strengthens the enemy cost the
+    // same number of waves wherever the defense falls. Fitted by the `defense` tool's bot (docs/BALANCE.md)
+    curve: {"foundry": (first: 5.0, growth: 1.15), "swarm": (first: 56.0, growth: 1.2)},
     // what the enemy pays: metal / biomass for its fallen — a wave's are worth `bounty` and `bounty_growth` more for
     // every wave before it, shared among its bodies by their health (the summoned and the risen pay nothing) — and
     // for a wave broken, a boss's more
@@ -43,6 +48,11 @@
     stipend: 3,
     // the leaders whose foundry casts nothing: the Father of the Colossus — his metal goes into the Colossus (the dock)
     no_cast: ["otets_kolossa"],
+    // Heat (CONCEPT.md, «Жар»): the run's burdens, where the defense's economy and waves would make one level a cliff
+    // and another nothing, made to steps as equal as the bot tells them (DEFENSE.md, «Жар в обороне»): dear — prices
+    // `dear` tenths of themselves; greed — the pay `greed` of itself; horde — a wave every `horde_rounds`; twin — an
+    // elite `twin_elite` times a wave, with two affixes; storms — every faction under a sky
+    heat: (dear: 11, greed: 0.9, horde_rounds: 14, twin_elite: 1.5),
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code
@@ -82,7 +92,7 @@
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
         // ---- Литейщик: свои постройки лидеров
-        (key: "dok", class: "foundry", leader: "otets_kolossa", cost: 12, power: 2, body: (
+        (key: "dok", class: "foundry", leader: "otets_kolossa", cost: 8, power: 2, body: (
             name: "Док титана", size: 5, hp: 90, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 4, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
@@ -95,9 +105,9 @@
             range: 1, armor_type: Iron, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
         (key: "bastion", class: "foundry", leader: "zodchiy", cost: 12, power: 1, body: (
-            name: "Бастион", size: 5, hp: 150, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 6, morale: 99, speed: 0,
-            range: 1, armor_type: Stone, golem: false,
-            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+            name: "Бастион", size: 5, hp: 150, die: 8, bonus: 2, dmg: Blunt, init: 3, armor: 6, morale: 99, speed: 0,
+            range: 8, armor_type: Stone, golem: false,
+            traits: [Building, Mindless, PoisonImmune, Unstoppable], abilities: [PointBlank])),
         // ---- Рой
         (key: "uley", class: "swarm", core: true, cost: 0, power: 0, body: (
             name: "Улей", size: 7, hp: 320, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 2, morale: 99, speed: 0,

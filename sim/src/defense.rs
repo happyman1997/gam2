@@ -8,14 +8,16 @@
 
 use crate::battle::{footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE, AURA_REACH, H, ZONE};
 use crate::data::{self, BuildingDef};
-use crate::model::{Dmg, Template, Trait};
+use crate::model::{Affix, Dmg, Template, Trait, Weather};
 use crate::rng::Rng;
-use crate::run::{BattleResult, Class, Find, Kind, Member, Run, Shop, Target, BOSS_EVERY};
+use crate::run::{BattleResult, Burden, Class, Find, Kind, Member, Run, Shop, Target, BOSS_EVERY};
 
 /// Golems the foundry can cast (units.ron keys), plain — their modules come from the trader.
 pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhanik"];
 /// The highest level of a building.
 pub const MAX_LEVEL: u8 = 3;
+/// The elite of a faction's five waves (the third): the whole wave with a face — an affix (Heat: two).
+pub const ELITE_AT: u32 = 3;
 
 /// What the player orders between two rounds.
 #[derive(Clone, Debug, PartialEq)]
@@ -89,8 +91,10 @@ pub struct Defense {
     pub broken: u32,
     /// The round the next wave comes.
     pub next_wave: u32,
-    /// How strong the waves are against the curve: the class's `wave_scale` (defense.ron); the tools may change it.
-    pub wave_scale: f32,
+    /// How strong the waves are: the class's curve (defense.ron); the tools may change it.
+    pub curve: data::WaveCurve,
+    /// The face of the last wave sent: its affixes (an elite's; a tyrant boss's) — for the game to say.
+    pub faces: Vec<Affix>,
     /// The waves on the field: each one's number and its bodies still there.
     waves: Vec<(u32, Vec<usize>)>,
     /// A wave's bodies that found no room at the right edge: each comes on as room frees (its wave, its body, what
@@ -124,6 +128,8 @@ pub struct Defense {
     eaten_from: usize,
     /// The Devourer fallen in the battle going on: his member, his growth and his meals — he comes back with them.
     kept: Option<(usize, u32, u32)>,
+    /// The bodies each wave on the field came with.
+    came_with: Vec<(u32, usize)>,
     /// The stats and what each had dealt as the last wave was broken; the round each wave on the field came.
     from_stats: DefStats,
     from_dealt: Vec<i32>,
@@ -155,7 +161,12 @@ fn class_key(c: Class) -> &'static str {
 impl Defense {
     /// A defense for a class's leader: the core on the left edge, the leader's start army before it.
     pub fn new(class: Class, leader: usize, seed: u64) -> Defense {
-        let run = Run::new(class, leader, seed);
+        Self::start(class, leader, seed, 0)
+    }
+
+    /// A defense at a level of Heat (CONCEPT.md, «Жар»; what each burden is in the defense — DEFENSE.md).
+    pub fn start(class: Class, leader: usize, seed: u64, heat: u8) -> Defense {
+        let run = Run::start(class, leader, seed, heat, vec![]);
         let bt = Battle::new(seed).endless();
         Self::with(run, bt)
     }
@@ -171,7 +182,8 @@ impl Defense {
         run.path.clear();
         let r = data::defense();
         let seed = run.seed;
-        let wave_scale = r.wave_scale.get(class_key(run.class)).copied().unwrap_or(1.0);
+        let curve = r.curve[class_key(run.class)];
+        run.dear = r.heat.dear;
         let mut d = Defense {
             run,
             bt,
@@ -179,7 +191,8 @@ impl Defense {
             wave: 0,
             broken: 0,
             next_wave: r.first_wave,
-            wave_scale,
+            curve,
+            faces: vec![],
             waves: vec![],
             pending: vec![],
             worth: vec![],
@@ -200,6 +213,7 @@ impl Defense {
             from_stats: DefStats::default(),
             from_dealt: vec![],
             came: vec![],
+            came_with: vec![],
             summaries: vec![],
             rng: Rng::new(seed ^ 0x0DEF_E25E),
             plan: None,
@@ -266,22 +280,23 @@ impl Defense {
         self.bt.live().find(|&k| self.bt.units[k].present() && self.member_of.get(k).copied().flatten().is_some_and(|m| self.run.is_leader(&self.run.army[m])))
     }
 
-    /// Member `m`'s body as it comes out: the run's, and the Colossus as strong as his dock makes him (+30 % health and
-    /// +1 to his blow a level of it).
+    /// Member `m`'s body as it comes out: the run's, and the Colossus as strong as his dock makes him (half his health
+    /// again and +2 to his blow a level of it).
     fn member_body(&self, m: usize) -> Template {
         let mut body = self.run.body(&self.run.army[m]);
         if self.run.is_leader(&self.run.army[m]) {
             if let Some(lv) = self.standing("dok") {
-                body.hp += body.hp * 3 * lv as i32 / 10;
-                body.bonus += lv as i32;
+                body.hp += body.hp * lv as i32 / 2;
+                body.bonus += 2 * lv as i32;
             }
         }
         body
     }
 
-    /// The Foundry's power left: the foundry's own, less what the standing buildings eat (a generator gives).
+    /// The Foundry's power left: the foundry's own (Heat: lean — 2 less), less what the standing buildings eat (a
+    /// generator gives).
     pub fn power_free(&self) -> i32 {
-        data::defense().power - self.buildings.iter().filter(|b| !b.ruined).map(|b| data::building(&b.key).power).sum::<i32>()
+        data::defense().power - if self.run.burdened(Burden::Lean) { 2 } else { 0 } - self.buildings.iter().filter(|b| !b.ruined).map(|b| data::building(&b.key).power).sum::<i32>()
     }
 
     /// The buildings standing beside `u` (within a cell), of `key`.
@@ -298,7 +313,7 @@ impl Defense {
             return false;
         }
         let f = footprint(def.body.size);
-        if self.over || x < 0 || x + f > ZONE || self.run.money < def.cost || !self.bt.fits_building(def.body.size, x, y) {
+        if self.over || x < 0 || x + f > ZONE || self.run.money < self.price(key) || !self.bt.fits_building(def.body.size, x, y) {
             return false;
         }
         match self.run.class {
@@ -310,10 +325,30 @@ impl Defense {
         }
     }
 
+    /// What a building of `key` costs.
+    pub fn price(&self, key: &str) -> i32 {
+        self.building_price(data::building(key).cost)
+    }
+
     /// What a building a level up costs (its price again for II, twice for III).
     pub fn upgrade_price(&self, b: usize) -> i32 {
         let bl = &self.buildings[b];
-        data::building(&bl.key).cost.max(10) * bl.level as i32
+        self.building_price(data::building(&bl.key).cost.max(10) * bl.level as i32)
+    }
+
+    /// A building's price as the leader and the burdens make it: the Architect builds a quarter cheaper; Heat: dear —
+    /// `heat.dear` tenths of it.
+    fn building_price(&self, c: i32) -> i32 {
+        self.run.price(if self.leader() == "zodchiy" { c * 3 / 4 } else { c })
+    }
+
+    /// What the enemy pays (Heat: greed — `heat.greed` of it).
+    fn greed(&self, x: f32) -> f32 {
+        if self.run.burdened(Burden::Greed) {
+            x * data::defense().heat.greed
+        } else {
+            x
+        }
     }
 
     /// The leadership the Foundry's army and its queue hold.
@@ -322,9 +357,9 @@ impl Defense {
         self.run.lead_used() + casting + self.queue.iter().map(|k| Run::lead_cost(&data::unit(k))).sum::<u32>()
     }
 
-    /// What casting a golem of `key` costs.
-    pub fn cast_price(key: &str) -> i32 {
-        data::defense().cast_price * Run::lead_cost(&data::unit(key)) as i32
+    /// What casting a golem of `key` costs (Heat: dear — `heat.dear` tenths of it).
+    pub fn cast_price(&self, key: &str) -> i32 {
+        self.run.price(data::defense().cast_price * Run::lead_cost(&data::unit(key)) as i32)
     }
 
     /// Whether a golem of `key` can be queued: the Foundry, the money, the leadership.
@@ -333,7 +368,7 @@ impl Defense {
             && !self.over
             && !data::defense().no_cast.iter().any(|k| k == self.leader())
             && CASTABLE.contains(&key)
-            && self.run.money >= Self::cast_price(key)
+            && self.run.money >= self.cast_price(key)
             && self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap()
     }
 
@@ -356,7 +391,7 @@ impl Defense {
             Order::Upgrade { b } => self.upgrade(*b),
             Order::Cast { key } => {
                 if self.can_cast(key) {
-                    self.run.money -= Self::cast_price(key);
+                    self.run.money -= self.cast_price(key);
                     self.queue.push(key.clone());
                     true
                 } else {
@@ -416,7 +451,7 @@ impl Defense {
         }
         let def = data::building(key);
         let Some(u) = self.bt.arrive(0, def.body.clone(), x, y, 0) else { return false };
-        self.run.money -= def.cost;
+        self.run.money -= self.price(key);
         self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false });
         self.stats.built += 1;
         self.track();
@@ -645,24 +680,48 @@ impl Defense {
         let r = data::defense();
         self.wave += 1;
         let n = self.wave;
-        let kind = if n.is_multiple_of(BOSS_EVERY) { Kind::Boss } else { Kind::Fight };
-        let last = match self.run.class {
-            Class::Foundry => data::curve().foundry.len(),
-            Class::Swarm => data::curve().swarm.len(),
-        } as u32;
-        let budget = Run::budget(self.run.class, n.min(last), kind, 0) * self.wave_scale * r.wave_growth.powi(n.saturating_sub(last) as i32);
+        let kind = match n % BOSS_EVERY {
+            0 => Kind::Boss,
+            ELITE_AT => Kind::Elite,
+            _ => Kind::Fight,
+        };
+        let budget = self.budget(n, kind);
         // five waves a faction, round and round the run's order
         let act = ((n - 1) / BOSS_EVERY) as usize;
         while self.run.acts.len() <= act {
             let k = self.run.acts[self.run.acts.len() - 3].clone();
             self.run.acts.push(k);
         }
+        // Heat: storms — every faction comes under a sky: a thunderstorm, an earthquake or the night
+        if (n - 1).is_multiple_of(BOSS_EVERY) {
+            let w = if self.run.burdened(Burden::Storms) {
+                [Weather::Storm, Weather::Quake, Weather::Night][self.rng.die(3) as usize - 1]
+            } else {
+                Weather::Clear
+            };
+            self.bt.set_weather(w);
+        }
         let won = self.run.fight;
         self.run.fight = n - 1;
-        let army = self.run.wave_army(kind, budget);
+        let mut army = self.run.wave_army(kind, budget);
         self.run.fight = won;
+        // an elite wave has a face (Heat: twin — two); a tyrant boss's wave one of its own
+        let mut faces = vec![];
+        if kind == Kind::Elite || (kind == Kind::Boss && self.run.burdened(Burden::Tyrant)) {
+            faces.push(Affix::ALL[self.rng.die(Affix::ALL.len() as u32) as usize - 1]);
+        }
+        if kind == Kind::Elite && self.run.burdened(Burden::Twin) {
+            let rest: Vec<Affix> = Affix::ALL.into_iter().filter(|a| !faces.contains(a)).collect();
+            faces.push(rest[self.rng.die(rest.len() as u32) as usize - 1]);
+        }
+        for t in &mut army {
+            for a in &faces {
+                a.apply(t);
+            }
+        }
+        self.faces = faces;
         // what its fallen pay, shared by their health
-        let pool = r.bounty + r.bounty_growth * (n - 1) as f32;
+        let pool = self.greed(r.bounty + r.bounty_growth * (n - 1) as f32);
         let hp: f32 = army.iter().map(|t| t.hp.max(1) as f32).sum();
         for t in army {
             let w = pool * t.hp.max(1) as f32 / hp.max(1.0);
@@ -670,16 +729,37 @@ impl Defense {
         }
         self.waves.push((n, vec![]));
         self.came.push((n, self.bt.round + 1));
-        // every wave pays a little as it comes, however the fight goes
-        self.run.money += r.stipend;
-        self.stats.earned += r.stipend;
+        self.came_with.push((n, self.pending.iter().filter(|p| p.0 == n).count()));
+        // every wave pays a little as it comes, however the fight goes (Heat: scarce — nothing)
+        if !self.run.burdened(Burden::Scarce) {
+            self.pay(self.greed(r.stipend as f32));
+        }
         self.bring_on();
         // a wave is a battle: what happens as a battle begins happens now for everyone on the field; the Devourer
         // comes to it fed
         self.bt.wave_begins();
         self.feed();
         self.wave_at = self.bt.round + 1;
-        self.next_wave = self.wave_at + r.wave_rounds;
+        // Heat: horde — the waves come sooner
+        self.next_wave = self.wave_at + if self.run.burdened(Burden::Horde) { r.heat.horde_rounds } else { r.wave_rounds };
+    }
+
+    /// How strong wave `n` is, in the class's reference army: the defense's curve (defense.ron), a boss's and an
+    /// elite's more as in the run (curve.ron); Heat: twin — an elite `heat.twin_elite` times, tyrant — a boss's a
+    /// fifth more.
+    pub fn budget(&self, n: u32, kind: Kind) -> f32 {
+        let c = self.curve;
+        let mut b = c.first * c.growth.powi(n as i32 - 1);
+        b *= match kind {
+            Kind::Boss => data::curve().boss,
+            Kind::Elite if self.run.burdened(Burden::Twin) => data::defense().heat.twin_elite,
+            Kind::Elite => data::curve().elite,
+            _ => 1.0,
+        };
+        if kind == Kind::Boss && self.run.burdened(Burden::Tyrant) {
+            b *= 1.2;
+        }
+        b
     }
 
     /// The Devourer has eaten as of now (he starves only rounds without a meal in a battle).
@@ -1066,18 +1146,29 @@ impl Defense {
         if self.over {
             return;
         }
-        // the waves broken: all of a wave's bodies dead or fled, none still to come
+        // the waves broken: none of a wave's bodies still to come, no more than `rout` of them standing (the rest run;
+        // a boss's wave not while the boss stands)
         let mut done = vec![];
+        let mut run = vec![];
         for (n, ids) in &mut self.waves {
             ids.retain(|&u| {
                 let v = &self.bt.units[u];
-                v.alive && (v.on_field || v.inside.is_some())
+                v.alive && (v.on_field || v.inside.is_some()) && !v.fleeing
             });
-            if ids.is_empty() && !self.pending.iter().any(|p| p.0 == *n) {
+            let total = self.came_with.iter().find(|c| c.0 == *n).map_or(0, |c| c.1);
+            let boss = ids.iter().any(|&u| self.bt.units[u].t.has(Trait::Boss));
+            if !self.pending.iter().any(|p| p.0 == *n) && (ids.is_empty() || (!boss && ids.len() as f32 <= total as f32 * r.rout)) {
                 done.push(*n);
+                run.append(ids);
+            }
+        }
+        for u in run {
+            if self.bt.units[u].on_field {
+                self.bt.units[u].fleeing = true;
             }
         }
         self.waves.retain(|(n, _)| !done.contains(n));
+        self.came_with.retain(|c| !done.contains(&c.0));
         if !done.is_empty() {
             self.pause = true;
         }
@@ -1085,9 +1176,8 @@ impl Defense {
             let boss = n.is_multiple_of(BOSS_EVERY);
             self.broken += 1;
             self.run.fight = self.broken;
-            let pay = r.wave_bonus + if boss { r.boss_bonus } else { 0 };
-            self.run.money += pay;
-            self.stats.earned += pay;
+            let elite = n % BOSS_EVERY == ELITE_AT;
+            self.pay(self.greed((r.wave_bonus + if boss { r.boss_bonus } else if elite { r.boss_bonus / 2 } else { 0 }) as f32));
             if boss {
                 // the lull after a boss (its full rest is to come): the leader grows, the base is mended
                 self.growth = self.run.growth_offer();
@@ -1100,7 +1190,12 @@ impl Defense {
                 }
             }
             if self.broken.is_multiple_of(r.trader_every) {
-                self.shop = Some(self.run.shop());
+                let mut shop = self.run.shop();
+                // Heat: scarce — the trader brings one good less
+                if self.run.burdened(Burden::Scarce) {
+                    shop.offers.pop();
+                }
+                self.shop = Some(shop);
                 self.trader_until = round + r.trader_rounds;
             }
             // no wave left on the field: the next after a breather (a longer one after a boss), if not sooner
@@ -1337,7 +1432,7 @@ impl Defense {
         if let Some(own) = self.buildable().into_iter().find(|b| b.leader.is_some()).filter(|_| self.plan.is_none()) {
             if self.buildings.len() >= 3 && standing(&own.key) == 0 {
                 if let Some((x, y)) = self.spot(&own.key) {
-                    if self.run.money >= own.cost {
+                    if self.run.money >= self.price(&own.key) {
                         self.order(Order::Build { key: own.key.clone(), x, y });
                     }
                     return;
@@ -1363,13 +1458,13 @@ impl Defense {
                 break;
             }
         }
-        if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money >= data::building("generator").cost {
+        if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money >= self.price("generator") {
             if let Some((x, y)) = self.spot("generator") {
                 self.order(Order::Build { key: "generator".to_string(), x, y });
             }
             return;
         }
-        if self.run.money >= data::building(key).cost {
+        if self.run.money >= self.price(key) {
             if let Some((x, y)) = self.spot(key) {
                 self.order(Order::Build { key: key.to_string(), x, y });
             }
