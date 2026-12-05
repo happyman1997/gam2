@@ -342,6 +342,37 @@ fn a_clutch_bought_with_no_room_hatches_later() {
     assert!(d.stats.hatched >= hatched + n);
 }
 
+#[test]
+fn the_rampart_bites_once_a_round_the_most_hurt_at_it() {
+    let mut d = Defense::new(Class::Swarm, 0, 23);
+    d.next_wave = u32::MAX;
+    d.run.money = 100;
+    let (x, y) = free(&d, "val");
+    assert!(d.order(Order::Build { key: "val".into(), x, y }));
+    let val = d.buildings.last().unwrap().unit;
+    let fp = d.bt.units[val].fp();
+    // tough enemies all round it, one of them hurt
+    let mut foe = sim::data::unit("volk");
+    foe.hp = 500;
+    foe.armor = 0;
+    let ffp = sim::battle::footprint(foe.size);
+    let mut foes = vec![];
+    for (fx, fy) in [(x + fp, y), (x + fp, y + ffp), (x - ffp, y), (x, y + fp), (x, y - ffp)] {
+        if let Some(k) = d.bt.arrive(1, foe.clone(), fx, fy, 0) {
+            if d.bt.dist(val, k) <= 1 {
+                foes.push(k);
+            }
+        }
+    }
+    assert!(foes.len() >= 2, "enemies at the rampart: {}", foes.len());
+    d.bt.units[foes[1]].hp = 100;
+    d.step();
+    // one bite (d4) a round, however many stand at it; the most hurt takes it
+    let bit = d.bt.dealt[val];
+    assert!((1..=4).contains(&bit), "one bite: {bit}");
+    assert!(d.bt.units[foes[1]].hp < 100, "the most hurt bitten");
+}
+
 // ---------------------------------------------------------------- a wave is a battle
 
 #[test]
@@ -726,18 +757,18 @@ fn the_third_wave_of_a_faction_is_an_elite_with_a_face_heat_twin_two() {
 }
 
 #[test]
-fn heat_makes_the_bosses_stronger_the_prices_dearer_the_pay_less_the_waves_sooner() {
+fn heat_makes_the_waves_stronger_the_prices_dearer_the_pay_less() {
     let h = sim::data::defense().heat;
     let cold = Defense::new(Class::Foundry, 1, 43);
     // Heat 6: twin, storms, dear, greed, horde, tyrant
     let hot = Defense::start(Class::Foundry, 1, 43, 6);
     let r = |a: f32, b: f32| (a / b * 100.0).round() / 100.0;
-    assert_eq!(r(hot.budget(4, Kind::Fight), cold.budget(4, Kind::Fight)), 1.0, "a plain wave as it was");
-    assert_eq!(r(hot.budget(5, Kind::Boss), cold.budget(5, Kind::Boss)), 1.2, "tyrant: a boss a fifth more");
+    assert_eq!(r(hot.budget(4, Kind::Fight), cold.budget(4, Kind::Fight)), 1.1, "horde: a tenth more");
+    assert_eq!(r(hot.budget(5, Kind::Boss), cold.budget(5, Kind::Boss)), r(1.1 * h.tyrant, 1.0), "tyrant: a boss more on top");
     let dear = |p: i32| (p * h.dear as i32 + 9) / 10;
     assert_eq!(hot.price("bashnya"), dear(cold.price("bashnya")), "dear");
     assert_eq!(hot.cast_price("strazh"), dear(cold.cast_price("strazh")));
-    // greed: a wave's coming pays less; horde: the next comes sooner
+    // greed: a wave's coming pays less
     let (mut a, mut b) = (cold, hot);
     let (ma, mb) = (a.run.money, b.run.money);
     until_wave(&mut a, 1);
@@ -745,8 +776,6 @@ fn heat_makes_the_bosses_stronger_the_prices_dearer_the_pay_less_the_waves_soone
     let s = sim::data::defense().stipend;
     assert_eq!(a.run.money - ma, s);
     assert_eq!(b.run.money - mb, (s as f32 * h.greed).floor() as i32);
-    assert_eq!(a.next_wave - a.bt.round, sim::data::defense().wave_rounds);
-    assert_eq!(b.next_wave - b.bt.round, h.horde_rounds);
 }
 
 #[test]

@@ -18,7 +18,7 @@
     // (curve.ron: Forges, swarm points) — the first wave `first`, every next `growth` times the one before; an elite
     // and a boss more as in the run. A curve of one growth makes a burden of Heat that strengthens the enemy cost the
     // same number of waves wherever the defense falls. Fitted by the `defense` tool's bot (docs/BALANCE.md)
-    curve: {"foundry": (first: 5.0, growth: 1.15), "swarm": (first: 56.0, growth: 1.2)},
+    curve: {"foundry": (first: 5.0, growth: 1.15), "swarm": (first: 140.0, growth: 1.15)},
     // what the enemy pays: metal / biomass for its fallen — a wave's are worth `bounty` and `bounty_growth` more for
     // every wave before it, shared among its bodies by their health (the summoned and the risen pay nothing) — and
     // for a wave broken, a boss's more
@@ -50,9 +50,11 @@
     no_cast: ["otets_kolossa"],
     // Heat (CONCEPT.md, «Жар»): the run's burdens, where the defense's economy and waves would make one level a cliff
     // and another nothing, made to steps as equal as the bot tells them (DEFENSE.md, «Жар в обороне»): dear — prices
-    // `dear` tenths of themselves; greed — the pay `greed` of itself; horde — a wave every `horde_rounds`; twin — an
-    // elite `twin_elite` times a wave, with two affixes; storms — every faction under a sky
-    heat: (dear: 11, greed: 0.9, horde_rounds: 14, twin_elite: 1.5),
+    // `dear` tenths of themselves; greed — the pay `greed` of itself; twin — an elite `twin_elite` times a wave, with
+    // two affixes; tyrant — a boss `tyrant` times, with an affix. The rest is the defense's code: storms — every
+    // faction under a sky, lightning on the buildings too; horde — every wave a tenth more; scarce — the trader one
+    // good less, no stipend; lean — the Foundry's power 2 less too
+    heat: (dear: 11, greed: 0.9, twin_elite: 1.5, tyrant: 1.5),
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code
@@ -125,7 +127,7 @@
             name: "Кормовая камера", size: 5, hp: 45, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "val", class: "swarm", cost: 5, power: 0, body: (
+        (key: "val", class: "swarm", cost: 8, power: 0, body: (
             name: "Хитиновый вал", size: 5, hp: 100, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 4, morale: 99, speed: 0,
             range: 1, armor_type: HeavyChitin, golem: false,
             traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),

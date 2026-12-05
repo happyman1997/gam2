@@ -740,13 +740,12 @@ impl Defense {
         self.bt.wave_begins();
         self.feed();
         self.wave_at = self.bt.round + 1;
-        // Heat: horde — the waves come sooner
-        self.next_wave = self.wave_at + if self.run.burdened(Burden::Horde) { r.heat.horde_rounds } else { r.wave_rounds };
+        self.next_wave = self.wave_at + r.wave_rounds;
     }
 
     /// How strong wave `n` is, in the class's reference army: the defense's curve (defense.ron), a boss's and an
-    /// elite's more as in the run (curve.ron); Heat: twin — an elite `heat.twin_elite` times, tyrant — a boss's a
-    /// fifth more.
+    /// elite's more as in the run (curve.ron); Heat: twin — an elite `heat.twin_elite` times, horde — every wave a
+    /// tenth more, tyrant — a boss's `heat.tyrant` times more.
     pub fn budget(&self, n: u32, kind: Kind) -> f32 {
         let c = self.curve;
         let mut b = c.first * c.growth.powi(n as i32 - 1);
@@ -756,8 +755,11 @@ impl Defense {
             Kind::Elite => data::curve().elite,
             _ => 1.0,
         };
+        if self.run.burdened(Burden::Horde) {
+            b *= 1.1;
+        }
         if kind == Kind::Boss && self.run.burdened(Burden::Tyrant) {
-            b *= 1.2;
+            b *= data::defense().heat.tyrant;
         }
         b
     }
@@ -996,7 +998,9 @@ impl Defense {
                     for &k in &mine {
                         self.bt.units[k].aura |= AURA_COVER;
                     }
-                    for &k in &foes {
+                    // one bite a round, the most hurt of those at it (a line of walls bit the whole jam before)
+                    for _ in 0..times {
+                        let Some(k) = foes.iter().copied().filter(|&k| self.bt.units[k].alive).min_by_key(|&k| (self.bt.units[k].hp, k)) else { break };
                         let raw = self.rng.damage(4, 0);
                         self.bt.hurt_by(u, k, raw, Dmg::Pierce);
                     }

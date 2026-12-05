@@ -436,13 +436,13 @@ pub struct DefenseRules {
 }
 
 /// What Heat's burdens are in the defense where the run's would not do (DEFENSE.md, «Жар в обороне»): prices `dear`
-/// tenths of themselves, pay `greed` of itself, the waves every `horde_rounds`, a twin elite `twin_elite` times a wave.
+/// tenths of themselves, pay `greed` of itself, a twin elite `twin_elite` times a wave, a tyrant boss `tyrant` times.
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct DefenseHeat {
     pub dear: u32,
     pub greed: f32,
-    pub horde_rounds: u32,
     pub twin_elite: f32,
+    pub tyrant: f32,
 }
 
 /// How strong the defense's waves are, in the class's reference army (as the run's curve, curve.ron): the first
