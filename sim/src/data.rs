@@ -436,6 +436,20 @@ pub struct DefenseRules {
     pub bounty_growth: f32,
     pub wave_bonus: i32,
     pub boss_bonus: i32,
+    /// The economy's sources: the share of a fallen enemy's worth paid at once (the rest — trophies on its corpse, for
+    /// `loot_rounds`); Запас (1 a wave broken for every `interest_per` unspent, at most `interest_cap`); Зов (`call_pay`
+    /// a round sooner); a ruin built again for `restore` of its worth, a Foundry's fallen leaving `scrap` of it.
+    pub kill_share: f32,
+    pub loot_rounds: u32,
+    /// The swarm's bodies gnaw the carcasses beside them out of the fight: this share of the trophies.
+    pub gnaw: f32,
+    pub interest_per: i32,
+    pub interest_cap: i32,
+    pub call_pay: f32,
+    pub restore: f32,
+    pub scrap: f32,
+    /// The veins in the player's zone: where each is drawn and what a mine on it pays a wave.
+    pub veins: Vec<VeinDef>,
     pub trader_every: u32,
     pub trader_rounds: u32,
     pub cast_price: i32,
@@ -495,6 +509,15 @@ pub struct LaterFighter {
     pub circle: u32,
 }
 
+/// A vein of the defense's field (жила): drawn in the columns `from`–`to` of the player's zone, a mine on it pays
+/// `rich` a wave.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct VeinDef {
+    pub from: i32,
+    pub to: i32,
+    pub rich: u32,
+}
+
 /// How strong the defense's waves are, in the class's reference army (as the run's curve, curve.ron): the first
 /// `first`, every next `growth` times the one before.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -513,6 +536,9 @@ pub struct BuildingDef {
     pub leader: Option<String>,
     #[serde(default)]
     pub core: bool,
+    /// A mine: it goes only over a vein, and pays as every wave comes.
+    #[serde(default)]
+    pub mine: bool,
     pub cost: i32,
     pub power: i32,
     pub body: Template,

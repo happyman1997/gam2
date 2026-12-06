@@ -79,6 +79,32 @@
     bounty_growth: 1.0,
     wave_bonus: 4,
     boss_bonus: 10,
+    // the economy from several sources (DEFENSE.md, «Экономика»). Трофеи: a fallen enemy pays `kill_share` of its
+    // worth at once, the rest lies on its corpse (scrap, a carcass) for `loot_rounds` rounds — the scrap yard, the
+    // feeding chamber, the stomach take it in; uncollected, it is lost, and with a corpse risen (one eaten whole pays
+    // all of it). Запас: a wave broken pays 1 for every `interest_per` unspent, at most `interest_cap`. Зов: the next
+    // wave called now pays `call_pay` for every round it comes sooner. A ruin is built again for `restore` of what it
+    // cost with its levels, at its level; a Foundry's building fallen leaves `scrap` of it where it stood — trophies
+    // for a scrap yard. The swarm's
+    // bodies gnaw the carcasses beside them out of the fight: `gnaw` of the trophies, the bones left to rise
+    gnaw: 0.5,
+    kill_share: 0.5,
+    loot_rounds: 12,
+    interest_per: 10,
+    interest_cap: 5,
+    call_pay: 1.0,
+    restore: 0.5,
+    scrap: 0.25,
+    // the veins (жилы) in the player's zone, drawn for every defense: each in the columns `from`–`to`, a row of its
+    // own; a mine on one (its cells over the vein) pays `rich` as every wave comes, a level half of it again — the
+    // nearer the zone's edge, the richer
+    veins: [
+        (from: 5, to: 7, rich: 2),
+        (from: 8, to: 10, rich: 3),
+        (from: 8, to: 10, rich: 3),
+        (from: 11, to: 13, rich: 4),
+        (from: 11, to: 13, rich: 4),
+    ],
     // the trader comes as every `trader_every`-th wave is broken and stays `trader_rounds` rounds
     trader_every: 2,
     trader_rounds: 10,
@@ -146,6 +172,10 @@
             name: "Генератор", size: 5, hp: 60, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
+        (key: "shakhta", class: "foundry", cost: 10, power: 1, mine: true, body: (
+            name: "Шахта", size: 5, hp: 70, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
+            range: 1, armor_type: Cast, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
         // ---- Литейщик: свои постройки лидеров
         (key: "dok", class: "foundry", leader: "otets_kolossa", cost: 8, power: 2, body: (
             name: "Док титана", size: 5, hp: 90, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 4, morale: 99, speed: 0,
@@ -186,6 +216,10 @@
             traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
         (key: "zheleza", class: "swarm", cost: 10, power: 0, body: (
             name: "Железа", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
+            range: 1, armor_type: Chitin, golem: false,
+            traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
+        (key: "korneed", class: "swarm", cost: 8, power: 0, mine: true, body: (
+            name: "Корнеед", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
         // ---- Рой: свои камеры лидеров

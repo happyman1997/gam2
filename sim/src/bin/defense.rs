@@ -9,7 +9,7 @@
 
 use rayon::prelude::*;
 use sim::data;
-use sim::defense::Defense;
+use sim::defense::{Defense, Src};
 use sim::run::Class;
 use std::time::Instant;
 
@@ -27,6 +27,8 @@ struct Out {
     secs: f32,
     /// The damage done by each kind of the player's bodies and buildings over the defense.
     dealt: Vec<(String, i32)>,
+    /// The metal / biomass by where it came from (`Src`).
+    income: [f32; Src::ALL.len()],
 }
 
 fn letter(key: &str) -> char {
@@ -71,6 +73,7 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     }
     Out {
         dealt,
+        income: d.stats.income,
         broken,
         fell,
         built: d.stats.built,
@@ -130,8 +133,13 @@ fn main() {
             dealt.sort_by_key(|e| std::cmp::Reverse(e.1));
             let total: i32 = dealt.iter().map(|e| e.1).sum::<i32>().max(1);
             let top: Vec<String> = dealt.iter().take(3).map(|(k, v)| format!("{k} {:.0} %", *v as f32 * 100.0 / total as f32)).collect();
+            // where the money came from: each source's share
+            let names_src = ["kills", "trophies", "mines", "interest", "calls", "waves"];
+            let sums: Vec<f32> = (0..Src::ALL.len()).map(|i| outs.iter().map(|o| o.income[i]).sum::<f32>()).collect();
+            let all: f32 = sums.iter().sum::<f32>().max(1.0);
+            let income: Vec<String> = sums.iter().zip(names_src).filter(|(v, _)| **v > 0.0).map(|(v, k)| format!("{k} {:.0} %", v * 100.0 / all)).collect();
             println!(
-                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {}",
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {}",
                 waves[waves.len() / 2],
                 waves[0],
                 waves[waves.len() - 1],
@@ -145,7 +153,9 @@ fn main() {
                 avg(&|o| o.units as f32),
                 avg(&|o| o.secs),
                 falls.join(" "),
-                top.join(", ")
+                top.join(", "),
+                all / n as f32,
+                income.join(", ")
             );
         }
     }

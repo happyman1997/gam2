@@ -1,7 +1,7 @@
 //! The defense (docs/DEFENSE.md): the endless battle at the base, its waves, its buildings, its orders.
 
 use sim::battle::{AURA_COVER, AURA_FIRE, AURA_REACH, HOLD_X, ZONE};
-use sim::defense::{Defense, Order, ELITE_AT};
+use sim::defense::{Defense, Order, Src, ELITE_AT};
 use sim::model::{Trait, Weather};
 use sim::run::{Class, Kind, ROOM};
 
@@ -67,7 +67,7 @@ fn a_wave_too_big_for_the_zone_comes_on_as_room_frees() {
 }
 
 #[test]
-fn the_fallen_pay_their_waves_worth() {
+fn the_fallen_pay_half_their_worth_and_leave_the_rest_lying() {
     let mut d = Defense::new(Class::Foundry, 0, 33);
     let r = sim::data::defense();
     let start = d.run.money;
@@ -79,10 +79,201 @@ fn the_fallen_pay_their_waves_worth() {
         d.step();
     }
     assert_eq!(d.broken, 1);
-    // its bodies are worth `bounty` together (those that fled pay nothing), its coming `stipend`, its breaking
-    // `wave_bonus`
-    let earned = d.run.money - start - r.stipend - r.wave_bonus;
-    assert!(earned >= r.bounty as i32 / 2 && earned <= r.bounty as i32, "earned {earned}");
+    // its bodies are worth `bounty` together (those that fled pay nothing): half of it at once, no one to take the
+    // rest; its coming pays `stipend`, its breaking `wave_bonus` and the metal unspent
+    let kills = d.stats.income[Src::Kills as usize];
+    assert!(kills >= r.bounty * r.kill_share / 2.0 && kills <= r.bounty * r.kill_share + 0.01, "kills {kills}");
+    assert_eq!(d.stats.income[Src::Loot as usize], 0.0, "no yard: no trophies taken");
+    let lying: Vec<usize> = (0..d.bt.units.len()).filter(|&k| d.trophy(k) > 0.0).collect();
+    assert!(!lying.is_empty(), "the trophies lie on the corpses");
+    assert_eq!(d.stats.income[Src::Waves as usize], (r.stipend + r.wave_bonus) as f32);
+    let earned = d.run.money - start;
+    assert_eq!(earned, d.stats.earned);
+    // …and lost as they lie too long
+    steps(&mut d, r.loot_rounds);
+    assert!(lying.iter().all(|&k| d.trophy(k) == 0.0));
+}
+
+/// Kills every body of the player's army (their bodies go back to the core) — the waves come up to the base.
+fn army_off(d: &mut Defense) {
+    for u in 0..d.bt.units.len() {
+        let v = &d.bt.units[u];
+        if v.side == 0 && v.present() && v.t.is_army() {
+            d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+        }
+    }
+}
+
+/// A dummy enemy that stands where it is put: a pikeman with no speed and a lot of health.
+fn dummy(d: &mut Defense, x: i32, y: i32) -> usize {
+    let mut t = sim::data::unit("pikiner");
+    t.speed = 0;
+    t.hp = 1000;
+    t.morale = 99;
+    d.bt.place(1, t, x, y)
+}
+
+#[test]
+fn the_scrap_yard_takes_the_trophies_off_the_corpses_round_it() {
+    let mut d = Defense::new(Class::Foundry, 1, 33);
+    d.run.money = 1000;
+    let (yx, yy) = (0..ZONE).rev().flat_map(|x| (10..20).map(move |y| (x, y))).find(|&(x, y)| d.can_build("sklad", x, y)).expect("room");
+    assert!(d.order(Order::Build { key: "sklad".into(), x: yx, y: yy }));
+    let yard = d.buildings.last().unwrap().unit;
+    // every enemy that comes within 3 of the yard falls there
+    let mut fallen = vec![];
+    while fallen.len() < 4 && d.bt.round < 400 && !d.over {
+        army_off(&mut d);
+        d.step();
+        for u in 0..d.bt.units.len() {
+            if d.bt.units[u].side == 1 && d.bt.units[u].present() && d.bt.dist(yard, u) <= 3 {
+                d.bt.hurt(u, 100_000, sim::model::Dmg::Pierce);
+                fallen.push(u);
+            }
+        }
+    }
+    assert!(fallen.len() >= 4, "the waves came up to the yard: {}", fallen.len());
+    // 3 a round
+    steps(&mut d, fallen.len() as u32 / 3 + 2);
+    for &u in &fallen {
+        assert!(d.bt.units[u].spent, "taken for scrap: it rises no more");
+        assert_eq!(d.trophy(u), 0.0);
+    }
+    assert!(d.stats.income[Src::Loot as usize] > 0.0, "the trophies paid");
+}
+
+#[test]
+fn a_wave_broken_pays_for_the_metal_unspent() {
+    let mut d = Defense::new(Class::Foundry, 0, 33);
+    let r = sim::data::defense();
+    d.run.money = 1000;
+    until_wave(&mut d, 1);
+    d.next_wave = u32::MAX;
+    while d.broken == 0 && !d.over && d.bt.round < 300 {
+        d.step();
+    }
+    assert_eq!(d.stats.income[Src::Interest as usize], r.interest_cap as f32, "at most the cap");
+    let mut d = Defense::new(Class::Foundry, 0, 33);
+    until_wave(&mut d, 1);
+    d.next_wave = u32::MAX;
+    while d.broken == 0 && !d.over && d.bt.round < 300 {
+        d.run.money = 25;
+        d.step();
+    }
+    assert_eq!(d.stats.income[Src::Interest as usize], 2.0, "1 for every 10");
+}
+
+#[test]
+fn a_wave_called_comes_now_and_pays_for_the_rounds_sooner() {
+    let mut d = Defense::new(Class::Swarm, 0, 5);
+    let r = sim::data::defense();
+    until_wave(&mut d, 1);
+    let gain = d.call_gain();
+    assert_eq!(gain, d.next_wave - d.bt.round - 1);
+    assert!(gain > 0);
+    let money = d.run.money;
+    assert!(d.order(Order::Call));
+    assert_eq!(d.run.money, money + (gain as f32 * r.call_pay) as i32);
+    assert_eq!(d.call_gain(), 0, "called already");
+    assert!(!d.order(Order::Call));
+    d.step();
+    assert_eq!(d.wave, 2, "it came at once — two waves on the field");
+    assert_eq!(d.stats.called, 1);
+}
+
+#[test]
+fn a_ruin_is_built_again_at_its_level_and_a_foundrys_leaves_scrap_lying() {
+    let mut d = Defense::new(Class::Foundry, 1, 7);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "stena");
+    assert!(d.order(Order::Build { key: "stena".into(), x, y }));
+    let b = d.buildings.len() - 1;
+    assert!(d.order(Order::Upgrade { b }));
+    let u = d.buildings[b].unit;
+    let hp = d.bt.units[u].t.hp;
+    assert!(!d.order(Order::Restore { b }), "it stands");
+    d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert!(d.buildings[b].ruined);
+    // a wall worth 5 and 10 for its level II: a quarter of it lies as scrap where it stood (a yard takes it), half of
+    // it to build again
+    assert_eq!(d.trophy(u), 15.0 * 0.25);
+    assert_eq!(d.restore_price(b), 8);
+    let money = d.run.money;
+    assert!(d.order(Order::Restore { b }));
+    assert_eq!(d.run.money, money - 8);
+    let nu = d.buildings[b].unit;
+    assert_eq!((d.buildings[b].level, d.bt.units[nu].t.hp, d.bt.units[nu].hp), (2, hp, hp));
+    assert_eq!(d.stats.restored, 1);
+    // the swarm's ruins leave nothing
+    let mut s = Defense::new(Class::Swarm, 0, 7);
+    s.next_wave = u32::MAX;
+    s.run.money = 1000;
+    let (x, y) = free(&s, "val");
+    assert!(s.order(Order::Build { key: "val".into(), x, y }));
+    let u = s.buildings.last().unwrap().unit;
+    s.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+    s.step();
+    assert_eq!(s.trophy(u), 0.0);
+}
+
+/// A building of `key` over vein `v` (somewhere its cells cover it), if it may go there.
+fn over_vein(d: &Defense, key: &str, v: usize) -> Option<(i32, i32)> {
+    let (vx, vy, _) = d.veins[v];
+    (vy - 1..=vy).flat_map(|y| (vx - 1..=vx).map(move |x| (x, y))).find(|&(x, y)| d.can_build(key, x, y))
+}
+
+#[test]
+fn a_mine_goes_over_a_vein_and_pays_as_every_wave_comes_more_beside_a_forge() {
+    let mut d = Defense::new(Class::Foundry, 1, 11);
+    let r = sim::data::defense();
+    assert_eq!(d.veins.len(), r.veins.len());
+    for (i, &(x, _, rich)) in d.veins.iter().enumerate() {
+        assert!(x >= r.veins[i].from && x <= r.veins[i].to && rich == r.veins[i].rich);
+    }
+    assert!(d.veins.iter().map(|v| v.2).max() > d.veins.iter().map(|v| v.2).min(), "the nearer the edge, the richer");
+    d.run.money = 1000;
+    // off a vein: no
+    let off = (0..ZONE - 1).flat_map(|x| (0..29).map(move |y| (x, y))).find(|&(x, y)| d.vein_at(x, y, 2).is_none() && d.can_build("stena", x, y)).unwrap();
+    assert!(!d.can_build("shakhta", off.0, off.1));
+    let v = d.veins.iter().position(|v| v.2 == 3).unwrap();
+    let (x, y) = over_vein(&d, "shakhta", v).expect("room over the vein");
+    assert!(d.order(Order::Build { key: "shakhta".into(), x, y }));
+    until_wave(&mut d, 1);
+    assert_eq!(d.stats.income[Src::Mines as usize], 3.0);
+    // Плавка: beside a forge, half again
+    let g = [(x + 2, y), (x - 2, y), (x, y + 2), (x, y - 2)].into_iter().find(|&(gx, gy)| d.can_build("gorn", gx, gy)).expect("room beside");
+    assert!(d.order(Order::Build { key: "gorn".into(), x: g.0, y: g.1 }));
+    until_wave(&mut d, 2);
+    assert_eq!(d.stats.income[Src::Mines as usize], 3.0 + 4.5);
+}
+
+#[test]
+fn the_swarms_root_eater_needs_its_chain_and_feeds_the_clutch_and_the_rampart() {
+    let mut d = Defense::new(Class::Swarm, 0, 11);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    // a vein beside the hive, one far from it
+    let core = d.core();
+    let (cx, cy, cf) = (d.bt.units[core].x, d.bt.units[core].y, d.bt.units[core].fp());
+    d.veins = vec![(cx + cf + 1, cy + 1, 2), (ZONE - 2, 2, 4)];
+    assert!(over_vein(&d, "korneed", 1).is_none(), "far from the chain: no");
+    let (x, y) = over_vein(&d, "korneed", 0).expect("beside the hive");
+    assert!(d.order(Order::Build { key: "korneed".into(), x, y }));
+    let k = d.buildings.last().unwrap().unit;
+    // Сытая кладка, Корни: a clutch and a rampart beside it
+    let beside = |d: &Defense, key: &str| {
+        (0..ZONE).flat_map(|x| (0..30).map(move |y| (x, y))).find(|&(x, y)| d.can_build(key, x, y) && sim::battle::rect_dist(x, y, 2, d.bt.units[k].x, d.bt.units[k].y, 2) <= 1)
+    };
+    let (vx, vy) = beside(&d, "val").expect("room beside");
+    assert!(d.order(Order::Build { key: "val".into(), x: vx, y: vy }));
+    let val = d.buildings.len() - 1;
+    let hp = d.bt.units[d.buildings[val].unit].t.hp;
+    until_wave(&mut d, 1);
+    assert_eq!(d.stats.income[Src::Mines as usize], 2.0);
+    let u = d.buildings[val].unit;
+    assert_eq!((d.buildings[val].grown, d.bt.units[u].t.hp), (1, hp + hp / 10), "the rampart grew");
 }
 
 #[test]
@@ -295,7 +486,7 @@ fn the_casting_queue_holds_its_leadership_against_a_golem_bought() {
 }
 
 #[test]
-fn the_bot_builds_again_what_fell() {
+fn the_bot_builds_again_what_fell_where_it_stood() {
     let mut d = Defense::new(Class::Foundry, 0, 39);
     d.next_wave = u32::MAX;
     d.run.money = 1000;
@@ -307,11 +498,16 @@ fn the_bot_builds_again_what_fell() {
     d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
     d.step();
     assert!(d.buildings[wall].ruined);
-    let before = d.buildings.len();
+    // the bot builds the ruin again where it stood (half its price), before anything new
+    let (x, y) = (d.bt.units[u].x, d.bt.units[u].y);
     d.run.money = 1000;
     d.bot();
-    assert!(d.buildings.len() > before, "the bot built");
-    assert_eq!(d.buildings[before].key, "stena", "the fallen wall first");
+    assert!(!d.buildings[wall].ruined, "the fallen wall first");
+    let nu = d.buildings[wall].unit;
+    assert_ne!(nu, u);
+    assert_eq!((d.bt.units[nu].x, d.bt.units[nu].y), (x, y));
+    assert_eq!(d.bt.units[nu].hp, d.bt.units[nu].t.hp);
+    assert!(d.orders.iter().any(|o| o.1 == Order::Restore { b: wall }));
 }
 
 #[test]
@@ -1159,4 +1355,100 @@ fn the_master_musters_and_the_lord_of_the_thicket_roots() {
             assert!(d.stats.rooted >= 1, "the roots broke up under the base");
         }
     }
+}
+
+/// The first place beside building unit `k` (within a cell) a building of `key` may go.
+fn beside_of(d: &Defense, key: &str, k: usize) -> (i32, i32) {
+    let (kx, ky, kf) = (d.bt.units[k].x, d.bt.units[k].y, d.bt.units[k].fp());
+    (0..ZONE)
+        .flat_map(|x| (0..30).map(move |y| (x, y)))
+        .find(|&(x, y)| d.can_build(key, x, y) && sim::battle::rect_dist(x, y, 2, kx, ky, kf) <= 1)
+        .expect("room beside")
+}
+
+fn build(d: &mut Defense, key: &str, x: i32, y: i32) -> usize {
+    assert!(d.order(Order::Build { key: key.into(), x, y }), "{key} at {x},{y}");
+    d.buildings.last().unwrap().unit
+}
+
+#[test]
+fn the_pairs_of_the_foundry_red_shot_and_the_drift() {
+    let mut d = Defense::new(Class::Foundry, 1, 13);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    // Калёные ядра: a tower beside a forge shoots fire
+    let tower = build(&mut d, "bashnya", 8, 4);
+    let (x, y) = beside_of(&d, "gorn", tower);
+    build(&mut d, "gorn", x, y);
+    // Штрек: a wall beside a mine mends itself from the vein
+    d.veins = vec![(4, 24, 3)];
+    let (x, y) = over_vein(&d, "shakhta", 0).expect("room over the vein");
+    let mine = build(&mut d, "shakhta", x, y);
+    let (x, y) = beside_of(&d, "stena", mine);
+    let wall = build(&mut d, "stena", x, y);
+    d.bt.hurt(wall, 50, sim::model::Dmg::Blunt);
+    let hp = d.bt.units[wall].hp;
+    d.step();
+    assert!(d.bt.units[tower].aura & AURA_FIRE != 0, "red-hot shot");
+    assert_eq!(d.bt.units[wall].hp, hp + 3, "the wall mended from the vein");
+}
+
+#[test]
+fn the_pairs_of_the_foundry_grapeshot_and_the_arrester() {
+    for (with, want) in [("sklad", 3), ("generator", 2)] {
+        let mut d = Defense::new(Class::Foundry, 1, 13);
+        d.next_wave = u32::MAX;
+        d.run.money = 1000;
+        let tower = build(&mut d, "bashnya", 10, 4);
+        let (x, y) = beside_of(&d, with, tower);
+        build(&mut d, with, x, y);
+        army_off(&mut d);
+        // three enemies side by side, within 6 of the tower, far from the rest of the base (the middle one first: the
+        // nearest the tower, it is the one shot)
+        let foes: Vec<usize> = [4, 3, 5].into_iter().map(|y| dummy(&mut d, 13, y)).collect();
+        steps(&mut d, 2);
+        let hurt = foes.iter().filter(|&&f| d.bt.units[f].hp < 1000).count();
+        assert!(hurt >= want, "{with}: {hurt} of them hurt");
+    }
+}
+
+#[test]
+fn the_pair_of_the_foundry_remelting_a_slipway_beside_a_yard_casts_cheaper() {
+    let mut d = Defense::new(Class::Foundry, 1, 13);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let slip = build(&mut d, "stapel", 6, 2);
+    let (x, y) = beside_of(&d, "sklad", slip);
+    build(&mut d, "sklad", x, y);
+    // the foundry busy: the slipway casts it (the leadership to hold it)
+    d.buildings[0].casting = Some(("strazh".into(), 100));
+    d.run.lead_bonus += 20;
+    let key = sim::defense::CASTABLE.into_iter().find(|k| d.can_cast(k)).expect("one to cast");
+    let price = d.cast_price(key);
+    assert!(d.order(Order::Cast { key: key.into() }));
+    let money = d.run.money;
+    d.step();
+    // a third of its price back
+    assert_eq!(d.run.money, money + price / 3);
+}
+
+#[test]
+fn the_pair_of_the_swarm_ambush_a_body_leaps_out_of_the_rampart() {
+    let mut d = Defense::new(Class::Swarm, 0, 13);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let core = d.core();
+    let (x, y) = beside_of(&d, "val", core);
+    let val = build(&mut d, "val", x, y);
+    let (x, y) = beside_of(&d, "gnezdo", val);
+    build(&mut d, "gnezdo", x, y);
+    // the swarm under its limit, an enemy at the rampart
+    army_off(&mut d);
+    let (vx, vy) = (d.bt.units[val].x, d.bt.units[val].y);
+    let spot = [(vx + 2, vy), (vx + 2, vy + 1), (vx, vy + 2), (vx, vy - 1)].into_iter().find(|&(x, y)| d.bt.fits(1, 3, x, y)).expect("room at it");
+    dummy(&mut d, spot.0, spot.1);
+    let hatched = d.stats.hatched;
+    d.step();
+    let r = sim::data::defense();
+    assert!(d.stats.hatched > hatched + r.hatch, "the ambush: {} > {}", d.stats.hatched - hatched, r.hatch);
 }
