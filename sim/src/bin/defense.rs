@@ -5,11 +5,12 @@
 //! `WAVES=x` — the waves `x` times the curve (defense.ron); `GROWTH=g` — every wave `g` times the last instead of the
 //! curve's; `HEAT=n` — at that level of Heat; `CURSE=dear` — that burden of Heat alone on; `PLAN=stena,val` — the
 //! bot builds these (round and round) instead of its class's plan and its leader's own building; `ONLY=3` — that
-//! leader of the class alone.
+//! leader of the class alone; `STRAT=miner` — the bot's strategy (`Strategy::key`); `FACTION=order` — every wave of
+//! that faction.
 
 use rayon::prelude::*;
 use sim::data;
-use sim::defense::{Defense, Src};
+use sim::defense::{Defense, Src, Strategy};
 use sim::run::Class;
 use std::time::Instant;
 
@@ -56,6 +57,12 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     }
     if let Ok(p) = std::env::var("PLAN") {
         d.plan = Some(p.split(',').map(str::to_string).collect());
+    }
+    if let Ok(k) = std::env::var("STRAT") {
+        d.strategy = *Strategy::ALL.iter().find(|s| s.key() == k).expect("a strategy's key");
+    }
+    if let Ok(f) = std::env::var("FACTION") {
+        d.only_faction(&f);
     }
     let broken = d.play_bot(cap, cap * 60);
     let fell = d.over.then(|| {

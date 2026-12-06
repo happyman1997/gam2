@@ -18,6 +18,8 @@ pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhani
 pub const MAX_LEVEL: u8 = 3;
 /// The elite of a faction's five waves (the third): the whole wave with a face — an affix (Heat: two).
 pub const ELITE_AT: u32 = 3;
+/// The Inventor's tesla tower: the gun towers this near it throw bolts as if beside a generator (Разрядник).
+pub const TESLA_HUB: i32 = 2;
 
 /// What the player orders between two rounds.
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +105,97 @@ pub enum Src {
 
 impl Src {
     pub const ALL: [Src; 6] = [Src::Kills, Src::Loot, Src::Mines, Src::Interest, Src::Call, Src::Waves];
+}
+
+/// The bot's way to hold the line (DEFENSE.md, «Шаг 4»): what it builds and beside what, what it raises a level first,
+/// how it spends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strategy {
+    /// A little of everything (the bot of stage 1).
+    Mixed,
+    /// Шахтёр: the veins first and the pairs on the mines (the swarm chains its chambers to the far ones).
+    Miner,
+    /// Мясник: the trophies — the takers at the front, the towers (glands) beside them.
+    Butcher,
+    /// Скряга: keeps its money for Запас, calls the waves sooner.
+    Miser,
+    /// Крепость: walls and towers (ramparts with nests and glands).
+    Fortress,
+    /// Под фракцию: builds after the plan that holds best against the faction coming.
+    Counter,
+}
+
+impl Strategy {
+    pub const ALL: [Strategy; 6] = [Strategy::Mixed, Strategy::Miner, Strategy::Butcher, Strategy::Miser, Strategy::Fortress, Strategy::Counter];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Strategy::Mixed => "mixed",
+            Strategy::Miner => "miner",
+            Strategy::Butcher => "butcher",
+            Strategy::Miser => "miser",
+            Strategy::Fortress => "fortress",
+            Strategy::Counter => "counter",
+        }
+    }
+
+    /// Under the faction coming (`Counter`), the strategy it builds after: what held best against that faction alone
+    /// (the `strategies` tool) — the mines against the Order (the swarm's against the Thicket too), the Foundry's
+    /// trophies against the Graveyard.
+    pub fn against(class: Class, faction: &str) -> Strategy {
+        match (class, faction) {
+            (_, "order") | (Class::Swarm, "thicket") => Strategy::Miner,
+            (Class::Foundry, "graveyard") => Strategy::Butcher,
+            _ => Strategy::Mixed,
+        }
+    }
+
+    /// The plan of a class: building keys round and round; `key@partner` — beside a standing `partner` (a pair).
+    pub fn plan(self, class: Class) -> &'static [&'static str] {
+        match (class, self) {
+            (Class::Foundry, Strategy::Mixed | Strategy::Miser | Strategy::Counter) => &[
+                "bashnya", "stena", "sklad", "shakhta", "gorn", "bashnya", "generator", "stena", "yama", "shakhta", "stapel", "bashnya", "stena", "generator", "bashnya", "gorn",
+                "stena", "bashnya",
+            ],
+            (Class::Foundry, Strategy::Miner) => &[
+                "bashnya", "shakhta", "stena", "shakhta", "bashnya", "gorn@shakhta", "shakhta", "generator", "stena@shakhta", "bashnya", "shakhta", "gorn@shakhta", "bashnya",
+                "shakhta", "stena", "bashnya", "generator", "bashnya",
+            ],
+            (Class::Foundry, Strategy::Butcher) => &[
+                "sklad", "bashnya@sklad", "stena", "gorn@bashnya", "bashnya@sklad", "generator", "sklad", "bashnya@sklad", "stena", "stapel@sklad", "gorn@bashnya", "bashnya",
+                "generator", "stena", "bashnya",
+            ],
+            (Class::Foundry, Strategy::Fortress) => &[
+                "stena", "bashnya@stena", "stena", "sklad", "bashnya@stena", "stena", "generator", "bashnya@generator", "sklad", "stena", "yama", "bashnya@stena", "stena",
+                "generator", "bashnya@generator", "stena", "bashnya",
+            ],
+            (Class::Swarm, Strategy::Mixed | Strategy::Miser | Strategy::Counter) => {
+                &["kladka", "gnezdo", "zheleza", "val", "kladka", "kormovaya", "korneed", "zheleza", "val", "kladka", "gnezdo", "zheleza", "val", "kladka", "korneed", "zheleza"]
+            }
+            (Class::Swarm, Strategy::Miner) => &[
+                "kladka", "korneed", "gnezdo", "korneed", "kladka@korneed", "zheleza", "korneed", "val@korneed", "kladka@korneed", "korneed", "zheleza", "val@korneed", "korneed",
+                "kladka", "zheleza", "val",
+            ],
+            (Class::Swarm, Strategy::Butcher) => &[
+                "kormovaya", "zheleza@kormovaya", "kladka", "gnezdo", "kormovaya", "zheleza@kormovaya", "val", "kladka", "kormovaya", "zheleza@kormovaya", "val", "kladka",
+                "gnezdo", "zheleza",
+            ],
+            (Class::Swarm, Strategy::Fortress) => &[
+                "kladka", "val", "gnezdo@val", "kladka", "zheleza@val", "val", "kladka", "kormovaya", "val", "gnezdo@val", "zheleza@val", "kladka", "val", "zheleza@val",
+                "kladka", "val",
+            ],
+        }
+    }
+
+    /// What it raises a level first (then the lowest level, as the mixed bot).
+    fn upgrade_first(self) -> &'static [&'static str] {
+        match self {
+            Strategy::Miner => &["shakhta", "korneed"],
+            Strategy::Butcher => &["sklad", "kormovaya", "bashnya", "zheleza"],
+            Strategy::Fortress => &["stena", "val", "bashnya", "zheleza"],
+            _ => &[],
+        }
+    }
 }
 
 /// The wave to come, as the game shows it ahead: its number, its faction, a boss's or an elite's, its plan.
@@ -208,6 +301,8 @@ pub struct Defense {
     rng: Rng,
     /// The bot's own building plan instead of the class's (the tools: what a plan of walls alone holds).
     pub plan: Option<Vec<String>>,
+    /// The bot's way to hold the line.
+    pub strategy: Strategy,
     /// «В атаку!»: the last round of the charge going on, and the first round a new one may be ordered.
     pub charge_until: u32,
     pub charge_ready: u32,
@@ -299,6 +394,7 @@ impl Defense {
             summaries: vec![],
             rng: Rng::new(seed ^ 0x0DEF_E25E),
             plan: None,
+            strategy: Strategy::Mixed,
             charge_until: 0,
             charge_ready: 0,
             pause: false,
@@ -478,13 +574,13 @@ impl Defense {
         body
     }
 
-    /// Зов: the rounds the next wave would come sooner if called now (0 — it cannot be: a wave still coming on, or
-    /// the next due anyway).
+    /// Зов: the rounds the next wave would come sooner if called now, at most a wave's rounds (0 — it cannot be: a
+    /// wave still coming on, or the next due anyway).
     pub fn call_gain(&self) -> u32 {
         if self.over || !self.pending.is_empty() {
             return 0;
         }
-        self.next_wave.saturating_sub(self.bt.round + 1)
+        self.next_wave.saturating_sub(self.bt.round + 1).min(data::defense().wave_rounds)
     }
 
     /// What a building of `key` costs.
@@ -885,13 +981,13 @@ impl Defense {
             ELITE_AT => Kind::Elite,
             _ => Kind::Fight,
         };
-        let budget = self.budget(n, kind);
         // five waves a faction, round and round the run's order
         let act = ((n - 1) / BOSS_EVERY) as usize;
         while self.run.acts.len() <= act {
             let k = self.run.acts[self.run.acts.len() - 3].clone();
             self.run.acts.push(k);
         }
+        let budget = self.budget(n, kind) * r.wave_scale.get(class_key(self.run.class)).and_then(|m| m.get(&self.run.acts[act])).copied().unwrap_or(1.0);
         // Heat: storms — every faction comes under a sky: a thunderstorm, an earthquake or the night
         if (n - 1).is_multiple_of(BOSS_EVERY) {
             let w = if self.run.burdened(Burden::Storms) {
@@ -981,10 +1077,10 @@ impl Defense {
         self.waves.push((n, vec![]));
         self.came.push((n, self.bt.round + 1));
         self.came_with.push((n, self.pending.iter().filter(|p| p.0 == n).count()));
-        // every wave pays a little as it comes, however the fight goes (Heat: scarce — nothing)
-        if !self.run.burdened(Burden::Scarce) {
-            self.pay(self.greed(r.stipend as f32), Src::Waves);
-        }
+        // every wave pays a little as it comes, however the fight goes (Heat: scarce — half of it; nothing at all cost
+        // the bot five waves, the most of all the burdens)
+        let scarce = if self.run.burdened(Burden::Scarce) { 0.5 } else { 1.0 };
+        self.pay(self.greed(r.stipend as f32) * scarce, Src::Waves);
         // the mines pay as the wave comes: their vein's, half again a level (Плавка: beside a forge, half again)
         let mut mined = 0.0;
         for b in 0..self.buildings.len() {
@@ -1101,6 +1197,12 @@ impl Defense {
         let key = self.faction_of(n);
         let plans = data::defense().plans.get(&key).filter(|v| !v.is_empty())?;
         Some(plans[self.design_rng.die(plans.len() as u32) as usize - 1].key.clone())
+    }
+
+    /// Every wave from now on of one faction (`order`, `graveyard`, `thicket`) — the tools: what holds against it.
+    pub fn only_faction(&mut self, key: &str) {
+        self.run.acts = vec![key.to_string(); 3];
+        self.next_design = self.draw_design(self.wave + 1);
     }
 
     /// The wave to come, as the game shows it ahead.
@@ -1316,8 +1418,8 @@ impl Defense {
                 }
                 // the gun tower shoots by itself (its body); the shooters beside it reach a cell farther. Картечь:
                 // beside a scrap yard, every other round it fires scrap at the nearest enemy within 6 and those round
-                // it. Разрядник: beside a generator, a bolt every round at the nearest within 8, leaping on to one
-                // within 2 of it
+                // it. Разрядник: beside a generator — or within 2 of the Inventor's tesla tower — a bolt every round at
+                // the nearest within 8, leaping on to one within 2 of it
                 "bashnya" => {
                     for &k in &bodies {
                         self.bt.units[k].aura |= AURA_REACH;
@@ -1340,7 +1442,8 @@ impl Defense {
                             }
                         }
                     }
-                    if self.beside(u, "generator") > 0 {
+                    let tesla = self.buildings.iter().any(|b| !b.ruined && b.key == "tesla" && self.bt.units[b.unit].present() && self.bt.dist(b.unit, u) <= TESLA_HUB);
+                    if self.beside(u, "generator") > 0 || tesla {
                         if let Some(t) = nearest(self, u, 8, None) {
                             let raw = self.rng.damage(6, lv);
                             self.bt.hurt_by(u, t, raw, Dmg::Shock);
@@ -1447,7 +1550,7 @@ impl Defense {
                     }
                     if self.beside(u, "zheleza") > 0 {
                         for &k in &foes {
-                            let raw = self.rng.damage(3, 0);
+                            let raw = self.rng.damage(3, 0) * self.bone_eater(k);
                             self.bt.hurt_by(u, k, raw, Dmg::Acid);
                         }
                     }
@@ -1464,14 +1567,14 @@ impl Defense {
                     let (_, far) = near(self, if self.beside(u, "kormovaya") > 0 { 5 } else { 3 });
                     for &k in far.iter().take((2 + lv) as usize) {
                         for _ in 0..times {
-                            let raw = self.rng.damage(4, lv);
+                            let raw = self.rng.damage(4, lv) * self.bone_eater(k);
                             self.bt.hurt_by(u, k, raw, Dmg::Acid);
                         }
                     }
                     for &c in &builds {
                         let target = self.bt.live().filter(|&k| self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.dist(c, k) <= 2).min_by_key(|&k| (self.bt.dist(c, k), k));
                         if let Some(k) = target {
-                            let raw = self.rng.damage(3, 0);
+                            let raw = self.rng.damage(3, 0) * self.bone_eater(k);
                             self.bt.hurt_by(u, k, raw, Dmg::Acid);
                         }
                     }
@@ -1587,7 +1690,9 @@ impl Defense {
                     if self.bt.units[u].on_field {
                         self.pay(w * r.kill_share, Src::Kills);
                         if w > 0.0 {
-                            self.loot[u] = w * (1.0 - r.kill_share);
+                            // scrap to the Foundry, a carcass to the swarm: the rest leaves less
+                            let whole = r.spoils.get(class_key(self.run.class)).is_some_and(|v| v.contains(&self.bt.units[u].t.armor_type));
+                            self.loot[u] = w * (1.0 - r.kill_share) * if whole { 1.0 } else { r.poor };
                             self.fell[u] = round;
                             self.trophies.push(u);
                         }
@@ -1828,6 +1933,15 @@ impl Defense {
         self.stats.earned += whole as i32;
     }
 
+    /// The swarm's acid eats bone: twice as strong at the undead (the glands, the acid ramparts).
+    fn bone_eater(&self, k: usize) -> i32 {
+        if self.bt.units[k].t.has(Trait::Undead) {
+            2
+        } else {
+            1
+        }
+    }
+
     /// The trophies on the corpses within `reach` of `u` taken, at most `n` of them, `mult` of their worth paid: the
     /// corpses spent (they rise no more). How many were taken.
     fn take_trophies(&mut self, u: usize, reach: i32, n: i32, mult: f32) -> i32 {
@@ -1934,11 +2048,28 @@ impl Defense {
 
     // ---------------------------------------------------------------- the bot
 
-    /// A simple player for the tools: grows its leader, buys at the trader, casts golems, builds after a plan —
-    /// economy near the core, towers and walls toward the line.
+    /// A simple player for the tools: grows its leader, buys at the trader, casts golems, builds a ruin again first,
+    /// then after its strategy's plan (`strategy`) — economy near the core, towers and walls toward the line, a pair
+    /// beside its partner; raises a level what its strategy wants first.
     pub fn bot(&mut self) {
         if self.over {
             return;
+        }
+        let strat = match self.strategy {
+            Strategy::Counter => {
+                let f = self.coming().faction;
+                Strategy::against(self.run.class, &f)
+            }
+            s => s,
+        };
+        let r = data::defense();
+        // Скряга: once its base stands, it keeps what pays the most Запас (the swarm, whose purse is thinner, three
+        // tens); it calls the next wave as the field clears
+        let miser = self.strategy == Strategy::Miser;
+        let keep = if self.run.class == Class::Swarm { 3 } else { r.interest_cap };
+        let reserve = if miser && self.buildings.len() >= 5 { r.interest_per * keep } else { 0 };
+        if miser && self.waves.is_empty() && self.call_gain() > 0 {
+            self.order(Order::Call);
         }
         if let Some(k) = self.growth.first().cloned() {
             self.order(Order::Grow { key: k });
@@ -1946,7 +2077,7 @@ impl Defense {
         // the trader: the finds first (to the first place they go), then bodies, an artifact with money to spare
         if let Some(shop) = self.shop.clone() {
             for (i, (o, sold)) in shop.offers.iter().enumerate() {
-                if *sold || self.run.money < o.price {
+                if *sold || self.run.money - o.price < reserve {
                     continue;
                 }
                 let to = self.run.targets(o).first().cloned();
@@ -1956,19 +2087,19 @@ impl Defense {
                 self.order(Order::Buy { i, to });
             }
             for i in 0..shop.artifacts.len() {
-                if self.run.money >= shop.artifacts[i].1 + 15 {
+                if self.run.money >= shop.artifacts[i].1 + 15 + reserve {
                     self.order(Order::BuyArtifact { i });
                 }
             }
         }
         // «В атаку!» when a wave stands: it has been on the field well past the army's hold
-        if self.can_charge() && !self.waves.is_empty() && self.bt.round >= self.wave_at + data::defense().hold_rounds + 4 {
+        if self.can_charge() && !self.waves.is_empty() && self.bt.round >= self.wave_at + r.hold_rounds + 4 {
             self.order(Order::Charge);
         }
         // golems: the Foundry casts what its leadership holds, a guard in every three
         if self.run.class == Class::Foundry && self.queue.is_empty() {
             let pick = CASTABLE[(self.stats.cast as usize + self.queue.len()) % CASTABLE.len()];
-            if self.can_cast(pick) {
+            if self.can_cast(pick) && self.run.money - self.cast_price(pick) >= reserve {
                 self.order(Order::Cast { key: pick.to_string() });
             }
         }
@@ -1982,29 +2113,27 @@ impl Defense {
         }
         // the plan: what to build next
         let own_plan: Option<Vec<&str>> = self.plan.as_ref().map(|p| p.iter().map(String::as_str).collect());
-        let plan: &[&str] = if let Some(p) = &own_plan { p } else { match self.run.class {
-            Class::Foundry => &[
-                "bashnya", "stena", "sklad", "shakhta", "gorn", "bashnya", "generator", "stena", "yama", "shakhta", "stapel", "bashnya", "stena", "generator", "bashnya", "gorn",
-                "stena", "bashnya",
-            ],
-            Class::Swarm => &["kladka", "gnezdo", "zheleza", "val", "kladka", "kormovaya", "korneed", "zheleza", "val", "kladka", "gnezdo", "zheleza", "val", "kladka", "korneed", "zheleza"],
-        } };
-        // the first the plan (round and round) wants more of than there stand: a ruined one is built again first,
-        // then the plan goes on
+        let plan: &[&str] = if let Some(p) = &own_plan { p } else { strat.plan(self.run.class) };
         let standing = |k: &str| self.buildings.iter().skip(1).filter(|b| !b.ruined && b.key == k).count();
         // the leader's own building as the third, and again first when it has fallen
         if let Some(own) = self.buildable().into_iter().find(|b| b.leader.is_some()).filter(|_| self.plan.is_none()) {
-            if self.buildings.len() >= 3 && standing(&own.key) == 0 && self.run.money >= self.price(&own.key) {
+            if self.buildings.len() >= 3 && standing(&own.key) == 0 && self.run.money - self.price(&own.key) >= reserve {
                 if let Some((x, y)) = self.spot(&own.key) {
                     self.order(Order::Build { key: own.key.clone(), x, y });
                     return;
                 }
             }
         }
+        // the first the plan (round and round) wants more of than there stand; a mine with no vein free and in reach is
+        // passed over — but the swarm's miner chains its chambers toward a free one
+        let chain = strat == Strategy::Miner && self.run.class == Class::Swarm;
         let mut wanted: Vec<(&str, usize)> = vec![];
-        let mut key = plan[0];
+        let (mut key, mut partner) = (plan[0], None);
         for i in 0..plan.len() * 8 {
-            let k = plan[i % plan.len()];
+            let (k, p) = match plan[i % plan.len()].split_once('@') {
+                Some((k, p)) => (k, Some(p)),
+                None => (plan[i % plan.len()], None),
+            };
             let n = match wanted.iter_mut().find(|(w, _)| *w == k) {
                 Some(w) => {
                     w.1 += 1;
@@ -2015,29 +2144,94 @@ impl Defense {
                     1
                 }
             };
-            // a mine with no vein free and in reach is passed over
-            if n > standing(k) && (!data::building(k).mine || self.spot(k).is_some()) {
-                key = k;
+            if n > standing(k) && (!data::building(k).mine || self.spot(k).is_some() || (chain && !self.free_veins().is_empty())) {
+                (key, partner) = (k, p);
                 break;
             }
         }
-        if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money >= self.price("generator") {
+        if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money - self.price("generator") >= reserve {
             if let Some((x, y)) = self.spot("generator") {
                 self.order(Order::Build { key: "generator".to_string(), x, y });
             }
             return;
         }
-        if self.run.money >= self.price(key) {
-            if let Some((x, y)) = self.spot(key) {
+        let at = match partner {
+            Some(p) => self.spot_beside(key, p).or_else(|| self.spot(key)),
+            None => self.spot(key),
+        };
+        match at {
+            Some((x, y)) if self.run.money - self.price(key) >= reserve => {
                 self.order(Order::Build { key: key.to_string(), x, y });
             }
+            // the chain toward a far vein: a clutch on the way
+            None if chain && data::building(key).mine && self.run.money - self.price("kladka") >= reserve => {
+                if let Some((x, y)) = self.chain_spot("kladka") {
+                    self.order(Order::Build { key: "kladka".to_string(), x, y });
+                }
+            }
+            _ => {}
         }
-        // money to spare: the core and the buildings up a level
-        if self.run.money > 40 {
-            if let Some(b) = (0..self.buildings.len()).filter(|&b| !self.buildings[b].ruined && self.buildings[b].level < MAX_LEVEL).min_by_key(|&b| (self.buildings[b].level, b)) {
+        // money to spare: the buildings up a level — what the strategy wants first, then the lowest
+        if self.run.money - reserve > 40 {
+            let first = strat.upgrade_first();
+            let pick = (0..self.buildings.len())
+                .filter(|&b| !self.buildings[b].ruined && self.buildings[b].level < MAX_LEVEL)
+                .min_by_key(|&b| (first.iter().position(|k| *k == self.buildings[b].key).unwrap_or(first.len()), self.buildings[b].level, b));
+            if let Some(b) = pick {
                 self.order(Order::Upgrade { b });
             }
         }
+    }
+
+    /// The veins no mine stands over.
+    pub fn free_veins(&self) -> Vec<(i32, i32, u32)> {
+        let claimed = |vx: i32, vy: i32| {
+            self.buildings.iter().any(|b| {
+                let u = &self.bt.units[b.unit];
+                !b.ruined && data::building(&b.key).mine && vx >= u.x && vx < u.x + u.fp() && vy >= u.y && vy < u.y + u.fp()
+            })
+        };
+        self.veins.iter().copied().filter(|&(vx, vy, _)| !claimed(vx, vy)).collect()
+    }
+
+    /// The swarm's chain toward a far vein: where a chamber of `key` goes nearest a free vein.
+    fn chain_spot(&self, key: &str) -> Option<(i32, i32)> {
+        let f = footprint(data::building(key).body.size);
+        let veins = self.free_veins();
+        let mut best: Option<(i32, i32, i32)> = None;
+        for x in 0..=ZONE - f {
+            for y in 0..=H - f {
+                if !self.fits(key, x, y) {
+                    continue;
+                }
+                let d = veins.iter().map(|&(vx, vy, _)| rect_dist(x, y, f, vx, vy, 1)).min()?;
+                if best.is_none_or(|b| d < b.0) {
+                    best = Some((d, x, y));
+                }
+            }
+        }
+        best.map(|b| (b.1, b.2))
+    }
+
+    /// Where the bot puts a building of `key` beside a standing `partner` (a pair): beside the partner with the
+    /// fewest of `key` beside it yet; a wall or a rampart on its front side, the rest by its middle.
+    fn spot_beside(&self, key: &str, partner: &str) -> Option<(i32, i32)> {
+        let f = footprint(data::building(key).body.size);
+        let wall = data::building(key).body.has(Trait::Wall);
+        let mut partners: Vec<usize> = self.buildings.iter().filter(|b| !b.ruined && b.key == partner && self.bt.units[b.unit].present()).map(|b| b.unit).collect();
+        partners.sort_by_key(|&p| (self.beside(p, key), p));
+        for p in partners {
+            let (px, py, pf) = (self.bt.units[p].x, self.bt.units[p].y, self.bt.units[p].fp());
+            let mut at: Vec<(i32, i32)> = (px - f - 1..=px + pf + 1)
+                .flat_map(|x| (py - f - 1..=py + pf + 1).map(move |y| (x, y)))
+                .filter(|&(x, y)| rect_dist(x, y, f, px, py, pf) <= 1 && self.fits(key, x, y))
+                .collect();
+            at.sort_by_key(|&(x, y)| (if wall { -x } else { 0 }, (y - py).abs(), x, y));
+            if let Some(&s) = at.first() {
+                return Some(s);
+            }
+        }
+        None
     }
 
     /// Where the bot puts a building of `key`: walls and ramparts at the front of the zone, towers, forges and

@@ -18,10 +18,14 @@
     // (curve.ron: Forges, swarm points) — the first wave `first`, every next `growth` times the one before; an elite
     // and a boss more as in the run. A curve of one growth makes a burden of Heat that strengthens the enemy cost the
     // same number of waves wherever the defense falls. Fitted by the `defense` tool's bot (docs/BALANCE.md)
-    curve: {"foundry": (first: 5.0, growth: 1.15), "swarm": (first: 140.0, growth: 1.15)},
+    curve: {"foundry": (first: 6.0, growth: 1.15), "swarm": (first: 170.0, growth: 1.15)},
     // a wave of more bodies than `wave_cap` comes as every other of them twice as strong — health and blow — a rank up,
     // as many times as it takes: the late waves are stronger, not longer (the boss stays, a rank up with them)
     wave_cap: 100,
+    // a faction's waves against a class this many times the curve: the swarm's bites, pierce, are halved by bone, and
+    // the Graveyard's waves (Тлен, the skeletons getting up) were half as strong again for it as the others (the bot:
+    // 2 waves held against the Graveyard alone, 15 against the Order; at 0.7 — 17)
+    wave_scale: {"swarm": {"graveyard": 0.7}},
     // the factions' fighters that join their waves from a circle on (a circle — the three factions' fifteen waves):
     // drawn as the faction's own by `weight`, each taking `steps` of the wave's ladder
     tiers: {
@@ -85,10 +89,18 @@
     // all of it). Запас: a wave broken pays 1 for every `interest_per` unspent, at most `interest_cap`. Зов: the next
     // wave called now pays `call_pay` for every round it comes sooner. A ruin is built again for `restore` of what it
     // cost with its levels, at its level; a Foundry's building fallen leaves `scrap` of it where it stood — trophies
-    // for a scrap yard. The swarm's
-    // bodies gnaw the carcasses beside them out of the fight: `gnaw` of the trophies, the bones left to rise
+    // for a scrap yard. The swarm's bodies gnaw the carcasses beside them: `gnaw` of the trophies, the bones left to
+    // rise
     gnaw: 0.5,
     kill_share: 0.5,
+    // what lies on a corpse is what the class takes: the Foundry — scrap (`spoils` — the armor of metal and timber),
+    // the swarm — carcasses (flesh, under any armor); the rest leaves `poor` of it (a beast's hide to the yard, dry
+    // bones to the swarm)
+    spoils: {
+        "foundry": [Chain, Plate, Iron, Cast, Wood, Stone],
+        "swarm": [None, Soft, Leather, Chain, Plate],
+    },
+    poor: 0.5,
     loot_rounds: 12,
     interest_per: 10,
     interest_cap: 5,
@@ -99,11 +111,11 @@
     // own; a mine on one (its cells over the vein) pays `rich` as every wave comes, a level half of it again — the
     // nearer the zone's edge, the richer
     veins: [
-        (from: 5, to: 7, rich: 2),
-        (from: 8, to: 10, rich: 3),
-        (from: 8, to: 10, rich: 3),
-        (from: 11, to: 13, rich: 4),
-        (from: 11, to: 13, rich: 4),
+        (from: 5, to: 7, rich: 4),
+        (from: 8, to: 10, rich: 6),
+        (from: 8, to: 10, rich: 6),
+        (from: 11, to: 13, rich: 8),
+        (from: 11, to: 13, rich: 8),
     ],
     // the trader comes as every `trader_every`-th wave is broken and stays `trader_rounds` rounds
     trader_every: 2,
@@ -132,8 +144,9 @@
     // `dear` tenths of themselves; greed — the pay `greed` of itself; twin — an elite `twin_elite` times a wave, with
     // two affixes; tyrant — a boss `tyrant` times, with an affix. The rest is the defense's code: storms — every
     // faction under a sky, lightning on the buildings too; horde — every wave a tenth more; scarce — the trader one
-    // good less, no stipend; lean — the Foundry's power 2 less too
-    heat: (dear: 11, greed: 0.9, twin_elite: 1.5, tyrant: 1.5),
+    // good less, half the stipend; lean — the Foundry's power 2 less too. An elite and a boss half as strong again
+    // cost the swarm 6 and 5 waves (it falls early or holds to the end): a quarter
+    heat: (dear: 11, greed: 0.9, twin_elite: 1.25, tyrant: 1.25),
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code
@@ -176,8 +189,9 @@
             name: "Шахта", size: 5, hp: 70, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
-        // ---- Литейщик: свои постройки лидеров
-        (key: "dok", class: "foundry", leader: "otets_kolossa", cost: 8, power: 2, body: (
+        // ---- Литейщик: свои постройки лидеров (Док — за 5 и мощн. 1: за 8 и 2 Отец колосса падал на первых волнах,
+        // держал 14 волн против 17–18 у остальных; Тесла-вышка делает башни в 2 клетках Разрядниками — defense.rs)
+        (key: "dok", class: "foundry", leader: "otets_kolossa", cost: 5, power: 1, body: (
             name: "Док титана", size: 5, hp: 90, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 4, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),

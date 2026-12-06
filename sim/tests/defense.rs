@@ -237,16 +237,16 @@ fn a_mine_goes_over_a_vein_and_pays_as_every_wave_comes_more_beside_a_forge() {
     // off a vein: no
     let off = (0..ZONE - 1).flat_map(|x| (0..29).map(move |y| (x, y))).find(|&(x, y)| d.vein_at(x, y, 2).is_none() && d.can_build("stena", x, y)).unwrap();
     assert!(!d.can_build("shakhta", off.0, off.1));
-    let v = d.veins.iter().position(|v| v.2 == 3).unwrap();
+    let v = d.veins.iter().position(|v| v.2 == 6).unwrap();
     let (x, y) = over_vein(&d, "shakhta", v).expect("room over the vein");
     assert!(d.order(Order::Build { key: "shakhta".into(), x, y }));
     until_wave(&mut d, 1);
-    assert_eq!(d.stats.income[Src::Mines as usize], 3.0);
+    assert_eq!(d.stats.income[Src::Mines as usize], 6.0);
     // Плавка: beside a forge, half again
     let g = [(x + 2, y), (x - 2, y), (x, y + 2), (x, y - 2)].into_iter().find(|&(gx, gy)| d.can_build("gorn", gx, gy)).expect("room beside");
     assert!(d.order(Order::Build { key: "gorn".into(), x: g.0, y: g.1 }));
     until_wave(&mut d, 2);
-    assert_eq!(d.stats.income[Src::Mines as usize], 3.0 + 4.5);
+    assert_eq!(d.stats.income[Src::Mines as usize], 6.0 + 9.0);
 }
 
 #[test]
@@ -948,7 +948,7 @@ fn the_third_wave_of_a_faction_is_an_elite_with_a_face_heat_twin_two() {
         let want = if heat == 0 { 1 } else { 2 };
         assert_eq!(d.faces.len(), want, "Heat {heat}: {:?}", d.faces);
         assert!(d.faces.len() < 2 || d.faces[0] != d.faces[1]);
-        // an elite is a fifth stronger, as in the run (Heat: twin — half again); a boss a third
+        // an elite is a fifth stronger, as in the run (Heat: twin — `heat.twin_elite` instead); a boss a third
         let elite = if heat == 0 { 1.2 } else { sim::data::defense().heat.twin_elite };
         assert!((d.budget(3, Kind::Elite) / d.budget(3, Kind::Fight) - elite).abs() < 1e-4);
         assert!((d.budget(5, Kind::Boss) / d.budget(5, Kind::Fight) - 1.3).abs() < 1e-4);
@@ -995,7 +995,7 @@ fn heat_storms_puts_a_sky_over_every_faction() {
 }
 
 #[test]
-fn heat_scarce_the_trader_brings_one_good_less_and_a_wave_pays_nothing_as_it_comes() {
+fn heat_scarce_the_trader_brings_one_good_less_and_a_wave_pays_half_as_it_comes() {
     let offers = |heat: u8| {
         let mut d = Defense::start(Class::Foundry, 1, 47, heat);
         while d.shop.is_none() && !d.over && d.bt.round < 600 {
@@ -1005,10 +1005,15 @@ fn heat_scarce_the_trader_brings_one_good_less_and_a_wave_pays_nothing_as_it_com
         d.shop.expect("the trader has come").offers.len()
     };
     assert_eq!(offers(7), offers(0) - 1);
-    let mut d = Defense::start(Class::Foundry, 1, 47, 7);
-    let m = d.run.money;
-    until_wave(&mut d, 1);
-    assert_eq!(d.run.money, m, "no stipend");
+    let stipend = |scarce: bool| {
+        let mut d = Defense::new(Class::Foundry, 1, 47);
+        if scarce {
+            d.run.curses.push(sim::run::Burden::Scarce);
+        }
+        until_wave(&mut d, 1);
+        d.stats.income[Src::Waves as usize]
+    };
+    assert_eq!(stipend(true), stipend(false) / 2.0, "half the stipend");
 }
 
 #[test]
@@ -1413,6 +1418,22 @@ fn the_pairs_of_the_foundry_grapeshot_and_the_arrester() {
 }
 
 #[test]
+fn the_inventors_tesla_tower_makes_the_gun_towers_near_it_arresters() {
+    let mut d = Defense::new(Class::Foundry, 1, 13);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let tower = build(&mut d, "bashnya", 10, 4);
+    let (x, y) = beside_of(&d, "tesla", tower);
+    build(&mut d, "tesla", x, y);
+    army_off(&mut d);
+    let foes: Vec<usize> = [4, 3, 5].into_iter().map(|y| dummy(&mut d, 13, y)).collect();
+    steps(&mut d, 2);
+    // the tower's own shot, the bolt and its leap
+    let hurt = foes.iter().filter(|&&f| d.bt.units[f].hp < 1000).count();
+    assert!(hurt >= 2, "{hurt} of them hurt");
+}
+
+#[test]
 fn the_pair_of_the_foundry_remelting_a_slipway_beside_a_yard_casts_cheaper() {
     let mut d = Defense::new(Class::Foundry, 1, 13);
     d.next_wave = u32::MAX;
@@ -1451,4 +1472,143 @@ fn the_pair_of_the_swarm_ambush_a_body_leaps_out_of_the_rampart() {
     d.step();
     let r = sim::data::defense();
     assert!(d.stats.hatched > hatched + r.hatch, "the ambush: {} > {}", d.stats.hatched - hatched, r.hatch);
+}
+
+// ---------------------------------------------------------------- the bot's strategies (DEFENSE.md, «Шаг 4»)
+
+#[test]
+fn every_strategys_plan_is_of_its_class_and_its_pairs_are_its_own() {
+    use sim::defense::Strategy;
+    for class in [Class::Foundry, Class::Swarm] {
+        let d = Defense::new(class, 1, 1);
+        let ours: Vec<&str> = d.buildable().iter().map(|b| b.key.as_str()).collect();
+        for s in Strategy::ALL {
+            for e in s.plan(class) {
+                for k in e.split('@') {
+                    assert!(ours.contains(&k), "{:?} {}: {k} is not the class's", class, s.key());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pair_goes_beside_its_partner() {
+    use sim::defense::Strategy;
+    let mut d = Defense::new(Class::Foundry, 1, 3);
+    d.strategy = Strategy::Butcher;
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    for _ in 0..12 {
+        d.bot();
+        d.step();
+    }
+    let yards: Vec<usize> = d.buildings.iter().filter(|b| b.key == "sklad").map(|b| b.unit).collect();
+    let towers: Vec<usize> = d.buildings.iter().filter(|b| b.key == "bashnya").map(|b| b.unit).collect();
+    assert!(!yards.is_empty() && !towers.is_empty());
+    assert!(towers.iter().any(|&t| yards.iter().any(|&y| d.bt.dist(t, y) <= 1)), "Картечь: a tower beside a yard");
+}
+
+#[test]
+fn the_miser_keeps_its_money_and_calls_the_waves_sooner() {
+    use sim::defense::Strategy;
+    let r = sim::data::defense();
+    let mut d = Defense::new(Class::Foundry, 1, 3);
+    d.strategy = Strategy::Miser;
+    d.run.money = 1000;
+    d.play_bot(4, 400);
+    assert!(d.stats.called > 0, "it called");
+    assert!(d.stats.income[Src::Call as usize] > 0.0);
+    // its base standing, it spends only what is past the reserve
+    let mut d = Defense::new(Class::Foundry, 1, 3);
+    d.strategy = Strategy::Miser;
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    for _ in 0..30 {
+        d.bot();
+        d.step();
+    }
+    assert!(d.buildings.len() >= 5);
+    d.run.money = r.interest_per * r.interest_cap + 3;
+    let before = d.buildings.len();
+    d.bot();
+    assert_eq!(d.buildings.len(), before, "nothing past the reserve");
+    assert!(d.run.money >= r.interest_per * r.interest_cap);
+}
+
+#[test]
+fn under_the_faction_the_counter_builds_after_its_plan() {
+    use sim::defense::Strategy;
+    assert_eq!(Strategy::against(Class::Foundry, "order"), Strategy::Miner);
+    assert_eq!(Strategy::against(Class::Foundry, "graveyard"), Strategy::Butcher);
+    assert_eq!(Strategy::against(Class::Swarm, "graveyard"), Strategy::Mixed);
+    assert_eq!(Strategy::against(Class::Foundry, "thicket"), Strategy::Mixed);
+    // every wave of the Order: the counter builds as the miner, a mine first after a tower
+    let mut d = Defense::new(Class::Foundry, 1, 3);
+    d.only_faction("order");
+    assert_eq!(d.coming().faction, "order");
+    d.strategy = Strategy::Counter;
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    for _ in 0..4 {
+        d.bot();
+        d.step();
+    }
+    let keys: Vec<&str> = d.buildings.iter().map(|b| b.key.as_str()).collect();
+    assert_eq!(&keys[1..3], ["bashnya", "shakhta"], "{keys:?}");
+}
+
+#[test]
+fn every_wave_of_one_faction() {
+    let mut d = Defense::new(Class::Foundry, 1, 3);
+    d.only_faction("thicket");
+    until_wave(&mut d, 12);
+    assert!(d.run.acts.iter().all(|k| k == "thicket"));
+}
+
+#[test]
+fn the_swarms_miner_chains_its_chambers_to_a_far_vein() {
+    use sim::defense::Strategy;
+    let mut d = Defense::new(Class::Swarm, 0, 3);
+    d.strategy = Strategy::Miner;
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    // one vein, far from the hive
+    d.veins = vec![(ZONE - 2, 3, 8)];
+    for _ in 0..40 {
+        d.bot();
+        d.step();
+        if d.free_veins().is_empty() {
+            break;
+        }
+    }
+    assert!(d.free_veins().is_empty(), "a root-eater on the far vein: {:?}", d.buildings.iter().map(|b| &b.key).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_corpse_leaves_what_its_class_takes() {
+    // the Foundry's yard takes the scrap of armor: a beast's hide leaves half
+    let r = sim::data::defense();
+    for (class, faction, whole) in [(Class::Foundry, "order", true), (Class::Foundry, "thicket", false), (Class::Swarm, "thicket", true)] {
+        let mut d = Defense::new(class, 1, 3);
+        d.only_faction(faction);
+        until_wave(&mut d, 1);
+        d.next_wave = u32::MAX;
+        let mut seen = false;
+        while !seen && d.bt.round < 200 && !d.over {
+            d.step();
+            for k in 0..d.bt.units.len() {
+                let t = d.trophy(k);
+                if t > 0.0 {
+                    let a = d.bt.units[k].t.armor_type;
+                    let full = r.spoils[if class == Class::Foundry { "foundry" } else { "swarm" }].contains(&a);
+                    if full == whole {
+                        seen = true;
+                    }
+                    assert!(t > 0.0);
+                }
+            }
+        }
+        assert!(seen, "{class:?} against {faction}: a corpse that leaves {}", if whole { "all" } else { "half" });
+    }
 }

@@ -416,6 +416,9 @@ pub struct DefenseRules {
     pub curve: BTreeMap<String, WaveCurve>,
     /// A wave of more bodies than this comes as half of them twice as strong, a rank up — as many times as it takes.
     pub wave_cap: usize,
+    /// A faction's waves against a class this many times the curve, by class and faction.
+    #[serde(default)]
+    pub wave_scale: BTreeMap<String, BTreeMap<String, f32>>,
     /// The factions' fighters that join their waves from a circle of them on, by faction.
     pub tiers: BTreeMap<String, Vec<LaterFighter>>,
     /// Выслуга, Матёрость: of those that fled a faction's wave off the field, at most this share of its next wave
@@ -441,8 +444,12 @@ pub struct DefenseRules {
     /// a round sooner); a ruin built again for `restore` of its worth, a Foundry's fallen leaving `scrap` of it.
     pub kill_share: f32,
     pub loot_rounds: u32,
-    /// The swarm's bodies gnaw the carcasses beside them out of the fight: this share of the trophies.
+    /// The swarm's bodies gnaw the carcasses beside them: this share of the trophies.
     pub gnaw: f32,
+    /// What a corpse leaves, by the class that takes it (`foundry`, `swarm`): the armor types that leave it whole; the
+    /// rest leave `poor` of it.
+    pub spoils: BTreeMap<String, Vec<crate::model::ArmorType>>,
+    pub poor: f32,
     pub interest_per: i32,
     pub interest_cap: i32,
     pub call_pay: f32,
