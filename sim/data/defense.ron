@@ -34,6 +34,44 @@
     // wave comes, the corpses on the field as big as a man rise as its skeletons — at most `rot` of its number
     veterans: 0.25,
     rot: 0.33,
+    // the factions' plans (замыслы): every wave of a faction but its boss's goes by one, drawn as the wave before it
+    // comes — the game shows it ahead. `bias` — a fighter drawn that many times its weight; `tier` — the faction's
+    // later fighters from the first circle; `rot` — Тлен that many times; `front` — the wave comes on at that many rows
+    // of the edge, all at one point of the line; `heads` — that many of it lead squads, whoever got away
+    plans: {
+        "order": [
+            // Стена щитов: щиты впереди, арбалеты за ними бьют башни
+            (key: "shield_wall", bias: {"shchitonosets": 3, "arbaletchik": 2}),
+            // Осада: тараны с первого круга, арбалеты по башням
+            (key: "siege", bias: {"arbaletchik": 2}, tier: true),
+            // Клин: пикинёры строем в одну точку линии, двое сержантов
+            (key: "wedge", bias: {"pikiner": 3}, front: 6, heads: 2),
+        ],
+        "graveyard": [
+            // Тлен: павших встаёт вдвое больше
+            (key: "rot", rot: 2.0),
+            // Плач: плакальщицы гонят живых
+            (key: "wail", bias: {"plakalshchitsa": 3}),
+            // Курган: курганники ломают постройки
+            (key: "barrow", bias: {"kurgannik": 3}),
+        ],
+        "thicket": [
+            // Налёт: вороньё через стены к тылу
+            (key: "raid", bias: {"voronyo": 3}),
+            // Гон: вепри с разгона таранят линию
+            (key: "drive", bias: {"vepr": 3}),
+            // Стая: волки, двое вожаков
+            (key: "pack", bias: {"volk": 3}, heads: 2),
+        ],
+    },
+    // the bosses in the defense: the Master musters a squad of `muster` at the edge every `muster_every` rounds; the
+    // Necromancer's call reaches the whole field; the Lord of the Thicket's roots break up under one of the buildings
+    // every `roots_every` rounds — 1–`roots_die` + `roots_bonus`, the bodies beside it held a round
+    muster_every: 6,
+    muster: ["shchitonosets", "shchitonosets", "arbaletchik"],
+    roots_every: 4,
+    roots_die: 10,
+    roots_bonus: 4,
     // what the enemy pays: metal / biomass for its fallen — a wave's are worth `bounty` and `bounty_growth` more for
     // every wave before it, shared among its bodies by their health (the summoned and the risen pay nothing) — and
     // for a wave broken, a boss's more

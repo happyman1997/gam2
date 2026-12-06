@@ -423,6 +423,15 @@ pub struct DefenseRules {
     pub veterans: f32,
     /// Тлен: as the Graveyard's wave comes, at most this share of its number rise from the corpses on the field.
     pub rot: f32,
+    /// The factions' plans (замыслы), by faction: every wave but a boss's goes by one.
+    pub plans: BTreeMap<String, Vec<WavePlan>>,
+    /// The bosses' ways in the defense: the Master's muster (every `muster_every` rounds a squad of `muster` comes),
+    /// the Lord of the Thicket's roots (every `roots_every` rounds under a building: 1–`roots_die` + `roots_bonus`).
+    pub muster_every: u32,
+    pub muster: Vec<String>,
+    pub roots_every: u32,
+    pub roots_die: u32,
+    pub roots_bonus: i32,
     pub bounty: f32,
     pub bounty_growth: f32,
     pub wave_bonus: i32,
@@ -452,6 +461,28 @@ pub struct DefenseHeat {
     pub greed: f32,
     pub twin_elite: f32,
     pub tyrant: f32,
+}
+
+/// A plan of a faction's wave (замысел): `bias` — a fighter of the faction drawn that many times its weight; `tier` —
+/// its later fighters come from the first circle; `rot` — Тлен that many times; `front` — the wave comes on at that
+/// many rows of the edge only (0 — the whole edge); `heads` — that many of it lead squads whoever got away.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WavePlan {
+    pub key: String,
+    #[serde(default)]
+    pub bias: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub tier: bool,
+    #[serde(default = "whole")]
+    pub rot: f32,
+    #[serde(default)]
+    pub front: i32,
+    #[serde(default)]
+    pub heads: u32,
+}
+
+fn whole() -> f32 {
+    1.0
 }
 
 /// A fighter that joins a faction's waves from circle `circle` on (a circle — the factions' waves once round): drawn

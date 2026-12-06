@@ -68,6 +68,18 @@ pub struct DefStats {
     /// The waves' bodies that ran off the field alive (Выслуга, Матёрость), and the corpses risen (Тлен).
     pub escaped: u32,
     pub risen: u32,
+    /// The Master's squads' bodies mustered, the Lord of the Thicket's roots under the buildings.
+    pub mustered: u32,
+    pub rooted: u32,
+}
+
+/// The wave to come, as the game shows it ahead: its number, its faction, a boss's or an elite's, its plan.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Coming {
+    pub wave: u32,
+    pub faction: String,
+    pub kind: Kind,
+    pub design: Option<String>,
 }
 
 /// A wave's battle told: how long it took; what it cost and paid, who did the most since the last wave was broken.
@@ -105,6 +117,13 @@ pub struct Defense {
     /// Матёрость: they come back in its next wave to lead).
     fled: Vec<(usize, u32)>,
     pub veterans: std::collections::BTreeMap<String, u32>,
+    /// The last wave's plan (замысел; a boss's wave has none), and the next wave's, drawn ahead — the game shows it.
+    pub design: Option<String>,
+    pub next_design: Option<String>,
+    design_rng: Rng,
+    /// The waves that come on at a band of rows (a wedge): the wave, the band's first row, its rows; each wave's rank.
+    bands: Vec<(u32, i32, i32)>,
+    ranks: Vec<(u32, u32)>,
     /// The waves on the field: each one's number and its bodies still there.
     waves: Vec<(u32, Vec<usize>)>,
     /// A wave's bodies that found no room at the right edge: each comes on as room frees (its wave, its body, what
@@ -206,6 +225,11 @@ impl Defense {
             rank: 0,
             fled: vec![],
             veterans: Default::default(),
+            design: None,
+            next_design: None,
+            design_rng: Rng::new(seed ^ 0x005C_E3E5),
+            bands: vec![],
+            ranks: vec![],
             waves: vec![],
             pending: vec![],
             worth: vec![],
@@ -251,6 +275,7 @@ impl Defense {
             }
         }
         d.track();
+        d.next_design = d.draw_design(1);
         d
     }
 
@@ -714,17 +739,25 @@ impl Defense {
             };
             self.bt.set_weather(w);
         }
-        // the faction's later fighters join its waves from their circle on (a circle — the factions once round)
+        // its plan, drawn ahead; the next one's now
         let key = self.run.acts[act].clone();
+        let design: Option<data::WavePlan> =
+            self.next_design.take().and_then(|k| r.plans.get(&key).and_then(|v| v.iter().find(|p| p.key == k)).cloned());
+        self.design = design.as_ref().map(|p| p.key.clone());
+        self.next_design = self.draw_design(n + 1);
+        // the faction's later fighters join its waves from their circle on (a circle — the factions once round; the
+        // siege's ram from the first)
         let circle = act as u32 / 3 + 1;
+        let early = design.as_ref().is_some_and(|p| p.tier);
         let more: Vec<(Template, u32, u32)> = r
             .tiers
             .get(&key)
-            .map(|v| v.iter().filter(|t| circle >= t.circle).map(|t| (data::unit(&t.unit), t.weight, t.steps)).collect())
+            .map(|v| v.iter().filter(|t| early || circle >= t.circle).map(|t| (data::unit(&t.unit), t.weight, t.steps)).collect())
             .unwrap_or_default();
+        let bias = design.as_ref().map(|p| p.bias.clone()).unwrap_or_default();
         let won = self.run.fight;
         self.run.fight = n - 1;
-        let mut army = self.run.wave_army_with(kind, budget, &more);
+        let mut army = self.run.wave_army_with(kind, budget, &more, &bias);
         self.run.fight = won;
         // an elite wave has a face (Heat: twin — two); a tyrant boss's wave one of its own
         let mut faces = vec![];
@@ -755,6 +788,11 @@ impl Defense {
             rank += 1;
         }
         self.rank = rank;
+        self.ranks.push((n, rank));
+        if let Some(p) = design.as_ref().filter(|p| p.front > 0) {
+            let y0 = self.design_rng.die((H - p.front + 1).max(1) as u32) as i32 - 1;
+            self.bands.push((n, y0, p.front));
+        }
         // Выслуга, Матёрость: those that got away from the faction's last waves come back, each at the head of a
         // squad — spread over the wave, at most a share of it
         let head = match key.as_str() {
@@ -765,7 +803,8 @@ impl Defense {
         let vets = self.veterans.remove(&key).unwrap_or(0) as usize;
         if let Some(h) = head {
             let can: Vec<usize> = (0..army.len()).filter(|&i| !army[i].has(Trait::Boss)).collect();
-            let k = vets.min((army.len() as f32 * r.veterans) as usize).min(can.len());
+            let planned = design.as_ref().map_or(0, |p| p.heads as usize);
+            let k = (vets.min((army.len() as f32 * r.veterans) as usize) + planned).min(can.len());
             for j in 0..k {
                 army[can[j * can.len() / k]].traits.push(h);
             }
@@ -792,7 +831,8 @@ impl Defense {
                 (0..self.bt.units.len()).filter(|&k| self.bt.corpse(k) && self.bt.units[k].t.size >= 3 && !self.bt.units[k].t.golem).collect();
             dead.sort_by_key(|&k| (std::cmp::Reverse(self.bt.units[k].x), k));
             let came = self.came_with.iter().find(|c| c.0 == n).map_or(0, |c| c.1);
-            let up = dead.len().min((came as f32 * r.rot) as usize);
+            let rot = r.rot * design.as_ref().map_or(1.0, |p| p.rot);
+            let up = dead.len().min((came as f32 * rot) as usize);
             let mut risen = 0;
             for &c in dead.iter().take(up) {
                 let mut bones = data::unit("skelet");
@@ -854,14 +894,90 @@ impl Defense {
         }
     }
 
+    /// The faction of wave `n` (five waves a faction, round and round the run's order).
+    fn faction_of(&mut self, n: u32) -> String {
+        let act = ((n.max(1) - 1) / BOSS_EVERY) as usize;
+        while self.run.acts.len() <= act {
+            let k = self.run.acts[self.run.acts.len() - 3].clone();
+            self.run.acts.push(k);
+        }
+        self.run.acts[act].clone()
+    }
+
+    /// Wave `n`'s plan, drawn: one of its faction's (a boss's wave has none).
+    fn draw_design(&mut self, n: u32) -> Option<String> {
+        if n.is_multiple_of(BOSS_EVERY) {
+            return None;
+        }
+        let key = self.faction_of(n);
+        let plans = data::defense().plans.get(&key).filter(|v| !v.is_empty())?;
+        Some(plans[self.design_rng.die(plans.len() as u32) as usize - 1].key.clone())
+    }
+
+    /// The wave to come, as the game shows it ahead.
+    pub fn coming(&mut self) -> Coming {
+        let n = self.wave + 1;
+        let kind = match n % BOSS_EVERY {
+            0 => Kind::Boss,
+            ELITE_AT => Kind::Elite,
+            _ => Kind::Fight,
+        };
+        Coming { wave: n, faction: self.faction_of(n), kind, design: self.next_design.clone() }
+    }
+
+    /// The bosses' ways in the defense (defense.ron), while a boss stands: the Master musters a squad at the edge; the
+    /// Lord of the Thicket's roots break up under one of the buildings.
+    fn bosses(&mut self) {
+        let r = data::defense();
+        let round = self.bt.round;
+        let standing: Vec<(u32, usize)> = self
+            .waves
+            .iter()
+            .filter(|(n, _)| n.is_multiple_of(BOSS_EVERY))
+            .filter_map(|(n, ids)| ids.iter().copied().find(|&u| self.bt.units[u].present() && self.bt.units[u].t.has(Trait::Boss)).map(|u| (*n, u)))
+            .collect();
+        for (n, boss) in standing {
+            let rank = self.ranks.iter().find(|k| k.0 == n).map_or(0, |k| k.1);
+            match self.faction_of(n).as_str() {
+                "order" if round.is_multiple_of(r.muster_every) => {
+                    for k in &r.muster {
+                        let mut t = data::unit(k);
+                        for _ in 0..rank {
+                            rank_up(&mut t);
+                        }
+                        self.pending.push((n, t, 0.0));
+                    }
+                    if let Some(c) = self.came_with.iter_mut().find(|c| c.0 == n) {
+                        c.1 += r.muster.len();
+                    }
+                    self.stats.mustered += r.muster.len() as u32;
+                    self.bring_on();
+                }
+                "thicket" if round.is_multiple_of(r.roots_every) => {
+                    let under: Vec<usize> = self.buildings.iter().filter(|b| !b.ruined && self.bt.units[b.unit].present()).map(|b| b.unit).collect();
+                    if !under.is_empty() {
+                        let t = under[self.design_rng.die(under.len() as u32) as usize - 1];
+                        let raw = self.design_rng.damage(r.roots_die, r.roots_bonus);
+                        self.bt.roots_under(boss, t, raw);
+                        self.stats.rooted += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// The waves' bodies still waiting come on at the right edge, as many as find room — `BATCH` at a time, the next
     /// batch only while the last one all found room (a wave of thousands is not tried body by body every round).
     fn bring_on(&mut self) {
         const BATCH: usize = 200;
         while !self.pending.is_empty() {
-            let to = BATCH.min(self.pending.len());
+            // a wave at a time, in its band of rows if it has one (a wedge)
+            let first = self.pending[0].0;
+            let to = self.pending.iter().take(BATCH).take_while(|p| p.0 == first).count();
+            let band = self.bands.iter().find(|b| b.0 == first).map(|b| (b.1, b.2));
             let bodies: Vec<Template> = self.pending[..to].iter().map(|p| p.1.clone()).collect();
-            let ids = self.bt.enter(1, &bodies);
+            let ids = self.bt.enter_in(1, &bodies, band);
             self.track();
             let mut placed = vec![false; bodies.len()];
             for &u in &ids {
@@ -1279,6 +1395,9 @@ impl Defense {
         }
         self.waves.retain(|(n, _)| !done.contains(n));
         self.came_with.retain(|c| !done.contains(&c.0));
+        self.bands.retain(|b| !done.contains(&b.0));
+        self.ranks.retain(|b| !done.contains(&b.0));
+        self.bosses();
         if !done.is_empty() {
             self.pause = true;
         }

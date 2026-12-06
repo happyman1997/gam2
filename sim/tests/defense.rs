@@ -34,8 +34,11 @@ fn the_waves_come_from_the_right_and_the_battle_never_ends_by_itself() {
     assert_eq!(d.wave, 1, "the first wave has come");
     let foes: Vec<_> = d.bt.units.iter().filter(|u| u.side == 1).collect();
     assert!(!foes.is_empty() && foes.iter().all(|u| u.x >= HOLD_X), "the wave stands at the right edge");
-    // long past the old battles' limit, the battle goes on while the core stands
-    steps(&mut d, 200);
+    // long past the old battles' limit, the battle goes on while the core stands (the bot builds it up)
+    for _ in 0..200 {
+        d.bot();
+        d.step();
+    }
     assert!(d.bt.round > 150 || d.over);
     assert!(d.wave >= 5, "the waves keep coming: {}", d.wave);
 }
@@ -976,7 +979,7 @@ fn a_wave_too_many_for_the_field_comes_half_as_many_twice_as_strong() {
 fn the_later_circles_bring_the_factions_new_fighters() {
     let mut d = Defense::new(Class::Foundry, 0, 53);
     let more = [(sim::data::unit("taran"), 1, 3)];
-    let army = d.run.wave_army_with(Kind::Fight, 40.0, &more);
+    let army = d.run.wave_army_with(Kind::Fight, 40.0, &more, &Default::default());
     assert!(army.iter().any(|t| t.name == "Таран" || t.name == "Костяной колосс" || t.name == "Вожак"), "a new fighter on the ladder");
     let plain = d.run.wave_army(Kind::Fight, 40.0);
     assert!(!plain.iter().any(|t| t.name == "Таран"), "not without");
@@ -1003,7 +1006,8 @@ fn those_that_got_away_come_back_to_lead_the_squads() {
         let n = wave.len() + d.pending.len();
         let heads = wave.iter().filter(|u| u.t.has(head)).count() + d.pending.iter().filter(|p| p.1.has(head)).count();
         assert!(heads >= 1, "{key}: the veterans lead");
-        assert!(heads as f32 <= n as f32 * sim::data::defense().veterans + 1.0, "{key}: at most a share: {heads} of {n}");
+        let planned = d.design.as_ref().and_then(|k| sim::data::defense().plans[&key].iter().find(|p| &p.key == k)).map_or(0, |p| p.heads);
+        assert!(heads as f32 <= n as f32 * sim::data::defense().veterans + planned as f32 + 1.0, "{key}: at most a share: {heads} of {n}");
         assert!(!d.veterans.contains_key(&key), "come back once");
         return;
     }
@@ -1086,4 +1090,73 @@ fn the_bot_sees_some_get_away() {
     let mut d = Defense::new(Class::Foundry, 1, 61);
     d.play_bot(8, 8 * 60);
     assert!(d.stats.escaped > 0, "the routed run off the field");
+}
+
+// ---------------------------------------------------------------- the plans of the waves, the bosses' ways
+
+#[test]
+fn the_next_wave_and_its_plan_are_known_before_it_comes() {
+    let mut d = Defense::new(Class::Foundry, 1, 71);
+    for n in 1..=6u32 {
+        let c = d.coming();
+        assert_eq!(c.wave, n);
+        until_wave(&mut d, n);
+        assert_eq!(d.design, c.design, "wave {n} goes by the plan shown");
+        assert_eq!(c.kind == Kind::Boss, d.design.is_none(), "a boss's wave has no plan, the rest have");
+        let plans = &sim::data::defense().plans[&c.faction];
+        if let Some(p) = &c.design {
+            assert!(plans.iter().any(|q| &q.key == p), "{p} is {}'s", c.faction);
+        }
+    }
+}
+
+/// A defense whose first wave is of `faction`, by `plan`.
+fn first_wave_by(faction: &str, plan: &str, seed: u64) -> Defense {
+    let mut d = Defense::new(Class::Foundry, 1, seed);
+    for k in 0..3 {
+        d.run.acts[k] = ["order", "graveyard", "thicket"].iter().cycle().skip_while(|f| **f != faction).nth(k).unwrap().to_string();
+    }
+    d.next_design = Some(plan.into());
+    d.curve.first *= 4.0;
+    until_wave(&mut d, 1);
+    d
+}
+
+#[test]
+fn a_plan_shapes_its_wave() {
+    // the wedge: all of it at a band of six rows, two sergeants at its head
+    let d = first_wave_by("order", "wedge", 73);
+    let ys: Vec<i32> = d.bt.units.iter().filter(|u| u.side == 1).map(|u| u.y).collect();
+    let (lo, hi) = (ys.iter().min().unwrap(), ys.iter().max().unwrap() + 1);
+    assert!(hi - lo <= 12, "a wedge, a round after it came on at six rows: rows {lo}..{hi}");
+    let heads = d.bt.units.iter().filter(|u| u.side == 1 && u.t.has(Trait::Sergeant)).count() + d.pending.iter().filter(|p| p.1.has(Trait::Sergeant)).count();
+    assert!(heads >= 2, "its sergeants: {heads}");
+    // the raid: crows the most of it
+    let d = first_wave_by("thicket", "raid", 75);
+    let all: Vec<&str> = d.bt.units.iter().filter(|u| u.side == 1).map(|u| u.t.name.as_ref()).chain(d.pending.iter().map(|p| p.1.name.as_ref())).collect();
+    let crows = all.iter().filter(|n| **n == "Вороньё").count();
+    assert!(crows * 2 > all.len(), "a raid of crows: {crows} of {}", all.len());
+    // the siege: a ram in the first circle
+    let d = first_wave_by("order", "siege", 77);
+    let rams = d.bt.units.iter().filter(|u| u.side == 1 && u.t.name == "Таран").count() + d.pending.iter().filter(|p| p.1.name == "Таран").count();
+    assert!(rams >= 1, "the siege brings its rams");
+}
+
+#[test]
+fn the_master_musters_and_the_lord_of_the_thicket_roots() {
+    let r = sim::data::defense();
+    for (faction, seed) in [("order", 81u64), ("thicket", 83)] {
+        let mut d = Defense::new(Class::Foundry, 1, seed);
+        for k in 0..3 {
+            d.run.acts[k] = ["order", "graveyard", "thicket"].iter().cycle().skip_while(|f| **f != faction).nth(k).unwrap().to_string();
+        }
+        until_wave(&mut d, 5);
+        d.next_wave = u32::MAX;
+        steps(&mut d, 2 * r.muster_every.max(r.roots_every));
+        if faction == "order" {
+            assert!(d.stats.mustered >= r.muster.len() as u32, "the Master's squads came");
+        } else {
+            assert!(d.stats.rooted >= 1, "the roots broke up under the base");
+        }
+    }
 }

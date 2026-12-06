@@ -1072,6 +1072,12 @@ impl Battle {
     /// A wave comes onto the field from `side`'s own edge: its shooters and leaders at the very edge, the line in front
     /// of them, the rows from the middle outwards. The indexes of those that found room.
     pub fn enter(&mut self, side: u8, army: &[Template]) -> Vec<usize> {
+        self.enter_in(side, army, None)
+    }
+
+    /// The same, the army coming in at rows `band` (its first row and how many) only, the middle of it first — the
+    /// defense's wedge: the whole wave at one point of the line.
+    pub fn enter_in(&mut self, side: u8, army: &[Template], band: Option<(i32, i32)>) -> Vec<usize> {
         let mut order: Vec<usize> = (0..army.len()).collect();
         order.sort_by_key(|&i| (Reverse(role(&army[i])), Reverse(army[i].armor * 4 + army[i].hp), army[i].name.clone()));
         let mut out = vec![];
@@ -1079,11 +1085,12 @@ impl Battle {
             let t = &army[i];
             let f = footprint(t.size);
             let cols: Vec<i32> = (0..ZONE).map(|k| if side == 0 { k } else { W - f - k }).collect();
-            let mid = (H - f) / 2;
+            let (lo, hi) = band.map_or((0, H), |(y0, n)| (y0.max(0), (y0 + n).min(H)));
+            let mid = (lo + hi - f) / 2;
             let mut rows = vec![mid];
             for k in 1..H {
                 for y in [mid - k, mid + k] {
-                    if y >= 0 && y + f <= H {
+                    if y >= lo && y + f <= hi {
                         rows.push(y);
                     }
                 }
@@ -2329,7 +2336,8 @@ impl Battle {
                     }
                 }
                 Ability::Raise { every, n } if round.is_multiple_of(every) => {
-                    if self.raise(i, n, 4) > 0 {
+                    // the defense: the Necromancer's call reaches the whole field
+                    if self.raise(i, n, if self.endless { W } else { 4 }) > 0 {
                         return;
                     }
                 }
@@ -2351,6 +2359,17 @@ impl Battle {
 
     /// Подъём мёртвых: up to `n` of the fallen within `reach` cells of the Necromancer — of either side, not leaders,
     /// not eaten, not raised already — rise as his skeletons (no army: they fall when he falls). How many rose.
+    /// The Lord of the Thicket's roots (the defense): they break up under `t` — `raw`, a blunt blow by `by` — and hold
+    /// the enemies of `by` beside it for a round.
+    pub fn roots_under(&mut self, by: usize, t: usize, raw: i32) {
+        self.ev(Event::Cast { u: by, kind: Cast::Roots, t });
+        self.hurt_by(by, t, raw, Dmg::Blunt);
+        let held: Vec<usize> = self.enemies_of(by).filter(|&j| j != t && self.dist(j, t) <= 1 && !self.units[j].t.has(Trait::Building)).collect();
+        for j in held {
+            self.units[j].glued_until = self.units[j].glued_until.max(self.round + 1);
+        }
+    }
+
     /// Тлен (the defense): corpse `k` rises where it lies as `body`, of `side`'s; None if there is no room near it.
     pub fn rise(&mut self, k: usize, side: u8, body: Template) -> Option<usize> {
         let (x, y) = (self.units[k].x, self.units[k].y);

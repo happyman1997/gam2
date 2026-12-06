@@ -113,6 +113,19 @@ mod tests {
         assert!(missing.is_empty(), "no line for {missing:?}");
     }
 
+    /// Every plan of the defense's waves has its name and its words.
+    #[test]
+    fn every_plan_of_the_waves_has_words() {
+        for (f, plans) in &sim::data::defense().plans {
+            for p in plans {
+                for k in ["", ".l"] {
+                    let key = format!("design.{f}.{}{k}", p.key);
+                    assert!(super::TEXT.read().unwrap().base.contains_key(&key), "no words for {key}");
+                }
+            }
+        }
+    }
+
     /// Every letter of every line is in each of the game's fonts (a missing one would not be drawn).
     #[test]
     fn every_letter_is_in_the_fonts() {
