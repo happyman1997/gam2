@@ -20,6 +20,8 @@ struct Out {
     cast: u32,
     hatched: u32,
     kills: u32,
+    escaped: u32,
+    risen: u32,
     rounds: u32,
     units: usize,
     secs: f32,
@@ -75,6 +77,8 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
         cast: d.stats.cast,
         hatched: d.stats.hatched,
         kills: d.stats.kills,
+        escaped: d.stats.escaped,
+        risen: d.stats.risen,
         rounds: d.bt.round,
         units: d.bt.units.len(),
         secs: t0.elapsed().as_secs_f32(),
@@ -127,7 +131,7 @@ fn main() {
             let total: i32 = dealt.iter().map(|e| e.1).sum::<i32>().max(1);
             let top: Vec<String> = dealt.iter().take(3).map(|(k, v)| format!("{k} {:.0} %", *v as f32 * 100.0 / total as f32)).collect();
             println!(
-                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {}",
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {}",
                 waves[waves.len() / 2],
                 waves[0],
                 waves[waves.len() - 1],
@@ -135,6 +139,8 @@ fn main() {
                 avg(&|o| o.cast as f32),
                 avg(&|o| o.hatched as f32),
                 avg(&|o| o.kills as f32),
+                avg(&|o| o.escaped as f32),
+                avg(&|o| o.risen as f32),
                 avg(&|o| o.rounds as f32),
                 avg(&|o| o.units as f32),
                 avg(&|o| o.secs),

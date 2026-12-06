@@ -65,6 +65,9 @@ pub struct DefStats {
     pub lost_buildings: u32,
     /// The army's bodies fallen (golems broken, leaders fallen, the swarm's dead).
     pub lost: u32,
+    /// The waves' bodies that ran off the field alive (Выслуга, Матёрость), and the corpses risen (Тлен).
+    pub escaped: u32,
+    pub risen: u32,
 }
 
 /// A wave's battle told: how long it took; what it cost and paid, who did the most since the last wave was broken.
@@ -95,6 +98,13 @@ pub struct Defense {
     pub curve: data::WaveCurve,
     /// The face of the last wave sent: its affixes (an elite's; a tyrant boss's) — for the game to say.
     pub faces: Vec<Affix>,
+    /// The last wave's rank: how many times it was too many for the field (every other body gone, the rest twice
+    /// as strong).
+    pub rank: u32,
+    /// The waves' bodies running off the field, with their wave; those that got away, by faction (Выслуга,
+    /// Матёрость: they come back in its next wave to lead).
+    fled: Vec<(usize, u32)>,
+    pub veterans: std::collections::BTreeMap<String, u32>,
     /// The waves on the field: each one's number and its bodies still there.
     waves: Vec<(u32, Vec<usize>)>,
     /// A wave's bodies that found no room at the right edge: each comes on as room frees (its wave, its body, what
@@ -193,6 +203,9 @@ impl Defense {
             next_wave: r.first_wave,
             curve,
             faces: vec![],
+            rank: 0,
+            fled: vec![],
+            veterans: Default::default(),
             waves: vec![],
             pending: vec![],
             worth: vec![],
@@ -701,9 +714,17 @@ impl Defense {
             };
             self.bt.set_weather(w);
         }
+        // the faction's later fighters join its waves from their circle on (a circle — the factions once round)
+        let key = self.run.acts[act].clone();
+        let circle = act as u32 / 3 + 1;
+        let more: Vec<(Template, u32, u32)> = r
+            .tiers
+            .get(&key)
+            .map(|v| v.iter().filter(|t| circle >= t.circle).map(|t| (data::unit(&t.unit), t.weight, t.steps)).collect())
+            .unwrap_or_default();
         let won = self.run.fight;
         self.run.fight = n - 1;
-        let mut army = self.run.wave_army(kind, budget);
+        let mut army = self.run.wave_army_with(kind, budget, &more);
         self.run.fight = won;
         // an elite wave has a face (Heat: twin — two); a tyrant boss's wave one of its own
         let mut faces = vec![];
@@ -720,6 +741,35 @@ impl Defense {
             }
         }
         self.faces = faces;
+        // too many for the field: every other body goes, the rest twice as strong — a rank up, as many as it takes
+        let mut rank = 0;
+        while army.len() > r.wave_cap {
+            let mut i = 0;
+            army.retain(|t| {
+                i += 1;
+                t.has(Trait::Boss) || i % 2 == 1
+            });
+            for t in &mut army {
+                rank_up(t);
+            }
+            rank += 1;
+        }
+        self.rank = rank;
+        // Выслуга, Матёрость: those that got away from the faction's last waves come back, each at the head of a
+        // squad — spread over the wave, at most a share of it
+        let head = match key.as_str() {
+            "order" => Some(Trait::Sergeant),
+            "thicket" => Some(Trait::Alpha),
+            _ => None,
+        };
+        let vets = self.veterans.remove(&key).unwrap_or(0) as usize;
+        if let Some(h) = head {
+            let can: Vec<usize> = (0..army.len()).filter(|&i| !army[i].has(Trait::Boss)).collect();
+            let k = vets.min((army.len() as f32 * r.veterans) as usize).min(can.len());
+            for j in 0..k {
+                army[can[j * can.len() / k]].traits.push(h);
+            }
+        }
         // what its fallen pay, shared by their health
         let pool = self.greed(r.bounty + r.bounty_growth * (n - 1) as f32);
         let hp: f32 = army.iter().map(|t| t.hp.max(1) as f32).sum();
@@ -735,6 +785,35 @@ impl Defense {
             self.pay(self.greed(r.stipend as f32));
         }
         self.bring_on();
+        // Тлен: as the Graveyard's wave comes, the corpses on the field as big as a man rise as its skeletons — the
+        // front first, at most a share of its number; the eaten, the burnt, the taken for scrap do not
+        if key == "graveyard" {
+            let mut dead: Vec<usize> =
+                (0..self.bt.units.len()).filter(|&k| self.bt.corpse(k) && self.bt.units[k].t.size >= 3 && !self.bt.units[k].t.golem).collect();
+            dead.sort_by_key(|&k| (std::cmp::Reverse(self.bt.units[k].x), k));
+            let came = self.came_with.iter().find(|c| c.0 == n).map_or(0, |c| c.1);
+            let up = dead.len().min((came as f32 * r.rot) as usize);
+            let mut risen = 0;
+            for &c in dead.iter().take(up) {
+                let mut bones = data::unit("skelet");
+                bones.traits.retain(|x| *x != Trait::Reassemble);
+                bones.traits.push(Trait::Raised);
+                for _ in 0..rank {
+                    rank_up(&mut bones);
+                }
+                if let Some(b) = self.bt.rise(c, 1, bones) {
+                    self.track();
+                    if let Some(w) = self.waves.iter_mut().find(|(k, _)| *k == n) {
+                        w.1.push(b);
+                    }
+                    risen += 1;
+                }
+            }
+            if let Some(c) = self.came_with.iter_mut().find(|c| c.0 == n) {
+                c.1 += risen;
+            }
+            self.stats.risen += risen as u32;
+        }
         // a wave is a battle: what happens as a battle begins happens now for everyone on the field; the Devourer
         // comes to it fed
         self.bt.wave_begins();
@@ -1119,6 +1198,11 @@ impl Defense {
                         .map(|b| b.level as i32)
                         .sum();
                     self.pay(self.worth[u] * (1.0 + 0.5 * yards as f32));
+                    // taken for scrap at the yard, burnt in the fire: that corpse does not rise (Тлен)
+                    let burnt = self.bt.units[u].burn > 0 || self.bt.units[u].last_dmg == Some(Dmg::Fire);
+                    if yards > 0 || burnt {
+                        self.bt.units[u].spent = true;
+                    }
                     self.stats.kills += 1;
                     self.run.stats.kills += 1;
                     self.scrap(u);
@@ -1154,21 +1238,43 @@ impl Defense {
         // a boss's wave not while the boss stands)
         let mut done = vec![];
         let mut run = vec![];
+        let fled = &mut self.fled;
         for (n, ids) in &mut self.waves {
             ids.retain(|&u| {
                 let v = &self.bt.units[u];
+                if v.alive && v.on_field && v.fleeing {
+                    fled.push((u, *n));
+                }
                 v.alive && (v.on_field || v.inside.is_some()) && !v.fleeing
             });
             let total = self.came_with.iter().find(|c| c.0 == *n).map_or(0, |c| c.1);
             let boss = ids.iter().any(|&u| self.bt.units[u].t.has(Trait::Boss));
             if !self.pending.iter().any(|p| p.0 == *n) && (ids.is_empty() || (!boss && ids.len() as f32 <= total as f32 * r.rout)) {
                 done.push(*n);
-                run.append(ids);
+                run.extend(ids.iter().map(|&u| (u, *n)));
+                ids.clear();
             }
         }
-        for u in run {
+        for (u, n) in run {
             if self.bt.units[u].on_field {
                 self.bt.units[u].fleeing = true;
+                self.fled.push((u, n));
+            }
+        }
+        // those that ran off the field alive got away: they come back in their faction's next wave (Выслуга, Матёрость)
+        let mut away = vec![];
+        self.fled.retain(|&(u, n)| {
+            let v = &self.bt.units[u];
+            if v.alive && !v.on_field && v.inside.is_none() {
+                away.push(n);
+            }
+            v.alive && v.on_field
+        });
+        self.stats.escaped += away.len() as u32;
+        for n in away {
+            let act = ((n - 1) / BOSS_EVERY) as usize;
+            if let Some(k) = self.run.acts.get(act) {
+                *self.veterans.entry(k.clone()).or_default() += 1;
             }
         }
         self.waves.retain(|(n, _)| !done.contains(n));
@@ -1518,4 +1624,10 @@ impl Defense {
         }
         self.broken
     }
+}
+
+/// A wave's body a rank up: twice the health, the blow's mean twice (the bonus up by the die's mean).
+fn rank_up(t: &mut Template) {
+    t.hp *= 2;
+    t.bonus += crate::power::mean_raw(t.die, t.bonus).round() as i32;
 }

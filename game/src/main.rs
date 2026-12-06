@@ -1112,6 +1112,7 @@ mod flow {
             Trait::ShieldWall, Trait::GiantBane, Trait::Pavise, Trait::Martyr, Trait::Duel, Trait::Hollow, Trait::Bloodlust,
             Trait::Incorporeal, Trait::Drain, Trait::BoneShield, Trait::Hamstring, Trait::Rage, Trait::Peck, Trait::Roots,
             Trait::Spark, Trait::Drum, Trait::Shackle, Trait::Lone, Trait::Spyglass, Trait::Tar, Trait::Censer, Trait::Trap,
+            Trait::Siege, Trait::Raider, Trait::Sergeant, Trait::Alpha, Trait::Ossuary,
         ];
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
         let relics = sim::model::Artifact::ALL.map(|a| Trait::Awake { a });

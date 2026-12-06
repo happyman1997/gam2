@@ -250,6 +250,8 @@ pub struct Unit {
     pub shackled: u32,
     /// Its modules a level up from an Inventor's augment (once: a new battle's start does not raise them again).
     pub augmented: bool,
+    /// A sergeant's or an alpha's last close blow: whom those of his beside him strike too.
+    pub focus: Option<usize>,
 }
 
 impl Unit {
@@ -915,6 +917,7 @@ impl Battle {
             spent: false,
             shackled: 0,
             augmented: false,
+            focus: None,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -976,6 +979,40 @@ impl Battle {
     /// The nearest enemy to go for — not a wall: walls are gone round, and broken only when they are in the way.
     fn nearest_enemy(&self, i: usize) -> Option<(usize, i32)> {
         self.enemies_of(i).filter(|&j| !self.is_wall(j)).map(|j| (j, self.dist(i, j))).min_by_key(|&(j, d)| (d, j))
+    }
+
+    /// Осада: in the defense, a siege body of the waves goes for buildings and walls — the nearest of them.
+    fn besieges(&self, i: usize) -> bool {
+        self.endless && self.units[i].side == 1 && self.units[i].t.has(Trait::Siege)
+    }
+
+    fn stone(&self, j: usize) -> bool {
+        self.units[j].t.has(Trait::Building) || self.is_wall(j)
+    }
+
+    /// Where `i` goes: the nearest enemy that is not a wall; a siege body of the defense's waves, the nearest building
+    /// or wall while one stands.
+    fn goal(&self, i: usize) -> Option<(usize, i32)> {
+        if self.besieges(i) {
+            let g = self.enemies_of(i).filter(|&j| self.stone(j)).map(|j| (j, self.dist(i, j))).min_by_key(|&(j, d)| (d, j));
+            if g.is_some() {
+                return g;
+            }
+        }
+        self.nearest_enemy(i)
+    }
+
+    /// The squad's head beside `i` (a sergeant within 2 cells, an alpha within 3 for a beast), if one stands.
+    fn squad_head(&self, i: usize) -> Option<usize> {
+        let (side, wild) = (self.units[i].side, self.units[i].t.has(Trait::Wild));
+        self.live.iter().copied().find(|&k| {
+            let u = &self.units[k];
+            k != i
+                && u.side == side
+                && u.present()
+                && !u.fleeing
+                && ((u.t.has(Trait::Sergeant) && self.dist(i, k) <= 2) || (wild && u.t.has(Trait::Alpha) && self.dist(i, k) <= 3))
+        })
     }
 
     /// The units that may still be alive, in their order (the dead among them until the next round thins them).
@@ -1371,7 +1408,13 @@ impl Battle {
         if self.enemies_of(i).any(|j| self.dist(i, j) <= 1) {
             return;
         }
-        let pri = |b: &Battle, j: usize| b.units[j].t.range > 1 || b.units[j].t.has(Trait::Leader);
+        // Налёт: in the defense a raider goes over the walls for the rear — a building that neither shoots nor holds
+        let raid = self.endless && self.units[i].t.has(Trait::Raider);
+        let rear = |b: &Battle, j: usize| {
+            let t = &b.units[j].t;
+            t.has(Trait::Building) && !t.has(Trait::Wall) && (t.range <= 1 || t.has(Trait::NoAttack))
+        };
+        let pri = |b: &Battle, j: usize| if raid { rear(b, j) } else { b.units[j].t.range > 1 || b.units[j].t.has(Trait::Leader) };
         let hold = self.holding && self.units[i].side == 0;
         let Some(tj) = self.enemies_of(i).filter(|&j| !hold || self.units[j].x < HOLD_X).min_by_key(|&j| (!pri(self, j), self.dist(i, j), j)) else { return };
         let (side, size, x, y, f, speed) = {
@@ -1422,11 +1465,12 @@ impl Battle {
             self.grid.add(side, size, x, y);
             return;
         }
-        let Some((tj, d)) = self.nearest_enemy(i) else { return };
+        let Some((tj, d)) = self.goal(i) else { return };
         let reach = self.units[i].t.range.max(1) as i32;
         if d <= reach {
             return;
         }
+        let siege = self.besieges(i);
         // the defense: nothing has come as far as the line yet — hold it, and step back to it from beyond
         if self.holding && side == 0 && self.units[tj].x >= HOLD_X && d > HOLD {
             if x + f > HOLD_X {
@@ -1492,7 +1536,7 @@ impl Battle {
         }
         // close to the fight, a melee fighter picks where to strike from: round the enemy's flank or to its back when
         // that is not much longer than straight into its front
-        if reach == 1 && d <= 4 && !self.units[i].fleeing {
+        if reach == 1 && d <= 4 && !self.units[i].fleeing && !siege {
             let all: Vec<usize> = self.enemies_of(i).filter(|&j| self.dist(i, j) <= 8).collect();
             if let Some((nx, ny)) = self.way_round(i, x, y, &all, reach, 8) {
                 self.move_to(i, nx, ny);
@@ -1513,7 +1557,7 @@ impl Battle {
         // the way ahead shut (its own in front, the enemy's line too thick): round them to the flank — the
         // shortest way to a free place next to any enemy
         if best.0 >= d {
-            let all: Vec<usize> = self.enemies_of(i).collect();
+            let all: Vec<usize> = if siege { vec![tj] } else { self.enemies_of(i).collect() };
             if let Some((nx, ny)) = self.way_round(i, x, y, &all, reach, 12) {
                 self.move_to(i, nx, ny);
                 return;
@@ -1722,6 +1766,10 @@ impl Battle {
         }
         // Молитва: beside a praying chaplain no one runs
         if self.live.iter().copied().any(|k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Prayer) && self.dist(j, k) <= 2) {
+            return;
+        }
+        // Сержант, Вожак: he does not run, nor his squad
+        if self.units[j].t.has(Trait::Sergeant) || self.units[j].t.has(Trait::Alpha) || self.squad_head(j).is_some() {
             return;
         }
         // Знамя, awoken: no one of the army runs
@@ -2303,13 +2351,26 @@ impl Battle {
 
     /// Подъём мёртвых: up to `n` of the fallen within `reach` cells of the Necromancer — of either side, not leaders,
     /// not eaten, not raised already — rise as his skeletons (no army: they fall when he falls). How many rose.
+    /// Тлен (the defense): corpse `k` rises where it lies as `body`, of `side`'s; None if there is no room near it.
+    pub fn rise(&mut self, k: usize, side: u8, body: Template) -> Option<usize> {
+        let (x, y) = (self.units[k].x, self.units[k].y);
+        self.units[k].spent = true;
+        let b = self.spawn(side, body, x, y)?;
+        self.ev(Event::Cast { u: b, kind: Cast::Raise, t: b });
+        Some(b)
+    }
+
+    /// Whether `k` lies on the field as a corpse that can still rise or be taken: fallen, not used up, not swallowed,
+    /// of an army, not a leader, not one that has risen already.
+    pub fn corpse(&self, k: usize) -> bool {
+        let u = &self.units[k];
+        !u.alive && !u.spent && u.on_field && u.inside.is_none() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Husk)
+    }
+
     fn raise(&mut self, i: usize, n: u32, reach: i32) -> u32 {
         let (side, ix, iy, f) = (self.units[i].side, self.units[i].x, self.units[i].y, self.units[i].fp());
         let mut dead: Vec<usize> = (0..self.units.len())
-            .filter(|&k| {
-                let u = &self.units[k];
-                !u.alive && !u.spent && u.on_field && u.inside.is_none() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Husk)
-            })
+            .filter(|&k| self.corpse(k))
             .filter(|&k| rect_dist(ix, iy, f, self.units[k].x, self.units[k].y, self.units[k].fp()) <= reach)
             .collect();
         dead.sort_by_key(|&k| (rect_dist(ix, iy, f, self.units[k].x, self.units[k].y, self.units[k].fp()), k));
@@ -2780,6 +2841,17 @@ impl Battle {
 
     fn melee_target(&self, i: usize) -> Option<usize> {
         let all = self.adjacent_enemies(i);
+        if self.besieges(i) {
+            if let Some(&j) = all.iter().find(|&&j| self.stone(j)) {
+                return Some(j);
+            }
+        }
+        // Сержант, Вожак: those of his beside him strike whom he strikes
+        if let Some(f) = self.squad_head(i).and_then(|h| self.units[h].focus) {
+            if all.contains(&f) && self.units[f].present() {
+                return Some(f);
+            }
+        }
         let adj: Vec<usize> = all.iter().copied().filter(|&j| !self.is_wall(j)).collect();
         if adj.is_empty() {
             return all.first().copied(); // nothing but a wall beside: break it
@@ -2816,12 +2888,15 @@ impl Battle {
         let decoy = self.side_level_any(1 - self.units[i].side % 2, Trait::Mirage) >= 2;
         // Подзорная труба: the enemy's shooters and casters first
         let spy = self.units[i].t.has(Trait::Spyglass);
+        // the defense: the waves' shooters aim at the towers first — the buildings that shoot back
+        let towers = self.endless && self.units[i].side == 1;
+        let tower = |j: usize| self.units[j].t.has(Trait::Building) && self.units[j].t.range > 1 && !self.units[j].t.has(Trait::NoAttack);
         self.enemies_of(i)
             .filter(|&j| !self.is_wall(j))
             .map(|j| (j, self.dist(i, j)))
             .filter(|&(j, d)| d <= range as i32 && (!night || d <= NIGHT_SIGHT || self.lit(j)) && !self.covered(i, j))
             // at night what burns or glows draws every eye
-            .min_by_key(|&(j, d)| (!(decoy && self.units[j].t.has(Trait::Ghost)), !(spy && self.shooter(j)), !self.units[j].t.has(Trait::Glow), night && !self.lit(j), if far { -d } else { d }, self.units[j].hp, j))
+            .min_by_key(|&(j, d)| (!(decoy && self.units[j].t.has(Trait::Ghost)), !(spy && self.shooter(j)), !(towers && tower(j)), !self.units[j].t.has(Trait::Glow), night && !self.lit(j), if far { -d } else { d }, self.units[j].hp, j))
             .map(|(j, _)| j)
     }
 
@@ -2922,6 +2997,9 @@ impl Battle {
             return;
         }
         let Some(j) = self.melee_target(i) else { return };
+        if self.units[i].t.has(Trait::Sergeant) || self.units[i].t.has(Trait::Alpha) {
+            self.units[i].focus = Some(j);
+        }
         // Свора: the Devourer's prey is his whole swarm's
         if self.units[i].t.has(Trait::Grows) && self.units[i].t.has(Trait::Leader) && self.side_level(self.units[i].side, Trait::Pack) > 0 {
             self.mark[self.units[i].side as usize] = Some(j);
@@ -3182,6 +3260,9 @@ impl Battle {
             }
         }
         let mut raw = if self.units[h.attacker].overloaded == self.round { h.raw * 2 } else { h.raw };
+        if h.melee && self.besieges(h.attacker) && self.stone(t) {
+            raw *= 2;
+        }
         // what a blow of steel, a point or a stone does to the dead: Бесплотная — half; Пустые рёбра — a shot half;
         // Павеза — a shot at a crossbowman winding its crossbow half
         let physical = matches!(h.dmg, Dmg::Slash | Dmg::Pierce | Dmg::Blunt);
@@ -4557,6 +4638,20 @@ impl Battle {
     }
 
     fn habits(&mut self) {
+        // Костница: the bone colossus takes in a corpse within 2 cells a round — +10 health, up to twice its own
+        let piles: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Ossuary)).collect();
+        for c in piles {
+            let (cx, cy, cf) = (self.units[c].x, self.units[c].y, self.units[c].fp());
+            let near = (0..self.units.len()).find(|&k| self.corpse(k) && rect_dist(cx, cy, cf, self.units[k].x, self.units[k].y, self.units[k].fp()) <= 2);
+            if let Some(k) = near {
+                self.units[k].spent = true;
+                let took = 10.min(self.units[c].t.hp * 2 - self.units[c].hp).max(0);
+                if took > 0 {
+                    self.units[c].hp += took;
+                    self.ev(Event::Heal { u: c, t: c, amount: took });
+                }
+            }
+        }
         // Корни: every third round roots hold the enemies within 2 cells of the Master of the Thicket for a round
         if self.round.is_multiple_of(3) {
             let roots: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Roots)).collect();

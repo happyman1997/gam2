@@ -1152,7 +1152,7 @@ impl Run {
         // the ladder's first step is the weakest enemy there can be: if the reference cannot beat it (a shieldman against
         // ants that cannot get through its plate), a few other ladders are tried, the first one it can is kept
         let lead_steps = ladder.len();
-        let mut tail = self.ladder(kind, LADDER);
+        let mut tail = self.ladder(kind, LADDER, &[]);
         for _ in 0..4 {
             if lead_steps > 0 || !base.is_empty() || table.is_some() {
                 break;
@@ -1160,7 +1160,7 @@ impl Run {
             if self.holds(&reference, &tail[0], FIT_TRIES) {
                 break;
             }
-            tail = self.ladder(kind, LADDER);
+            tail = self.ladder(kind, LADDER, &[]);
         }
         ladder.extend(tail);
         // no more than the deployment zone holds — those that find no room would not fight, and the fitting would
@@ -1238,6 +1238,12 @@ impl Run {
     /// battle's enemy is (a boss: his escort first) — but not cut to its zone: the defense brings on later what finds
     /// no room. Its affixes, if any, on all of it.
     pub fn wave_army(&mut self, kind: Kind, budget: f32) -> Vec<Template> {
+        self.wave_army_with(kind, budget, &[])
+    }
+
+    /// The same, `more` fighters joining the faction's own on the ladder (the defense's later circles): each drawn by
+    /// its weight, taking its steps.
+    pub fn wave_army_with(&mut self, kind: Kind, budget: f32, more: &[(Template, u32, u32)]) -> Vec<Template> {
         let faction = self.faction();
         let boss = kind == Kind::Boss;
         let mut army = vec![];
@@ -1253,8 +1259,8 @@ impl Run {
         let steps = data::fit_steps(self.class, &faction.key, boss, budget).unwrap_or(1.0) * scale;
         let n = (steps.round() as usize).max(usize::from(!boss));
         if ladder.len() < n {
-            let more = self.ladder(kind, n - ladder.len());
-            ladder.extend(more);
+            let rungs = self.ladder(kind, n - ladder.len(), more);
+            ladder.extend(rungs);
         }
         ladder.truncate(n);
         army.extend(ladder.into_iter().flatten());
@@ -1267,13 +1273,24 @@ impl Run {
     }
 
     /// Additions to an enemy army, one step each: fighters of the act's faction drawn by their weights — the small ones
-    /// (size 2 or less) three to a step, the men two, the big ones alone.
-    fn ladder(&mut self, _kind: Kind, n: usize) -> Vec<Vec<Template>> {
+    /// (size 2 or less) three to a step, the men two, the big ones alone; one of `more` (drawn by its weight too) alone,
+    /// taking its steps.
+    fn ladder(&mut self, _kind: Kind, n: usize, more: &[(Template, u32, u32)]) -> Vec<Vec<Template>> {
         let faction = self.faction();
-        let total: u32 = faction.units.iter().map(|(_, w)| *w).sum();
+        let own: u32 = faction.units.iter().map(|(_, w)| *w).sum();
+        let total = own + more.iter().map(|m| m.1).sum::<u32>();
         let mut out = vec![];
-        for _ in 0..n {
+        while out.len() < n {
             let mut r = self.roll(total.max(1) as usize) as u32;
+            if r >= own {
+                r -= own;
+                let m = more.iter().find(|m| if r < m.1 { true } else { r -= m.1; false }).expect("drawn by weight");
+                out.push(vec![m.0.clone()]);
+                for _ in 1..m.2 {
+                    out.push(vec![]);
+                }
+                continue;
+            }
             let key = faction.units.iter().find(|(_, w)| {
                 if r < *w {
                     true

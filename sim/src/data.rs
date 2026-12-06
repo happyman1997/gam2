@@ -414,6 +414,15 @@ pub struct DefenseRules {
     pub rout: f32,
     /// The waves' own curve, by class (`foundry`, `swarm`).
     pub curve: BTreeMap<String, WaveCurve>,
+    /// A wave of more bodies than this comes as half of them twice as strong, a rank up — as many times as it takes.
+    pub wave_cap: usize,
+    /// The factions' fighters that join their waves from a circle of them on, by faction.
+    pub tiers: BTreeMap<String, Vec<LaterFighter>>,
+    /// Выслуга, Матёрость: of those that fled a faction's wave off the field, at most this share of its next wave
+    /// come back sergeants (alphas).
+    pub veterans: f32,
+    /// Тлен: as the Graveyard's wave comes, at most this share of its number rise from the corpses on the field.
+    pub rot: f32,
     pub bounty: f32,
     pub bounty_growth: f32,
     pub wave_bonus: i32,
@@ -443,6 +452,16 @@ pub struct DefenseHeat {
     pub greed: f32,
     pub twin_elite: f32,
     pub tyrant: f32,
+}
+
+/// A fighter that joins a faction's waves from circle `circle` on (a circle — the factions' waves once round): drawn
+/// as the faction's own by `weight`, it takes `steps` of the wave's ladder.
+#[derive(Clone, Debug, Deserialize)]
+pub struct LaterFighter {
+    pub unit: String,
+    pub weight: u32,
+    pub steps: u32,
+    pub circle: u32,
 }
 
 /// How strong the defense's waves are, in the class's reference army (as the run's curve, curve.ron): the first

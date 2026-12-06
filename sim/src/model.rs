@@ -214,6 +214,20 @@ pub enum Trait {
     /// A building of the defense (docs/DEFENSE.md): stands where it was built, never moves, flees or falls apart in
     /// fear; no army — but the enemy goes for it like for any body of the player's, and breaks it.
     Building,
+    /// Осада (the defense's waves): goes for the nearest building or wall rather than the nearest body, and strikes
+    /// buildings and walls twice as hard.
+    Siege,
+    /// Налёт (the defense's waves): a flyer that goes over the walls for the rear — the nearest building that neither
+    /// shoots nor holds.
+    Raider,
+    /// Сержант (the Order's Выслуга): he does not run, nor those of his within 2 cells; they strike whom he strikes.
+    Sergeant,
+    /// Вожак (the Thicket's Матёрость): he does not run, nor the beasts of his within 3 cells, fire or no; they strike
+    /// whom he strikes.
+    Alpha,
+    /// Костница (the bone colossus): every round it takes in a corpse within 2 cells — +10 health, up to twice its own;
+    /// a corpse taken in does not rise.
+    Ossuary,
     /// Метаморфоз (the Mother): a larva of her side that has lived three rounds pupates and comes out as the form that
     /// has killed the most in this battle — the brood turns into whatever wins.
     Metamorph,

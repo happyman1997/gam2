@@ -860,3 +860,230 @@ fn the_architects_walls_do_not_wall_up_the_base() {
     let other = Defense::new(Class::Foundry, 1, 53);
     assert_eq!(d.price("bashnya"), other.price("bashnya") * 3 / 4);
 }
+
+// ---------------------------------------------------------------- the waves grow: roles, ranks, the factions' growth
+
+/// Steps the battle until `done` or `n` rounds have passed.
+fn rounds_until(bt: &mut sim::Battle, n: u32, done: impl Fn(&sim::Battle) -> bool) {
+    for _ in 0..n {
+        if done(bt) {
+            return;
+        }
+        bt.step();
+    }
+}
+
+#[test]
+fn the_siege_goes_for_the_buildings_not_the_bodies() {
+    for siege in [true, false] {
+        let mut bt = sim::Battle::new(5).endless();
+        let forge = bt.place(0, sim::data::building("gorn").body.clone(), 2, 4);
+        let mut still = sim::data::osob();
+        still.speed = 0;
+        let body = bt.place(0, still, 12, 22);
+        let mut bear = sim::data::unit("medved");
+        bear.hp = 500;
+        if !siege {
+            bear.traits.retain(|t| *t != Trait::Siege);
+        }
+        let b = bt.place(1, bear, 24, 12);
+        let first = bt.dist(b, forge) < bt.dist(b, body);
+        assert!(!first, "the body is nearer");
+        rounds_until(&mut bt, 40, |bt| bt.dist(b, forge) <= 1 || bt.dist(b, body) <= 1);
+        if siege {
+            assert!(bt.dist(b, forge) <= 1, "the siege bear at the forge, past the body");
+        } else {
+            assert!(bt.dist(b, body) <= 1, "a bear goes for the nearest body");
+        }
+    }
+}
+
+#[test]
+fn the_siege_strikes_a_building_twice_as_hard() {
+    let mut dealt = [0, 0];
+    for (k, siege) in [true, false].into_iter().enumerate() {
+        for seed in 0..20 {
+            let mut bt = sim::Battle::new(seed).endless();
+            let mut wall = sim::data::building("stena").body.clone();
+            wall.hp = 10_000;
+            wall.armor = 0;
+            let w = bt.place(0, wall, 10, 10);
+            let mut bear = sim::data::unit("medved");
+            if !siege {
+                bear.traits.retain(|t| *t != Trait::Siege);
+            }
+            bt.place(1, bear, 12, 10);
+            for _ in 0..6 {
+                bt.step();
+            }
+            dealt[k] += 10_000 - bt.units[w].hp;
+        }
+    }
+    let ratio = dealt[0] as f32 / dealt[1].max(1) as f32;
+    assert!((1.6..2.4).contains(&ratio), "twice as hard: {dealt:?}");
+}
+
+#[test]
+fn the_raiders_fly_over_for_the_rear_and_the_shooters_aim_at_the_towers() {
+    // a crow: past the tower and the bodies, to the forge behind
+    let mut bt = sim::Battle::new(7).endless();
+    let tower = bt.place(0, sim::data::building("bashnya").body.clone(), 8, 12);
+    let forge = bt.place(0, sim::data::building("gorn").body.clone(), 1, 20);
+    let mut crow = sim::data::unit("voronyo");
+    crow.hp = 500;
+    let c = bt.place(1, crow, 20, 12);
+    rounds_until(&mut bt, 30, |bt| bt.dist(c, forge) <= 1);
+    assert!(bt.dist(c, forge) <= 1, "the raider at the rear: {} from the tower", bt.dist(c, tower));
+    // a crossbowman with a forge nearer and a tower farther, both in reach: the tower takes the bolts
+    let mut bt = sim::Battle::new(9).endless();
+    let mut t = sim::data::building("bashnya").body.clone();
+    t.die = 1;
+    t.bonus = -10;
+    let tower = bt.place(0, t, 13, 14);
+    let forge = bt.place(0, sim::data::building("gorn").body.clone(), 15, 10);
+    let mut xb = sim::data::unit("arbaletchik");
+    xb.speed = 0;
+    bt.place(1, xb, 19, 10);
+    let (th, fh) = (bt.units[tower].hp, bt.units[forge].hp);
+    for _ in 0..6 {
+        bt.step();
+    }
+    assert!(bt.units[tower].hp < th, "the tower shot at");
+    assert_eq!(bt.units[forge].hp, fh, "the forge nearer, not shot at");
+}
+
+#[test]
+fn a_wave_too_many_for_the_field_comes_half_as_many_twice_as_strong() {
+    let mut d = Defense::new(Class::Swarm, 0, 51);
+    d.curve.first *= 20.0;
+    until_wave(&mut d, 1);
+    let cap = sim::data::defense().wave_cap;
+    assert!(d.rank >= 1, "a rank up");
+    let bodies = d.bt.units.iter().filter(|u| u.side == 1).count() + d.pending.len();
+    assert!(bodies <= cap, "{bodies} bodies, at most {cap}");
+    let u = d.bt.units.iter().find(|u| u.side == 1 && u.t.name == "Скелет" || u.side == 1 && u.t.name == "Волк" || u.side == 1 && u.t.name == "Щитоносец");
+    if let Some(u) = u {
+        let key = match &*u.t.name {
+            "Скелет" => "skelet",
+            "Волк" => "volk",
+            _ => "shchitonosets",
+        };
+        assert_eq!(u.t.hp, sim::data::unit(key).hp * (1 << d.rank), "twice the health a rank");
+    }
+}
+
+#[test]
+fn the_later_circles_bring_the_factions_new_fighters() {
+    let mut d = Defense::new(Class::Foundry, 0, 53);
+    let more = [(sim::data::unit("taran"), 1, 3)];
+    let army = d.run.wave_army_with(Kind::Fight, 40.0, &more);
+    assert!(army.iter().any(|t| t.name == "Таран" || t.name == "Костяной колосс" || t.name == "Вожак"), "a new fighter on the ladder");
+    let plain = d.run.wave_army(Kind::Fight, 40.0);
+    assert!(!plain.iter().any(|t| t.name == "Таран"), "not without");
+    // the defense's own: from the second circle (wave 16) on
+    let r = sim::data::defense();
+    for f in ["order", "graveyard", "thicket"] {
+        assert!(r.tiers[f].iter().all(|t| t.circle >= 2), "{f}: not before the second circle");
+    }
+}
+
+#[test]
+fn those_that_got_away_come_back_to_lead_the_squads() {
+    // the faction of the first act: veterans of it waiting
+    for seed in 0..40u64 {
+        let mut d = Defense::new(Class::Foundry, 1, seed);
+        let key = d.run.acts[0].clone();
+        if key == "graveyard" {
+            continue;
+        }
+        d.veterans.insert(key.clone(), 50);
+        until_wave(&mut d, 1);
+        let head = if key == "order" { Trait::Sergeant } else { Trait::Alpha };
+        let wave: Vec<&sim::battle::Unit> = d.bt.units.iter().filter(|u| u.side == 1).collect();
+        let n = wave.len() + d.pending.len();
+        let heads = wave.iter().filter(|u| u.t.has(head)).count() + d.pending.iter().filter(|p| p.1.has(head)).count();
+        assert!(heads >= 1, "{key}: the veterans lead");
+        assert!(heads as f32 <= n as f32 * sim::data::defense().veterans + 1.0, "{key}: at most a share: {heads} of {n}");
+        assert!(!d.veterans.contains_key(&key), "come back once");
+        return;
+    }
+    panic!("no seed with the Order or the Thicket first");
+}
+
+#[test]
+fn a_squad_does_not_run_beside_its_sergeant() {
+    let mut ran = [0, 0];
+    for (k, sergeant) in [true, false].into_iter().enumerate() {
+        for seed in 0..30 {
+            let mut bt = sim::Battle::new(seed).endless();
+            let mut s = sim::data::unit("pikiner");
+            if sergeant {
+                s.traits.push(Trait::Sergeant);
+            }
+            s.hp = 500;
+            bt.place(1, s, 20, 10);
+            let mut man = sim::data::unit("pikiner");
+            man.hp = 500;
+            let m = bt.place(1, man, 21, 10);
+            // a terror beside the man
+            let mut bear = sim::data::unit("medved");
+            bear.traits.retain(|t| !matches!(t, Trait::Fear { .. }));
+            bear.traits.push(Trait::Fear { die: 20, radius: 3 });
+            bear.hp = 500;
+            bt.place(0, bear, 23, 10);
+            for _ in 0..3 {
+                bt.step();
+            }
+            if bt.units[m].fleeing {
+                ran[k] += 1;
+            }
+        }
+    }
+    assert_eq!(ran[0], 0, "beside the sergeant no one runs");
+    assert!(ran[1] > 5, "without him they run: {ran:?}");
+}
+
+#[test]
+fn the_dead_left_on_the_field_rise_with_the_graveyard() {
+    for seed in 0..40u64 {
+        let mut d = Defense::new(Class::Foundry, 1, seed);
+        if d.run.acts[0] != "graveyard" {
+            continue;
+        }
+        // men fallen on the field, one of them burnt
+        let mut dead = vec![];
+        for y in 0..8 {
+            let u = d.bt.place(0, sim::data::unit("voin"), 12, 2 + 3 * y);
+            d.bt.hurt(u, 1000, sim::model::Dmg::Slash);
+            dead.push(u);
+        }
+        d.bt.units[dead[0]].spent = true;
+        until_wave(&mut d, 1);
+        let risen: Vec<&sim::battle::Unit> = d.bt.units.iter().filter(|u| u.side == 1 && u.t.has(Trait::Raised)).collect();
+        assert!(!risen.is_empty(), "the dead rose");
+        assert!(risen.len() <= 7, "not the one used up");
+        assert!(dead[1..].iter().filter(|&&u| d.bt.units[u].spent).count() == risen.len(), "each rose from a corpse");
+        assert_eq!(d.stats.risen as usize, risen.len());
+        return;
+    }
+    panic!("no seed with the Graveyard first");
+}
+
+#[test]
+fn the_bone_colossus_takes_in_the_dead() {
+    let mut bt = sim::Battle::new(3).endless();
+    let c = bt.place(1, sim::data::unit("kostyanoy_koloss"), 20, 10);
+    let u = bt.place(0, sim::data::unit("voin"), 18, 10);
+    bt.hurt(u, 1000, sim::model::Dmg::Slash);
+    let hp = bt.units[c].hp;
+    bt.step();
+    assert!(bt.units[u].spent, "taken in");
+    assert_eq!(bt.units[c].hp, hp + 10, "and it grew");
+}
+
+#[test]
+fn the_bot_sees_some_get_away() {
+    let mut d = Defense::new(Class::Foundry, 1, 61);
+    d.play_bot(8, 8 * 60);
+    assert!(d.stats.escaped > 0, "the routed run off the field");
+}

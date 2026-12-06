@@ -19,6 +19,21 @@
     // and a boss more as in the run. A curve of one growth makes a burden of Heat that strengthens the enemy cost the
     // same number of waves wherever the defense falls. Fitted by the `defense` tool's bot (docs/BALANCE.md)
     curve: {"foundry": (first: 5.0, growth: 1.15), "swarm": (first: 140.0, growth: 1.15)},
+    // a wave of more bodies than `wave_cap` comes as every other of them twice as strong — health and blow — a rank up,
+    // as many times as it takes: the late waves are stronger, not longer (the boss stays, a rank up with them)
+    wave_cap: 100,
+    // the factions' fighters that join their waves from a circle on (a circle — the three factions' fifteen waves):
+    // drawn as the faction's own by `weight`, each taking `steps` of the wave's ladder
+    tiers: {
+        "order": [(unit: "taran", weight: 1, steps: 3, circle: 2)],
+        "graveyard": [(unit: "kostyanoy_koloss", weight: 1, steps: 4, circle: 2)],
+        "thicket": [(unit: "vozhak", weight: 2, steps: 2, circle: 2)],
+    },
+    // the factions' growth. Выслуга (the Order), Матёрость (the Thicket): as many as fled a wave off the field come
+    // back in the faction's next wave as sergeants (alphas) — at most `veterans` of it. Тлен (the Graveyard): as its
+    // wave comes, the corpses on the field as big as a man rise as its skeletons — at most `rot` of its number
+    veterans: 0.25,
+    rot: 0.33,
     // what the enemy pays: metal / biomass for its fallen — a wave's are worth `bounty` and `bounty_growth` more for
     // every wave before it, shared among its bodies by their health (the summoned and the risen pay nothing) — and
     // for a wave broken, a boss's more
