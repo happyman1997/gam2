@@ -821,8 +821,9 @@ fn the_bastion_and_the_masons_mend_the_walls() {
 }
 
 #[test]
-fn the_incubator_makes_the_clutches_beside_it_lay_more() {
-    let hatched = |incubator: bool| {
+fn the_incubator_hatches_and_makes_the_clutches_beside_it_lay_more() {
+    // the incubator nowhere, beside the clutch, away from it (above the hive)
+    let hatched = |incubator: Option<(i32, i32)>| {
         let mut d = Defense::new(Class::Swarm, 0, 59);
         d.next_wave = u32::MAX;
         d.run.money = 1000;
@@ -835,14 +836,17 @@ fn the_incubator_makes_the_clutches_beside_it_lay_more() {
         let core = d.core();
         let (cx, cy) = (d.bt.units[core].x, d.bt.units[core].y);
         assert!(d.order(Order::Build { key: "kladka".into(), x: cx + 4, y: cy }));
-        if incubator {
-            assert!(d.order(Order::Build { key: "inkubator".into(), x: cx + 6, y: cy }));
+        if let Some((dx, dy)) = incubator {
+            let (x, y) = (cx + dx, cy + dy);
+            assert!(d.order(Order::Build { key: "inkubator".into(), x, y }), "the incubator at {x},{y}");
         }
         let before = d.stats.hatched;
         d.step();
         d.stats.hatched - before
     };
-    assert_eq!(hatched(true), hatched(false) + 1, "the incubator I: one more a round");
+    let none = hatched(None);
+    assert_eq!(hatched(Some((6, 0))), none + 2, "the incubator I: one of its own, one more of the clutch beside it");
+    assert_eq!(hatched(Some((0, -2))), none + 1, "away from the clutch: its own alone");
 }
 
 #[test]
@@ -962,19 +966,37 @@ fn heat_makes_the_waves_stronger_the_prices_dearer_the_pay_less() {
     // Heat 6: twin, storms, dear, greed, horde, tyrant
     let hot = Defense::start(Class::Foundry, 1, 43, 6);
     let r = |a: f32, b: f32| (a / b * 100.0).round() / 100.0;
-    assert_eq!(r(hot.budget(4, Kind::Fight), cold.budget(4, Kind::Fight)), 1.1, "horde: a tenth more");
-    assert_eq!(r(hot.budget(5, Kind::Boss), cold.budget(5, Kind::Boss)), r(1.1 * h.tyrant, 1.0), "tyrant: a boss more on top");
-    let dear = |p: i32| (p * h.dear as i32 + 9) / 10;
-    assert_eq!(hot.price("bashnya"), dear(cold.price("bashnya")), "dear");
-    assert_eq!(hot.cast_price("strazh"), dear(cold.cast_price("strazh")));
-    // greed: a wave's coming pays less
+    assert_eq!(r(hot.budget(4, Kind::Fight), cold.budget(4, Kind::Fight)), 1.1, "horde: a fight a tenth more");
+    // the elite and the boss by their own burdens, horde not on top
+    assert_eq!(r(hot.budget(5, Kind::Boss), cold.budget(5, Kind::Boss)), r(h.tyrant, 1.0), "tyrant: a boss more");
+    assert_eq!(r(hot.budget(3, Kind::Elite), cold.budget(3, Kind::Elite)), r(h.twin_elite / 1.2, 1.0), "twin: an elite more");
+    // dear: the base's prices `dear` tenths, the fraction dropped — the small ones not a fifth or a third dearer for a
+    // tenth
+    let dear = |p: i32| p * h.dear as i32 / 10;
+    assert!(dear(10) > 10, "a tenth dearer from ten on");
+    for k in ["bashnya", "stena", "gorn", "stapel"] {
+        assert_eq!(hot.price(k), dear(cold.price(k)), "{k}");
+    }
+    for k in ["strazh", "mekhanik"] {
+        assert_eq!(hot.cast_price(k), dear(cold.cast_price(k)), "{k}");
+    }
+    assert_eq!(hot.price("stena"), cold.price("stena"), "a wall for 5 stays 5");
+    // greed: what the enemy pays is less — the waves called sooner too
     let (mut a, mut b) = (cold, hot);
+    let gain = a.call_gain();
+    assert!(gain > 0 && gain == b.call_gain(), "the first wave can be called");
+    let (ma, mb) = (a.run.money, b.run.money);
+    assert!(a.order(Order::Call) && b.order(Order::Call));
+    let pay = gain as f32 * sim::data::defense().call_pay;
+    assert_eq!(a.run.money - ma, pay.floor() as i32);
+    assert_eq!(b.run.money - mb, (pay * h.greed).floor() as i32);
+    // but a wave's coming pays as much (cut too, it pushed the swarm over at its first boss)
     let (ma, mb) = (a.run.money, b.run.money);
     until_wave(&mut a, 1);
     until_wave(&mut b, 1);
     let s = sim::data::defense().stipend;
     assert_eq!(a.run.money - ma, s);
-    assert_eq!(b.run.money - mb, (s as f32 * h.greed).floor() as i32);
+    assert_eq!(b.run.money - mb, s);
 }
 
 #[test]
@@ -1611,4 +1633,55 @@ fn a_corpse_leaves_what_its_class_takes() {
         }
         assert!(seen, "{class:?} against {faction}: a corpse that leaves {}", if whole { "all" } else { "half" });
     }
+}
+
+#[test]
+fn the_bot_plays_every_strategy_with_every_leader() {
+    use sim::defense::Strategy;
+    // a smoke test: nothing breaks as the bot builds, casts, drags, chains, calls, restores
+    for class in [Class::Foundry, Class::Swarm] {
+        for leader in 0..class.leaders().len() {
+            for s in Strategy::ALL {
+                let mut d = Defense::new(class, leader, 8919);
+                d.strategy = s;
+                d.play_bot(6, 360);
+                assert!(d.wave >= 1, "{class:?} {leader} {s:?}");
+            }
+            // and under all of Heat
+            let mut d = Defense::start(class, leader, 8919, 8);
+            d.play_bot(6, 360);
+            assert!(d.wave >= 1, "{class:?} {leader} at Heat 8");
+        }
+    }
+}
+
+#[test]
+fn the_feeding_chamber_drags_the_enemys_dead_not_the_swarms() {
+    let mut d = Defense::new(Class::Swarm, 0, 13);
+    // the Order's: no one risen or raised, every body worth its pay
+    d.only_faction("order");
+    d.run.money = 1000;
+    let core = d.core();
+    let (x, y) = beside_of(&d, "kormovaya", core);
+    let chamber = build(&mut d, "kormovaya", x, y);
+    // the swarm's own dead all round it (older ones, and nearer) — it passes them by: they pay nothing; the waves
+    // walk up to the hive
+    army_off(&mut d);
+    d.step();
+    let mut foe = None;
+    while foe.is_none() && d.bt.round < 300 && !d.over {
+        d.step();
+        foe = d.bt.live().find(|&k| d.bt.units[k].side == 1 && d.bt.units[k].present() && d.bt.dist(k, chamber) <= 3);
+    }
+    let foe = foe.expect("an enemy at the chamber");
+    d.bt.hurt(foe, 100_000, sim::model::Dmg::Blunt);
+    // paid after the round — its trophies on it, not dragged off before that
+    d.step();
+    let loot = d.trophy(foe);
+    assert!(loot > 0.0, "the fallen enemy holds its trophies");
+    let before = d.stats.income[Src::Loot as usize];
+    d.step();
+    assert_eq!(d.trophy(foe), 0.0, "taken");
+    assert!(d.bt.units[foe].spent, "dragged in");
+    assert!(d.stats.income[Src::Loot as usize] - before >= loot - 1e-3, "paid whole, not gnawed");
 }

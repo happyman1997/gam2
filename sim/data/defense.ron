@@ -24,8 +24,9 @@
     wave_cap: 100,
     // a faction's waves against a class this many times the curve: the swarm's bites, pierce, are halved by bone, and
     // the Graveyard's waves (Тлен, the skeletons getting up) were half as strong again for it as the others (the bot:
-    // 2 waves held against the Graveyard alone, 15 against the Order; at 0.7 — 17)
-    wave_scale: {"swarm": {"graveyard": 0.7}},
+    // 2 waves held against the Graveyard alone, 15 against the Order; at 0.7 — 17). With the Graveyard's plans and
+    // growth (stage 1б) 0.7 held 11 against it, 0.5 — 19 (more than against the Order): 0.6
+    wave_scale: {"swarm": {"graveyard": 0.6}},
     // the factions' fighters that join their waves from a circle on (a circle — the three factions' fifteen waves):
     // drawn as the faction's own by `weight`, each taking `steps` of the wave's ladder
     tiers: {
@@ -121,8 +122,10 @@
     trader_every: 2,
     trader_rounds: 10,
     // the Foundry: a golem cast costs `cast_price` metal for every point of its leadership and takes `cast_rounds`;
-    // a broken golem is hauled back and comes out again after `return_rounds`
-    cast_price: 2,
+    // a broken golem is hauled back and comes out again after `return_rounds`. At 2 a point the golems the bot cast
+    // with its whole leadership (it used to wait for room for a guard and leave it idle) held fewer waves than towers
+    // for the metal: 1
+    cast_price: 1,
     cast_rounds: 6,
     return_rounds: 10,
     // a fallen leader comes back out of the core after this many rounds
@@ -141,11 +144,14 @@
     no_cast: ["otets_kolossa"],
     // Heat (CONCEPT.md, «Жар»): the run's burdens, where the defense's economy and waves would make one level a cliff
     // and another nothing, made to steps as equal as the bot tells them (DEFENSE.md, «Жар в обороне»): dear — prices
-    // `dear` tenths of themselves; greed — the pay `greed` of itself; twin — an elite `twin_elite` times a wave, with
-    // two affixes; tyrant — a boss `tyrant` times, with an affix. The rest is the defense's code: storms — every
-    // faction under a sky, lightning on the buildings too; horde — every wave a tenth more; scarce — the trader one
-    // good less, half the stipend; lean — the Foundry's power 2 less too. An elite and a boss half as strong again
-    // cost the swarm 6 and 5 waves (it falls early or holds to the end): a quarter
+    // `dear` tenths of themselves, the base's with the fraction dropped (rounded up, the walls and the golems came a
+    // fifth and a third dearer: the Foundry's dearest burden, 4 waves); greed — what the enemy pays `greed` of itself,
+    // a wave's own pay as it was (cut too, it cost the swarm 4,5 waves); twin — an elite `twin_elite` times a wave,
+    // with two affixes; tyrant — a boss `tyrant` times, with an affix. The rest is the defense's code: storms — every
+    // faction under a sky, lightning on the buildings too; horde — every fight's wave a tenth more (not the elite's and
+    // the boss's: on top of twin and tyrant it was a cliff of 4 waves); scarce — the trader one good less, half the
+    // stipend; lean — the Foundry's power 2 less too. An elite and a boss half as strong again cost the swarm 6 and 5
+    // waves (it falls early or holds to the end): a quarter
     heat: (dear: 11, greed: 0.9, twin_elite: 1.25, tyrant: 1.25),
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body

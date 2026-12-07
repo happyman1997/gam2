@@ -177,12 +177,13 @@ impl Strategy {
                 "kladka", "zheleza", "val",
             ],
             (Class::Swarm, Strategy::Butcher) => &[
-                "kormovaya", "zheleza@kormovaya", "kladka", "gnezdo", "kormovaya", "zheleza@kormovaya", "val", "kladka", "kormovaya", "zheleza@kormovaya", "val", "kladka",
-                "gnezdo", "zheleza",
+                "kormovaya", "zheleza@kormovaya", "kladka", "korneed", "gnezdo", "kormovaya", "zheleza@kormovaya", "val", "kladka", "kormovaya", "zheleza@kormovaya", "val",
+                "kladka", "gnezdo", "zheleza",
             ],
+            // the swarm's fortress roots its ramparts: a rampart beside a root-eater grows (Корни)
             (Class::Swarm, Strategy::Fortress) => &[
-                "kladka", "val", "gnezdo@val", "kladka", "zheleza@val", "val", "kladka", "kormovaya", "val", "gnezdo@val", "zheleza@val", "kladka", "val", "zheleza@val",
-                "kladka", "val",
+                "kladka", "val", "gnezdo@val", "korneed", "kladka", "val@korneed", "zheleza@val", "kladka", "val@korneed", "gnezdo@val", "zheleza@val", "kladka", "korneed",
+                "val@korneed", "zheleza@val", "kladka", "val",
             ],
         }
     }
@@ -597,10 +598,23 @@ impl Defense {
     /// A building's price as the leader and the burdens make it: the Architect builds a quarter cheaper; Heat: dear —
     /// `heat.dear` tenths of it.
     fn building_price(&self, c: i32) -> i32 {
-        self.run.price(if self.leader() == "zodchiy" { c * 3 / 4 } else { c })
+        self.dear(if self.leader() == "zodchiy" { c * 3 / 4 } else { c })
     }
 
-    /// What the enemy pays (Heat: greed — `heat.greed` of it).
+    /// Heat's dear on the base's prices: `heat.dear` tenths, the fraction dropped — a price under ten stays as it was
+    /// (rounded up, a wall came 6 for 5, a mechanic 4 for 3: a fifth and a third dearer, not a tenth — the dearest
+    /// burden by far). The trader's prices are the run's (`Run::price`).
+    fn dear(&self, p: i32) -> i32 {
+        if self.run.burdened(Burden::Dear) {
+            p * data::defense().heat.dear as i32 / 10
+        } else {
+            p
+        }
+    }
+
+    /// What the enemy pays — its fallen, their trophies, the waves called sooner (Heat: greed — `heat.greed` of it).
+    /// What a wave pays as it comes and as it is broken stays: cut too, it pushed the swarm over at its first boss — a
+    /// tenth less money cost it 4,5 waves, the most of all the burdens, and the Mother and the Mind 8.
     fn greed(&self, x: f32) -> f32 {
         if self.run.burdened(Burden::Greed) {
             x * data::defense().heat.greed
@@ -615,9 +629,9 @@ impl Defense {
         self.run.lead_used() + casting + self.queue.iter().map(|k| Run::lead_cost(&data::unit(k))).sum::<u32>()
     }
 
-    /// What casting a golem of `key` costs (Heat: dear — `heat.dear` tenths of it).
+    /// What casting a golem of `key` costs (Heat: dear — `heat.dear` tenths of it, the fraction dropped).
     pub fn cast_price(&self, key: &str) -> i32 {
-        self.run.price(data::defense().cast_price * Run::lead_cost(&data::unit(key)) as i32)
+        self.dear(data::defense().cast_price * Run::lead_cost(&data::unit(key)) as i32)
     }
 
     /// Whether a golem of `key` can be queued: the Foundry, the money, the leadership.
@@ -1080,7 +1094,7 @@ impl Defense {
         // every wave pays a little as it comes, however the fight goes (Heat: scarce — half of it; nothing at all cost
         // the bot five waves, the most of all the burdens)
         let scarce = if self.run.burdened(Burden::Scarce) { 0.5 } else { 1.0 };
-        self.pay(self.greed(r.stipend as f32) * scarce, Src::Waves);
+        self.pay(r.stipend as f32 * scarce, Src::Waves);
         // the mines pay as the wave comes: their vein's, half again a level (Плавка: beside a forge, half again)
         let mut mined = 0.0;
         for b in 0..self.buildings.len() {
@@ -1148,8 +1162,8 @@ impl Defense {
     }
 
     /// How strong wave `n` is, in the class's reference army: the defense's curve (defense.ron), a boss's and an
-    /// elite's more as in the run (curve.ron); Heat: twin — an elite `heat.twin_elite` times, horde — every wave a
-    /// tenth more, tyrant — a boss's `heat.tyrant` times more.
+    /// elite's more as in the run (curve.ron); Heat: twin — an elite `heat.twin_elite` times, horde — every fight's
+    /// wave a tenth more, tyrant — a boss's `heat.tyrant` times more.
     pub fn budget(&self, n: u32, kind: Kind) -> f32 {
         let c = self.curve;
         let mut b = c.first * c.growth.powi(n as i32 - 1);
@@ -1159,7 +1173,9 @@ impl Defense {
             Kind::Elite => data::curve().elite,
             _ => 1.0,
         };
-        if self.run.burdened(Burden::Horde) {
+        // (the fights' waves alone: on the elite and the boss too, it stacked with twin and tyrant — the boss of Heat
+        // 6 came 1,8 times a fight, and horde a cliff of 4 waves in the Heat built up)
+        if kind == Kind::Fight && self.run.burdened(Burden::Horde) {
             b *= 1.1;
         }
         if kind == Kind::Boss && self.run.burdened(Burden::Tyrant) {
@@ -1344,7 +1360,9 @@ impl Defense {
                     .map(|b| {
                         b.level as u32 + u32::from(self.beside(b.unit, "kladka") > 0) + self.beside_levels(b.unit, "inkubator") + u32::from(self.beside(b.unit, "korneed") > 0)
                     })
-                    .sum();
+                    .sum::<u32>()
+                    // the Mother's incubator hatches its level itself
+                    + self.buildings.iter().filter(|b| !b.ruined && b.key == "inkubator" && self.bt.units[b.unit].present()).map(|b| b.level as u32).sum::<u32>();
                 // the bodies bought and owed first (past the limit, as bought)
                 while self.owed > 0 && self.hatch_one().is_some() {
                     self.owed -= 1;
@@ -1365,7 +1383,6 @@ impl Defense {
         for u in &mut self.bt.units {
             u.aura = 0;
         }
-        let units = self.bt.units.len();
         for b in 0..self.buildings.len() {
             let (key, u, lv) = {
                 let bl = &self.buildings[b];
@@ -1516,21 +1533,11 @@ impl Defense {
                 // the feeding chamber: drags the dead within 4 and a cell a level in (they rise no more), 2 a level a
                 // round — an enemy's trophies paid, half again a level; its neighbours heal
                 "kormovaya" => {
-                    let reach = 4 + lv;
-                    let mut dragged = 0;
                     let mult = 1.0 + 0.5 * (lv - 1) as f32;
                     let mut paid = 0.0;
-                    for k in 0..units {
-                        if dragged >= 2 * lv * times {
-                            break;
-                        }
-                        let v = &self.bt.units[k];
-                        if !v.alive && (!v.spent || self.loot[k] > 0.0) && v.on_field && v.inside.is_none() && v.t.is_army() && rect_dist(v.x, v.y, v.fp(), self.bt.units[u].x, self.bt.units[u].y, self.bt.units[u].fp()) <= reach {
-                            self.bt.units[k].spent = true;
-                            paid += self.loot[k] * mult;
-                            self.loot[k] = 0.0;
-                            dragged += 1;
-                        }
+                    for k in self.carcasses(u, 4 + lv, true).into_iter().take((2 * lv * times) as usize) {
+                        self.bt.units[k].spent = true;
+                        paid += std::mem::take(&mut self.loot[k]) * mult;
                     }
                     self.pay(paid, Src::Loot);
                     for &k in &builds {
@@ -1608,20 +1615,12 @@ impl Defense {
                 "zheludok" => {
                     let reach = if self.beside(u, "kormovaya") > 0 { 6 } else { 4 };
                     let dev = self.leader_unit();
-                    let mut dragged = 0;
-                    for k in 0..units {
-                        if dragged >= (1 + lv) * times {
-                            break;
-                        }
-                        let v = &self.bt.units[k];
-                        if !v.alive && (!v.spent || self.loot[k] > 0.0) && v.on_field && v.inside.is_none() && v.t.is_army() && rect_dist(v.x, v.y, v.fp(), self.bt.units[u].x, self.bt.units[u].y, self.bt.units[u].fp()) <= reach {
-                            self.bt.units[k].spent = true;
-                            let w = std::mem::take(&mut self.loot[k]);
-                            self.pay(w, Src::Loot);
-                            dragged += 1;
-                            if let Some(dv) = dev {
-                                self.bt.feed(dv);
-                            }
+                    for k in self.carcasses(u, reach, false).into_iter().take(((1 + lv) * times) as usize) {
+                        self.bt.units[k].spent = true;
+                        let w = std::mem::take(&mut self.loot[k]);
+                        self.pay(w, Src::Loot);
+                        if let Some(dv) = dev {
+                            self.bt.feed(dv);
                         }
                     }
                 }
@@ -1805,7 +1804,7 @@ impl Defense {
             // Запас: the metal unspent pays a little
             let interest = (self.run.money / r.interest_per.max(1)).clamp(0, r.interest_cap);
             self.pay(interest as f32, Src::Interest);
-            self.pay(self.greed((r.wave_bonus + if boss { r.boss_bonus } else if elite { r.boss_bonus / 2 } else { 0 }) as f32), Src::Waves);
+            self.pay((r.wave_bonus + if boss { r.boss_bonus } else if elite { r.boss_bonus / 2 } else { 0 }) as f32, Src::Waves);
             if boss {
                 // the lull after a boss (its full rest is to come): the leader grows, the base is mended
                 self.growth = self.run.growth_offer();
@@ -1942,6 +1941,29 @@ impl Defense {
         }
     }
 
+    /// The dead within `reach` of chamber `u` it can drag in — the enemy's alone if `enemies` (the swarm's own fallen
+    /// pay nothing): not used up (or used up but still holding trophies — burnt), the richest first, then the oldest.
+    fn carcasses(&self, u: usize, reach: i32, enemies: bool) -> Vec<usize> {
+        let (ux, uy, uf) = (self.bt.units[u].x, self.bt.units[u].y, self.bt.units[u].fp());
+        // the bodies tracked (those born in this very pass are not dead yet) and paid for (one fallen in this very pass
+        // pays after the round, its trophies with it)
+        let mut dead: Vec<usize> = (0..self.loot.len().min(self.bt.units.len()))
+            .filter(|&k| {
+                let v = &self.bt.units[k];
+                !v.alive
+                    && !self.seen[k]
+                    && (!enemies || v.side == 1)
+                    && (!v.spent || self.loot[k] > 0.0)
+                    && v.on_field
+                    && v.inside.is_none()
+                    && v.t.is_army()
+                    && rect_dist(v.x, v.y, v.fp(), ux, uy, uf) <= reach
+            })
+            .collect();
+        dead.sort_by(|&a, &b| self.loot[b].total_cmp(&self.loot[a]).then(a.cmp(&b)));
+        dead
+    }
+
     /// The trophies on the corpses within `reach` of `u` taken, at most `n` of them, `mult` of their worth paid: the
     /// corpses spent (they rise no more). How many were taken.
     fn take_trophies(&mut self, u: usize, reach: i32, n: i32, mult: f32) -> i32 {
@@ -2068,7 +2090,9 @@ impl Defense {
         let miser = self.strategy == Strategy::Miser;
         let keep = if self.run.class == Class::Swarm { 3 } else { r.interest_cap };
         let reserve = if miser && self.buildings.len() >= 5 { r.interest_per * keep } else { 0 };
-        if miser && self.waves.is_empty() && self.call_gain() > 0 {
+        // (the swarm, once it has hatched again: called as the field cleared, the next wave met it half-grown)
+        let ready = self.run.class != Class::Swarm || self.swarm_points() * 10 >= self.run.limit() * 9;
+        if miser && ready && self.waves.is_empty() && self.call_gain() > 0 {
             self.order(Order::Call);
         }
         if let Some(k) = self.growth.first().cloned() {
@@ -2096,10 +2120,12 @@ impl Defense {
         if self.can_charge() && !self.waves.is_empty() && self.bt.round >= self.wave_at + r.hold_rounds + 4 {
             self.order(Order::Charge);
         }
-        // golems: the Foundry casts what its leadership holds, a guard in every three
+        // golems: the Foundry casts what its leadership holds, the kinds in turn — the next in turn that fits (waiting
+        // for room for a guard, the bot left its leadership idle and cast one or two golems a defense)
         if self.run.class == Class::Foundry && self.queue.is_empty() {
-            let pick = CASTABLE[(self.stats.cast as usize + self.queue.len()) % CASTABLE.len()];
-            if self.can_cast(pick) && self.run.money - self.cast_price(pick) >= reserve {
+            let from = self.stats.cast as usize;
+            let pick = (0..CASTABLE.len()).map(|i| CASTABLE[(from + i) % CASTABLE.len()]).find(|k| self.can_cast(k) && self.run.money - self.cast_price(k) >= reserve);
+            if let Some(pick) = pick {
                 self.order(Order::Cast { key: pick.to_string() });
             }
         }
@@ -2118,7 +2144,9 @@ impl Defense {
         // the leader's own building as the third, and again first when it has fallen
         if let Some(own) = self.buildable().into_iter().find(|b| b.leader.is_some()).filter(|_| self.plan.is_none()) {
             if self.buildings.len() >= 3 && standing(&own.key) == 0 && self.run.money - self.price(&own.key) >= reserve {
-                if let Some((x, y)) = self.spot(&own.key) {
+                // the Mother's incubator beside a clutch: it makes the clutches beside it lay more
+                let at = if own.key == "inkubator" { self.spot_beside(&own.key, "kladka").or_else(|| self.spot(&own.key)) } else { self.spot(&own.key) };
+                if let Some((x, y)) = at {
                     self.order(Order::Build { key: own.key.clone(), x, y });
                     return;
                 }
@@ -2132,6 +2160,8 @@ impl Defense {
         for i in 0..plan.len() * 8 {
             let (k, p) = match plan[i % plan.len()].split_once('@') {
                 Some((k, p)) => (k, Some(p)),
+                // the Mother's clutches go beside her incubator while it stands
+                None if plan[i % plan.len()] == "kladka" && standing("inkubator") > 0 => ("kladka", Some("inkubator")),
                 None => (plan[i % plan.len()], None),
             };
             let n = match wanted.iter_mut().find(|(w, _)| *w == k) {
@@ -2183,12 +2213,12 @@ impl Defense {
         }
     }
 
-    /// The veins no mine stands over.
+    /// The veins no building stands over (a mine to go on them).
     pub fn free_veins(&self) -> Vec<(i32, i32, u32)> {
         let claimed = |vx: i32, vy: i32| {
             self.buildings.iter().any(|b| {
                 let u = &self.bt.units[b.unit];
-                !b.ruined && data::building(&b.key).mine && vx >= u.x && vx < u.x + u.fp() && vy >= u.y && vy < u.y + u.fp()
+                !b.ruined && vx >= u.x && vx < u.x + u.fp() && vy >= u.y && vy < u.y + u.fp()
             })
         };
         self.veins.iter().copied().filter(|&(vx, vy, _)| !claimed(vx, vy)).collect()
@@ -2201,7 +2231,8 @@ impl Defense {
         let mut best: Option<(i32, i32, i32)> = None;
         for x in 0..=ZONE - f {
             for y in 0..=H - f {
-                if !self.fits(key, x, y) {
+                // not over a vein: the chain's own would cover the vein it goes for
+                if !self.fits(key, x, y) || self.vein_at(x, y, f).is_some() {
                     continue;
                 }
                 let d = veins.iter().map(|&(vx, vy, _)| rect_dist(x, y, f, vx, vy, 1)).min()?;
@@ -2226,7 +2257,7 @@ impl Defense {
                 .flat_map(|x| (py - f - 1..=py + pf + 1).map(move |y| (x, y)))
                 .filter(|&(x, y)| rect_dist(x, y, f, px, py, pf) <= 1 && self.fits(key, x, y))
                 .collect();
-            at.sort_by_key(|&(x, y)| (if wall { -x } else { 0 }, (y - py).abs(), x, y));
+            at.sort_by_key(|&(x, y)| (self.vein_at(x, y, f).is_some(), if wall { -x } else { 0 }, (y - py).abs(), x, y));
             if let Some(&s) = at.first() {
                 return Some(s);
             }
@@ -2263,14 +2294,18 @@ impl Defense {
             }
         }
         let cols: Vec<i32> = (0..ZONE).flat_map(|d| [col - d, col + d]).filter(|&x| x >= 0 && x + f <= ZONE).collect();
+        // off the veins (they are for the mines) if there is room, on them if not
+        let off = |x: i32, y: i32| self.fits(key, x, y) && self.vein_at(x, y, f).is_none();
         for &y in &rows {
             for &x in cols.iter().take(6) {
-                if self.fits(key, x, y) {
+                if off(x, y) {
                     return Some((x, y));
                 }
             }
         }
-        cols.iter().find_map(|&x| rows.iter().find(|&&y| self.fits(key, x, y)).map(|&y| (x, y)))
+        cols.iter()
+            .find_map(|&x| rows.iter().find(|&&y| off(x, y)).map(|&y| (x, y)))
+            .or_else(|| cols.iter().find_map(|&x| rows.iter().find(|&&y| self.fits(key, x, y)).map(|&y| (x, y))))
     }
 
     /// Plays the defense with the bot to its end, to `waves` waves broken, or to `max_rounds`; the waves broken.

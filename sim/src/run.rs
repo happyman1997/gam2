@@ -624,10 +624,11 @@ impl Run {
         self.locked.iter().any(|k| k == key)
     }
 
-    /// A price as the burdens make it (the trader dear: half again; the defense's dear: `dear` tenths).
+    /// A price as the burdens make it (the trader dear: half again; the defense's trader: `dear` tenths), to the
+    /// nearest (half again: up)
     pub fn price(&self, p: i32) -> i32 {
         if self.burdened(Burden::Dear) {
-            (p * self.dear as i32 + 9) / 10
+            (p * self.dear as i32 + 5) / 10
         } else {
             p
         }
