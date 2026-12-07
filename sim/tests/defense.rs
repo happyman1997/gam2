@@ -157,10 +157,10 @@ fn a_wave_broken_pays_for_the_metal_unspent() {
     until_wave(&mut d, 1);
     d.next_wave = u32::MAX;
     while d.broken == 0 && !d.over && d.bt.round < 300 {
-        d.run.money = 25;
+        d.run.money = 3 * r.interest_per + 2;
         d.step();
     }
-    assert_eq!(d.stats.income[Src::Interest as usize], 2.0, "1 for every 10");
+    assert_eq!(d.stats.income[Src::Interest as usize], 3.0, "1 for every `interest_per`");
 }
 
 #[test]
@@ -1684,4 +1684,27 @@ fn the_feeding_chamber_drags_the_enemys_dead_not_the_swarms() {
     assert_eq!(d.trophy(foe), 0.0, "taken");
     assert!(d.bt.units[foe].spent, "dragged in");
     assert!(d.stats.income[Src::Loot as usize] - before >= loot - 1e-3, "paid whole, not gnawed");
+}
+
+#[test]
+fn the_miser_calls_the_next_wave_once_its_army_is_whole() {
+    use sim::defense::Strategy;
+    let miser = || {
+        let mut d = Defense::new(Class::Swarm, 1, 21);
+        d.strategy = Strategy::Miser;
+        d
+    };
+    let mut d = miser();
+    let at = d.next_wave;
+    // half the swarm gone: it waits for the hive to hatch it again
+    let osob = sim::data::osob().name;
+    let bodies: Vec<usize> = (0..d.bt.units.len()).filter(|&k| d.bt.units[k].side == 0 && d.bt.units[k].t.name == osob).collect();
+    for &k in &bodies[..bodies.len() / 2] {
+        d.bt.withdraw(k);
+    }
+    d.bot();
+    assert_eq!(d.next_wave, at, "not called with half a swarm");
+    let mut d = miser();
+    d.bot();
+    assert!(d.next_wave < at, "called with the swarm whole");
 }

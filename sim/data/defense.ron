@@ -25,8 +25,9 @@
     // a faction's waves against a class this many times the curve: the swarm's bites, pierce, are halved by bone, and
     // the Graveyard's waves (Тлен, the skeletons getting up) were half as strong again for it as the others (the bot:
     // 2 waves held against the Graveyard alone, 15 against the Order; at 0.7 — 17). With the Graveyard's plans and
-    // growth (stage 1б) 0.7 held 11 against it, 0.5 — 19 (more than against the Order): 0.6
-    wave_scale: {"swarm": {"graveyard": 0.6}},
+    // growth (stage 1б) 0.7 held 11 against it, 0.5 — 19 (more than against the Order): 0.6. The Foundry's best held
+    // 14 waves against the Graveyard alone (half the defenses), 19–20 against the others: a tenth less
+    wave_scale: {"swarm": {"graveyard": 0.6}, "foundry": {"graveyard": 0.9}},
     // the factions' fighters that join their waves from a circle on (a circle — the three factions' fifteen waves):
     // drawn as the faction's own by `weight`, each taking `steps` of the wave's ladder
     tiers: {
@@ -87,7 +88,8 @@
     // the economy from several sources (DEFENSE.md, «Экономика»). Трофеи: a fallen enemy pays `kill_share` of its
     // worth at once, the rest lies on its corpse (scrap, a carcass) for `loot_rounds` rounds — the scrap yard, the
     // feeding chamber, the stomach take it in; uncollected, it is lost, and with a corpse risen (one eaten whole pays
-    // all of it). Запас: a wave broken pays 1 for every `interest_per` unspent, at most `interest_cap`. Зов: the next
+    // all of it). Запас: a wave broken pays 1 for every `interest_per` unspent, at most `interest_cap` (1 for 10: the
+    // miser held its line in half the defenses — fifty lying idle pay less than a tower). Зов: the next
     // wave called now pays `call_pay` for every round it comes sooner. A ruin is built again for `restore` of what it
     // cost with its levels, at its level; a Foundry's building fallen leaves `scrap` of it where it stood — trophies
     // for a scrap yard. The swarm's bodies gnaw the carcasses beside them: `gnaw` of the trophies, the bones left to
@@ -103,7 +105,7 @@
     },
     poor: 0.5,
     loot_rounds: 12,
-    interest_per: 10,
+    interest_per: 5,
     interest_cap: 5,
     call_pay: 1.0,
     restore: 0.5,
@@ -151,8 +153,9 @@
     // faction under a sky, lightning on the buildings too; horde — every fight's wave a tenth more (not the elite's and
     // the boss's: on top of twin and tyrant it was a cliff of 4 waves); scarce — the trader one good less, half the
     // stipend; lean — the Foundry's power 2 less too. An elite and a boss half as strong again cost the swarm 6 and 5
-    // waves (it falls early or holds to the end): a quarter
-    heat: (dear: 11, greed: 0.9, twin_elite: 1.25, tyrant: 1.25),
+    // waves (it falls early or holds to the end): a quarter. A boss a quarter stronger with an affix still cost the
+    // Foundry 2,4 waves, the most of all (twin, an elite a little stronger with two affixes, 0,7): a tenth
+    heat: (dear: 11, greed: 0.9, twin_elite: 1.25, tyrant: 1.1),
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code

@@ -157,9 +157,11 @@ impl Strategy {
                 "bashnya", "stena", "sklad", "shakhta", "gorn", "bashnya", "generator", "stena", "yama", "shakhta", "stapel", "bashnya", "stena", "generator", "bashnya", "gorn",
                 "stena", "bashnya",
             ],
+            // (a tower before the second mine: with one tower and three mines the first boss broke it — 4 waves
+            // against the Graveyard)
             (Class::Foundry, Strategy::Miner) => &[
-                "bashnya", "shakhta", "stena", "shakhta", "bashnya", "gorn@shakhta", "shakhta", "generator", "stena@shakhta", "bashnya", "shakhta", "gorn@shakhta", "bashnya",
-                "shakhta", "stena", "bashnya", "generator", "bashnya",
+                "bashnya", "shakhta", "stena", "bashnya", "shakhta", "gorn@shakhta", "bashnya", "generator", "shakhta", "stena@shakhta", "bashnya", "shakhta", "gorn@shakhta",
+                "bashnya", "shakhta", "stena", "generator", "bashnya",
             ],
             (Class::Foundry, Strategy::Butcher) => &[
                 "sklad", "bashnya@sklad", "stena", "gorn@bashnya", "bashnya@sklad", "generator", "sklad", "bashnya@sklad", "stena", "stapel@sklad", "gorn@bashnya", "bashnya",
@@ -191,7 +193,7 @@ impl Strategy {
     /// What it raises a level first (then the lowest level, as the mixed bot).
     fn upgrade_first(self) -> &'static [&'static str] {
         match self {
-            Strategy::Miner => &["shakhta", "korneed"],
+            Strategy::Miner => &["shakhta", "korneed", "bashnya"],
             Strategy::Butcher => &["sklad", "kormovaya", "bashnya", "zheleza"],
             Strategy::Fortress => &["stena", "val", "bashnya", "zheleza"],
             _ => &[],
@@ -2090,8 +2092,12 @@ impl Defense {
         let miser = self.strategy == Strategy::Miser;
         let keep = if self.run.class == Class::Swarm { 3 } else { r.interest_cap };
         let reserve = if miser && self.buildings.len() >= 5 { r.interest_per * keep } else { 0 };
-        // (the swarm, once it has hatched again: called as the field cleared, the next wave met it half-grown)
-        let ready = self.run.class != Class::Swarm || self.swarm_points() * 10 >= self.run.limit() * 9;
+        // once its army is whole again — the swarm hatched to nine tenths of its limit, the Foundry's broken golems
+        // back (called as the field cleared, the next wave met the swarm half-grown)
+        let ready = match self.run.class {
+            Class::Swarm => self.swarm_points() * 10 >= self.run.limit() * 9,
+            Class::Foundry => self.returning.is_empty(),
+        };
         if miser && ready && self.waves.is_empty() && self.call_gain() > 0 {
             self.order(Order::Call);
         }
