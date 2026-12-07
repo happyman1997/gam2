@@ -2,7 +2,8 @@
 the workshop shows over it as a layer of its own: the frame drawn with the module and without, in the same pose and
 scale, and what changed between them — the module where it is seen, the body where the module covers it, nothing
 where the body hides the module. Every module the run can put on a frame (finds.ron) that its builder draws
-(frame_modules.py: the Sage, the Gun, the Mechanic in any pose; guard_modules.py: the Guard at rest), at each level.
+(frame_modules.py: the Sage, the Gun, the Mechanic in any pose; guard_modules.py: the Guard at rest;
+weapon_modules.py: the Founder's weapons on the Guard, the four frames, the Colossus and the Maniac), at each level.
 
 battle_bake.bake calls bake(manifest): sprites/mod/<frame>_<size>_<module>_<level>_<pose>.png, each with its ground
 point like the bodies' (the game lays it over the body's sprite of that pose).
@@ -18,7 +19,13 @@ DST = os.path.join(HERE, "..", "..", "game", "assets")
 
 # the run's module keys (finds.ron) by frame, and the art's: the same keys
 FOUNDRY_MODS = {"Мудрец": ("overload", "fireball"), "Орудие": ("mortar", "canister", "long"), "Механик": ("repair",),
-                "Страж": ("intercept", "plates", "tower", "counter")}
+                "Страж": ("intercept", "plates", "tower", "counter", "hot")}
+
+
+def mods_of(name):
+    """The frame's own modules and the weapons it can carry (weapon_modules.ON)."""
+    import weapon_modules as WM
+    return tuple(FOUNDRY_MODS.get(name, ())) + tuple(k for k, frames in WM.ON.items() if name in frames)
 
 
 def poses_of(name, S):
@@ -33,8 +40,32 @@ def poses_of(name, S):
     return out
 
 
-def render_pair(name, key, t, A, k):
-    """The frame in pose A with the module and without, rendered alike: (with, without) kit Sprites."""
+_BARE = {}
+
+
+def render_pair(name, key, t, A, k, pose=None):
+    """The frame in pose A with the module and without, rendered alike: (with, without) kit Sprites. With the pose
+    named, the bare frame is rendered once for all the weapons in it."""
+    import weapon_modules as WM
+    if key in WM.ON:
+        import frame_modules as FM
+        if name == "Страж":
+            import humanoid as HM
+            import guard_modules as GM
+            G, _ = WM.parts(name, key, t)
+            bare = lambda: WM.render_of(name, HM.guard_idle(GM.P)[0], k)
+            w = WM.render_of(name, G, k)
+        else:
+            G, info, _ = FM.golem(name, A=dict(A, fx=None))
+            WM.put(G, info, key, t, frame=name)
+            bare = lambda: FM.render_parts(FM.golem(name, A=dict(A, fx=None))[0], name, k)
+            w = FM.render_parts(G, name, k)
+        if pose is None:
+            return w, bare()
+        ck = (name, round(k, 4), pose)
+        if ck not in _BARE:
+            _BARE[ck] = bare()
+        return w, _BARE[ck]
     if name == "Страж":
         import guard_modules as GM
         import humanoid as HM
@@ -73,20 +104,22 @@ def overlay(with_, without):
     return rgba, int(with_.ox - x0), int(with_.oy - y0)
 
 
-def bake(manifest, only=None):
+def bake(manifest, only=None, keys=None):
     import demo_bake as DB
     sprites = manifest.setdefault("sprites", {})
     os.makedirs(os.path.join(DST, "sprites", "mod"), exist_ok=True)
     n = 0
     for name, size in DB.FOUNDRY:
-        if name not in FOUNDRY_MODS or (only and name not in only):
+        if not mods_of(name) or (only and name not in only):
             continue
         k = DB.OWN_K.get(name, DB.GOLEM_K.get(size))
         S = DB.foundry_spec(name)
         for pose, A in poses_of(name, S):
-            for key in FOUNDRY_MODS[name]:
+            for key in mods_of(name):
+                if keys and key not in keys:
+                    continue
                 for t in (1, 2, 3):
-                    got = overlay(*render_pair(name, key, t, A, k))
+                    got = overlay(*render_pair(name, key, t, A, k, pose=pose))
                     if got is None:
                         continue
                     rgba, ox, oy = got
@@ -106,13 +139,15 @@ if __name__ == "__main__":
     tiles = []
     seen = set()
     for name, size in DB.FOUNDRY:
-        if name not in FOUNDRY_MODS or name in seen:
+        if not mods_of(name) or name in seen:
             continue
         seen.add(name)
         k = DB.OWN_K.get(name, DB.GOLEM_K.get(size)) * 2
         S = DB.foundry_spec(name)
         A = S["poses"]["idle"] if S is not None else None
-        for key in FOUNDRY_MODS[name]:
+        for key in (sys.argv[1:] or mods_of(name)):
+            if key not in mods_of(name):
+                continue
             w, wo = render_pair(name, key, 3, A, k)
             o = overlay(w, wo)
             body = DB.foundry_build(name, "idle", k)

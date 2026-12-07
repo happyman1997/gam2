@@ -1069,6 +1069,116 @@ def o_bones(r):
         r.line(TOP + k * 0.01, [(x + 1, gy - gry + 1.5), (x, gy), (x - 0.5, gy + gry * 0.45)], 1, BONE, 4, seam=0.55)
 
 
+# ---- the grafts: each grows on its mutation's organ (or on the body that mutation shaped) and changes it -------------
+GRAFT_Z = TOP + 0.5                       # over the organ it grows on
+
+
+def g_silk(r):
+    """Ядовитый шёлк (on Паутина): venom beading green on the silk glands, drops down the thread, the web's tuft
+    on the ground soaked green."""
+    x, y = r.tip
+    r.dots(GRAFT_Z, [(x + 1, y - 1, TOXIC[4]), (x + 2, y, TOXIC[3]), (x, y + 1, TOXIC[3]), (x + 1, y + 1, TOXIC[1]),
+                     (x - 1, y - 1, TOXIC[2])])
+    sway = {0: -1, 1: 1}.get(r.walk, 0)
+
+    def venom(p, x=x, y=y, sway=sway):
+        if r.dead:
+            return
+        for px, py in ((x - 2, y + 3), (x - 3, y + 5), (x - 3.5 + sway * 0.5, (y + 5 + GY) / 2)):
+            p.dot(px, py, TOXIC[3])
+            p.dot(px, py + 1, TOXIC[1])
+        for dx_, dy_ in ((-6, 0), (-5, 0), (-4, 0), (-3, 0), (-5, 1), (-4, 1), (-3, 1), (-2, 1), (-4, -1)):
+            p.dot(x + sway + dx_, GY + dy_, TOXIC[2 + (dx_ + dy_) % 2])
+    r.add(5.5, venom)
+
+
+def g_avenge(r):
+    """Месть выводка (on Живородящая): a larva chewing its way out through the window in the side and down, its
+    dark head and red eye out under the belly, the window cracked behind it."""
+    x, y = side(r)
+    r.dots(GRAFT_Z, [(x - 2, y - 1, GRUB_HEAD[0]), (x - 1, y, GRUB_HEAD[0]), (x, y, GRUB_HEAD[1]), (x + 1, y + 1, GRUB_HEAD[0])])
+    r.blob(GRAFT_Z + 0.01, x + 1.6, y + 2.4, 2.6, 1.9, 0.7, CREAM, seam=0.5, bands=(-0.4, 0.1, 0.5, 0.86))
+    r.blob(GRAFT_Z + 0.02, x + 3.4, y + 4.6, 1.6, 1.5, 0.0, GRUB_HEAD, seam=0.5)
+    r.dots(GRAFT_Z + 0.03, [(x + 3.8, y + 4.0, EYE[4]), (x + 3.0, y + 4.2, EYE[2]), (x + 5.0, y + 5.4, BONE[4]),
+                            (x + 4.4, y + 6.0, BONE[3]), (x + 1.0, y + 2.0, CREAM[4])])
+
+
+def g_hush(r):
+    """Немота (on Пси-стрела): the lantern half shut under a lid of chitin, its light narrowed to a glaring slit."""
+    x, y = r.tip
+    x -= 0.5
+    r.blob(GRAFT_Z, x, y - 1.6, 3.9, 1.9, -0.2, None, seam=0.5, lift=-1)
+    r.dots(GRAFT_Z + 0.01, [(x - 2 + k, y + 0.5 - k * 0.25, PSI[4] if k in (1, 2) else PSI[3]) for k in range(5)])
+
+
+def g_pop(r):
+    """Лопающийся мираж (on Мираж): the echo bursting — white-violet sparks breaking out of its outline."""
+    def burst(p, body):
+        if r.dead:
+            return
+        ghost = (np.abs(p.rgb - np.array(PSI[3], np.float32)).sum(axis=2) < 6) & p.a & ~body
+        ys, xs = np.nonzero(ghost)
+        if len(ys) == 0:
+            return
+        order = np.lexsort((xs, ys))
+        for f in (0.15, 0.5, 0.85):
+            i = order[int(f * (len(order) - 1))]
+            cx, cy = xs[i] - 1, ys[i] - 1
+            for dx_, dy_, c in ((0, 0, PSI[4]), (-1, 0, PSI[3]), (1, 0, PSI[3]), (0, -1, PSI[3]), (0, 1, PSI[3]),
+                                (-2, -2, PSI[2]), (2, -2, PSI[2]), (-2, 2, PSI[2]), (2, 2, PSI[2])):
+                if 0 <= cy + dy_ < H and 0 <= cx + dx_ < W and not body[cy + dy_, cx + dx_]:
+                    p.dot(cx + dx_, cy + dy_, c)
+    r.post.append(burst)
+
+
+def g_gluttony(r):
+    """Ненасытность (on Пиявки): a third leech, bloated red with what it carries, a drop of blood under it."""
+    x, y = r.tip
+    ang, L_ = 2.15, 3.8
+    cx, cy = x - 2.6 + math.cos(ang) * L_, y + 1.5 + math.sin(ang) * L_
+    r.blob(GRAFT_Z, cx, cy, L_, 2.5, ang, MEAT, seam=0.5, bands=(-0.4, 0.1, 0.5, 0.82))
+    c, sn = math.cos(ang), math.sin(ang)
+    r.dots(GRAFT_Z + 0.01, [(cx + c * t - sn * 0.8, cy + sn * t + c * 0.8, FLESH[4]) for t in (-1.0, 0.5)]
+           + [(cx + c * L_ * 1.05, cy + sn * L_ * 1.05 + 1.5, MEAT[3]), (cx + c * L_ * 1.05, cy + sn * L_ * 1.05 + 2.5, MEAT[2])])
+
+
+def g_wind(r):
+    """Споровый ветер (on Споры): the spore heads blown forward, a stream of spores on streaks of wind running
+    ahead of it over its back."""
+    if r.dead:
+        return
+    gx, gy, grx, gry, _ = r.gaster
+    bx, by = gx - grx * 0.4, gy - gry * 0.8
+    for k, (dx, h) in enumerate(((-2.5, 7), (0.5, 9), (3.0, 6))):
+        tx, ty = bx + dx - 1 + k * 0.5, by - h - 1
+        pts = [(tx + 2 + i * 2.2, ty + 1 + i * 0.9 + k * 0.6, TOXIC[3 - (i % 2)]) for i in range(4 + k)]
+        r.dots(GRAFT_Z + k * 0.01, pts)
+    for j, (ox, oy, n) in enumerate(((1, -13, 6), (5, -9, 7), (-3, -6, 5))):
+        r.dots(GRAFT_Z + 0.05 + j * 0.01, [(bx + ox + i, by + oy + (i // 3), FUNGUS[4] if i % 3 else FUNGUS[3])
+                                         for i in range(n)])
+
+
+def g_marrow(r):
+    """Чумной костяк (on Восставшие): green plague mould on the bone ribs, its marrow glowing through the joints."""
+    gx, gy, grx, gry, ang = r.gaster
+    pts = []
+    for k in range(4):
+        x = gx - grx * 0.6 + k * grx * 0.4
+        pts += [(x, gy, TOXIC[4] if k % 2 else TOXIC[3]), (x + 1, gy - gry + 1.5, TOXIC[2]),
+                (x - 0.5, gy + gry * 0.45, TOXIC[3]), (x + 0.5, gy - gry * 0.4, TOXIC[2])]
+    x = gx - grx * 0.6 + 3 * grx * 0.4
+    pts += [(x - 0.5, gy + gry * 0.45 + 1, TOXIC[3]), (x - 0.5, gy + gry * 0.45 + 2, TOXIC[1])]
+    r.dots(GRAFT_Z, pts)
+
+
+# graft -> (its leader, the mutation it grows on, how it is drawn); the Devourer's Жвалы вожака are his own, not the
+# swarm's: they are on his sprite, not on the bodies
+GRAFTS = dict(g_silk=("matka", "m_spinner", g_silk), g_avenge=("matka", "m_vivi", g_avenge),
+              g_hush=("razum", "m_psi_echo", g_hush), g_pop=("razum", "m_mirage", g_pop),
+              g_gluttony=("pozhiratel", "worm", g_gluttony), g_wind=("kukushka", "m_spores", g_wind),
+              g_marrow=("kukushka", "bones", g_marrow))
+
+
 ORGANS = dict(
     m_spinner=o_spinner, m_honey=o_honey, m_guard=o_guard, m_bud=o_bud, m_nest=o_nest, scythes=o_scythes, m_vivi=o_vivi,
     m_psi_echo=o_psi_echo, wings=o_wings, m_psi_whisper=o_psi_whisper, m_psi_gland=o_psi_gland, m_mirage=o_mirage,
@@ -1077,6 +1187,7 @@ ORGANS = dict(
     m_spores=o_spores, m_parasitoid=o_parasitoid, m_call=o_call, m_blister=o_blister, m_mutagen=o_mutagen,
     m_puppet=o_puppet, bones=o_bones,
 )
+ORGANS.update({k: fn for k, (_, _, fn) in GRAFTS.items()})
 
 
 # ---- the bodies each first mutation makes ---------------------------------------------------------------------------

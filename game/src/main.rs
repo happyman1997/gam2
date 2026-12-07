@@ -1488,9 +1488,27 @@ mod finds {
                 assert!(a.ui.contains_key(&format!("camp_{k}_{c}")), "no camp scene {k} {c}");
             }
         }
-        // the modules drawn on frames: at rest, at each level, on each size of the frame
-        for (frame, keys) in [("Мудрец", &["overload", "fireball"][..]), ("Орудие", &["mortar", "canister", "long"]), ("Механик", &["repair"]),
-                              ("Страж", &["intercept", "plates", "tower", "counter"])] {
+        // the modules drawn on frames: at rest, at each level, on each size of the frame; the Founder's weapons on every
+        // frame they go on (finds.ron), seen at rest
+        let weapons = ["turret", "claw", "rockets"];
+        let melee = ["harpoon", "chainsaw", "piledriver"];
+        let mut frames: Vec<(&str, Vec<&str>)> = vec![
+            ("Мудрец", vec!["overload", "fireball"]),
+            ("Горн", vec![]),
+            ("Орудие", vec!["mortar", "canister", "long", "gatling"]),
+            ("Механик", vec!["repair"]),
+            ("Каменщик", vec![]),
+            ("Страж", vec!["intercept", "plates", "tower", "counter", "hot", "scythe"]),
+            ("Отец колосса", vec!["scythe"]),
+            ("Маньяк", vec![]),
+        ];
+        for (frame, keys) in frames.iter_mut() {
+            keys.extend(weapons);
+            if ["Горн", "Страж", "Отец колосса"].contains(frame) {
+                keys.extend(melee);
+            }
+        }
+        for (frame, keys) in &frames {
             let sizes: Vec<String> = a.sprites.keys().filter_map(|n| n.strip_prefix(&format!("{frame}_")).and_then(|r| r.strip_suffix("_idle")).map(String::from)).collect();
             assert!(!sizes.is_empty(), "no {frame} at all");
             for size in &sizes {

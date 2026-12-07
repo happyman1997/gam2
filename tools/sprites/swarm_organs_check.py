@@ -6,7 +6,9 @@ For each body (a leader's mutation taken first) and each other mutation of that 
            layer laid over the body as the game lays them (render::layered: the echo, the strings, the wings, the
            cricket's leg under the rest), the rest in the pool's order and in its reverse (the worse counts);
 - out    — how many of its pixels stand outside the bare body's silhouette (a changed outline reads best on the field).
-An organ is weak if it changes too few pixels, or loses too much under the others.
+An organ is weak if it changes too few pixels, or loses too much under the others. A graft (swarm_bugs.GRAFTS) is
+checked on its own: how many pixels it changes over the organ it grows on, on every body of its leader (weak under
+MIN_GRAFT — a graft is a touch on an organ, not an organ).
 
     python3 tools/sprites/swarm_organs_check.py          -> the weak ones, and a table per leader
     python3 tools/sprites/swarm_organs_check.py sheet    -> out/swarm_organs.png: per leader, every body (rows) with
@@ -86,6 +88,24 @@ def check(pose="idle", v=0, quiet=False):
             print(f"\n{leader}")
             for body, row in rows:
                 print(f"  {body:14s} " + "  ".join(f"{o[:10]:>10s} {a:3d}/{k:4.0%}/{u:3d}" for o, a, k, u in row))
+    return weak
+
+
+MIN_GRAFT = 18
+
+
+def graft_check(pose="idle", v=0):
+    """Each graft's pixels over its organ, on each body of its leader: the fewest, and on which body."""
+    weak = []
+    for g, (leader, on, _) in B.GRAFTS.items():
+        counts = []
+        for body in [k for k, l in B.LEADER_OF.items() if l == leader]:
+            with_, without = B.bug(body, pose, v, [on, g]), B.bug(body, pose, v, [on])
+            counts.append((int(diff(with_, without).sum()), body))
+        n, body = min(counts)
+        print(f"  {g:12s} on {on:12s} fewest {n:3d} ({body}), most {max(counts)[0]:3d}")
+        if n < MIN_GRAFT:
+            weak.append((g, body, n))
     return weak
 
 
@@ -178,6 +198,8 @@ if __name__ == "__main__":
         print(sheet(out("swarm_organs.png")))
     else:
         weak = check()
+        print("\ngrafts")
+        weak += graft_check()
         print(f"\nweak: {len(weak)}")
         for w in weak:
             print("  ", w)

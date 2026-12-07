@@ -2270,10 +2270,10 @@ impl Run {
 }
 
 /// What a body of the swarm looks like — only that: its mutations in the order taken (`Template::mods`); the game
-/// reshapes the bug by the first and grows the others' organs on it. It is still «Особь»: the mutations are mutations.
+/// reshapes the bug by the first and grows the others' organs on it, a graft over the organ it grows on (taken after
+/// it, so laid after it). It is still «Особь»: the mutations are mutations.
 pub fn dress(t: &mut Template, taken: impl Iterator<Item = &'static data::MutationFind>) {
-    // a graft has no layer of its own yet: the body wears the mutations it grows on
-    t.mods = taken.filter(|mu| mu.on.is_none()).map(|mu| (mu.key.clone(), 1)).collect();
+    t.mods = taken.map(|mu| (mu.key.clone(), 1)).collect();
 }
 
 /// Plays a battle of the run out (no log): the result for `after_battle`.

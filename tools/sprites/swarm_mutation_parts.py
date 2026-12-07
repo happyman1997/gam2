@@ -14,7 +14,10 @@ What the game draws:
 - for each other mutation of the same leader, its organ on that body as a layer of its own
   (`mod/Особь.<key>_<v>_<other>_1_<pose>`): the body drawn with the organ and without, and what changed between
   them (module_overlays.py does the same for the golems' modules). A body carries its mutations in `Template::mods`,
-  the first one its shape, the rest its organs.
+  the first one its shape, the rest its organs;
+- for each graft of the leader (a mutation on a mutation, finds.ron `on:`), its change to the organ it grows on, the
+  same way (`mod/Особь.<key>_<v>_<graft>_1_<pose>`): the body with that organ and the graft, and with the organ
+  alone. The Devourer's own graft is on him, not on the bodies.
 
     python3 tools/sprites/swarm_mutation_parts.py          -> game/assets/sprites (bodies, mod/ layers) and assets.json
 (battle_bake.py runs the same after demo_bake.py's full bake)
@@ -36,12 +39,39 @@ def pools():
     """The leaders' pools as finds.ron has them: {leader: [key…]} (an organ goes only on a body of its own leader)."""
     text = open(os.path.join(HERE, "..", "..", "sim", "data", "finds.ron"), encoding="utf-8").read()
     out = {}
-    for key, leader in re.findall(r'\(key: "([a-z_]+)", leader: "([a-z]+)"', text):
+    for key, leader, rest in re.findall(r'\(key: "([a-z_]+)", leader: "([a-z]+)"(.*)', text):
+        if "on: " in rest:
+            continue                                   # a graft (grafts())
         assert key in B.PLANS and key in B.ORGANS, f"{key}: finds.ron has it, swarm_bugs.py does not draw it"
         assert B.LEADER_OF[key] == leader, f"{key}: finds.ron gives it to {leader}, swarm_bugs.py to {B.LEADER_OF[key]}"
         out.setdefault(leader, []).append(key)
     assert sum(len(v) for v in out.values()) == len(B.PLANS), "a body swarm_bugs.py draws that finds.ron does not have"
     return out
+
+
+def grafts():
+    """The grafts the bodies wear, as finds.ron has them: {leader: [(graft, the mutation it grows on)…]} (not the
+    personal ones: those are the leader's)."""
+    text = open(os.path.join(HERE, "..", "..", "sim", "data", "finds.ron"), encoding="utf-8").read()
+    out = {}
+    for key, leader, on, rest in re.findall(r'\(key: "([a-z_]+)", leader: "([a-z]+)", on: "([a-z_]+)"(.*)', text):
+        if "personal: true" in rest:
+            continue
+        assert key in B.GRAFTS, f"{key}: finds.ron has the graft, swarm_bugs.py does not draw it"
+        assert B.GRAFTS[key][:2] == (leader, on), f"{key}: finds.ron grows it on {leader}'s {on}, swarm_bugs.py on {B.GRAFTS[key][:2]}"
+        out.setdefault(leader, []).append((key, on))
+    return out
+
+
+def graft_layers(save, leader, key, v, pose, gs):
+    """The layers of a leader's grafts on the body `key` in a pose: each over the organ it grows on."""
+    n = 0
+    for g, on in gs.get(leader, []):
+        got = overlay(Spr(B.bug(key, pose, v, [on, g])), Spr(B.bug(key, pose, v, [on])))
+        if got is not None:
+            save(f"mod/{shaped(key)}_{v}_{g}_1_{pose}", *got)
+            n += 1
+    return n
 
 
 def shaped(key):
@@ -106,6 +136,7 @@ def bake_into(manifest):
         if os.path.exists(f):
             os.remove(f)
     bodies = layers = 0
+    gs = grafts()
     for leader, keys in pools().items():
         for key in keys:
             name = shaped(key)
@@ -121,6 +152,7 @@ def bake_into(manifest):
                         if got is not None:
                             save(f"mod/{name}_{v}_{other}_1_{pose}", *got)
                             layers += 1
+                    layers += graft_layers(save, leader, key, v, pose, gs)
     import swarm_leaders_flat
     leaders = swarm_leaders_flat.bake_into(save)
     print(f"swarm: {bodies} bodies, {layers} layers, {leaders} leader sprites")
