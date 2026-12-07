@@ -202,3 +202,43 @@ fn the_plague_spreads_on_its_own() {
     assert_eq!(bt.units[b].infected, Some(1), "the infection did not pass to the Guard beside");
     assert!(log_has(&bt, |e| matches!(e, Event::Cast { kind: Cast::Contagion, .. })));
 }
+
+/// Кладка: a mason lays its walls only between itself and the enemy — walls behind or beside it walled in its own.
+#[test]
+fn a_mason_lays_toward_the_enemy() {
+    let mut bt = Battle::new(1).with_log();
+    let mut mason = unit("kamenshchik");
+    mason.speed = 0;
+    bt.place(0, mason, 10, 10);
+    let mut foe = unit("pikiner");
+    foe.speed = 0;
+    bt.place(1, foe, 16, 10);
+    for _ in 0..8 {
+        bt.step();
+    }
+    let walls: Vec<(i32, i32)> = bt.units.iter().filter(|u| u.side == 0 && u.t.has(Trait::Wall)).map(|u| (u.x, u.y)).collect();
+    assert!(!walls.is_empty(), "the mason laid nothing");
+    assert!(walls.iter().all(|&(x, _)| x > 10), "a wall behind or beside the mason: {walls:?}");
+}
+
+/// Удержание and its own walls: a Guard held by an enemy two cells off with its side's wall in between goes round the
+/// wall to it, not stand there to the end.
+#[test]
+fn a_held_guard_goes_round_its_own_wall() {
+    let mut bt = Battle::new(1).with_log();
+    let g = bt.place(0, strazh(), 10, 10);
+    for y in 9..=13 {
+        bt.place(0, unit("stena"), 13, y);
+    }
+    let mut foe = unit("skelet");
+    foe.speed = 0;
+    foe.hp = 900;
+    let s = bt.place(1, foe, 14, 11);
+    for _ in 0..20 {
+        if bt.step().is_some() {
+            break;
+        }
+    }
+    let struck = log_has(&bt, |e| matches!(e, Event::Hit { a, t, .. } if *a == g && *t == s));
+    assert!(struck, "the Guard stood behind its wall and never reached the skeleton");
+}

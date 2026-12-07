@@ -269,6 +269,10 @@ pub struct Unit {
     pub gorged: u32,
     /// Клешня: the enemy it holds — till its next grab, while beside it.
     pub grip: Option<usize>,
+    /// Раскалённая броня: the round it last set a striker alight (one a round).
+    pub hot_at: u32,
+    /// Удержание: held, it is going round its own to its holder, up to this round (it keeps on, not turns back).
+    pub rounding: u32,
 }
 
 impl Unit {
@@ -952,6 +956,8 @@ impl Battle {
             slain_by: None,
             gorged: 0,
             grip: None,
+            hot_at: 0,
+            rounding: 0,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -1555,7 +1561,17 @@ impl Battle {
                     }
                 }
             }
-            if (best.2, best.3) != (x, y) {
+            // no step closes in — its own in the way (its side's walls, its own line): round them to the one that holds
+            // it (a Guard held by a barrow-wight behind the Architect's walls stood there to the end); once it has set
+            // out round them, it keeps on — the sidestep to face its holder would turn it straight back
+            let rounding = self.units[i].rounding >= self.round;
+            let closer = best.0 < rect_dist(x, y, f, hx, hy, hf);
+            if closer || ((best.2, best.3) != (x, y) && !rounding) {
+                self.move_to(i, best.2, best.3);
+            } else if let Some((nx, ny)) = self.way_round(i, &[h], reach, 12, false) {
+                self.units[i].rounding = self.round + 1;
+                self.move_to(i, nx, ny);
+            } else if (best.2, best.3) != (x, y) {
                 self.move_to(i, best.2, best.3);
             } else {
                 self.grid.add(side, size, x, y);
@@ -1570,7 +1586,7 @@ impl Battle {
         // a flanker (fast, on the wings) goes round the line for the archers and the leader behind it
         if role(&self.units[i].t) == Role::Flank && d > reach {
             let back: Vec<usize> = self.enemies_of(i).filter(|&j| self.units[j].t.range > 1 || self.units[j].t.has(Trait::Leader)).collect();
-            if let Some((nx, ny)) = self.way_round(i, x, y, &back, reach, 16) {
+            if let Some((nx, ny)) = self.way_round(i, &back, reach, 16, true) {
                 self.move_to(i, nx, ny);
                 return;
             }
@@ -1579,7 +1595,7 @@ impl Battle {
         // that is not much longer than straight into its front
         if reach == 1 && d <= 4 && !self.units[i].fleeing && !siege {
             let all: Vec<usize> = self.enemies_of(i).filter(|&j| self.dist(i, j) <= 8).collect();
-            if let Some((nx, ny)) = self.way_round(i, x, y, &all, reach, 8) {
+            if let Some((nx, ny)) = self.way_round(i, &all, reach, 8, true) {
                 self.move_to(i, nx, ny);
                 return;
             }
@@ -1599,7 +1615,7 @@ impl Battle {
         // shortest way to a free place next to any enemy
         if best.0 >= d {
             let all: Vec<usize> = if siege { vec![tj] } else { self.enemies_of(i).collect() };
-            if let Some((nx, ny)) = self.way_round(i, x, y, &all, reach, 12) {
+            if let Some((nx, ny)) = self.way_round(i, &all, reach, 12, true) {
                 self.move_to(i, nx, ny);
                 return;
             }
@@ -1656,12 +1672,13 @@ impl Battle {
     /// Where to go to fight: the first step of the best way (eight directions, round everyone in the way) to a place
     /// within `reach` of one of `goals`, no longer than `limit` steps; a place at an enemy's back counts as the
     /// nearest, at its side one step farther, at its front three (so a unit goes round when that is up to two or three
-    /// steps longer — it flanks). None if no place can be reached. The unit is off the grid.
-    fn way_round(&mut self, i: usize, x: i32, y: i32, goals: &[usize], reach: i32, limit: i32) -> Option<(i32, i32)> {
+    /// steps longer — it flanks). None if no place can be reached. The unit is off the grid. `held`: the ground the
+    /// enemy's close fighters hold binds the way (Удержание) — not when a held one goes round its own to its holder.
+    fn way_round(&mut self, i: usize, goals: &[usize], reach: i32, limit: i32, held: bool) -> Option<(i32, i32)> {
         if goals.is_empty() {
             return None;
         }
-        let (side, size, f) = (self.units[i].side, self.units[i].t.size, self.units[i].fp());
+        let (side, size, f, x, y) = (self.units[i].side, self.units[i].t.size, self.units[i].fp(), self.units[i].x, self.units[i].y);
         let n = (W * H) as usize;
         let mut aim = std::mem::take(&mut self.aim);
         let mut first = std::mem::take(&mut self.first);
@@ -1690,7 +1707,7 @@ impl Battle {
         let mut hold = std::mem::take(&mut self.hold);
         hold.clear();
         hold.resize(n, u8::MAX);
-        if self.holdable(i) {
+        if held && self.holdable(i) {
             let holders: Vec<(i32, i32, i32, i32)> =
                 self.enemies_of(i).filter(|&j| self.holds(j)).map(|j| (self.units[j].x, self.units[j].y, self.units[j].fp(), self.hold_of(j))).collect();
             for (hx, hy, hf, reach) in holders {
@@ -2772,18 +2789,22 @@ impl Battle {
         if self.units[i].laid >= LAY_MAX || (self.endless && self.laid_walls(self.units[i].side) >= WALLS_STANDING) {
             return false;
         }
-        let Some((_, d)) = self.nearest_enemy(i) else { return false };
+        let Some((e, d)) = self.nearest_enemy(i) else { return false };
         if d > 8 {
             return false;
         }
         let (side, x, y, f) = (self.units[i].side, self.units[i].x, self.units[i].y, self.units[i].fp());
+        let (ex, ey, ef) = (self.units[e].x, self.units[e].y, self.units[e].fp());
         let ahead = if side == 0 { 1 } else { -1 };
         let wall = crate::data::unit("stena");
         let mut spots = vec![];
         for dy in -1..=f {
             for dx in -1..=f {
                 let (nx, ny) = (x + dx, y + dy);
-                if rect_dist(nx, ny, 1, x, y, f) == 1 && self.grid.can_place(side, wall.size, nx, ny) {
+                // only between it and the nearest enemy — a wall behind or beside it walled in its own (the mason and
+                // the Mechanic boxed in, shot to pieces by the mourners from four cells)
+                let toward = center_d2(nx, ny, 1, ex, ey, ef) < center_d2(x, y, f, ex, ey, ef);
+                if toward && rect_dist(nx, ny, 1, x, y, f) == 1 && self.grid.can_place(side, wall.size, nx, ny) {
                     // the enemy's side first, then straight in front of it
                     spots.push((-(dx * ahead), (2 * (ny - y) - f + 1).abs(), nx, ny));
                 }
@@ -3850,8 +3871,11 @@ impl Battle {
                 self.kill(a);
             }
         }
-        // Раскалённая броня: whoever strikes it close catches fire
-        if h.melee && self.units[t].t.has(Trait::HotArmor) && self.units[a].present() && !self.units[a].t.armor_type.immune(Dmg::Fire) {
+        // Раскалённая броня: the first to strike it close in a round catches fire — one a round (every striker set
+        // alight was worth +55 % on a Guard, +90 % on the Colossus: the beasts run, the dead burn double)
+        let round = self.round;
+        if h.melee && self.units[t].t.has(Trait::HotArmor) && self.units[t].hot_at != round && self.units[a].present() && !self.units[a].t.armor_type.immune(Dmg::Fire) {
+            self.units[t].hot_at = round;
             self.units[a].burn = self.units[a].burn.max(3);
         }
         // Пал: the fire set's fire leaves burning oil where it lands

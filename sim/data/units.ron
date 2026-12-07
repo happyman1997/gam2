@@ -334,10 +334,11 @@
         traits: [Leader, Devour, HiveMind],
         abilities: [Mark(every: 2), Swap(every: 4)],
     ),
+    // Пожиратель: 70 здоровья (было 90 — старт выигрывал даже у босса 5-го боя, поход — 88 %); рост ×1,5 дважды
     "pozhiratel": (
         name: "Пожиратель",
         size: 5,
-        hp: 90,
+        hp: 70,
         die: 8,
         bonus: 4,
         dmg: Slash,

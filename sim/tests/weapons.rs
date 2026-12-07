@@ -373,3 +373,21 @@ fn the_leaders_jaws_are_his() {
     assert!(l.dmg == Dmg::Acid && l.has(Trait::Splash), "the Devourer has not the jaws");
     assert!(!b.has(Trait::Splash), "the swarm has the leader's graft");
 }
+
+/// Раскалённая броня: the first to strike it close in a round catches fire — one a round, not every striker.
+#[test]
+fn hot_armor_sets_one_striker_a_round_alight() {
+    let mut bt = Battle::new(3).with_log();
+    let mut gd = with(still(strazh()), Trait::HotArmor);
+    gd.die = 1;
+    gd.bonus = -9; // a feeble blow: the strikers live on
+    bt.place(0, gd, 10, 10);
+    let mut foe = still(unit("pikiner"));
+    foe.hp = 900;
+    let a = bt.place(1, foe.clone(), 13, 10);
+    let b = bt.place(1, foe, 13, 12);
+    bt.step();
+    assert!(hits_by(&bt, a) >= 1 && hits_by(&bt, b) >= 1, "both did not strike the golem");
+    let burning = [a, b].iter().filter(|&&k| bt.units[k].burn > 0).count();
+    assert_eq!(burning, 1, "the hot armor set {burning} strikers alight in one round");
+}

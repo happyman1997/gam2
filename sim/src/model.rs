@@ -246,7 +246,7 @@ pub enum Trait {
     DryChitin,
     /// A set of finds of one element (three or more in the army): what it does for the whole side (`Element`).
     Set { e: Element },
-    /// Раскалённая броня (a module): whoever strikes it in melee catches fire.
+    /// Раскалённая броня (a module): the first to strike it in melee in a round catches fire.
     HotArmor,
     /// Огненные (an elite's): its blows set alight; fire does it a quarter.
     Blazing,
@@ -821,7 +821,8 @@ pub enum Ability {
     /// to an enemy within 3 cells (up to round 10).
     Blueprint { n: u32 },
     /// Кладка стены (Каменщик): every `every` rounds, instead of his blow, lays a wall segment beside him on the enemy's
-    /// side (at most 3 a battle), once an enemy is within 8 cells — under its nose too.
+    /// side — between him and the nearest enemy, never beside or behind him (at most 3 a battle), once an enemy is
+    /// within 8 cells — under its nose too.
     Lay { every: u32 },
     /// Подмена (Разум улья): every `every` rounds (besides his blow) he swaps places in the minds of two: the enemy's
     /// shooter or leader safest behind its line and a body of his own in the thick of the swarm — the shooter wakes up
