@@ -11,7 +11,9 @@ from icons_drawn import Pix, grid, flame
 
 NEW = {}
 # names of the icons drawn after the atlas was first laid out (the rest keep theirs from swarm_icons.json)
-EXTRA_NAMES = {"m_dry": "Сухой хитин"}
+EXTRA_NAMES = {"m_dry": "Сухой хитин", "g_silk": "Ядовитый шёлк", "g_avenge": "Месть выводка", "g_hush": "Немота",
+               "g_pop": "Лопающийся мираж", "g_gluttony": "Ненасытность", "g_jaws": "Жвалы вожака", "g_wind": "Споровый ветер",
+               "g_marrow": "Чумной костяк"}
 
 
 def icon(key):
@@ -1673,6 +1675,144 @@ def ui_key():
            shade=1)
     p.fill(grid(lambda x, y: 3 <= x <= 11 and 4 <= y <= 10), "elytra", inner=(3, 3), rim=4, shade=2)
     p.line([(5, 6), (5, 9), (8, 9)], "chitin", 1)
+    return p.done()
+
+
+# ---------------------------------------------------------------- the grafts (привои): each grows on a mutation;
+# all carry the same sprout in their lower left corner, the mark of a graft
+def graft_mark(p):
+    """The graft's sprout: a green shoot with a bud, out of a knot of grafted tissue, in the lower left corner."""
+    p.px(0, 15, "membrane", 2)
+    p.px(1, 15, "membrane", 3)
+    p.px(1, 14, "acid", 3)
+    p.px(2, 13, "acid", 4)
+    p.px(3, 13, "acid", 3)
+    p.px(2, 12, "acid", 4)
+
+
+@icon("g_silk")
+def venom_silk():
+    """Ядовитый шёлк: a strand of silk hanging from the upper right, beaded with green venom drops, one falling."""
+    p = Pix()
+    p.line([(14, 0), (11, 4), (9, 8), (8, 11)], "bone", 4)          # the strand
+    p.line([(15, 1), (12, 4)], "bone", 3)
+    for cx, cy in ((11.5, 4.5), (9.0, 8.5)):
+        p.fill(ell(cx, cy, 1.3, 1.3), "acid", inner=(4, 3), rim=4, shade=2)
+    p.fill(ell(8.0, 12.5, 1.4, 1.6), "acid", inner=(4, 3), rim=4, shade=2)
+    p.px(8, 15, "acid", 3)                                          # the drop falling
+    p.px(13, 7, "acid", 2)
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_avenge")
+def brood_revenge():
+    """Месть выводка: a fat pale grub curled up and rearing to the right, its crimson jaws wide open."""
+    p = Pix()
+    for cx, cy, rx, ry in ((5.5, 11.0, 3.4, 2.8), (8.5, 8.0, 3.2, 2.9), (11.0, 5.5, 2.7, 2.5)):
+        p.fill(ell(cx, cy, rx, ry), "grub", inner=(3, 2))
+    for x, y in ((7, 10), (8, 11), (10, 7), (11, 8)):
+        p.px(x, y, "grub", 1)                                       # the folds between its segments
+    p.px(4, 9, "grub", 4)
+    p.px(7, 6, "grub", 4)
+    p.line([(12, 3), (14, 1), (15, 2)], "crimson", 4)               # the jaws, open
+    p.line([(13, 6), (15, 6)], "crimson", 3)
+    p.px(11, 4, "crimson", 1)                                       # its eye
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_hush")
+def hush():
+    """Немота: rings of thought going out to the right and a shooter's bolt in them, snapped in two."""
+    p = Pix()
+    for r, lv in ((4.5, 4), (7.0, 3), (9.5, 2)):
+        for a in np.linspace(-0.9, 0.9, 24):
+            x, y = 2 + r * np.cos(a), 7.5 + r * np.sin(a)
+            p.px(round(x), round(y), "phero", lv)
+    p.line([(8, 3), (10, 5)], "wood", 3)                             # the bolt, broken
+    p.px(7, 2, "steel" if False else "slate", 4)
+    p.line([(11, 7), (13, 9)], "wood", 3)
+    p.px(14, 10, "slate", 3)
+    p.px(10, 6, "phero", 4)
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_pop")
+def mirage_pop():
+    """Лопающийся мираж: a ghostly violet bubble bursting, its skin torn, rays and shards flying out."""
+    p = Pix()
+    ring = grid(lambda x, y: 9 <= (x - 8.0) ** 2 + (y - 7.5) ** 2 <= 20)
+    p.fill(ring, "phero", inner=(3, 2))
+    for x, y in ((10, 4), (11, 5), (5, 10)):
+        p.a[y, x] = False                                           # the tears in its skin
+        p.hole[y, x] = False
+    p.px(7, 6, "phero", 4)
+    for x, y, lv in ((8, 0, 4), (15, 7, 4), (1, 7, 3), (13, 2, 3), (13, 13, 3), (3, 2, 3), (8, 15, 2)):
+        p.px(x, y, "lantern", lv)                                   # rays
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_gluttony")
+def gluttony():
+    """Ненасытность: a leech swollen with blood, fat to bursting, a drop at its mouth."""
+    p = Pix()
+    p.fill(ell(8.5, 8.5, 5.6, 4.2), "worm", inner=(3, 2))
+    for x in (6, 9, 12):
+        p.col(x, 6, 11, "crimson", [3, 2, 2, 2, 2, 1])              # its rings, full of blood
+    p.px(6, 6, "worm", 4)
+    p.fill(ell(14.0, 6.0, 1.4, 1.5), "worm", inner=(3, 2))          # the mouth end
+    p.px(15, 8, "crimson", 4)                                       # a drop
+    p.px(15, 9, "crimson", 3)
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_jaws")
+def leader_jaws():
+    """Жвалы вожака: a pair of heavy curved mandibles meeting at their points on the right, acid running off them."""
+    p = Pix()
+    outer = lambda x, y: ((x - 2.0) / 12.5) ** 2 + ((y - 8.0) / 7.0) ** 2 <= 1
+    inner = lambda x, y: ((x - 2.0) / 10.0) ** 2 + ((y - 8.0) / 4.2) ** 2 <= 1
+    up = grid(lambda x, y: outer(x, y) and not inner(x, y) and y <= 7 and x >= 2)
+    lo = grid(lambda x, y: outer(x, y) and not inner(x, y) and y >= 9 and x >= 2)
+    p.fill(up, "elytra", inner=(3, 2))
+    p.fill(lo, "elytra", inner=(2, 1), rim=3)
+    for x, y in ((6, 3), (9, 4), (6, 13), (9, 12)):
+        p.px(x, y, "elytra", 1)                                     # the teeth's notches
+    for x, y, lv in ((14, 8, 4), (13, 9, 3), (14, 10, 3), (12, 12, 4), (13, 14, 3)):
+        p.px(x, y, "acid", lv)                                      # acid off the points
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_wind")
+def spore_wind():
+    """Споровый ветер: green spores blown to the right on three pale curling gusts."""
+    p = Pix()
+    for y0, x1 in ((3, 13), (7, 15), (11, 12)):
+        p.line([(3, y0 + 1), (6, y0), (x1 - 2, y0), (x1, y0 - 1)], "bone", 3)
+    for x, y, lv in ((8, 1, 4), (11, 2, 3), (14, 4, 4), (9, 5, 3), (13, 9, 4), (10, 9, 3), (15, 11, 3), (7, 13, 4), (12, 13, 3)):
+        p.px(x, y, "acid", lv)
+    graft_mark(p)
+    return p.done()
+
+
+@icon("g_marrow")
+def plague_marrow():
+    """Чумной костяк: a bone lying across, its knobs at either end, a green plague blotch eating into it and
+    dripping."""
+    p = Pix()
+    p.tube(4.5, 10.5, 11.5, 4.5, 1.0, "bone", levels=(4, 3, 2))
+    for cx, cy in ((3.5, 10.0), (4.8, 12.0), (11.2, 3.0), (12.6, 5.0)):
+        p.disc(cx, cy, 1.5, "bone", levels=(4, 3, 2))
+    for x, y, lv in ((7, 7, 3), (8, 7, 2), (8, 6, 3), (9, 6, 2), (8, 8, 1)):
+        p.px(x, y, "acid", lv)                                      # the blotch
+    p.px(8, 10, "acid", 3)
+    p.px(8, 12, "acid", 2)                                          # dripping
+    graft_mark(p)
     return p.done()
 
 

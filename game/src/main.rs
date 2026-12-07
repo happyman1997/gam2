@@ -1113,6 +1113,8 @@ mod flow {
             Trait::Incorporeal, Trait::Drain, Trait::BoneShield, Trait::Hamstring, Trait::Rage, Trait::Peck, Trait::Roots,
             Trait::Spark, Trait::Drum, Trait::Shackle, Trait::Lone, Trait::Spyglass, Trait::Tar, Trait::Censer, Trait::Trap,
             Trait::Siege, Trait::Raider, Trait::Sergeant, Trait::Alpha, Trait::Ossuary,
+            Trait::Gatling, Trait::Saw, Trait::Sweep, Trait::VenomSilk, Trait::Avenge, Trait::Hush, Trait::Pop, Trait::Gluttony,
+            Trait::SporeWind, Trait::PlagueMarrow,
         ];
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
         let relics = sim::model::Artifact::ALL.map(|a| Trait::Awake { a });
@@ -1135,6 +1137,8 @@ mod flow {
             Ability::Quake { every: 3, die: 8, bonus: 2, radius: 1 }, Ability::Augment, Ability::Tinker { every: 3 },
             Ability::Hurl { every: 4, range: 6 }, Ability::Blueprint { n: 8 }, Ability::Lay { every: 2 }, Ability::Swap { every: 4 },
             Ability::Swallow { every: 3 }, Ability::Pandemic { n: 2 }, Ability::Raise { every: 3, n: 3 }, Ability::Call { every: 4, n: 2 },
+            Ability::Turret { die: 4, range: 4 }, Ability::Claw { every: 3 }, Ability::Rockets { every: 4, die: 6, bonus: 0, range: 6 },
+            Ability::Harpoon { every: 3, range: 5 }, Ability::Piledriver { every: 4 },
         ];
         for ab in &abilities {
             let l = ability_line(ab);

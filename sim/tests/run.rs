@@ -277,7 +277,9 @@ fn the_swarm_mutates_after_every_battle() {
         }
         keys.sort();
         keys.dedup();
-        assert_eq!(keys.len(), sim::data::pool(&own).count(), "{own}: some of its pool never offered");
+        // a graft (привой) waits for its mutation: none is taken yet, so none is offered
+        assert!(keys.iter().all(|k| sim::data::mutation(k).unwrap().on.is_none()), "{own}: a graft offered before its mutation");
+        assert_eq!(keys.len(), sim::data::pool(&own).filter(|m| m.on.is_none()).count(), "{own}: some of its pool never offered");
         // taken again — the next level, up to the highest; then it is offered no more
         let k = sim::data::pool(&own).find(|m| m.max() == 3 && !m.personal).unwrap().key.clone();
         let o = Offer { key: k.clone(), units: vec![], price: 0, find: Find::Mutation(k.clone()) };

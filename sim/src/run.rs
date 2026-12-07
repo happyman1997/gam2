@@ -863,16 +863,29 @@ impl Run {
         self.mutations.iter().find(|(k, _)| k == key).map(|(_, lv)| *lv).unwrap_or(0)
     }
 
-    /// The mutations the swarm can take now: its leader's pool, below their highest level.
+    /// The mutations the swarm can take now: its leader's pool, below their highest level; a graft once the swarm
+    /// has the mutation it grows on, and that one has no graft yet.
     pub fn mutations_open(&self) -> Vec<&'static data::MutationFind> {
-        data::pool(self.leader_key()).filter(|m| self.mutation_level(&m.key) < m.max() && !self.is_locked(&m.key)).collect()
+        data::pool(self.leader_key()).filter(|m| self.mutation_level(&m.key) < m.max() && !self.is_locked(&m.key) && self.graft_fits(m)).collect()
+    }
+
+    /// Whether a graft can grow now (a mutation that is not a graft always can): its mutation taken, no other graft on
+    /// it.
+    fn graft_fits(&self, m: &data::MutationFind) -> bool {
+        let Some(base) = &m.on else { return true };
+        self.mutation_level(base) > 0 && !self.mutations.iter().any(|(k, _)| k != &m.key && data::mutation(k).is_some_and(|g| g.on.as_ref() == Some(base)))
+    }
+
+    /// The graft growing on a mutation of the swarm, if any.
+    pub fn graft_on(&self, key: &str) -> Option<&'static data::MutationFind> {
+        self.mutations.iter().filter_map(|(k, _)| data::mutation(k)).find(|g| g.on.as_deref() == Some(key))
     }
 
     /// A mutation taken: the next level of it.
     pub fn mutate(&mut self, key: &str) -> bool {
         let Some(m) = data::mutation(key) else { return false };
         let lv = self.mutation_level(key);
-        if self.class != Class::Swarm || m.leader != self.leader_key() || lv >= m.max() {
+        if self.class != Class::Swarm || m.leader != self.leader_key() || lv >= m.max() || !self.graft_fits(m) {
             return false;
         }
         match self.mutations.iter_mut().find(|(k, _)| k == key) {
@@ -1897,8 +1910,11 @@ impl Run {
         if self.class != Class::Swarm || shop.raised || lv == 0 {
             return false;
         }
-        self.mutations.retain(|(k, _)| k != key);
-        self.earn(DIGEST * lv as i32);
+        // a graft goes with the mutation it grew on (its biomass back too)
+        let graft = self.graft_on(key).map(|g| g.key.clone());
+        let back = lv as i32 + i32::from(graft.is_some());
+        self.mutations.retain(|(k, _)| k != key && Some(k) != graft.as_ref());
+        self.earn(DIGEST * back);
         shop.raised = true;
         true
     }
@@ -2256,7 +2272,8 @@ impl Run {
 /// What a body of the swarm looks like — only that: its mutations in the order taken (`Template::mods`); the game
 /// reshapes the bug by the first and grows the others' organs on it. It is still «Особь»: the mutations are mutations.
 pub fn dress(t: &mut Template, taken: impl Iterator<Item = &'static data::MutationFind>) {
-    t.mods = taken.map(|mu| (mu.key.clone(), 1)).collect();
+    // a graft has no layer of its own yet: the body wears the mutations it grows on
+    t.mods = taken.filter(|mu| mu.on.is_none()).map(|mu| (mu.key.clone(), 1)).collect();
 }
 
 /// Plays a battle of the run out (no log): the result for `after_battle`.

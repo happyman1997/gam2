@@ -40340,6 +40340,166 @@
     14
    ],
    "name": "Броня разъедена"
+  },
+  "module/turret": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    144,
+    96,
+    16,
+    16
+   ],
+   "name": "Плечевая турель"
+  },
+  "module/claw": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    0,
+    112,
+    16,
+    16
+   ],
+   "name": "Клешня на плече"
+  },
+  "module/rockets": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    16,
+    112,
+    16,
+    16
+   ],
+   "name": "Ракетный короб"
+  },
+  "module/gatling": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    32,
+    112,
+    16,
+    16
+   ],
+   "name": "Многоствольник"
+  },
+  "module/harpoon": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    48,
+    112,
+    16,
+    16
+   ],
+   "name": "Гарпун"
+  },
+  "module/chainsaw": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    64,
+    112,
+    16,
+    16
+   ],
+   "name": "Цепная пила"
+  },
+  "module/piledriver": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    80,
+    112,
+    16,
+    16
+   ],
+   "name": "Пневмомолот"
+  },
+  "module/scythe": {
+   "atlas": "icons/module_icons.png",
+   "rect": [
+    96,
+    112,
+    16,
+    16
+   ],
+   "name": "Коса-маятник"
+  },
+  "swarm/g_silk": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    16,
+    176,
+    16,
+    16
+   ],
+   "name": "Ядовитый шёлк"
+  },
+  "swarm/g_avenge": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    32,
+    176,
+    16,
+    16
+   ],
+   "name": "Месть выводка"
+  },
+  "swarm/g_hush": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    48,
+    176,
+    16,
+    16
+   ],
+   "name": "Немота"
+  },
+  "swarm/g_pop": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    64,
+    176,
+    16,
+    16
+   ],
+   "name": "Лопающийся мираж"
+  },
+  "swarm/g_gluttony": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    80,
+    176,
+    16,
+    16
+   ],
+   "name": "Ненасытность"
+  },
+  "swarm/g_jaws": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    96,
+    176,
+    16,
+    16
+   ],
+   "name": "Жвалы вожака"
+  },
+  "swarm/g_wind": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    112,
+    176,
+    16,
+    16
+   ],
+   "name": "Споровый ветер"
+  },
+  "swarm/g_marrow": {
+   "atlas": "icons/swarm_icons.png",
+   "rect": [
+    128,
+    176,
+    16,
+    16
+   ],
+   "name": "Чумной костяк"
   }
  },
  "bg": {

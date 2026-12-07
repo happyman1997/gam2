@@ -221,6 +221,11 @@ pub fn ability_name(ab: &Ability) -> String {
         Ability::Pandemic { .. } => "ab.pandemic",
         Ability::Raise { .. } => "ab.raise",
         Ability::Call { .. } => "ab.call",
+        Ability::Turret { .. } => "ab.turret",
+        Ability::Claw { .. } => "ab.claw",
+        Ability::Rockets { .. } => "ab.rockets",
+        Ability::Harpoon { .. } => "ab.harpoon",
+        Ability::Piledriver { .. } => "ab.piledriver",
     };
     t(k)
 }
@@ -473,6 +478,12 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
     let kind = match &o.find {
         Find::Module(k) => format!("{} · {}{set}", t("find.module"), module_for(k)),
         // a mutation: its level and its element, short — the card's room is for what it does (the leader's own says so)
+        // a graft: the mutation it grows on (the leader's own graft says so too)
+        Find::Mutation(k) if sim::data::mutation(k).is_some_and(|m| m.on.is_some()) => {
+            let m = sim::data::mutation(k).unwrap();
+            let base = tf("find.graft", &[("base", &t(&format!("find.{}", m.on.as_deref().unwrap_or(""))))]);
+            if m.personal { format!("{base} · {}", t("find.personal")) } else { base }
+        }
         Find::Mutation(k) if sim::data::finds().mutations.iter().any(|m| &m.key == k && m.personal) => format!("{} · {genome}", t("find.personal")),
         _ => format!("{genome}{set}"),
     };
@@ -3692,6 +3703,18 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Rage => n("tr.rage", "tr.rage.l"),
         T::Peck => n("tr.peck", "tr.peck.l"),
         T::Roots => n("tr.roots", "tr.roots.l"),
+        // the Foundry's weapons
+        T::Gatling => n("tr.gatling", "tr.gatling.l"),
+        T::Saw => n("tr.saw", "tr.saw.l"),
+        T::Sweep => n("tr.sweep", "tr.sweep.l"),
+        // the swarm's grafts
+        T::VenomSilk => n("tr.venomsilk", "tr.venomsilk.l"),
+        T::Avenge => n("tr.avenge", "tr.avenge.l"),
+        T::Hush => n("tr.hush", "tr.hush.l"),
+        T::Pop => n("tr.pop", "tr.pop.l"),
+        T::Gluttony => (t("tr.gluttony"), tf("tr.gluttony.l", &[("n", &sim::battle::GORGE)])),
+        T::SporeWind => n("tr.sporewind", "tr.sporewind.l"),
+        T::PlagueMarrow => n("tr.plaguemarrow", "tr.plaguemarrow.l"),
         // what the artifacts give a body: their own habit, awoken — its stronger one, a pair made — the pair's
         T::Spark => n("tr.spark", "tr.spark.l"),
         T::Drum => n("tr.drum", "tr.drum.l"),
@@ -3738,6 +3761,11 @@ pub fn ability_line(ab: &Ability) -> String {
         Ability::Pandemic { n } => tf("ab.pandemic.l", &[("n", &n)]),
         Ability::Raise { every, n } => tf("ab.raise.l", &[("e", &every), ("n", &n)]),
         Ability::Call { every, n } => tf("ab.call.l", &[("e", &every), ("n", &n)]),
+        Ability::Turret { die, range } => tf("ab.turret.l", &[("h", &hit(die, 0)), ("r", &range)]),
+        Ability::Claw { every } => tf("ab.claw.l", &[("e", &every)]),
+        Ability::Rockets { every, die, bonus, range } => tf("ab.rockets.l", &[("e", &every), ("h", &hit(die, bonus)), ("r", &range)]),
+        Ability::Harpoon { every, range } => tf("ab.harpoon.l", &[("e", &every), ("r", &range)]),
+        Ability::Piledriver { every } => tf("ab.piledriver.l", &[("e", &every)]),
     }
 }
 

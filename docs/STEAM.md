@@ -51,8 +51,8 @@ Steam — весь мир; самые большие языки после ан�
 | Press Start 2P (заголовки) | SIL OFL 1.1 | лежит в `tools/sprites/fonts` с лицензией; положить файл лицензии рядом со шрифтом в сборке |
 | PT Serif (запасной) | SIL OFL 1.1 | то же |
 | GNU Unifont 18.0.01 (текст) | SIL OFL 1.1 или GPL-2+ с исключением для шрифтов | лежит в `tools/sprites/fonts` (`unifont-18.0.01.otf`, `OFL-Unifont.txt`, `LICENSE-Unifont.txt`); в игре — под OFL |
-| Иконки модулей Литейщика (65) | свои: нарисованы кодом попиксельно (`icons_drawn.py`) | готово |
-| Иконки роя (106) | свои: нарисованы кодом попиксельно (`swarm_icons_drawn.py`) | готово |
+| Иконки модулей Литейщика (77) | свои: нарисованы кодом попиксельно (`icons_drawn.py`) | готово |
+| Иконки роя (119) | свои: нарисованы кодом попиксельно (`swarm_icons_drawn.py`) | готово |
 | Датасет Pixel Art Atlas (Angais) | CC0 1.0, но все его спрайты **сгенерированы ИИ** (Krea 2 Turbo); коммерческое использование картинок Krea 2 — до $1 млн выручки | в игре больше не используется: из него были иконки, их заменили свои |
 | pixelfx (эффекты огня, пара, искр) | MIT | указать в титрах / файле лицензий сторонних компонентов |
 | Звуки: Kenney (наборы RPG, Sci-Fi, Interface) и CC0-звуки с OpenGameArt (rubberduck, fvcalderan, StarNinjas, EZduzziteh, qubodup, BMacZero, faxcorp, Thimras, kurt, Spring Spring, bart, syncopika; музыка победы — Zane Little Music, поражения — KLY) | CC0 1.0: можно в коммерческих играх, указывать автора не обязательно, можно распространять | в игре сейчас; лежат в открытом репо `game/assets/sfx` с `LICENSE-Kenney.txt` и `SOURCES.md` (автор, страница и лицензия каждого файла); лицензия каждой страницы OpenGameArt проверена — берём только CC0, страницы с CC-BY, CC-BY-SA, GPL не используем (`tools/audio/sfx_build.py`); в титрах можно поблагодарить авторов |

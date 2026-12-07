@@ -765,7 +765,7 @@ impl Record {
                         use sim::Cast;
                         // what the cast's own effect shows in place of a spark a blow (a fireball's burst, a shell's,
                         // the quake's, a bolt, the grapeshot, the trample); the rest go off besides its blows
-                        if matches!(kind, Cast::Fireball | Cast::Volley | Cast::Quake | Cast::Bolt | Cast::PointBlank | Cast::Trample) {
+                        if matches!(kind, Cast::Fireball | Cast::Volley | Cast::Quake | Cast::Bolt | Cast::PointBlank | Cast::Trample | Cast::Rockets | Cast::Piledriver) {
                             cast_by.push(u);
                         }
                         let (tx, ty) = at(t);
@@ -828,6 +828,19 @@ impl Record {
                             Cast::Martyr => fx.push(fx_at("heal", ux, uy - 8.0, m.frame, false)),
                             // the roots break the ground round the Master of the Thicket
                             Cast::Roots => fx.push(fx_at("ground-slam", ux, uy, m.frame, false)),
+                            // the shoulder turret's shot: a flash at the muzzle (the hit shows its own spark)
+                            Cast::Turret => fx.push(fx_at("muzzle-shotgun", ux, uy - 30.0, m.frame, left)),
+                            // the claw lifts the one it grabs: a spark at the grip
+                            Cast::Claw => fx.push(fx_at("hit-spark", tx, ty - 18.0, m.frame, false)),
+                            // a rocket off the back, in an arc, and its burst of fire
+                            Cast::Rockets => {
+                                fx.push(Effect { name: "fireball", x: tx, y: ty - 16.0, start: m.frame, link: None, flip: left, from: Some((ux, uy - 50.0)) });
+                                fx.push(fx_at("small-explosion", tx, ty, m.frame + FLY, false));
+                            }
+                            // the harpooned one lands at the golem's side (its flight is the throw before)
+                            Cast::Harpoon => fx.push(fx_at("hit-spark", tx, ty - 14.0, m.frame + FLY, false)),
+                            // the pile-drive: the ground jumps under the one struck
+                            Cast::Piledriver => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
                             // an artifact at work: its name over the one it worked on, and a flash of its own
                             Cast::Relic { a } => {
                                 use sim::model::Artifact as A;

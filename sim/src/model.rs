@@ -413,6 +413,35 @@ pub enum Trait {
     Peck,
     /// Корни (the Master of the Thicket): every third round roots hold every enemy within 2 cells in place for a round.
     Roots,
+    // ---- the Foundry's weapons (finds.ron; the limb mounts that fire besides the blow are abilities)
+    /// Многоствольник (on a Gun): the barrels spin up — its first round of fire one shot, the second two, from the third
+    /// on three; every round it does not fire, a barrel less. Armor takes its share off every shot: a hail against the
+    /// bare, a patter on plate.
+    Gatling,
+    /// Цепная пила: it bites in from the first blow — +3, and every blow in a row at the one same enemy +3 on the one
+    /// before, up to +9 (`battle::SAW_BITE`, `SAW_DEEP`); a new target, and it starts again.
+    Saw,
+    /// Коса-маятник: its blow sweeps every enemy beside it, each next one 1 weaker (the full sweep of CONCEPT.md,
+    /// «Оружие»); the heavy arm swings last in the round (its initiative is the find's).
+    Sweep,
+    // ---- the swarm's grafts (finds.ron, `on`): each grows on one mutation and gives it a new trick
+    /// Ядовитый шёлк (on the web): an enemy caught in the swarm's web takes 1–3 poison every round it stays there.
+    VenomSilk,
+    /// Месть выводка (on the viviparous): the larva a fallen body lets out hatches beside the one who killed it.
+    Avenge,
+    /// Немота (on the psi bolt): the bolt goes at the enemy within its reach that strikes hardest, and the one it
+    /// strikes is silenced — it loses its next action (no blow, no step, no spell).
+    Hush,
+    /// Лопающийся мираж (on the mirage): a ghost melting away under a blow from beside it bursts in the striker's face —
+    /// that one is stunned (one stun a ghost: a crowd of ghosts on the late swarm stunned the whole enemy line).
+    Pop,
+    /// Ненасытность (on the leeches): what the leeches bring a Devourer at full health is not lost — every 8 of it
+    /// is a meal for him (he grows on meals).
+    Gluttony,
+    /// Споровый ветер (on the spores): the spores of a falling body reach the enemies within 2 cells, not only beside it.
+    SporeWind,
+    /// Чумной костяк (on the risen): a body risen again infects whom its bite gets through to.
+    PlagueMarrow,
     // ---- the artifacts' habits (CONCEPT.md, «Артефакты»; what the first eight give is above)
     /// Шальная искра: its blow's die is the spark's (the template's numbers); this marks the die's highest faces.
     Spark,
@@ -809,6 +838,25 @@ pub enum Ability {
     Raise { every: u32, n: u32 },
     /// Зов чащи (the Master of the Thicket): every `every` rounds `n` wolves come out of the woods behind the enemy.
     Call { every: u32, n: u32 },
+    // ---- the Foundry's weapons (finds.ron)
+    /// Плечевая турель: a small gun on the shoulder, its own weapon — every round, before anyone strikes and besides
+    /// the golem's own blow, a shot `1–die` piercing at the enemy nearest within `range` (close ones too).
+    Turret { die: u32, range: u32 },
+    /// Клешня на плече: every `every` rounds, besides its blow, it grabs an enemy beside it smaller than itself (the
+    /// one that strikes hardest) and holds it till the next grab: while held (beside it, alive) that one strikes no
+    /// blow, walks nowhere and is squeezed for 1–6 crushing a round.
+    Claw { every: u32 },
+    /// Ракетный короб (on the back): every `every` rounds, besides its blow, a rocket at the thickest of the enemy
+    /// within `range` (2 cells off at least): fire `1–die + bonus` on the cell and round it, sets them burning.
+    Rockets { every: u32, die: u32, bonus: i32, range: u32 },
+    /// Гарпун: every `every` rounds, besides its blow, it harpoons the enemy within `range` that strikes hardest (2
+    /// cells off at least, not bigger than itself), drags it to its side — onto itself, off the frail ones — dazed (it
+    /// loses its next blow), and strikes it there with its blow.
+    Harpoon { every: u32, range: u32 },
+    /// Пневмомолот: every `every` rounds its blow is a pile-drive — three times as hard, it stuns the one struck and
+    /// knocks it back (Кегли: into those behind it); what the fallen one did not need goes on into the enemy behind it,
+    /// three at most (a plain blow already fells the small ones: tripled, it was all spent on one).
+    Piledriver { every: u32 },
 }
 
 impl Ability {
@@ -846,6 +894,12 @@ impl Ability {
             Overload { every } => Overload { every: sooner(every) },
             Fireball { every, die, bonus, range } => Fireball { every: sooner(every), die: die + 2, bonus, range },
             Plates(n) => Plates(n + 1),
+            Turret { die, range } => Turret { die: die + 2, range },
+            Claw { every } => Claw { every: sooner(every) },
+            Rockets { every, die, bonus, range } => Rockets { every: sooner(every), die: die + 2, bonus, range },
+            Harpoon { every, range } => Harpoon { every: sooner(every).max(2), range },
+            // a pile-drive every round would be the golem's every blow doubled: once in two at most
+            Piledriver { every } => Piledriver { every: sooner(every).max(2) },
             other => other,
         }
     }
@@ -874,7 +928,11 @@ impl Ability {
             | Ability::Swap { every }
             | Ability::Swallow { every }
             | Ability::Raise { every, .. }
-            | Ability::Call { every, .. } => Some(every),
+            | Ability::Call { every, .. }
+            | Ability::Claw { every }
+            | Ability::Rockets { every, .. }
+            | Ability::Harpoon { every, .. }
+            | Ability::Piledriver { every } => Some(every),
             _ => None,
         }
     }

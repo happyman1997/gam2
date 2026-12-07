@@ -56,6 +56,11 @@ pub const OIL_BURNS: u8 = 3;
 pub const SURGE_REACH: u32 = 3;
 /// Ночь: how far a shooter sees what neither burns nor glows.
 pub const NIGHT_SIGHT: i32 = 2;
+/// Ненасытность: how much the leeches bring a Devourer at full health makes one meal.
+pub const GORGE: u32 = 8;
+/// Цепная пила: how much deeper each blow in a row at the same one bites, and how deep it goes.
+pub const SAW_BITE: i32 = 3;
+pub const SAW_DEEP: i32 = 9;
 /// Гроза: strikes from the sky a round. Землетрясение: the ground splits every this many rounds, at most this often.
 pub const STRIKES: u32 = 2;
 pub const QUAKE_EVERY: u32 = 4;
@@ -252,6 +257,18 @@ pub struct Unit {
     pub augmented: bool,
     /// A sergeant's or an alpha's last close blow: whom those of his beside him strike too.
     pub focus: Option<usize>,
+    /// Многоствольник: how many barrels turn (1–3) and the round they last fired.
+    pub spin: u8,
+    pub spun: u32,
+    /// Цепная пила: whom it is biting into and how deep (+3, +6, up to +9).
+    pub bite_on: Option<usize>,
+    pub bite: i32,
+    /// The one whose blow killed it (Месть выводка: its larva hatches there).
+    pub slain_by: Option<usize>,
+    /// Ненасытность: what the leeches brought the Devourer past his full health, toward his next meal.
+    pub gorged: u32,
+    /// Клешня: the enemy it holds — till its next grab, while beside it.
+    pub grip: Option<usize>,
 }
 
 impl Unit {
@@ -373,6 +390,16 @@ pub enum Cast {
     /// An artifact's habit goes off on `t` (the drum's turned enemy, the chained killer, the trapped, the tar, the
     /// blinded shooter).
     Relic { a: Artifact },
+    /// Плечевая турель: a shot from the shoulder at `t`.
+    Turret,
+    /// Клешня на плече: `t` grabbed and held.
+    Claw,
+    /// Ракетный короб: a rocket on `t`'s cell and round it.
+    Rockets,
+    /// Гарпун: `t` harpooned and dragged to `u` (its flight is the `Thrown` before it).
+    Harpoon,
+    /// Пневмомолот: a pile-drive at `t`.
+    Piledriver,
 }
 
 #[derive(Clone, Debug)]
@@ -918,6 +945,13 @@ impl Battle {
             shackled: 0,
             augmented: false,
             focus: None,
+            spin: 0,
+            spun: 0,
+            bite_on: None,
+            bite: 0,
+            slain_by: None,
+            gorged: 0,
+            grip: None,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -2036,7 +2070,8 @@ impl Battle {
                 continue;
             }
             let mut ghost = self.units[i].t.clone();
-            ghost.traits.retain(|t| matches!(t, Trait::Flyer | Trait::Leap));
+            // the ghost keeps the body's wings and leap — and its graft, Лопающийся мираж
+            ghost.traits.retain(|t| matches!(t, Trait::Flyer | Trait::Leap | Trait::Pop));
             ghost.traits.extend([Trait::Ghost, Trait::Mindless]);
             if lv < 3 {
                 ghost.traits.push(Trait::NoAttack);
@@ -2077,6 +2112,7 @@ impl Battle {
         for i in shaken {
             self.units[i].shaken = round;
         }
+        self.turrets();
         let mut order: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && !self.units[i].fleeing).collect();
         order.sort_by_key(|&i| (Reverse(self.units[i].t.init), i));
         let mut k = 0;
@@ -2145,6 +2181,42 @@ impl Battle {
         }
     }
 
+    /// Плечевая турель: the shoulder guns are weapons of their own, quick ones — they fire before anyone strikes in the
+    /// round, all at once, besides the golems' own blows; at close ones too. A golem that cannot act this round (stunned,
+    /// blinded, shorted, curled, gone mad, running) has its turret silent too.
+    fn turrets(&mut self) {
+        let round = self.round;
+        let mut hits = vec![];
+        let guns: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && !self.units[i].fleeing).collect();
+        for i in guns {
+            let Some((die, range)) = self.units[i].t.abilities.iter().find_map(|a| if let Ability::Turret { die, range } = a { Some((*die, *range)) } else { None }) else {
+                continue;
+            };
+            let u = &self.units[i];
+            if u.stunned || u.blind_until >= round || u.silenced_until >= round || u.curled || u.muddled >= round || (u.born == round && round > 0) {
+                continue;
+            }
+            // the nearest, whatever the golem's own sight prefers
+            let Some(j) = self
+                .enemies_of(i)
+                .filter(|&j| !self.is_wall(j) && self.dist(i, j) <= range as i32 && !self.covered(i, j))
+                .filter(|&j| self.weather != Weather::Night || self.dist(i, j) <= NIGHT_SIGHT || self.lit(j) || self.units[i].t.has(Trait::Flare))
+                .min_by_key(|&j| (self.dist(i, j), self.units[j].hp, j))
+            else {
+                continue;
+            };
+            if self.enemies_of(i).any(|k| self.units[k].t.has(Trait::Cloud) && self.dist(i, k) <= 1) {
+                continue; // a midge cloud on it: the turret sees nothing
+            }
+            self.ev(Event::Cast { u: i, kind: Cast::Turret, t: j });
+            let raw = self.rng.damage(die, 0);
+            hits.push(Hit { attacker: i, target: j, raw, dmg: Dmg::Pierce, ..Default::default() });
+        }
+        for h in hits {
+            self.apply(h);
+        }
+    }
+
     /// An adjacent ally with Питание: fire and lightning modules recharge a round sooner.
     fn powered(&self, i: usize) -> bool {
         let side = self.units[i].side;
@@ -2183,6 +2255,54 @@ impl Battle {
         }
         let powered = self.powered(i);
         let every_of = |every: u32, dmg: Dmg| if powered && matches!(dmg, Dmg::Fire | Dmg::Shock) { (every - 1).max(1) } else { every };
+        // the Foundry's limb mounts work besides the blow, whatever else the golem does this round: an ability that takes
+        // the blow's place (a throw, a quake) must not take theirs too
+        for ab in self.units[i].t.abilities.clone() {
+            match ab {
+                Ability::Claw { every } => {
+                    // every few rounds it grabs the one beside it that strikes hardest, if it is smaller, and holds it
+                    // till the next grab: while it is in the claw (beside it, alive) it strikes no blow and walks nowhere
+                    let me = self.units[i].t.size;
+                    let held = self.units[i].grip.filter(|&j| self.units[j].present() && self.dist(i, j) <= 1);
+                    let grab = if round.is_multiple_of(every) {
+                        self.adjacent_enemies(i)
+                            .into_iter()
+                            .filter(|&j| self.units[j].t.size < me && !self.units[j].t.has(Trait::Unstoppable) && !self.is_wall(j) && !self.units[j].t.has(Trait::Building))
+                            .max_by_key(|&j| (self.units[j].t.die as i32 + 2 * self.units[j].t.bonus, Reverse(j)))
+                    } else {
+                        None
+                    };
+                    if let Some(j) = grab.filter(|&j| held != Some(j)) {
+                        self.ev(Event::Cast { u: i, kind: Cast::Claw, t: j });
+                    }
+                    self.units[i].grip = grab.or(held);
+                    if let Some(j) = self.units[i].grip {
+                        self.stun(j);
+                        self.units[j].stuck_until = self.units[j].stuck_until.max(round + 1);
+                        // and it squeezes: 1–6 crushing a round
+                        hits.push(Hit { attacker: i, target: j, raw: self.rng.damage(6, 0), dmg: Dmg::Blunt, ..Default::default() });
+                    }
+                }
+                Ability::Rockets { every, die, bonus, range } if round.is_multiple_of(every_of(every, Dmg::Fire)) => {
+                    // into the thickest of them: the enemy with the most of its own round it
+                    let crowd = |b: &Battle, c: usize| b.enemies_of(i).filter(|&k| b.dist(k, c) <= 1).count();
+                    let aim = self
+                        .enemies_of(i)
+                        .filter(|&c| !self.is_wall(c) && (2..=range as i32).contains(&self.dist(i, c)))
+                        .max_by_key(|&c| (crowd(self, c), Reverse(self.dist(i, c)), Reverse(c)));
+                    if let Some(tj) = aim {
+                        self.ev(Event::Cast { u: i, kind: Cast::Rockets, t: tj });
+                        let victims: Vec<usize> = self.enemies_of(i).filter(|&v| self.dist(v, tj) <= 1).collect();
+                        for v in victims {
+                            let raw = self.rng.damage(die, bonus);
+                            hits.push(Hit { attacker: i, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+                        }
+                    }
+                }
+                Ability::Harpoon { every, range } if round.is_multiple_of(every) => self.harpoon(i, range, hits),
+                _ => {}
+            }
+        }
         let abilities = self.units[i].t.abilities.clone();
         for ab in abilities {
             match ab {
@@ -2304,7 +2424,21 @@ impl Battle {
                     }
                 }
                 Ability::Bolt { every, die, bonus, dmg, range } if round.is_multiple_of(every_of(every, dmg)) => {
-                    let target = if range <= 1 { self.melee_target(i) } else { self.ranged_target(i, range) };
+                    // Немота (the psi bolt's graft): the thought goes at the one within reach that strikes hardest
+                    let hush = range > 1 && self.units[i].t.has(Trait::Hush) && self.units[i].t.level(Trait::PsiBolt) > 0;
+                    let normal = if range <= 1 { self.melee_target(i) } else { self.ranged_target(i, range) };
+                    let target = if hush && normal.is_some() {
+                        let night = self.weather == Weather::Night && !self.units[i].t.has(Trait::Flare);
+                        self.enemies_of(i)
+                            .filter(|&j| !self.is_wall(j) && !self.units[j].t.has(Trait::Ghost) && !self.covered(i, j))
+                            .map(|j| (j, self.dist(i, j)))
+                            .filter(|&(j, d)| d <= range as i32 && (!night || d <= NIGHT_SIGHT || self.lit(j)))
+                            .max_by_key(|&(j, d)| (self.units[j].t.die as i32 + 2 * self.units[j].t.bonus, Reverse(d), Reverse(j)))
+                            .map(|(j, _)| j)
+                            .or(normal)
+                    } else {
+                        normal
+                    };
                     if let Some(tj) = target {
                         self.ev(Event::Cast { u: i, kind: Cast::Bolt, t: tj });
                         let raw = self.rng.damage(die, bonus);
@@ -2312,6 +2446,11 @@ impl Battle {
                         // third (Оглушение) it stuns
                         let psi = self.units[i].t.level(Trait::PsiBolt);
                         hits.push(Hit { attacker: i, target: tj, raw, dmg, stun: psi >= 3, ..Default::default() });
+                        // Немота (the bolt's graft): the one struck loses its next action
+                        if psi > 0 && self.units[i].t.has(Trait::Hush) && !self.units[tj].t.has(Trait::Unstoppable) {
+                            self.units[tj].silenced_until = self.units[tj].silenced_until.max(round + 1);
+                            self.ev(Event::Stun { t: tj });
+                        }
                         if psi >= 2 {
                             for v in self.beside(i, tj, 1) {
                                 hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg, stun: psi >= 3, ..Default::default() });
@@ -2347,6 +2486,38 @@ impl Battle {
                 // in the dark minds are easier to turn: a round sooner at night
                 Ability::Swap { every } if round.is_multiple_of(if self.weather == Weather::Night { (every - 1).max(1) } else { every }) => {
                     self.swap(i);
+                }
+                Ability::Piledriver { every } if round.is_multiple_of(every) => {
+                    if let Some(j) = self.melee_target(i).filter(|&j| !self.is_wall(j)) {
+                        self.ev(Event::Cast { u: i, kind: Cast::Piledriver, t: j });
+                        let (die, bonus, dmg) = (self.units[i].t.die, self.units[i].t.bonus, self.units[i].t.dmg);
+                        // three times as hard; what the fallen one did not need goes on into the enemy behind it, three
+                        // at most (the soak reckoned by health and armor, before the blows of the round land)
+                        let mut raw = self.roll(i, die, bonus) * 3;
+                        let mut struck = vec![j];
+                        loop {
+                            let t = *struck.last().unwrap();
+                            hits.push(Hit { attacker: i, target: t, raw, dmg, melee: true, stun: true, knock: true, ..Default::default() });
+                            // the soak in the blow's own terms: armor that holds the blow takes twice its share, armor it
+                            // breaks half
+                            let at = self.units[t].t.armor_type;
+                            let soak = self.units[t].hp + self.units[t].armor.max(0);
+                            let soak = if at.resists(dmg) { soak * 2 } else if at.weak_to(dmg) { (soak + 1) / 2 } else { soak };
+                            let left = raw - soak;
+                            if left <= 0 || struck.len() >= 3 {
+                                break;
+                            }
+                            let dt = self.dist(i, t);
+                            let next = self
+                                .enemies_of(i)
+                                .filter(|&v| !struck.contains(&v) && !self.is_wall(v) && self.dist(v, t) <= 1 && self.dist(i, v) >= dt)
+                                .max_by_key(|&v| (self.dist(i, v), Reverse(v)));
+                            let Some(v) = next else { break };
+                            raw = left;
+                            struck.push(v);
+                        }
+                        return;
+                    }
                 }
                 _ => {}
             }
@@ -2468,6 +2639,52 @@ impl Battle {
             hits.push(Hit { attacker: i, target: k, raw: self.rng.damage(6, 0), dmg: Dmg::Blunt, stun, knock: true, from: Some(t), ..Default::default() });
         }
         true
+    }
+
+    /// Гарпун: the enemy within `range` (two cells off at least, not bigger than the golem) that strikes hardest,
+    /// harpooned and dragged to a cell beside it — onto the golem, off the frail ones — dazed, and struck there by its
+    /// blow, besides the golem's own blow that round. Nothing if none fits or there is no room beside it.
+    fn harpoon(&mut self, i: usize, range: u32, hits: &mut Vec<Hit>) {
+        let me = self.units[i].t.size;
+        let Some(t) = self
+            .enemies_of(i)
+            .filter(|&j| (2..=range as i32).contains(&self.dist(i, j)))
+            .filter(|&j| {
+                let u = &self.units[j];
+                !self.is_wall(j) && u.t.size <= me && !u.t.has(Trait::Unstoppable) && !u.t.has(Trait::Building) && !u.t.has(Trait::Boss) && !u.t.has(Trait::Ghost)
+            })
+            .max_by_key(|&j| (self.units[j].t.die as i32 + 2 * self.units[j].t.bonus, Reverse(self.dist(i, j)), Reverse(j)))
+        else {
+            return;
+        };
+        let (side, size, ox, oy) = (self.units[t].side, self.units[t].t.size, self.units[t].x, self.units[t].y);
+        let (gx, gy, gf) = (self.units[i].x, self.units[i].y, self.units[i].fp());
+        let f = footprint(size);
+        self.grid.sub(size, ox, oy);
+        // a cell beside the golem, the nearest to where it stood
+        let mut best: Option<(i32, i32, i32)> = None;
+        for y in gy - f..=gy + gf {
+            for x in gx - f..=gx + gf {
+                if rect_dist(gx, gy, gf, x, y, f) == 1 && self.grid.can_place(side, size, x, y) {
+                    let d = (x - ox).pow(2) + (y - oy).pow(2);
+                    if best.is_none_or(|b| d < b.0) {
+                        best = Some((d, x, y));
+                    }
+                }
+            }
+        }
+        let Some((_, lx, ly)) = best else {
+            self.grid.add(side, size, ox, oy);
+            return;
+        };
+        self.units[t].x = lx;
+        self.units[t].y = ly;
+        self.grid.add(side, size, lx, ly);
+        self.ev(Event::Thrown { u: i, t, fx: ox, fy: oy, x: lx, y: ly });
+        self.ev(Event::Cast { u: i, kind: Cast::Harpoon, t });
+        self.stun(t);
+        // and the golem strikes it at once, as it hangs on the line
+        self.melee_blow(i, t, hits);
     }
 
     /// Глотает целиком: swallow the biggest enemy beside smaller than itself (its growth makes it bigger) — whole, off
@@ -2976,7 +3193,26 @@ impl Battle {
             }
             let (venom, infect) = self.blow_effects(i);
             let ignite = self.units[i].t.has(Trait::Flare);
+            // Многоствольник: the barrels spin up round after round of fire — one, two, three shots; every round without
+            // fire they run down a barrel
+            let barrels = if self.units[i].t.has(Trait::Gatling) {
+                let round = self.round;
+                let u = &mut self.units[i];
+                let idle = round.saturating_sub(u.spun + 1).min(3) as u8;
+                u.spin = (u.spin.saturating_sub(idle) + 1).clamp(1, 3);
+                u.spun = round;
+                u.spin
+            } else {
+                1
+            };
             hits.push(Hit { attacker: i, target: j, raw, dmg, probivnoy, venom, infect, ignite, ..Default::default() });
+            for _ in 1..barrels {
+                let mut r = self.roll(i, die, bonus + self.units[i].zeal);
+                if far_half && !self.units[i].t.has(Trait::Navodka) && !self.units[i].t.has(Trait::Awake { a: Artifact::Truba }) {
+                    r = (r + 1) / 2;
+                }
+                hits.push(Hit { attacker: i, target: j, raw: r, dmg, probivnoy, venom, infect, ignite, ..Default::default() });
+            }
             // Длинный ствол: the shot goes on into the enemy right behind the target
             if self.units[i].t.has(Trait::Pierce) {
                 let dj = self.dist(i, j);
@@ -3023,7 +3259,24 @@ impl Battle {
         if self.units[i].t.has(Trait::Grows) && self.units[i].t.has(Trait::Leader) && self.side_level(self.units[i].side, Trait::Pack) > 0 {
             self.mark[self.units[i].side as usize] = Some(j);
         }
+        // Цепная пила: it bites from the first blow, at the same one again deeper; a new one, and it starts again
+        if self.units[i].t.has(Trait::Saw) {
+            let u = &mut self.units[i];
+            if u.bite_on == Some(j) {
+                u.bite = (u.bite + SAW_BITE).min(SAW_DEEP);
+            } else {
+                u.bite_on = Some(j);
+                u.bite = SAW_BITE;
+            }
+        }
         self.melee_blow(i, j, hits);
+        // Коса-маятник: the swing goes on through every enemy beside it, each a point weaker
+        if self.units[i].t.has(Trait::Sweep) {
+            let rest: Vec<usize> = self.adjacent_enemies(i).into_iter().filter(|&w| w != j && !self.is_wall(w)).collect();
+            for (k, w) in rest.into_iter().enumerate() {
+                self.melee_blow_less(i, w, hits, k as i32 + 1);
+            }
+        }
         // Пила-вихрь: the saw goes round — every enemy beside him
         if self.units[i].t.has(Trait::Whirl) {
             for w in self.adjacent_enemies(i).into_iter().filter(|&w| w != j) {
@@ -3052,6 +3305,11 @@ impl Battle {
 
     /// A melee blow; trampling (size bigger by 2+) hits everyone in the target's cell.
     fn melee_blow(&mut self, i: usize, j: usize, hits: &mut Vec<Hit>) {
+        self.melee_blow_less(i, j, hits, 0);
+    }
+
+    /// The same, `less` weaker (a sweep's later ones).
+    fn melee_blow_less(&mut self, i: usize, j: usize, hits: &mut Vec<Hit>, less: i32) {
         let (die, bonus, dmg, size) = {
             let t = &self.units[i].t;
             (t.die, t.bonus, t.dmg, t.size)
@@ -3078,7 +3336,11 @@ impl Battle {
         } else {
             vec![j]
         };
-        let mut extra = 0;
+        let mut extra = -less;
+        // Цепная пила: as deep as it has bitten into this one
+        if self.units[i].t.has(Trait::Saw) && self.units[i].bite_on == Some(j) {
+            extra += self.units[i].bite;
+        }
         if self.units[i].t.has(Trait::Stroy) && self.allies_adjacent(i) >= 3 {
             extra += 1;
         }
@@ -3181,8 +3443,9 @@ impl Battle {
     fn blow_effects(&self, i: usize) -> (u32, bool) {
         let t = &self.units[i].t;
         let venom = t.traits.iter().find_map(|x| if let Trait::Venom { die } = x { Some(*die) } else { None }).unwrap_or(0);
-        // Заразный укус (the carriers' second level): their bite infects too
-        (venom, t.has(Trait::Infects) || t.level(Trait::Carriers) >= 2)
+        // Заразный укус (the carriers' second level): their bite infects too; Чумной костяк (the risen's graft): a body
+        // risen again
+        (venom, t.has(Trait::Infects) || t.level(Trait::Carriers) >= 2 || (t.has(Trait::Husk) && t.has(Trait::PlagueMarrow)))
     }
 
     fn repair(&mut self, i: usize, amount: i32) -> bool {
@@ -3229,8 +3492,13 @@ impl Battle {
             h.raw = (h.raw + 1) / 2;
         }
         if self.units[t].t.has(Trait::Ghost) {
-            // a ghost of the mirage: the blow goes through it, and it melts away
+            // a ghost of the mirage: the blow goes through it, and it melts away — Лопающийся мираж (the mirage's graft):
+            // it bursts in the face of the one that struck it beside it, stunned
             self.ev(Event::Hit { a: h.attacker, t, dmg: 0 });
+            let a = h.attacker;
+            if self.units[t].t.has(Trait::Pop) && a < self.units.len() && self.units[a].side != self.units[t].side && self.dist(a, t) <= 1 && !self.is_wall(a) {
+                self.stun(a);
+            }
             self.kill(t);
             return;
         }
@@ -3494,6 +3762,13 @@ impl Battle {
                 if amount > 0 {
                     self.units[dv].hp += amount;
                     self.ev(Event::Heal { u: a, t: dv, amount });
+                } else if self.units[a].t.has(Trait::Gluttony) {
+                    // Ненасытность (the leeches' graft): past his full health what they bring goes toward a meal
+                    self.units[dv].gorged += 1;
+                    if self.units[dv].gorged >= GORGE {
+                        self.units[dv].gorged = 0;
+                        self.eat(dv);
+                    }
                 }
             }
             if leech >= 2 && !self.units[t].t.has(Trait::Unstoppable) {
@@ -3687,6 +3962,7 @@ impl Battle {
                 self.bud(t, self.units[t].t.hp / 4);
             }
             let (tx, ty, prey) = (self.units[t].x, self.units[t].y, self.units[t].t.is_army() && self.units[t].side != self.units[a].side);
+            self.units[t].slain_by = Some(a);
             self.kill(t);
             self.on_kill(a);
             self.shackle(t, a);
@@ -4366,7 +4642,10 @@ impl Battle {
                 if lv >= 2 {
                     larva.traits = self.units[t].t.traits.clone();
                 }
-                self.spawn(side, larva, x, y);
+                // Месть выводка (the graft): it hatches beside the one who killed the body — among the shooters too
+                let killer = self.units[t].slain_by.filter(|&k| self.units[t].t.has(Trait::Avenge) && self.units[k].present() && self.units[k].side != side);
+                let (lx, ly) = killer.map_or((x, y), |k| (self.units[k].x, self.units[k].y));
+                self.spawn(side, larva, lx, ly);
             }
         }
         // Коконы (the web's second level): an enemy that falls caught in the swarm's web is wrapped, a larva hatches
@@ -4457,9 +4736,11 @@ impl Battle {
         // the dust blinds them for a round; at the third (Ядовитые споры) it poisons them, 1–4
         let lv = self.units[t].t.level(Trait::Spores);
         if lv > 0 {
+            // Споровый ветер (the graft): the spores carry to 2 cells
+            let reach = 1 + i32::from(self.units[t].t.has(Trait::SporeWind));
             let near: Vec<usize> = self.live.iter().copied()
                 .filter(|&v| self.units[v].side != side && self.units[v].present() && self.units[v].t.is_army())
-                .filter(|&v| rect_dist(x, y, footprint(size), self.units[v].x, self.units[v].y, self.units[v].fp()) <= 1)
+                .filter(|&v| rect_dist(x, y, footprint(size), self.units[v].x, self.units[v].y, self.units[v].fp()) <= reach)
                 .collect();
             let round = self.round;
             for v in near {
@@ -4657,6 +4938,19 @@ impl Battle {
     }
 
     fn habits(&mut self) {
+        // Ядовитый шёлк (the web's graft): every enemy caught in the swarm's web takes 1–3 poison a round
+        for side in 0..2u8 {
+            if self.side_level_any(side, Trait::VenomSilk) == 0 {
+                continue;
+            }
+            let caught: Vec<usize> = self.live.iter().copied()
+                .filter(|&j| self.units[j].side != side && self.units[j].present() && !self.units[j].t.has(Trait::PoisonImmune) && !self.units[j].t.has(Trait::Undead))
+                .filter(|&j| self.cells_of(j).any(|c| self.web[c] == side as i8))
+                .collect();
+            for j in caught {
+                self.units[j].poison += self.rng.die(3) as i32;
+            }
+        }
         // Костница: the bone colossus takes in a corpse within 2 cells a round — +10 health, up to twice its own
         let piles: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Ossuary)).collect();
         for c in piles {

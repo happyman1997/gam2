@@ -211,9 +211,13 @@ pub struct ModuleFind {
 pub struct MutationFind {
     pub key: String,
     pub leader: String,
-    /// The leader's own mutation: it goes onto the leader, not onto the swarm (none in the pools now).
+    /// The leader's own mutation: it goes onto the leader, not onto the swarm.
     #[serde(default)]
     pub personal: bool,
+    /// A graft (привой): the mutation it grows on — offered only once the swarm has that one, and a mutation takes one
+    /// graft (CONCEPT.md, «Привои»). One level.
+    #[serde(default)]
+    pub on: Option<String>,
     pub levels: Vec<Give>,
     /// Its element: three of one in the swarm make a set.
     #[serde(default)]
@@ -801,6 +805,15 @@ pub fn check() -> Result<(), String> {
         }
         if m.levels.is_empty() || m.levels.len() > 3 {
             return Err(format!("finds.ron \"{}\": one to three levels", m.key));
+        }
+        if let Some(base) = &m.on {
+            match mutation(base) {
+                Some(b) if b.leader == m.leader && b.on.is_none() => {}
+                _ => return Err(format!("finds.ron \"{}\": grows on \"{base}\", not a mutation of its leader's", m.key)),
+            }
+            if m.levels.len() != 1 {
+                return Err(format!("finds.ron \"{}\": a graft has one level", m.key));
+            }
         }
         let mut t = osob();
         m.apply(&mut t, m.max());

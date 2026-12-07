@@ -4,8 +4,11 @@
 //! in the hard fights moves the second more) — each against the army without mutations. A leader's own pool only with
 //! that leader. Changes are printed to the nearest 5 % (the stand's noise is 5–10 %). With `--late`: a swarm of the run's second half (the start's bodies three times over) against armies
 //! from 300 (6 steps, ×1.15; 4 armies, 8 seeds) — a mutation that grows with the swarm shows there, not at the start.
-//! The late swarm's Devourer is fed (the run's kills are behind it), the start's is hungry.
-//! `cargo run --release --bin genome -- <leader 0–3> [--late] [--max] [keys…]`
+//! The late swarm's Devourer is fed (the run's kills are behind it), the start's is hungry. A graft (привой) is
+//! measured on its mutation, against the mutation alone.
+//! `--from=N` starts the ladder at N, for an army that wins even at its top (the Devourer: 277 at the start, 603 late —
+//! the ladder's top).
+//! `cargo run --release --bin genome -- <leader 0–3> [--late] [--max] [--from=N] [keys…]`
 
 use rayon::prelude::*;
 use sim::run::{self, Class, Kind, Run};
@@ -63,6 +66,8 @@ fn main() {
     let max = args.iter().any(|a| a == "--max");
     let wanted: Vec<&String> = args.iter().skip(2).filter(|a| !a.starts_with("--")).collect();
     let (steps, from, step, armies, seeds) = if late { (6, 300.0, 1.15f32, 4u64, 8) } else { (12, 80.0, 1.12f32, 6u64, 16) };
+    // `--from=N`: the ladder from N — for an army that wins even at the ladder's top (the Devourer's)
+    let from = args.iter().find_map(|a| a.strip_prefix("--from=")).and_then(|s| s.parse().ok()).unwrap_or(from);
     let budgets: Vec<f32> = (0..steps).map(|k| from * step.powi(k)).collect();
     let enemies: Vec<(f32, Vec<Vec<sim::model::Template>>)> = budgets
         .iter()
@@ -77,13 +82,29 @@ fn main() {
         .filter(|m| wanted.is_empty() || wanted.iter().any(|a| **a == m.key))
         .map(|m| m.key.clone())
         .collect();
+    // a graft (привой) is measured on its mutation, against the mutation alone (once per mutation)
+    let mut on_base: Vec<(String, (f32, f32))> = vec![];
     for k in keys {
         let mut r = run_of(leader, late);
+        let base_key = sim::data::mutation(&k).and_then(|m| m.on.clone());
+        let (b0, b1) = match &base_key {
+            Some(b) => {
+                if !on_base.iter().any(|(x, _)| x == b) {
+                    let mut rb = run_of(leader, late);
+                    rb.mutate(b);
+                    on_base.push((b.clone(), half(&army(&rb, late), &enemies, seeds)));
+                }
+                r.mutate(b);
+                on_base.iter().find(|(x, _)| x == b).unwrap().1
+            }
+            None => (h0, m0),
+        };
         let times = if max { sim::data::mutation(&k).map_or(1, |m| m.max()) } else { 1 };
         for _ in 0..times {
             r.mutate(&k);
         }
         let (h, m) = half(&army(&r, late), &enemies, seeds);
-        println!("{k}: {:.0} ({:+}%), побед {:.2} ({:+}%)", h, round5(100.0 * (h / h0 - 1.0)), m, round5(100.0 * (m / m0 - 1.0)));
+        let note = base_key.map_or(String::new(), |b| format!(" (к {b}: {b0:.0}, побед {b1:.2})"));
+        println!("{k}{note}: {:.0} ({:+}%), побед {:.2} ({:+}%)", h, round5(100.0 * (h / b0 - 1.0)), m, round5(100.0 * (m / b1 - 1.0)));
     }
 }

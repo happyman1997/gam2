@@ -1418,6 +1418,177 @@ def col_scoop():
 ART = {}
 
 
+# ---------------------------------------------------------------- the Foundry's weapons (finds.ron: limb mounts, guns,
+# melee weapons)
+@icon("turret")
+def shoulder_turret():
+    """Плечевая турель: a rounded iron pauldron, on it a brass swivel ring and a little gun box with two short
+    barrels pointing right, a spit of flame at the upper muzzle."""
+    p = Pix()
+    pauldron = grid(lambda x, y: ((x - 5.5) / 5.0) ** 2 + ((y - 13.5) / 4.2) ** 2 <= 1 and y <= 14)
+    p.fill(pauldron, "iron", inner=(3, 2))
+    for x in (2, 5, 8):
+        p.px(x, 12 if x != 5 else 11, "steel", 4)              # rivets
+    p.rect(4, 8, 7, 9, "brass", [4, 2])                        # the swivel ring
+    box = grid(lambda x, y: 2 <= x <= 8 and 3 <= y <= 7)
+    p.fill(box, "steel", inner=(3, 2))
+    p.px(3, 5, "red", 3)                                        # its sight lamp
+    for y, lv in ((4, 4), (6, 2)):
+        p.rect(9, y, 13, y, "steel", [lv])                      # the barrels
+        p.px(14, y, "iron", 3)
+        p.dark(14, y)
+    p.col(11, 3, 7, "brass", [4, 3, 3, 3, 2])                   # a band round both
+    p.px(15, 3, "fire", 3)
+    p.px(15, 4, "fire", 4)
+    return p.done()
+
+
+@icon("claw")
+def shoulder_claw():
+    """Клешня на плече: a jointed hydraulic arm rising from the lower left, a brass piston along it, a brass elbow,
+    and an open iron pincer at its end reaching up and right."""
+    p = Pix()
+    p.tube(1.5, 14.5, 6.5, 9.0, 1.4, "iron", levels=(4, 3, 2, 1))     # the upper arm
+    p.line([(2, 12), (6, 8)], "brass", 4)                              # its piston
+    p.tube(6.5, 9.0, 10.0, 6.0, 1.1, "steel", levels=(4, 3, 2))        # the forearm
+    p.disc(6.5, 9.0, 1.6, "brass", levels=(4, 3, 2))                   # the elbow
+    p.line([(10, 5), (11, 3), (13, 1), (15, 2)], "iron", 3)            # the upper jaw
+    p.line([(11, 4), (13, 2)], "steel", 4)
+    p.line([(10, 6), (12, 8), (14, 8), (15, 7)], "iron", 2)            # the lower jaw
+    p.line([(11, 6), (13, 7)], "iron", 3)
+    p.px(15, 2, "steel", 4)                                            # the tips
+    p.px(15, 7, "steel", 3)
+    return p.done()
+
+
+@icon("rockets")
+def rocket_box():
+    """Ракетный короб: a riveted iron box worn on the back, tilted, two tube mouths at its top; one rocket gone up
+    and right out of it, a red warhead in front and its fire behind."""
+    p = Pix()
+    box = grid(lambda x, y: 1 <= x <= 8 and 8 <= y <= 14)
+    p.fill(box, "iron", inner=(3, 2))
+    p.rect(1, 8, 8, 8, "brass", [4])                           # the lid's edge
+    for x in (3, 6):
+        p.dark(x, 9)                                           # the tube mouths
+        p.px(x, 12, "steel", 4)                                # rivets
+    p.tube(8.0, 7.0, 12.5, 2.5, 1.0, "steel", levels=(4, 3, 2))  # the rocket
+    p.px(13, 2, "red", 4)                                      # its warhead
+    p.px(14, 1, "red", 3)
+    p.px(13, 1, "red", 3)
+    p.px(8, 5, "steel", 2)                                     # fins
+    p.px(10, 8, "steel", 2)
+    for x, y, lv in ((7, 8, 4), (6, 7, 3), (5, 7, 2), (7, 9, 3)):
+        p.px(x, y, "fire", lv)                                 # its fire
+    return p.done()
+
+
+@icon("gatling")
+def gatling():
+    """Многоствольник: a bundle of four barrels side by side pointing right, held by two brass rings, the Gun's
+    olive housing behind them and a crank on its side; the barrels' mouths dark."""
+    p = Pix()
+    housing = grid(lambda x, y: 1 <= x <= 5 and 3 <= y <= 12)
+    p.fill(housing, "paint:Орудие", inner=(3, 2))
+    for k, y in enumerate((4, 6, 8, 10)):
+        p.rect(6, y, 14, y, "steel", [4 if k == 0 else 3 if k == 1 else 2])   # the barrels
+        p.rect(6, y + 1, 14, y + 1, "iron", [1]) if k < 3 else None
+        p.dark(15, y)
+        p.px(15, y, "iron", 2)
+        p.dark(15, y)
+    for x in (8, 13):
+        p.col(x, 3, 11, "brass", [4, 3, 3, 3, 3, 3, 3, 2, 1])  # the rings
+    p.line([(3, 13), (4, 14), (6, 14)], "brass", 3)            # the crank
+    p.px(6, 14, "wood", 4)
+    p.px(2, 4, "paint:Орудие", 4)
+    return p.done()
+
+
+@icon("harpoon")
+def harpoon():
+    """Гарпун: a steel harpoon flying up and right — its barbed head, an iron shaft, and a rope trailing from its
+    end in a loose loop."""
+    p = Pix()
+    p.line([(3, 12), (10, 5)], "iron", 3)                      # the shaft
+    p.line([(4, 12), (10, 6)], "iron", 2)
+    head = [(11, 4), (12, 3), (13, 2), (14, 1), (12, 4), (13, 3), (11, 5)]
+    for x, y in head:
+        p.px(x, y, "steel", 4 if x + y <= 15 else 3)            # the head
+    p.px(15, 0, "steel", 4)
+    for x, y in ((10, 3), (9, 4), (12, 6), (13, 5)):
+        p.px(x, y, "steel", 2)                                 # its barbs
+    rope = [(3, 12), (2, 13), (1, 13), (1, 12), (2, 11), (3, 11), (4, 13), (5, 14), (7, 14), (8, 15)]
+    for x, y in rope:
+        p.px(x, y, "wood", 3)                                  # the rope
+    p.px(2, 13, "wood", 4)
+    return p.done()
+
+
+@icon("chainsaw")
+def chainsaw():
+    """Цепная пила: a copper motor housing with a brass loop handle on top, a long steel guide bar pointing right
+    with a rounded tip, the chain's teeth along both its edges."""
+    p = Pix()
+    bar = grid(lambda x, y: 6 <= x <= 14 and 6 <= y <= 9 or (x == 15 and 7 <= y <= 8))
+    p.fill(bar, "steel", inner=(3, 2))
+    for x in range(6, 15):
+        p.px(x, 5, "iron", 3 if x % 2 else 1)                  # teeth, top
+        p.px(x, 10, "iron", 2 if x % 2 == 0 else 1)            # and bottom
+    p.px(15, 6, "iron", 3)
+    p.px(15, 9, "iron", 1)
+    for x in range(7, 14):
+        p.px(x, 8, "iron", 2)                                  # the groove
+    housing = grid(lambda x, y: 1 <= x <= 6 and 4 <= y <= 11)
+    p.fill(housing, "copper", inner=(3, 2))
+    p.dark(3, 7)
+    p.dark(4, 7)                                               # an air vent
+    p.line([(2, 4), (2, 2), (5, 2), (5, 4)], "brass", 4)       # the handle
+    p.px(2, 3, "brass", 3)
+    p.px(5, 3, "brass", 2)
+    return p.done()
+
+
+@icon("piledriver")
+def piledriver():
+    """Пневмомолот: a steel cylinder with brass bands upright, its bright rod driven down into a heavy iron ram
+    head that has just struck — dust and chips flying off the ground to both sides."""
+    p = Pix()
+    cyl = grid(lambda x, y: 5 <= x <= 10 and 0 <= y <= 6)
+    p.fill(cyl, "steel", inner=(3, 2))
+    for y in (1, 5):
+        p.rect(5, y, 10, y, "brass", [3])                      # bands
+    p.px(5, 1, "brass", 4)
+    p.px(5, 5, "brass", 4)
+    p.col(7, 7, 9, "steel", [4])                               # the rod
+    p.col(8, 7, 9, "steel", [2])
+    head = grid(lambda x, y: 3 <= x <= 12 and 10 <= y <= 13)
+    p.fill(head, "iron", inner=(3, 2))
+    p.rect(3, 13, 12, 13, "iron", [1])
+    for x, y, lv in ((1, 12, 3), (0, 11, 2), (14, 12, 3), (15, 11, 2), (1, 14, 2), (14, 14, 2)):
+        p.px(x, y, "stone", lv)                                # dust and chips
+    p.rect(1, 15, 14, 15, "stone", [1])                        # the ground
+    return p.done()
+
+
+@icon("scythe")
+def scythe():
+    """Коса-маятник: an iron arm swinging from a brass pivot at the lower left, a long curved steel blade at its
+    end sweeping right and down, its edge bright."""
+    p = Pix()
+    p.tube(2.0, 13.5, 7.0, 5.0, 1.2, "iron", levels=(4, 3, 2, 1))   # the arm
+    p.disc(2.5, 13.0, 1.9, "brass", levels=(4, 3, 2), hole=0.5)   # the pivot
+    blade = grid(lambda x, y: ((x - 7.0) ** 2 + (y - 11.0) ** 2 <= 64) and ((x - 6.0) ** 2 + (y - 12.5) ** 2 > 52)
+                 and x >= 7 and y >= 2)
+    p.fill(blade, "steel", inner=(3, 2))
+    # the edge: the inner rim of the crescent, bright
+    for y in range(16):
+        for x in range(16):
+            if blade[y, x] and not (((x - 6.0) ** 2 + (y - 12.5) ** 2 > 60)):
+                p.px(x, y, "steel", 4)
+    p.px(7, 4, "brass", 4)                                     # where the blade is bolted on
+    return p.done()
+
+
 def art(key):
     def reg(f):
         ART[key] = f
@@ -1795,7 +1966,9 @@ def sheet():
 
 
 EXTRA_NAMES = {"col_battery": "Плечевая батарея", "col_reactor": "Реактор с трубами", "col_rail": "Рельсотрон",
-               "col_scoop": "Ковш-дробилка"}
+               "col_scoop": "Ковш-дробилка", "turret": "Плечевая турель", "claw": "Клешня на плече", "rockets": "Ракетный короб",
+               "gatling": "Многоствольник", "harpoon": "Гарпун", "chainsaw": "Цепная пила", "piledriver": "Пневмомолот",
+               "scythe": "Коса-маятник"}
 
 
 def atlas():
@@ -1869,7 +2042,8 @@ BATCHES = {"guard": ["tower", "intercept", "anchor", "plates", "counter", "hot"]
            "architect": ["w_tower", "w_wall", "w_gate", "w_pitch", "w_press", "w_thunder"],
            "maniac": ["w_boom", "w_forge", "c_saw", "c_catapult", "c_fist", "c_triple"],
            "colossal": ["col_battery", "col_reactor", "col_rail", "col_scoop", "plates", "flail"],
-           "inventor": ["c_upside", "c_burning", "c_salute", "a_coil", "a_mirror", "a_spring"]}
+           "inventor": ["c_upside", "c_burning", "c_salute", "a_coil", "a_mirror", "a_spring"],
+           "weapons": ["turret", "claw", "rockets", "gatling", "harpoon", "chainsaw", "piledriver", "scythe"]}
 
 if __name__ == "__main__":
     import sys
