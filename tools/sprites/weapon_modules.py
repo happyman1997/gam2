@@ -353,8 +353,8 @@ def piledriver(G, A, t, g="m"):
     g.cyl(b, b + d * 2.6, 0.5, M_STEEL, seg=8)                                                   # the rod
     r0 = b + d * 2.6
     g.box(r0 + d * 1.1 * s, (2.2 * s, 3.8 * s, 3.8 * s), M_DIRON, R)                             # the ram
-    g.box(r0 + d * (2.2 * s + 0.2), (0.4, 4.0 * s, 4.0 * s), M_STEEL, R)                         # its striking face
-    g.box(r0 + d * (2.2 * s + 0.25) + u * 1.7 * s, (0.42, 0.5, 4.0 * s), EDGE, R)                # worn bright on top
+    g.box(r0 + d * (2.2 * s + 0.2), (0.4, 3.2 * s, 3.2 * s), M_IRON, R)                          # its striking face, framed
+    g.box(r0 + d * (2.2 * s + 0.25) + u * 1.45 * s, (0.42, 0.4, 3.2 * s), EDGE, R)               # worn bright on top only
     rivets(g, [r0 + d * 1.1 * s + (u * y + e * z) * 1.4 * s for y in (-1, 1) for z in (-1, 1)], r=0.3)
     if t >= 2:                                                                                   # the air line
         pts = [a - d * 0.3, a - d * 1.6 + u * 1.6, A["sh"] + arr((-3.0, 3.0, -1.0))]

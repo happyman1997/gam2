@@ -5607,22 +5607,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_idle": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_idle.png",
-   "w": 81,
-   "h": 53,
+   "w": 79,
+   "h": 52,
    "ox": 85,
    "oy": 86
   },
   "mod/Отец колосса_7_piledriver_2_idle": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_idle.png",
-   "w": 87,
-   "h": 101,
+   "w": 85,
+   "h": 98,
    "ox": 88,
    "oy": 130
   },
   "mod/Отец колосса_7_piledriver_3_idle": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_idle.png",
-   "w": 87,
-   "h": 101,
+   "w": 85,
+   "h": 98,
    "ox": 88,
    "oy": 130
   },
@@ -5754,22 +5754,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_attack": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_attack.png",
-   "w": 74,
-   "h": 77,
+   "w": 72,
+   "h": 75,
    "ox": 33,
    "oy": 71
   },
   "mod/Отец колосса_7_piledriver_2_attack": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_attack.png",
-   "w": 92,
-   "h": 151,
+   "w": 90,
+   "h": 149,
    "ox": 47,
    "oy": 142
   },
   "mod/Отец колосса_7_piledriver_3_attack": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_attack.png",
-   "w": 92,
-   "h": 151,
+   "w": 90,
+   "h": 149,
    "ox": 47,
    "oy": 142
   },
@@ -5901,22 +5901,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_broken": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_broken.png",
-   "w": 70,
-   "h": 79,
+   "w": 68,
+   "h": 78,
    "ox": 31,
    "oy": 51
   },
   "mod/Отец колосса_7_piledriver_2_broken": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_broken.png",
-   "w": 75,
-   "h": 157,
+   "w": 73,
+   "h": 155,
    "ox": 32,
    "oy": 124
   },
   "mod/Отец колосса_7_piledriver_3_broken": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_broken.png",
-   "w": 75,
-   "h": 157,
+   "w": 73,
+   "h": 155,
    "ox": 32,
    "oy": 124
   },
@@ -6048,22 +6048,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_walk0": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_walk0.png",
-   "w": 80,
-   "h": 55,
+   "w": 79,
+   "h": 53,
    "ox": 89,
    "oy": 89
   },
   "mod/Отец колосса_7_piledriver_2_walk0": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_walk0.png",
-   "w": 86,
-   "h": 97,
+   "w": 84,
+   "h": 95,
    "ox": 91,
    "oy": 128
   },
   "mod/Отец колосса_7_piledriver_3_walk0": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_walk0.png",
-   "w": 86,
-   "h": 97,
+   "w": 84,
+   "h": 95,
    "ox": 91,
    "oy": 128
   },
@@ -6195,22 +6195,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_walk1": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_walk1.png",
-   "w": 81,
-   "h": 53,
+   "w": 79,
+   "h": 52,
    "ox": 85,
    "oy": 87
   },
   "mod/Отец колосса_7_piledriver_2_walk1": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_walk1.png",
-   "w": 87,
-   "h": 101,
+   "w": 85,
+   "h": 99,
    "ox": 88,
    "oy": 131
   },
   "mod/Отец колосса_7_piledriver_3_walk1": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_walk1.png",
-   "w": 87,
-   "h": 101,
+   "w": 85,
+   "h": 99,
    "ox": 88,
    "oy": 131
   },
@@ -6342,22 +6342,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_walk2": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_walk2.png",
-   "w": 81,
-   "h": 53,
+   "w": 80,
+   "h": 51,
    "ox": 81,
    "oy": 83
   },
   "mod/Отец колосса_7_piledriver_2_walk2": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_walk2.png",
-   "w": 88,
-   "h": 103,
+   "w": 86,
+   "h": 102,
    "ox": 84,
    "oy": 130
   },
   "mod/Отец колосса_7_piledriver_3_walk2": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_walk2.png",
-   "w": 88,
-   "h": 103,
+   "w": 86,
+   "h": 102,
    "ox": 84,
    "oy": 130
   },
@@ -6489,22 +6489,22 @@
   },
   "mod/Отец колосса_7_piledriver_1_walk3": {
    "file": "sprites/mod/Отец колосса_7_piledriver_1_walk3.png",
-   "w": 81,
+   "w": 79,
    "h": 53,
    "ox": 85,
    "oy": 87
   },
   "mod/Отец колосса_7_piledriver_2_walk3": {
    "file": "sprites/mod/Отец колосса_7_piledriver_2_walk3.png",
-   "w": 87,
-   "h": 101,
+   "w": 85,
+   "h": 99,
    "ox": 88,
    "oy": 131
   },
   "mod/Отец колосса_7_piledriver_3_walk3": {
    "file": "sprites/mod/Отец колосса_7_piledriver_3_walk3.png",
-   "w": 87,
-   "h": 101,
+   "w": 85,
+   "h": 99,
    "ox": 88,
    "oy": 131
   },
@@ -6636,22 +6636,22 @@
   },
   "mod/Горн_5_piledriver_1_idle": {
    "file": "sprites/mod/Горн_5_piledriver_1_idle.png",
-   "w": 21,
+   "w": 19,
    "h": 19,
    "ox": 16,
    "oy": 27
   },
   "mod/Горн_5_piledriver_2_idle": {
    "file": "sprites/mod/Горн_5_piledriver_2_idle.png",
-   "w": 24,
-   "h": 37,
+   "w": 23,
+   "h": 36,
    "ox": 18,
    "oy": 44
   },
   "mod/Горн_5_piledriver_3_idle": {
    "file": "sprites/mod/Горн_5_piledriver_3_idle.png",
-   "w": 24,
-   "h": 37,
+   "w": 23,
+   "h": 36,
    "ox": 18,
    "oy": 44
   },
@@ -6762,7 +6762,7 @@
   },
   "mod/Горн_5_piledriver_1_attack": {
    "file": "sprites/mod/Горн_5_piledriver_1_attack.png",
-   "w": 22,
+   "w": 21,
    "h": 18,
    "ox": 13,
    "oy": 25
@@ -6770,14 +6770,14 @@
   "mod/Горн_5_piledriver_2_attack": {
    "file": "sprites/mod/Горн_5_piledriver_2_attack.png",
    "w": 23,
-   "h": 37,
+   "h": 35,
    "ox": 14,
    "oy": 42
   },
   "mod/Горн_5_piledriver_3_attack": {
    "file": "sprites/mod/Горн_5_piledriver_3_attack.png",
    "w": 23,
-   "h": 37,
+   "h": 35,
    "ox": 14,
    "oy": 42
   },
@@ -7014,22 +7014,22 @@
   },
   "mod/Горн_5_piledriver_1_walk0": {
    "file": "sprites/mod/Горн_5_piledriver_1_walk0.png",
-   "w": 21,
+   "w": 20,
    "h": 19,
    "ox": 17,
    "oy": 27
   },
   "mod/Горн_5_piledriver_2_walk0": {
    "file": "sprites/mod/Горн_5_piledriver_2_walk0.png",
-   "w": 23,
-   "h": 38,
+   "w": 22,
+   "h": 36,
    "ox": 18,
    "oy": 44
   },
   "mod/Горн_5_piledriver_3_walk0": {
    "file": "sprites/mod/Горн_5_piledriver_3_walk0.png",
-   "w": 23,
-   "h": 38,
+   "w": 22,
+   "h": 36,
    "ox": 18,
    "oy": 44
   },
@@ -7140,21 +7140,21 @@
   },
   "mod/Горн_5_piledriver_1_walk1": {
    "file": "sprites/mod/Горн_5_piledriver_1_walk1.png",
-   "w": 21,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 28
   },
   "mod/Горн_5_piledriver_2_walk1": {
    "file": "sprites/mod/Горн_5_piledriver_2_walk1.png",
-   "w": 24,
+   "w": 23,
    "h": 38,
    "ox": 18,
    "oy": 45
   },
   "mod/Горн_5_piledriver_3_walk1": {
    "file": "sprites/mod/Горн_5_piledriver_3_walk1.png",
-   "w": 24,
+   "w": 23,
    "h": 38,
    "ox": 18,
    "oy": 45
@@ -7266,7 +7266,7 @@
   },
   "mod/Горн_5_piledriver_1_walk2": {
    "file": "sprites/mod/Горн_5_piledriver_1_walk2.png",
-   "w": 21,
+   "w": 20,
    "h": 20,
    "ox": 15,
    "oy": 27
@@ -7392,21 +7392,21 @@
   },
   "mod/Горн_5_piledriver_1_walk3": {
    "file": "sprites/mod/Горн_5_piledriver_1_walk3.png",
-   "w": 21,
+   "w": 20,
    "h": 20,
    "ox": 16,
    "oy": 28
   },
   "mod/Горн_5_piledriver_2_walk3": {
    "file": "sprites/mod/Горн_5_piledriver_2_walk3.png",
-   "w": 24,
+   "w": 23,
    "h": 38,
    "ox": 18,
    "oy": 45
   },
   "mod/Горн_5_piledriver_3_walk3": {
    "file": "sprites/mod/Горн_5_piledriver_3_walk3.png",
-   "w": 24,
+   "w": 23,
    "h": 38,
    "ox": 18,
    "oy": 45
@@ -7525,14 +7525,14 @@
   },
   "mod/Горн_4_piledriver_2_idle": {
    "file": "sprites/mod/Горн_4_piledriver_2_idle.png",
-   "w": 18,
+   "w": 16,
    "h": 28,
    "ox": 13,
    "oy": 32
   },
   "mod/Горн_4_piledriver_3_idle": {
    "file": "sprites/mod/Горн_4_piledriver_3_idle.png",
-   "w": 18,
+   "w": 16,
    "h": 28,
    "ox": 13,
    "oy": 32
@@ -7645,21 +7645,21 @@
   "mod/Горн_4_piledriver_1_attack": {
    "file": "sprites/mod/Горн_4_piledriver_1_attack.png",
    "w": 14,
-   "h": 13,
+   "h": 12,
    "ox": 8,
    "oy": 18
   },
   "mod/Горн_4_piledriver_2_attack": {
    "file": "sprites/mod/Горн_4_piledriver_2_attack.png",
    "w": 19,
-   "h": 26,
+   "h": 25,
    "ox": 12,
    "oy": 30
   },
   "mod/Горн_4_piledriver_3_attack": {
    "file": "sprites/mod/Горн_4_piledriver_3_attack.png",
    "w": 19,
-   "h": 26,
+   "h": 25,
    "ox": 12,
    "oy": 30
   },
@@ -7770,22 +7770,22 @@
   },
   "mod/Горн_4_piledriver_1_broken": {
    "file": "sprites/mod/Горн_4_piledriver_1_broken.png",
-   "w": 13,
+   "w": 12,
    "h": 16,
    "ox": 2,
    "oy": 9
   },
   "mod/Горн_4_piledriver_2_broken": {
    "file": "sprites/mod/Горн_4_piledriver_2_broken.png",
-   "w": 17,
-   "h": 32,
+   "w": 16,
+   "h": 30,
    "ox": 5,
    "oy": 23
   },
   "mod/Горн_4_piledriver_3_broken": {
    "file": "sprites/mod/Горн_4_piledriver_3_broken.png",
-   "w": 17,
-   "h": 32,
+   "w": 16,
+   "h": 30,
    "ox": 5,
    "oy": 23
   },
@@ -7904,14 +7904,14 @@
   "mod/Горн_4_piledriver_2_walk0": {
    "file": "sprites/mod/Горн_4_piledriver_2_walk0.png",
    "w": 18,
-   "h": 28,
+   "h": 27,
    "ox": 14,
    "oy": 32
   },
   "mod/Горн_4_piledriver_3_walk0": {
    "file": "sprites/mod/Горн_4_piledriver_3_walk0.png",
    "w": 18,
-   "h": 28,
+   "h": 27,
    "ox": 14,
    "oy": 32
   },
@@ -8023,21 +8023,21 @@
   "mod/Горн_4_piledriver_1_walk1": {
    "file": "sprites/mod/Горн_4_piledriver_1_walk1.png",
    "w": 14,
-   "h": 15,
+   "h": 14,
    "ox": 11,
    "oy": 20
   },
   "mod/Горн_4_piledriver_2_walk1": {
    "file": "sprites/mod/Горн_4_piledriver_2_walk1.png",
-   "w": 19,
-   "h": 27,
+   "w": 17,
+   "h": 28,
    "ox": 14,
    "oy": 33
   },
   "mod/Горн_4_piledriver_3_walk1": {
    "file": "sprites/mod/Горн_4_piledriver_3_walk1.png",
-   "w": 19,
-   "h": 27,
+   "w": 17,
+   "h": 28,
    "ox": 14,
    "oy": 33
   },
@@ -8149,20 +8149,20 @@
   "mod/Горн_4_piledriver_1_walk2": {
    "file": "sprites/mod/Горн_4_piledriver_1_walk2.png",
    "w": 15,
-   "h": 16,
+   "h": 15,
    "ox": 11,
    "oy": 20
   },
   "mod/Горн_4_piledriver_2_walk2": {
    "file": "sprites/mod/Горн_4_piledriver_2_walk2.png",
-   "w": 18,
+   "w": 17,
    "h": 28,
    "ox": 12,
    "oy": 32
   },
   "mod/Горн_4_piledriver_3_walk2": {
    "file": "sprites/mod/Горн_4_piledriver_3_walk2.png",
-   "w": 18,
+   "w": 17,
    "h": 28,
    "ox": 12,
    "oy": 32
@@ -8281,14 +8281,14 @@
   },
   "mod/Горн_4_piledriver_2_walk3": {
    "file": "sprites/mod/Горн_4_piledriver_2_walk3.png",
-   "w": 19,
+   "w": 17,
    "h": 28,
    "ox": 14,
    "oy": 33
   },
   "mod/Горн_4_piledriver_3_walk3": {
    "file": "sprites/mod/Горн_4_piledriver_3_walk3.png",
-   "w": 19,
+   "w": 17,
    "h": 28,
    "ox": 14,
    "oy": 33
@@ -9604,14 +9604,14 @@
   },
   "mod/Страж_6_piledriver_2_idle": {
    "file": "sprites/mod/Страж_6_piledriver_2_idle.png",
-   "w": 35,
+   "w": 34,
    "h": 31,
    "ox": 24,
    "oy": 71
   },
   "mod/Страж_6_piledriver_3_idle": {
    "file": "sprites/mod/Страж_6_piledriver_3_idle.png",
-   "w": 35,
+   "w": 34,
    "h": 31,
    "ox": 24,
    "oy": 71
@@ -9765,10 +9765,10 @@
   },
   "mod/Страж_5_piledriver_1_idle": {
    "file": "sprites/mod/Страж_5_piledriver_1_idle.png",
-   "w": 22,
-   "h": 13,
+   "w": 21,
+   "h": 12,
    "ox": 15,
-   "oy": 41
+   "oy": 40
   },
   "mod/Страж_5_piledriver_2_idle": {
    "file": "sprites/mod/Страж_5_piledriver_2_idle.png",
