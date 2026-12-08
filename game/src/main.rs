@@ -205,6 +205,10 @@ fn main() {
     if let Some(i) = args.iter().position(|a| a == "--screens") {
         // every screen of the game to a PNG (shots.rs)
         let dir = args.get(i + 1).cloned().unwrap_or_else(|| "screens".into());
+        // and the window's size, if asked: 2560x1440
+        if let Some((w, h)) = args.get(i + 2).and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))) {
+            shots::size(w, h);
+        }
         shots::run(demo, &dir);
         return;
     }
@@ -329,8 +333,13 @@ mod flow {
     }
 
     fn frame(g: &mut Game) {
-        let mut field = if g.in_battle() { gfx::Image::new(render::FW, render::FH) } else { gfx::Image::new(render::W, render::H) };
-        let mut hud = gfx::Image::clear(render::W, render::H);
+        frame_at(g, render::W, render::H);
+    }
+
+    /// A frame on an interface canvas of cw×ch (a bigger screen's).
+    fn frame_at(g: &mut Game, cw: i32, ch: i32) {
+        let mut field = if g.in_battle() { gfx::Image::new(render::FW, render::FH) } else { gfx::Image::new(cw, ch) };
+        let mut hud = gfx::Image::clear(cw, ch);
         if g.in_battle() {
             let d = &g.demo;
             render::draw_field(&mut field, &d.assets, &d.rec, &d.sparks, &d.view);
@@ -339,6 +348,85 @@ mod flow {
         }
         g.draw_ui(&mut hud);
         g.ui.end(0.05);
+    }
+
+    /// The canvas grows to the screen's proportions at a whole factor (STEAM.md): 1440p — 1280×720 at ×2, 16:10 —
+    /// 960×600, 21:9 — 1720×720; the battlefield widens round the battle. On a grown canvas the screens draw (a
+    /// monkey at 21:9 and 16:10), the bars reach the edges and what stands at an edge answers the mouse there.
+    #[test]
+    fn the_canvas_grows_with_the_screen() {
+        use crate::camera::Frame;
+        for (w, h, s, cw, ch) in [(1920, 1080, 2, 960, 540), (3840, 2160, 4, 960, 540), (2560, 1440, 2, 1280, 720), (1920, 1200, 2, 960, 600), (2560, 1600, 2, 1280, 800), (3440, 1440, 2, 1720, 720), (1366, 768, 1, 1366, 768)] {
+            let fr = Frame::fit(w, h);
+            assert_eq!((fr.hud_scale, fr.cw, fr.ch), (s, cw, ch), "{w}×{h}");
+            assert_eq!((fr.fw, fr.fh), (cw, ch), "{w}×{h}: the background as big as the canvas");
+            assert!(fr.hud_x0 >= 0 && fr.hud_y0 >= 0 && fr.hud_x0 < s && fr.hud_y0 < s, "{w}×{h}: the canvas fills the output");
+        }
+        // a smaller interface (the settings): the canvas grows the more
+        assert_eq!((Frame::scaled(1920, 1080, 1).cw, Frame::scaled(1920, 1080, 1).ch), (1920, 1080));
+        // the field: 21:9 wider, 16:10 taller, the battle in the middle
+        let f = Frame::fit(3440, 1440).over(render::FW, render::FH);
+        assert_eq!((f.fw, f.fh, f.fx0, f.fy0), (2580, 1080, 330, 0));
+        let f = Frame::fit(1920, 1200).over(render::FW, render::FH);
+        assert_eq!((f.fw, f.fh, f.fx0, f.fy0), (1920, 1200, 0, 60));
+        assert_eq!(Frame::fit(1920, 1080).over(render::FW, render::FH).fw, render::FW);
+
+        let tmp = std::env::temp_dir().join(format!("gam2-wide-{}", std::process::id()));
+        std::env::set_var("APPDATA", &tmp);
+        let mut g = Game::new(crate::Demo::new(184).unwrap());
+        g.settings.hints = false;
+        g.run = Some(sim::run::Run::new(Class::Foundry, 1, 3));
+        g.screen = Screen::Fork;
+        let (cw, ch) = (1720, 720);
+        frame_at(&mut g, cw, ch);
+        // the army's button stands at the sill's left end: (14, 484) of the layout pressed to the bottom-left corner
+        g.ui.mouse_at(14 + 40, ch - render::H + 484 + 12);
+        frame_at(&mut g, cw, ch);
+        g.ui.mouse_down();
+        g.ui.mouse_up();
+        frame_at(&mut g, cw, ch);
+        assert!(matches!(g.overlays.last(), Some(crate::game::Overlay::Army)), "the army's button at the canvas's left edge did not answer");
+        g.overlays.clear();
+        // the middle of the layout where the middle of the canvas is: the first road's card
+        let n = g.run.as_ref().unwrap().path.len() as i32;
+        let x0 = (render::W - n * 262 - (n - 1) * 26) / 2;
+        g.ui.mouse_at((cw - render::W) / 2 + x0 + 131, (ch - render::H) / 2 + 250);
+        frame_at(&mut g, cw, ch);
+        g.ui.mouse_down();
+        g.ui.mouse_up();
+        frame_at(&mut g, cw, ch);
+        assert!(g.next.is_some() || g.in_battle() || !matches!(g.screen, Screen::Fork), "the road in the middle of the canvas did not answer");
+        // a monkey on the grown canvases
+        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut rnd = move |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x % n.max(1)
+        };
+        for (cw, ch) in [(1720, 720), (960, 600), (1280, 720)] {
+            let mut g = Game::new(crate::Demo::new(184).unwrap());
+            for _ in 0..400 {
+                match rnd(10) {
+                    0..=6 => {
+                        g.ui.mouse_at(rnd(cw as u64) as i32, rnd(ch as u64) as i32);
+                        frame_at(&mut g, cw, ch);
+                        g.ui.mouse_down();
+                        g.ui.mouse_up();
+                    }
+                    7 => g.key(crate::ui::Key::Enter),
+                    8 => g.key(crate::ui::Key::Esc),
+                    _ => g.ui.alt = !g.ui.alt,
+                }
+                if g.in_battle() && rnd(6) == 0 {
+                    g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
+                }
+                g.step_fade(0.05);
+                frame_at(&mut g, cw, ch);
+                g.quit = false;
+            }
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// A boss beaten: the leader's growth among the spoils, two cards; a click on one and the leader has grown, the
@@ -364,8 +452,7 @@ mod flow {
             settle(&mut g);
             frame(&mut g);
             // the first card (left of the middle)
-            g.ui.mx = 340;
-            g.ui.my = 300;
+            g.ui.mouse_at(340, 300);
             frame(&mut g);
             g.ui.mouse_down();
             g.ui.mouse_up();
@@ -406,8 +493,7 @@ mod flow {
             (36 + (n % 2) * 312 + 70 + j as i32 * 42 + 18, 116 + (n / 2) * 80 + 30 + 18)
         };
         let click = |g: &mut Game, (x, y): (i32, i32)| {
-            g.ui.mx = x;
-            g.ui.my = y;
+            g.ui.mouse_at(x, y);
             frame(g);
             g.ui.mouse_down();
             g.ui.mouse_up();
@@ -451,8 +537,7 @@ mod flow {
             frame(&mut g);
         }
         // the first card, as the Hive lays them out
-        g.ui.mx = 480 - 232 - 110 + 110;
-        g.ui.my = 90 + 170;
+        g.ui.mouse_at(480 - 232 - 110 + 110, 90 + 170);
         frame(&mut g);
         g.ui.mouse_down();
         g.ui.mouse_up();
@@ -514,8 +599,7 @@ mod flow {
                 *screens.entry(format!("{:?}", std::mem::discriminant(&g.screen))).or_insert(0) += 1;
                 match rnd(100) {
                     0..=69 => {
-                        g.ui.mx = rnd(960) as i32;
-                        g.ui.my = rnd(540) as i32;
+                        g.ui.mouse_at(rnd(960) as i32, rnd(540) as i32);
                         frame(&mut g);
                         g.ui.mouse_down();
                         g.ui.mouse_up();
@@ -524,8 +608,7 @@ mod flow {
                     80..=83 => g.key(Key::Esc),
                     // the right button (a look closer), Alt, the wheel
                     84..=88 => {
-                        g.ui.mx = rnd(960) as i32;
-                        g.ui.my = rnd(540) as i32;
+                        g.ui.mouse_at(rnd(960) as i32, rnd(540) as i32);
                         frame(&mut g);
                         g.ui.rmouse_down();
                         g.ui.rmouse_up();
@@ -533,8 +616,7 @@ mod flow {
                     89..=90 => g.ui.alt = !g.ui.alt,
                     91..=92 => g.ui.wheel = rnd(5) as i32 - 2,
                     _ => {
-                        g.ui.mx = rnd(960) as i32;
-                        g.ui.my = rnd(540) as i32;
+                        g.ui.mouse_at(rnd(960) as i32, rnd(540) as i32);
                     }
                 }
                 // a battle runs out now and then (in the window it plays on its own)
@@ -898,8 +980,7 @@ mod flow {
         frame(&mut g);
         assert_eq!(g.overlays.last(), Some(&Overlay::Hint(1)), "no hint over the fork");
         // under the hint the fork does not answer: a click on the first road leads nowhere
-        g.ui.mx = 190;
-        g.ui.my = 300;
+        g.ui.mouse_at(190, 300);
         frame(&mut g);
         g.ui.mouse_down();
         g.ui.mouse_up();
@@ -984,8 +1065,7 @@ mod flow {
         g.overlays.push(Overlay::Settings);
         settle(&mut g);
         let click = |g: &mut Game, x: i32, y: i32| {
-            g.ui.mx = x;
-            g.ui.my = y;
+            g.ui.mouse_at(x, y);
             frame(g);
             g.ui.mouse_down();
             g.ui.mouse_up();
@@ -1161,8 +1241,7 @@ mod flow {
             frame(&mut g);
         }
         // the second row clicked: its sheet
-        g.ui.mx = 24 + 18 + 100;
-        g.ui.my = 24 + 54 + 40 + 18;
+        g.ui.mouse_at(24 + 18 + 100, 24 + 54 + 40 + 18);
         frame(&mut g);
         g.ui.mouse_down();
         g.ui.mouse_up();
@@ -1176,8 +1255,7 @@ mod flow {
         assert_eq!(g.army_top, rows.len() - ARMY_ROWS);
         // the wheel over the sheet: down its lines, no farther than its last
         let lines = crate::screens::army_items(g.run.as_ref().unwrap())[1].lines().len();
-        g.ui.mx = 600;
-        g.ui.my = 300;
+        g.ui.mouse_at(600, 300);
         for _ in 0..20 {
             g.ui.wheel = -1;
             frame(&mut g);
@@ -1197,8 +1275,7 @@ mod flow {
         std::env::set_var("APPDATA", &tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         let rclick = |g: &mut Game, x: i32, y: i32| {
-            g.ui.mx = x;
-            g.ui.my = y;
+            g.ui.mouse_at(x, y);
             frame(g);
             g.ui.rmouse_down();
             g.ui.rmouse_up();
@@ -1241,8 +1318,7 @@ mod flow {
         g.demo.view.frame = 40.0;
         let s = g.demo.rec.shown(40.0).into_iter().find(|s| s.pose != crate::playback::Pose::Dead).unwrap();
         g.field_mouse = Some((s.x, s.y - 10.0));
-        g.ui.mx = 480;
-        g.ui.my = 300;
+        g.ui.mouse_at(480, 300);
         frame(&mut g);
         g.ui.mouse_down();
         g.ui.mouse_up();
@@ -1321,8 +1397,7 @@ mod flow {
                                     // the cards stand (fewer than three stand closer to the middle)
                                     g.overlays.push(crate::game::Overlay::Pause);
                                     let n = offers.len() as i32;
-                                    g.ui.mx = (960 - n * 220 - (n - 1) * 34) / 2 + 110;
-                                    g.ui.my = 276;
+                                    g.ui.mouse_at((960 - n * 220 - (n - 1) * 34) / 2 + 110, 276);
                                     frame(&mut g);
                                     g.ui.mouse_down();
                                     g.ui.mouse_up();
@@ -1335,7 +1410,7 @@ mod flow {
                                     g.ui.mouse_up();
                                     frame(&mut g);
                                     assert!(matches!(g.screen, Screen::Rewards { pick: None, .. }), "the click on the card did not take it");
-                                    g.ui.mx = -1;
+                                    g.ui.mouse_at(-1, -1);
                                     // a module or a mutation asks where it goes: the first place offered
                                     place_first(&mut g);
                                 }
@@ -1343,13 +1418,12 @@ mod flow {
                                     // the leader's growth: the second card, by a click
                                     g.apply(Act::OpenFind(i));
                                     frame(&mut g);
-                                    g.ui.mx = 600;
-                                    g.ui.my = 300;
+                                    g.ui.mouse_at(600, 300);
                                     frame(&mut g);
                                     g.ui.mouse_down();
                                     g.ui.mouse_up();
                                     frame(&mut g);
-                                    g.ui.mx = -1;
+                                    g.ui.mouse_at(-1, -1);
                                     assert!(matches!(g.screen, Screen::Rewards { pick: None, .. }), "the growth card did not take");
                                     assert!(g.run.as_ref().unwrap().growth.contains(&keys[1]), "the leader did not grow");
                                     seen.insert("growth");

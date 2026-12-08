@@ -9,16 +9,21 @@ pub struct Image {
     pub w: i32,
     pub h: i32,
     pub px: Vec<[u8; 4]>,
+    /// Where (0, 0) of the drawing calls falls on the image: the interface's 960×540 layout placed on a bigger
+    /// canvas (centred, or pressed to an edge), the battle in the middle of a wider field. Reading (`get`) and the
+    /// whole-image calls (`lighten`, `scaled`, `crop`, `grow`) ignore it.
+    pub ox: i32,
+    pub oy: i32,
 }
 
 impl Image {
     pub fn new(w: i32, h: i32) -> Self {
-        Image { w, h, px: vec![[0, 0, 0, 255]; (w * h) as usize] }
+        Image { w, h, px: vec![[0, 0, 0, 255]; (w * h) as usize], ox: 0, oy: 0 }
     }
 
     /// A clear image, to draw a layer on (the interface over a zoomed field).
     pub fn clear(w: i32, h: i32) -> Self {
-        Image { w, h, px: vec![[0, 0, 0, 0]; (w * h) as usize] }
+        Image { w, h, px: vec![[0, 0, 0, 0]; (w * h) as usize], ox: 0, oy: 0 }
     }
 
     pub fn load(path: &Path) -> Result<Self, String> {
@@ -39,7 +44,7 @@ impl Image {
                 _ => [255, 255, 255, buf[i]], // grayscale: a font atlas — the value is the coverage
             });
         }
-        Ok(Image { w, h, px })
+        Ok(Image { w, h, px, ox: 0, oy: 0 })
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
@@ -57,8 +62,26 @@ impl Image {
         self.px[(y * self.w + x) as usize]
     }
 
+    /// Moves (0, 0) of the drawing calls to (x, y) of the image.
+    pub fn set_origin(&mut self, x: i32, y: i32) {
+        self.ox = x;
+        self.oy = y;
+    }
+
+    /// The whole image as a rectangle in the drawing calls' terms (x, y, w, h): to cover all of it whatever the
+    /// origin.
+    pub fn all(&self) -> (i32, i32, i32, i32) {
+        (-self.ox, -self.oy, self.w, self.h)
+    }
+
     #[inline]
     pub fn blend_px(&mut self, x: i32, y: i32, c: [u8; 4], alpha: f32) {
+        self.blend_at(x + self.ox, y + self.oy, c, alpha);
+    }
+
+    /// `blend_px` at a pixel of the image itself (no origin).
+    #[inline]
+    fn blend_at(&mut self, x: i32, y: i32, c: [u8; 4], alpha: f32) {
         if x < 0 || y < 0 || x >= self.w || y >= self.h {
             return;
         }
@@ -89,6 +112,7 @@ impl Image {
 
     #[allow(clippy::too_many_arguments)]
     pub fn blit_region(&mut self, src: &Image, sx: i32, sy: i32, sw: i32, sh: i32, x: i32, y: i32, flip: bool, alpha: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in 0..sh {
             let dy = y + j;
             if dy < 0 || dy >= self.h {
@@ -104,7 +128,7 @@ impl Image {
                 if c[3] == 0 {
                     continue;
                 }
-                self.blend_px(dx, dy, c, alpha);
+                self.blend_at(dx, dy, c, alpha);
             }
         }
     }
@@ -118,6 +142,7 @@ impl Image {
     /// in steps: no see-through).
     #[allow(clippy::too_many_arguments)]
     pub fn blit_shade_to(&mut self, src: &Image, x: i32, y: i32, flip: bool, mul: f32, grey: f32, to: [u8; 3], k: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in 0..src.h {
             for i in 0..src.w {
                 let si = if flip { src.w - 1 - i } else { i };
@@ -130,13 +155,14 @@ impl Image {
                     let d = (v as f32 * (1.0 - grey) + l * grey) * mul;
                     (d + (t as f32 - d) * k).clamp(0.0, 255.0) as u8
                 };
-                self.blend_px(x + i, y + j, [s(c[0], to[0]), s(c[1], to[1]), s(c[2], to[2]), c[3]], 1.0);
+                self.blend_at(x + i, y + j, [s(c[0], to[0]), s(c[1], to[1]), s(c[2], to[2]), c[3]], 1.0);
             }
         }
     }
 
     /// `src` with every pixel pulled toward `col` by `k` (a body flashing as a blow lands).
     pub fn blit_tint(&mut self, src: &Image, x: i32, y: i32, flip: bool, col: [u8; 3], k: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in 0..src.h {
             for i in 0..src.w {
                 let si = if flip { src.w - 1 - i } else { i };
@@ -145,7 +171,7 @@ impl Image {
                     continue;
                 }
                 let m = |v: u8, t: u8| (v as f32 + (t as f32 - v as f32) * k) as u8;
-                self.blend_px(x + i, y + j, [m(c[0], col[0]), m(c[1], col[1]), m(c[2], col[2]), c[3]], 1.0);
+                self.blend_at(x + i, y + j, [m(c[0], col[0]), m(c[1], col[1]), m(c[2], col[2]), c[3]], 1.0);
             }
         }
     }
@@ -153,6 +179,7 @@ impl Image {
     /// As `blit_tint`, faded by `alpha`: a ghost of the Hive Mind's mirage.
     #[allow(clippy::too_many_arguments)]
     pub fn blit_tint_faded(&mut self, src: &Image, x: i32, y: i32, flip: bool, col: [u8; 3], k: f32, alpha: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in 0..src.h {
             for i in 0..src.w {
                 let si = if flip { src.w - 1 - i } else { i };
@@ -161,7 +188,7 @@ impl Image {
                     continue;
                 }
                 let m = |v: u8, t: u8| (v as f32 + (t as f32 - v as f32) * k) as u8;
-                self.blend_px(x + i, y + j, [m(c[0], col[0]), m(c[1], col[1]), m(c[2], col[2]), c[3]], alpha);
+                self.blend_at(x + i, y + j, [m(c[0], col[0]), m(c[1], col[1]), m(c[2], col[2]), c[3]], alpha);
             }
         }
     }
@@ -178,26 +205,29 @@ impl Image {
     /// A coverage mask (a font glyph) in one colour.
     #[allow(clippy::too_many_arguments)]
     pub fn mask(&mut self, src: &Image, sx: i32, sy: i32, sw: i32, sh: i32, x: i32, y: i32, col: [u8; 3], alpha: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in 0..sh {
             for i in 0..sw {
                 let a = src.get(sx + i, sy + j)[3];
                 if a > 0 {
-                    self.blend_px(x + i, y + j, [col[0], col[1], col[2], a], alpha);
+                    self.blend_at(x + i, y + j, [col[0], col[1], col[2], a], alpha);
                 }
             }
         }
     }
 
     pub fn fill(&mut self, x: i32, y: i32, w: i32, h: i32, c: [u8; 4]) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in y.max(0)..(y + h).min(self.h) {
             for i in x.max(0)..(x + w).min(self.w) {
-                self.blend_px(i, j, c, 1.0);
+                self.blend_at(i, j, c, 1.0);
             }
         }
     }
 
     /// Multiply a rectangle's colour (dim it).
     pub fn dim(&mut self, x: i32, y: i32, w: i32, h: i32, k: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in y.max(0)..(y + h).min(self.h) {
             for i in x.max(0)..(x + w).min(self.w) {
                 let d = &mut self.px[(j * self.w + i) as usize];
@@ -210,6 +240,7 @@ impl Image {
 
     /// An ellipse darkened under a body (its shadow).
     pub fn shadow(&mut self, cx: f32, cy: f32, w: f32, h: f32) {
+        let (cx, cy) = (cx + self.ox as f32, cy + self.oy as f32);
         let (rx, ry) = (w / 2.0, h / 2.0);
         for j in (cy - ry) as i32..=(cy + ry) as i32 {
             for i in (cx - rx) as i32..=(cx + rx) as i32 {
@@ -230,6 +261,7 @@ impl Image {
         if r <= 0.0 || k <= 0.0 {
             return;
         }
+        let (cx, cy) = (cx + self.ox as f32, cy + self.oy as f32);
         for j in (cy - r) as i32..=(cy + r) as i32 {
             for i in (cx - r) as i32..=(cx + r) as i32 {
                 if i < 0 || j < 0 || i >= self.w || j >= self.h {
@@ -304,13 +336,14 @@ impl Image {
     /// A coverage mask (a title's letters) in a colour running from `top` to `bot` down its rows `y0..y1`.
     #[allow(clippy::too_many_arguments)]
     pub fn mask_grad(&mut self, src: &Image, sx: i32, sy: i32, sw: i32, sh: i32, x: i32, y: i32, top: [u8; 3], bot: [u8; 3], rows: (i32, i32), alpha: f32) {
+        let (x, y) = (x + self.ox, y + self.oy);
         for j in 0..sh {
             let t = ((j - rows.0) as f32 / (rows.1 - rows.0).max(1) as f32).clamp(0.0, 1.0);
             let col = [0, 1, 2].map(|k| (top[k] as f32 + (bot[k] as f32 - top[k] as f32) * t) as u8);
             for i in 0..sw {
                 let a = src.get(sx + i, sy + j)[3];
                 if a > 0 {
-                    self.blend_px(x + i, y + j, [col[0], col[1], col[2], a], alpha);
+                    self.blend_at(x + i, y + j, [col[0], col[1], col[2], a], alpha);
                 }
             }
         }

@@ -234,6 +234,13 @@ fn burning_ground(cv: &mut Image, a: &Assets, rec: &Record, r: usize, ff: f32) {
 
 /// Гроза over the field: the light gone slate-blue, rain slanting down in streaks, a white flash as lightning strikes.
 fn storm(cv: &mut Image, ff: f32, flash: bool) {
+    let (ox, oy) = (cv.ox, cv.oy);
+    cv.set_origin(0, 0);
+    storm_all(cv, ff, flash);
+    cv.set_origin(ox, oy);
+}
+
+fn storm_all(cv: &mut Image, ff: f32, flash: bool) {
     let (mr, mg, mb) = if flash { (1.18, 1.2, 1.26) } else { (0.76, 0.8, 0.93) };
     for p in cv.px.iter_mut() {
         p[0] = (p[0] as f32 * mr).min(255.0) as u8;
@@ -259,9 +266,10 @@ fn storm(cv: &mut Image, ff: f32, flash: bool) {
 /// what flashes — in a few bands, as pixel art lights a night.
 fn night(cv: &mut Image, lights: &[(f32, f32, f32)]) {
     const S: i32 = 8;
+    let lights: Vec<(f32, f32, f32)> = lights.iter().map(|&(x, y, r)| (x + cv.ox as f32, y + cv.oy as f32, r)).collect();
     let (lw, lh) = (cv.w / S + 2, cv.h / S + 2);
     let mut l = vec![0f32; (lw * lh) as usize];
-    for &(x, y, r) in lights {
+    for &(x, y, r) in &lights {
         let (gx0, gx1) = (((x - r) / S as f32).floor().max(0.0) as i32, (((x + r) / S as f32).ceil() as i32).min(lw - 1));
         let (gy0, gy1) = (((y - r) / S as f32).floor().max(0.0) as i32, (((y + r) / S as f32).ceil() as i32).min(lh - 1));
         for gy in gy0..=gy1 {
@@ -346,16 +354,34 @@ pub enum Button {
     NewBattle,
 }
 
-/// Where each button is, in art pixels (x0, y0, x1, y1); `NewBattle` only while the end plate is up.
-pub fn button_at(rec: &Record, view: &View, x: i32, y: i32) -> Option<Button> {
+/// Which button is at (x, y) of the interface's canvas of cw×ch: the speed buttons are pressed to its right edge, the
+/// end plate's in its middle (`NewBattle` only while the plate is up).
+pub fn button_at(rec: &Record, view: &View, x: i32, y: i32, cw: i32, ch: i32) -> Option<Button> {
     let end = view.frame as i32 - (rec.frames() - 1) > 12; // once the plate has settled
+    let (rx, mx, my) = (cw - W, (cw - W) / 2, (ch - H) / 2);
     let rects = [
-        (Button::Pause, (722, 2, 798, 28)),
-        (Button::Speed, (776, 2, 852, 28)),
-        (Button::ToEnd, (830, 2, 966, 28)),
-        (Button::NewBattle, (W / 2 - 84, PLATE_BUTTON_Y, W / 2 + 84, PLATE_BUTTON_Y + 26)),
+        (Button::Pause, (rx + 722, 2, rx + 798, 28)),
+        (Button::Speed, (rx + 776, 2, rx + 852, 28)),
+        (Button::ToEnd, (rx + 830, 2, rx + 966, 28)),
+        (Button::NewBattle, (mx + W / 2 - 84, my + PLATE_BUTTON_Y, mx + W / 2 + 84, my + PLATE_BUTTON_Y + 26)),
     ];
     rects.iter().find(|(b, (x0, y0, x1, y1))| (*b != Button::NewBattle || end) && x >= *x0 && x < *x1 && y >= *y0 && y < *y1).map(|r| r.0)
+}
+
+/// A strip drawn whole across a canvas (`<name>_960`, `<name>_1280`: their veins do not repeat) at row y, as wide as
+/// the canvas: the widest one that fits, its middle third repeated to the rest.
+pub fn across(cv: &mut Image, a: &Assets, name: &str, y: i32) {
+    let w = cv.w;
+    let pick = if w >= 1280 { format!("{name}_1280") } else { format!("{name}_960") };
+    let Some(p) = a.ui.get(&pick).or_else(|| a.ui.get(&format!("{name}_960"))) else { return };
+    let img = &p.img;
+    let (x0, _, _, _) = cv.all();
+    if w == img.w {
+        cv.blit(img, x0, y, false, 1.0);
+    } else {
+        let third = img.w / 3;
+        cv.three_slice(img, x0, y, w, third, third, (third, img.w - third));
+    }
 }
 
 const PLATE_BUTTON_Y: i32 = H / 2 + 74;
@@ -915,11 +941,16 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
     // the ground (an ordinary fight's, an elite's, a boss's), opaque and the field's own size: copied whole (a blend
     // of two million pixels is most of a frame)
     let ground = rec.ground.checked_sub(1).and_then(|k| a.grounds.get(k)).and_then(|g| g.as_ref()).unwrap_or(&a.ground);
+    // a field wider (or taller) than the battle's own — a screen of other proportions: the battle in the middle, the
+    // same ground going on round it, mirrored at the seam (no cell is drawn out there)
+    cv.set_origin(0, 0);
+    let (ox, oy) = ((cv.w - FW) / 2, (cv.h - FH) / 2);
     if (cv.w, cv.h) == (ground.w, ground.h) {
         cv.px.copy_from_slice(&ground.px);
     } else {
-        cv.blit(ground, 0, 0, false, 1.0);
+        mirrored(cv, ground, ox, oy, ground.w.max(ground.h));
     }
+    cv.set_origin(ox, oy);
     ground_layers(cv, rec, (f / FR) as usize);
     burning_ground(cv, a, rec, (f / FR) as usize, view.frame);
     // the units, in depth order. The small ones of a cell stand as one pack: no more than three bodies show — one in
@@ -1219,7 +1250,40 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
     }
     let end = view.frame as i32 - (total - 1);
     if end > 0 {
-        cv.dim(0, 0, cv.w, cv.h, 1.0 - 0.5 * (end as f32 / 12.0).min(1.0));
+        let (x, y, w, h) = cv.all();
+        cv.dim(x, y, w, h, 1.0 - 0.5 * (end as f32 / 12.0).min(1.0));
+    }
+    cv.set_origin(0, 0);
+}
+
+/// `src` in the middle of `cv` at (ox, oy), and round it the same picture going on: its strip of `k` pixels along
+/// each edge mirrored back and forth outward (k as big as the picture — the whole of it mirrored at the seam; a
+/// narrow strip — a drawn screen's edge, its bands and wall, without its middle's things). Row by row: the middle
+/// copied, the sides looked up.
+pub fn mirrored(cv: &mut Image, src: &Image, ox: i32, oy: i32, k: i32) {
+    let fold = |v: i32, n: i32| -> i32 {
+        if (0..n).contains(&v) {
+            return v;
+        }
+        let k = k.clamp(1, n);
+        let (d, end) = if v < 0 { (-v - 1, false) } else { (v - n, true) };
+        let p = d.rem_euclid(2 * k);
+        let q = if p < k { p } else { 2 * k - 1 - p };
+        if end {
+            n - 1 - q
+        } else {
+            q
+        }
+    };
+    let (w, sw) = (cv.w as usize, src.w as usize);
+    let xs: Vec<usize> = (0..cv.w).map(|x| fold(x - ox, src.w) as usize).collect();
+    for y in 0..cv.h {
+        let sy = fold(y - oy, src.h) as usize;
+        let from = &src.px[sy * sw..(sy + 1) * sw];
+        let row = &mut cv.px[y as usize * w..(y as usize + 1) * w];
+        for (p, &sx) in row.iter_mut().zip(&xs) {
+            *p = from[sx];
+        }
     }
 }
 
@@ -1228,8 +1292,10 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
 pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     let total = rec.frames();
     let f = (view.frame as i32).min(total - 1);
-    // the wing: the swarm against the Foundry, the turn, the speed
-    cv.blit(&a.ui["wing_battle_960"].img, 0, 0, false, 1.0);
+    // the wing across the whole canvas: the swarm against the Foundry on the left, the turn and the speed pressed to
+    // the right, the end plate in the middle
+    cv.set_origin(0, 0);
+    across(cv, a, "wing_battle", 0);
     // a midge cloud is no body of the army
     let alive = |side: u8| {
         rec.units.iter().enumerate().filter(|(i, u)| u.side == side && !u.cloud && !u.ghost && !u.puppet && !u.wall && rec.state_at(*i, f).alive && rec.state_at(*i, f).present).count()
@@ -1292,6 +1358,7 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
         cv.blend_px(x, 10 + j, [255, 244, 200, 255], 1.0);
     }
     let text = &a.fonts["text16"];
+    cv.set_origin(cv.w - W, 0);
     let nf = rec.units.iter().filter(|u| u.side == forge && !u.wall).count();
     // the world's faction without its boss goes by its own name
     let faction = world(forge).map(|f| crate::text::t(&format!("faction.{}", f.key)));
@@ -1325,6 +1392,7 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     button(cv, a, 790, 838, 2, !view.paused, hot(Button::Speed), &format!("×{}", view.speed), "Tab", 1.0, keys(Button::Speed));
     button(cv, a, 844, 952, 2, false, hot(Button::ToEnd), "в конец »", "End", 1.0, keys(Button::ToEnd));
     // the end: the plate across the dimmed field
+    cv.set_origin((cv.w - W) / 2, (cv.h - H) / 2);
     let end = view.frame as i32 - (total - 1);
     if end > 0 {
         let k = (end as f32 / 12.0).min(1.0);
@@ -1351,4 +1419,5 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
         let (label, key) = view.end.clone().unwrap_or_else(|| (crate::text::t("hud.new"), "R".to_string()));
         button(cv, a, W / 2 - 70, W / 2 + 70, PLATE_BUTTON_Y + dy, true, hot(Button::NewBattle), &label, &key, k, 1.0);
     }
+    cv.set_origin(0, 0);
 }

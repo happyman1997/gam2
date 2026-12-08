@@ -11,7 +11,7 @@ use crate::assets::{Align, Assets};
 use crate::game::{Ask, CampStage, From, Game, Overlay, Screen, Targeting};
 use crate::gfx::Image;
 use crate::text::{t, t_of, tf};
-use crate::ui::{self, cell, heading, para, plate, text, Key, Rect, Ui, ACID, ACID2, BLUE, BRASS, EDGE, GOLD, INK, MUTED, PALE, RED, TITLE_F, TITLE_S, VIOLET};
+use crate::ui::{self, cell, At, heading, para, plate, text, Key, Rect, Ui, ACID, ACID2, BLUE, BRASS, EDGE, GOLD, INK, MUTED, PALE, RED, TITLE_F, TITLE_S, VIOLET};
 use sim::model::{Ability, Dmg, Template};
 use sim::run::{form_of, Artifact, Burden, Class, Effect, Find, Kind, Offer, Pair, Reward, Run, Target, FIGHTS};
 
@@ -718,12 +718,14 @@ fn sold_stamp(ui: &mut Ui, cv: &mut Image, a: &Assets, r: Rect) {
 
 // ---------------------------------------------------------------- the chrome of the run's screens
 
-/// The top: the class's wing with the screen's name; the currency, the battle we are at, the artifacts.
+/// The top: the class's wing across the whole canvas with the screen's name at its left; the currency, the battle we
+/// are at, the artifacts pressed to its right. The layout is left in the middle again.
 fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &str) {
     let cls = run.class;
+    ui.at(cv, At::TopLeft);
     match cls {
-        Class::Foundry => ui.piece(cv, a, "foundry/wing", Rect::new(0, 0, 960, 44), 1.0),
-        Class::Swarm => ui.put(cv, a, "swarm/wing_960", 0, 0, 1.0),
+        Class::Foundry => ui.piece(cv, a, "foundry/wing", Rect::new(0, 0, cv.w, 44), 1.0),
+        Class::Swarm => crate::render::across(cv, a, "swarm/wing", 0),
     }
     let w = a.fonts["title24"].width(title);
     heading(cv, a, title, 16, 8, 24, cols(cls), Align::Left);
@@ -733,6 +735,7 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &st
     }
     // the artifacts from the right edge, then the battle number, then the currency
     // many of them draw closer, so the bar keeps its room
+    ui.at(cv, At::TopRight);
     let n = run.artifacts.len() as i32;
     let step = if n > 8 { 24 } else { 32 };
     let mut x = 948 - n * step - (32 - step);
@@ -781,13 +784,14 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &st
     x -= a.fonts["text16"].width(&held) + 22;
     let m = run.money.to_string();
     a.fonts["title16"].draw(cv, &m, x, 13, GOLD, Some(EDGE), Align::Right, 1.0);
-    ui.money_at = (x - a.fonts["title16"].width(&m) / 2, 30);
+    ui.money_at = (x - a.fonts["title16"].width(&m) / 2 + ui.ox, 30 + ui.oy);
     x -= a.fonts["title16"].width(&m) + 26;
     ui.icon(cv, a, currency_icon(cls), x, 12, 2, 1.0);
     let r = Rect::new(x, 8, 26 + a.fonts["title16"].width(&m), 28);
     if ui.hot("money", r).0 {
         ui.tooltip(vec![(t(&format!("cur.{}", ci(cls))), GOLD)]);
     }
+    ui.at(cv, At::Middle);
 }
 
 /// A tooltip's lines, each with its colour.
@@ -818,12 +822,35 @@ pub fn burden_tip(heat: u8, curses: &[Burden]) -> Vec<(String, [u8; 3])> {
     v
 }
 
-/// The bottom: the forge's sill / the hive's foot.
+/// The bottom: the forge's sill / the hive's foot, across the whole canvas. What stands on it goes to its ends
+/// (`At::BottomLeft`, `At::BottomRight`); the layout is left in the middle.
 fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class) {
+    ui.at(cv, At::BottomLeft);
     match cls {
-        Class::Foundry => ui.piece(cv, a, "foundry/sill", Rect::new(0, 468, 960, 72), 1.0),
-        Class::Swarm => ui.put(cv, a, "swarm/foot_960", 0, 468, 1.0),
+        Class::Foundry => ui.piece(cv, a, "foundry/sill", Rect::new(0, 468, cv.w, 72), 1.0),
+        Class::Swarm => crate::render::across(cv, a, "swarm/foot", 468),
     }
+    ui.at(cv, At::Middle);
+}
+
+/// Something standing on the sill at one of its ends (`At::BottomLeft`, `At::BottomRight`); the layout back in the
+/// middle after.
+fn on_sill<R>(ui: &mut Ui, cv: &mut Image, at: At, f: impl FnOnce(&mut Ui, &mut Image) -> R) -> R {
+    ui.at(cv, at);
+    let r = f(ui, cv);
+    ui.at(cv, At::Middle);
+    r
+}
+
+/// The space between the wing and the sill darkened across the whole canvas (a find or a choice over the screen).
+fn shade_between(cv: &mut Image, c: [u8; 4]) {
+    let (x, y, w, h) = cv.all();
+    cv.fill(x, y + 44, w, h - 44 - 72, c);
+}
+
+/// A rectangle as wide as the layout (0..960) grown to the whole canvas's width.
+fn widen(ui: &Ui, r: Rect) -> Rect {
+    Rect::new(r.x - ui.ox, r.y, r.w + ui.cw - crate::render::W, r.h)
 }
 
 /// The run's fifteen battles as a line of studs: the won ones lit, the next one glowing, the bosses crowned.
@@ -908,8 +935,45 @@ impl Game {
                 Class::Swarm => "hive".into(),
             },
         };
-        if let Some(img) = a.bg.get(&name) {
-            cv.blit(img, 0, 0, false, 1.0);
+        let Some(img) = a.bg.get(&name) else { return };
+        cv.set_origin(0, 0);
+        if (cv.w, cv.h) == (img.w, img.h) {
+            cv.px.copy_from_slice(&img.px);
+            return;
+        }
+        // a bigger canvas: the picture in the middle, the same wall going on round it and darkening away from it, so
+        // the eye stays on the middle. The plain walls (forge, hive) mirror whole at the seam; a drawn screen (the
+        // menu, the classes, the leaders) only its edge's strip — its bands and bricks go on, its forge and hive
+        // are not doubled. The last one kept (the menu's flicker changes it a few times a second).
+        let fresh = !matches!(&self.bg_wide, Some((n, w, h, _)) if *n == name && *w == cv.w && *h == cv.h);
+        if fresh {
+            let mut big = Image::new(cv.w, cv.h);
+            let (ox, oy) = ((cv.w - img.w) / 2, (cv.h - img.h) / 2);
+            if name == "forge" || name == "hive" {
+                crate::render::mirrored(&mut big, img, ox, oy, img.w);
+            } else {
+                // the drawn screens' outermost pixel is often a darker seam: the strip starts inside it
+                let inner = img.crop(1, 1, img.w - 2, img.h - 2);
+                crate::render::mirrored(&mut big, &inner, ox + 1, oy + 1, 10);
+            }
+            for y in 0..big.h {
+                let dy = (oy - y).max(y - (oy + img.h - 1)).max(0);
+                for x in 0..big.w {
+                    let dx = (ox - x).max(x - (ox + img.w - 1)).max(0);
+                    let d = dx.max(dy);
+                    if d > 0 {
+                        let k = 1.0 - 0.45 * (d as f32 / 180.0).min(1.0);
+                        let p = &mut big.px[(y * big.w + x) as usize];
+                        for c in p.iter_mut().take(3) {
+                            *c = (*c as f32 * k) as u8;
+                        }
+                    }
+                }
+            }
+            self.bg_wide = Some((name, cv.w, cv.h, big));
+        }
+        if let Some((_, _, _, big)) = &self.bg_wide {
+            cv.px.copy_from_slice(&big.px);
         }
     }
 
@@ -927,6 +991,8 @@ impl Game {
         let busy = self.next.is_some();
         // under the place-picker and the overlays the screen does not answer
         self.ui.blocked = !self.overlays.is_empty() || busy || self.targeting.is_some();
+        // the screen's layout in the middle of the canvas; what belongs to an edge moves itself there
+        self.ui.at(cv, At::Middle);
         let mut act = None;
         {
             let a = &self.demo.assets;
@@ -964,6 +1030,7 @@ impl Game {
                     let l = self.settings.cam_level();
                     let s = tf("cam.note", &[("v", &t(&format!("cam.{l}")))]);
                     let w = a.fonts["text16"].width(&s);
+                    self.ui.at(cv, At::Top);
                     let (x0, y0) = (480 - (w + 80) / 2, 46);
                     cv.fill(x0, y0, w + 80, 26, [10, 8, 12, (170.0 * alpha) as u8]);
                     a.fonts["text16"].draw(cv, &s, x0 + 10, y0 + 5, INK, Some(EDGE), Align::Left, alpha);
@@ -975,6 +1042,7 @@ impl Game {
             }
         }
         if let (Some(tg), Some(run)) = (self.targeting.clone(), self.run.as_ref()) {
+            self.ui.at(cv, At::Middle);
             self.ui.blocked = !self.overlays.is_empty() || busy;
             if let Some(x) = target_overlay(&mut self.ui, cv, &self.demo.assets, run, &tg) {
                 act = Some(x);
@@ -989,7 +1057,9 @@ impl Game {
         let named_before = self.ui.named.len();
         for (i, ov) in self.overlays.clone().into_iter().enumerate() {
             self.ui.blocked = i + 1 < n || busy;
-            cv.fill(0, 0, 960, 540, [6, 4, 8, 150]);
+            self.ui.at(cv, At::Middle);
+            let (x, y, w, h) = cv.all();
+            cv.fill(x, y, w, h, [6, 4, 8, 150]);
             let cls = self.class();
             let a = &self.demo.assets;
             let ui = &mut self.ui;
@@ -1010,6 +1080,8 @@ impl Game {
         }
         self.ui.blocked = busy;
         let cls = self.class();
+        // what is left goes by the canvas itself: the floating numbers, the names under Alt, the tooltip
+        self.ui.origin(cv, 0, 0);
         // the currency's changes float up from its number
         if let Some(run) = &self.run {
             if !self.in_battle() && matches!(self.screen, Screen::Fork | Screen::Rewards { .. } | Screen::Shop(_) | Screen::Event { .. } | Screen::Camp { .. }) {
@@ -1489,22 +1561,25 @@ fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<(u32, Class)>, pr
         act = Some(Act::Unlocks);
     }
     // which build: up in the corner, clear of the buttons
+    ui.at(cv, At::TopRight);
     text(cv, a, &tf("menu.version", &[("v", &build())]), 948, 8, PALE, Align::Right);
     act
 }
 
 fn class_pick(ui: &mut Ui, cv: &mut Image, a: &Assets) -> Option<Act> {
     heading(cv, a, &t("class.title"), 480, 8, 24, TITLE_F, Align::Center);
-    let left = Rect::new(0, 44, 480, 396);
-    let right = Rect::new(480, 44, 480, 396);
+    // the halves reach the canvas's edges
+    let (lm, rm) = (ui.ox, ui.cw - crate::render::W - ui.ox);
+    let left = Rect::new(-lm, 44, 480 + lm, 396);
+    let right = Rect::new(480, 44, 480 + rm, 396);
     let (lo, lk) = ui.hot("half_f", left);
     let (ro, rk) = ui.hot("half_s", right);
     // the half under the mouse bright, the other sinking back
     if rk > 0.01 {
-        cv.fill(0, 44, 480, 396, [0, 0, 0, (115.0 * rk) as u8]);
+        cv.fill(left.x, left.y, left.w, left.h, [0, 0, 0, (115.0 * rk) as u8]);
     }
     if lk > 0.01 {
-        cv.fill(480, 44, 480, 396, [0, 0, 0, (115.0 * lk) as u8]);
+        cv.fill(right.x, right.y, right.w, right.h, [0, 0, 0, (115.0 * lk) as u8]);
     }
     ui::motes(cv, ui.t, Rect::new(140, 100, 200, 220), 18, Class::Foundry, 0.4 + 0.6 * lk);
     ui::motes(cv, ui.t, Rect::new(560, 120, 360, 200), 14, Class::Swarm, 0.4 + 0.6 * rk);
@@ -1685,9 +1760,10 @@ fn road_state(k: Kind) -> &'static str {
 fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
     let cls = run.class;
     let c = ci(cls);
-    ui::motes(cv, ui.t, Rect::new(0, 60, 960, 400), 30, cls, 0.7);
+    ui::motes(cv, ui.t, widen(ui, Rect::new(0, 60, 960, 400)), 30, cls, 0.7);
     let sub = if run.boss_next() { t("fork.sub.boss") } else { t("fork.sub") };
     top(ui, cv, a, run, &t(&format!("fork.title.{c}")), &sub);
+    ui.at(cv, At::Top);
     progress(ui, cv, a, run, 76);
     bottom(ui, cv, a, cls);
     let mut act = None;
@@ -1889,10 +1965,12 @@ fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
         }
     }
     // the army on the sill, and its button
-    army_strip(cv, a, run, 190, 522, 740);
-    if ui.minor(cv, a, cls, "army", 14, 484, &t("bar.army"), true) {
+    ui.at(cv, At::BottomLeft);
+    army_strip(cv, a, run, 190, 522, 740 + ui.cw - crate::render::W);
+    if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "army", 14, 484, &t("bar.army"), true)) {
         act = Some(Act::Army);
     }
+    ui.at(cv, At::BottomRight);
     rmb_hint(ui, cv, a, "hint.rmb.road", 948, 500, Align::Right);
     act
 }
@@ -1904,7 +1982,7 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
     use crate::game::Spoils;
     let cls = run.class;
     let c = ci(cls);
-    ui::motes(cv, ui.t, Rect::new(0, 60, 960, 400), 24, cls, if from == Spoils::Retreat { 0.2 } else { 0.6 });
+    ui::motes(cv, ui.t, widen(ui, Rect::new(0, 60, 960, 400)), 24, cls, if from == Spoils::Retreat { 0.2 } else { 0.6 });
     let (title, sub) = match from {
         Spoils::Battle => (t(&format!("rewards.title.{c}")), t("rewards.sub")),
         Spoils::Event => (t("rewards.title.event"), t("rewards.sub.event")),
@@ -2004,16 +2082,19 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
     } else if left == 0 {
         text(cv, a, "·", panel.cx(), panel.y + 90, PALE, Align::Center);
     } else {
+        ui.at(cv, At::BottomLeft);
         text(cv, a, &tf("rewards.left", &[("n", &left)]), 24, 492, MUTED, Align::Left);
     }
+    ui.at(cv, At::BottomRight);
     if ui.action(cv, a, cls, "next", 652, 478, &t("rewards.next"), true) || ui.key(Key::Enter) {
         act = Some(Act::LeaveRewards);
     }
+    ui.at(cv, At::Middle);
     // the find: three cards over the screen, or none
     if let Some(i) = pick {
         ui.blocked = outer;
         if let Some((Reward::Find(offers), _)) = list.get(i) {
-            cv.fill(0, 44, 960, 424, [6, 4, 8, 120]);
+            shade_between(cv, [6, 4, 8, 120]);
             heading(cv, a, &t("pick.title"), 480, 58, 24, cols(cls), Align::Center);
             text(cv, a, &t("pick.sub"), 480, 92, MUTED, Align::Center);
             if offers.iter().any(|o| o.find == Find::Units) {
@@ -2036,13 +2117,15 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
                 act = Some(Act::Pick(i, None));
             }
             // back to the spoils, the find still there to take (Esc does the same)
+            ui.at(cv, At::BottomLeft);
             if ui.minor(cv, a, cls, "pickback", 14, 484, &t("back"), true) {
                 act = Some(Act::CloseFind);
             }
+            ui.at(cv, At::Middle);
         }
         // the leader's growth: two cards, one for good
         if let Some((Reward::Growth(keys), _)) = list.get(i) {
-            cv.fill(0, 44, 960, 424, [6, 4, 8, 120]);
+            shade_between(cv, [6, 4, 8, 120]);
             heading(cv, a, &t("growth.title"), 480, 58, 24, cols(cls), Align::Center);
             text(cv, a, &t("growth.sub"), 480, 92, MUTED, Align::Center);
             let n = keys.len() as i32;
@@ -2054,9 +2137,11 @@ fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Rewa
                     act = Some(Act::Pick(i, Some(j)));
                 }
             }
+            ui.at(cv, At::BottomLeft);
             if ui.minor(cv, a, cls, "pickback", 14, 484, &t("back"), true) {
                 act = Some(Act::CloseFind);
             }
+            ui.at(cv, At::Middle);
         }
     }
     ui.blocked = outer;
@@ -2276,10 +2361,12 @@ fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::r
             text(cv, a, &t("shop.digest.hint"), 548, row(2).y + 9, MUTED, Align::Left);
         }
     }
+    ui.at(cv, At::BottomRight);
     if ui.minor(cv, a, cls, "leave", 790, 482, &t("shop.leave"), true) || ui.key(Key::Enter) {
         act = Some(Act::LeaveStop);
     }
-    army_strip(cv, a, run, 30, 522, 700);
+    ui.at(cv, At::BottomLeft);
+    army_strip(cv, a, run, 30, 522, 700 + ui.cw - crate::render::W);
     act
 }
 
@@ -2794,7 +2881,7 @@ fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &O
     let cls = run.class;
     let c = ci(cls);
     let Some(ev) = run.event(id) else {
-        return ui.action(cv, a, cls, "next", 652, 478, &t("event.next"), true).then_some(Act::LeaveStop);
+        return on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "next", 652, 478, &t("event.next"), true)).then_some(Act::LeaveStop);
     };
     let key = ev.key.as_str();
     top(ui, cv, a, run, &t("event.title"), &t(&format!("event.{key}.title")));
@@ -2840,6 +2927,7 @@ fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &O
                 }
             }
             let next = if d.fight.is_some() { t("event.fight") } else { t("event.next") };
+            ui.at(cv, At::BottomRight);
             if ui.action(cv, a, cls, "next", 652, 478, &next, true) || ui.key(Key::Enter) {
                 act = Some(Act::LeaveEvent);
             }
@@ -2935,7 +3023,7 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
             // the Foundry's workshop: the choice above still there after it
             if cls == Class::Foundry {
                 let any = run.army.iter().any(|m| !m.mods.is_empty());
-                if ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), any) {
+                if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), any)) {
                     act = Some(Act::Workshop);
                 }
             }
@@ -2948,7 +3036,7 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
         // the Hive: three mutations of the leader's pool, one taken
         CampStage::Pick if cls == Class::Swarm => {
             heading(cv, a, &t("camp.pick.s"), 480, 60, 16, cols(cls), Align::Center);
-            if ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true) {
+            if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true)) {
                 act = Some(Act::CampBack);
             }
             for (i, o) in hive.iter().enumerate() {
@@ -2972,7 +3060,7 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
                 }
                 items.push((i, m.t.clone(), 1));
             }
-            if ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true) {
+            if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true)) {
                 act = Some(Act::CampBack);
             }
             let (cw, ch, gap) = (140, 186, 12);
@@ -2991,15 +3079,16 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
         }
         CampStage::Done => {
             heading(cv, a, said, 480, 220, 24, cols(cls), Align::Center);
-            if ui.action(cv, a, cls, "next", 652, 478, &t("camp.next"), true) || ui.key(Key::Enter) {
+            if on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "next", 652, 478, &t("camp.next"), true)) || ui.key(Key::Enter) {
                 act = Some(Act::LeaveStop);
             }
-            if cls == Class::Foundry && ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), run.army.iter().any(|m| !m.mods.is_empty())) {
+            if cls == Class::Foundry && on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), run.army.iter().any(|m| !m.mods.is_empty()))) {
                 act = Some(Act::Workshop);
             }
         }
     }
-    army_strip(cv, a, run, 200, 522, 600);
+    ui.at(cv, At::BottomLeft);
+    army_strip(cv, a, run, 200, 522, 600 + ui.cw - crate::render::W);
     act
 }
 
@@ -3010,7 +3099,7 @@ fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(us
     let mut act = None;
     heading(cv, a, &t("ws.title"), 480, 58, 24, cols(cls), Align::Center);
     text(cv, a, &t("ws.sub"), 480, 90, MUTED, Align::Center);
-    if ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true) {
+    if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true)) {
         act = Some(Act::CampBack);
     }
     let golems: Vec<usize> = (0..run.army.len()).filter(|&i| run.army[i].t.golem || !run.army[i].mods.is_empty()).collect();
@@ -3171,13 +3260,13 @@ fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, victory: bool, ending
     }
     bottom(ui, cv, a, cls);
     let mut act = None;
-    if ui.minor(cv, a, cls, "menu", 20, 482, &t("end.menu"), true) {
+    if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "menu", 20, 482, &t("end.menu"), true)) {
         act = Some(Act::ToMenu);
     }
-    if opened && ui.minor(cv, a, cls, "unlocks", 360, 482, &t("end.unlocks"), true) {
+    if opened && on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "unlocks", 360, 482, &t("end.unlocks"), true)) {
         act = Some(Act::Unlocks);
     }
-    if ui.action(cv, a, cls, "again", 652, 478, &t("end.again"), true) || ui.key(Key::Enter) {
+    if on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "again", 652, 478, &t("end.again"), true)) || ui.key(Key::Enter) {
         act = Some(Act::NewRun);
     }
     act

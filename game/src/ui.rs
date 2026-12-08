@@ -3,13 +3,17 @@
 //! the kit, as it draws a control, whether the mouse is on it and whether it was clicked; the kit keeps only how far
 //! each control has eased into its hover (0..1), so a lift or a glow comes on smoothly.
 //!
-//! Everything is drawn on the 960×540 canvas of the interface (the window lays it over at a whole factor). The
+//! Everything is laid out on 960×540 (the window lays the canvas over at a whole factor); a bigger screen gets a
+//! bigger canvas (1280×720 at 1440p, 960×600 at 16:10, 1720×720 at 21:9), and the layout is placed on it: the
+//! screen's middle in the middle, what belongs to an edge pressed to that edge (`at`), the bars across the whole
+//! width. The
 //! Foundry's controls are forge iron and brass: a throttle lever beside a cast nameplate for the screen's own
 //! action, a push-button with its stamped tag on a wire for the rest; the swarm's are chitin plates with acid,
 //! amber or blood in them.
 
 use crate::assets::{Align, Assets};
 use crate::gfx::Image;
+use crate::render::{H, W};
 use sim::run::Class;
 use std::collections::HashMap;
 
@@ -77,12 +81,31 @@ pub enum Key {
     Help,
 }
 
-/// A tooltip: where the mouse was, its lines with their colours.
+/// Where the 960×540 layout stands on a bigger canvas.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum At {
+    Middle,
+    Top,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+/// A tooltip: where the mouse was (on the canvas), its lines with their colours.
 type Tip = (i32, i32, Vec<(String, [u8; 3])>);
 
 pub struct Ui {
+    /// The mouse in the layout's terms (the origin taken off), and on the canvas itself.
     pub mx: i32,
     pub my: i32,
+    pub gx: i32,
+    pub gy: i32,
+    /// Where the layout's (0, 0) stands on the canvas (the same as the canvas image's origin), and the canvas's size.
+    pub ox: i32,
+    pub oy: i32,
+    pub cw: i32,
+    pub ch: i32,
     pub down: bool,
     press: Option<(i32, i32)>,
     /// The right button: where it went down, and whether it came up this frame (a click to look closer).
@@ -126,6 +149,12 @@ impl Ui {
         Ui {
             mx: -1,
             my: -1,
+            gx: -1,
+            gy: -1,
+            ox: 0,
+            oy: 0,
+            cw: W,
+            ch: H,
             down: false,
             press: None,
             rpress: None,
@@ -150,10 +179,49 @@ impl Ui {
         }
     }
 
+    /// The mouse moved to (x, y) of the canvas (-1 — off it: then it is on nothing, wherever the layout stands).
+    pub fn mouse_at(&mut self, x: i32, y: i32) {
+        self.gx = x;
+        self.gy = y;
+        let off = x < 0 || y < 0;
+        self.mx = if off { -100_000 } else { x - self.ox };
+        self.my = if off { -100_000 } else { y - self.oy };
+    }
+
+    /// The layout's (0, 0) moved to (x, y) of the canvas, for the canvas image too.
+    pub fn origin(&mut self, cv: &mut Image, x: i32, y: i32) {
+        self.ox = x;
+        self.oy = y;
+        cv.set_origin(x, y);
+        let (gx, gy) = (self.gx, self.gy);
+        self.mouse_at(gx, gy);
+    }
+
+    /// The 960×540 layout placed on the canvas: in the middle, or pressed to an edge or a corner.
+    pub fn at(&mut self, cv: &mut Image, at: At) {
+        self.cw = cv.w;
+        self.ch = cv.h;
+        let (ex, ey) = (cv.w - W, cv.h - H);
+        let (x, y) = match at {
+            At::Middle => (ex / 2, ey / 2),
+            At::Top => (ex / 2, 0),
+            At::TopLeft => (0, 0),
+            At::TopRight => (ex, 0),
+            At::BottomLeft => (0, ey),
+            At::BottomRight => (ex, ey),
+        };
+        self.origin(cv, x, y);
+    }
+
+    /// A press and a release, kept on the canvas (the layout may move between them).
+    fn local(&self, p: (i32, i32)) -> (i32, i32) {
+        (p.0 - self.ox, p.1 - self.oy)
+    }
+
     pub fn mouse_down(&mut self) {
         self.down = true;
         self.pressed = true;
-        self.press = Some((self.mx, self.my));
+        self.press = Some((self.gx, self.gy));
     }
 
     pub fn mouse_up(&mut self) {
@@ -162,7 +230,7 @@ impl Ui {
     }
 
     pub fn rmouse_down(&mut self) {
-        self.rpress = Some((self.mx, self.my));
+        self.rpress = Some((self.gx, self.gy));
     }
 
     pub fn rmouse_up(&mut self) {
@@ -176,7 +244,7 @@ impl Ui {
 
     /// A right click on `r` (to look closer at what is there): pressed and let go on it.
     pub fn rclicked(&mut self, r: Rect) -> bool {
-        let hit = !self.blocked && self.rreleased && r.contains(self.mx, self.my) && self.rpress.is_some_and(|(x, y)| r.contains(x, y));
+        let hit = !self.blocked && self.rreleased && r.contains(self.mx, self.my) && self.rpress.map(|p| self.local(p)).is_some_and(|(x, y)| r.contains(x, y));
         if hit {
             self.rpress = None;
         }
@@ -217,7 +285,7 @@ impl Ui {
 
     /// A click on `r`: pressed and let go on it.
     pub fn clicked(&mut self, r: Rect) -> bool {
-        let hit = !self.blocked && self.released && r.contains(self.mx, self.my) && self.press.is_some_and(|(x, y)| r.contains(x, y));
+        let hit = !self.blocked && self.released && r.contains(self.mx, self.my) && self.press.map(|p| self.local(p)).is_some_and(|(x, y)| r.contains(x, y));
         if hit {
             self.press = None;
         }
@@ -285,7 +353,7 @@ impl Ui {
     pub fn icon(&mut self, cv: &mut Image, a: &Assets, key: &str, x: i32, y: i32, k: i32, alpha: f32) {
         let Some((atlas, r)) = a.icons.get(key) else { return };
         if self.alt && alpha > 0.5 {
-            self.named.push((x + r[2] * k / 2, y + r[3] * k, r[2] * k, key.to_string()));
+            self.named.push((x + r[2] * k / 2 + self.ox, y + r[3] * k + self.oy, r[2] * k, key.to_string()));
         }
         let Some(img) = a.atlases.get(atlas) else { return };
         if k == 1 {
@@ -453,18 +521,20 @@ impl Ui {
 
     /// A tooltip to draw over everything at the end of the frame, by the mouse.
     pub fn tooltip(&mut self, lines: Vec<(String, [u8; 3])>) {
-        self.tip = Some((self.mx, self.my, lines));
+        self.tip = Some((self.gx, self.gy, lines));
     }
 
+    /// The tooltip, by the mouse, kept on the canvas (drawn with the layout at the canvas's corner).
     pub fn draw_tip(&mut self, cv: &mut Image, a: &Assets, cls: Class) {
         let Some((mx, my, lines)) = self.tip.take() else { return };
+        self.origin(cv, 0, 0);
         let font = &a.fonts["text16"];
         // a long line goes on to the next, in its own colour
         let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(s, c)| font.wrap(&s, TIP_W).into_iter().map(move |l| (l, c))).collect();
         let w = lines.iter().map(|(s, _)| font.width(s)).max().unwrap_or(0) + 24;
         let h = lines.len() as i32 * 20 + 16;
-        let x = (mx + 16).min(960 - w - 6).max(6);
-        let y = if my + 20 + h > 534 { my - h - 8 } else { my + 20 };
+        let x = (mx + 16).min(cv.w - w - 6).max(6);
+        let y = if my + 20 + h > cv.h - 6 { my - h - 8 } else { my + 20 };
         cell(self, cv, a, cls, Rect::new(x, y, w, h), "hi");
         for (i, (s, c)) in lines.iter().enumerate() {
             font.draw(cv, s, x + 12, y + 8 + i as i32 * 20, *c, Some(EDGE), Align::Left, 1.0);
@@ -586,30 +656,31 @@ pub fn shutters(cv: &mut Image, k: f32, cls: Class) {
         return;
     }
     let e = k * k * (3.0 - 2.0 * k);
-    let h = (e * 272.0) as i32;
+    let (x0, y0, w, ch) = cv.all();
+    let h = (e * (ch / 2 + 2) as f32) as i32;
     let (body, rim, glow) = match cls {
         Class::Foundry => ([22, 19, 21, 255], [208, 168, 72, 255], [255, 140, 50]),
         Class::Swarm => ([24, 18, 30, 255], [150, 230, 70, 255], [140, 220, 60]),
     };
-    cv.fill(0, 0, 960, h, body);
-    cv.fill(0, 540 - h, 960, h, body);
-    for (y, dir) in [(h - 3, 1), (540 - h, -1)] {
-        cv.fill(0, y, 960, 3, rim);
-        cv.fill(0, y + if dir > 0 { 3 } else { -2 }, 960, 2, [8, 6, 10, 255]);
+    cv.fill(x0, y0, w, h, body);
+    cv.fill(x0, y0 + ch - h, w, h, body);
+    for (y, dir) in [(y0 + h - 3, 1), (y0 + ch - h, -1)] {
+        cv.fill(x0, y, w, 3, rim);
+        cv.fill(x0, y + if dir > 0 { 3 } else { -2 }, w, 2, [8, 6, 10, 255]);
         if cls == Class::Foundry {
-            for x in (12..960).step_by(36) {
+            for x in (x0 + 12..x0 + w).step_by(36) {
                 let ry = y + if dir > 0 { -10 } else { 12 };
                 cv.fill(x, ry, 3, 3, [120, 112, 118, 255]);
                 cv.fill(x, ry, 1, 1, [200, 196, 200, 255]);
             }
         } else {
-            for x in (8..960).step_by(26) {
+            for x in (x0 + 8..x0 + w).step_by(26) {
                 let ry = y + if dir > 0 { -12 } else { 12 };
                 cv.fill(x, ry, 12, 1, [52, 40, 62, 255]);
             }
         }
     }
     if k > 0.6 {
-        cv.glow(480.0, 270.0, 300.0, glow, (k - 0.6) * 0.35);
+        cv.glow((x0 + w / 2) as f32, (y0 + ch / 2) as f32, 300.0, glow, (k - 0.6) * 0.35);
     }
 }

@@ -22,14 +22,18 @@ pub struct Cam {
 
 /// The output the camera fills: its size, the picture under the camera (a screen's background, or the battlefield,
 /// bigger), the zoom range, the rows the interface's wing covers at the top, and how the interface is laid on (its
-/// whole factor and left edge).
+/// whole factor, its canvas and where that starts).
 #[derive(Clone, Copy)]
 pub struct Frame {
     pub w: i32,
     pub h: i32,
-    /// The picture under the camera, in art pixels.
+    /// The picture under the camera, in art pixels: a screen's background as big as the interface's canvas, or the
+    /// battlefield widened (or heightened) to the output's proportions round the battle's own 1920×1080, which
+    /// stands at (`fx0`, `fy0`) in it.
     pub fw: i32,
     pub fh: i32,
+    pub fx0: i32,
+    pub fy0: i32,
     /// Output pixels per art pixel: the whole picture at `zmin`; `zbase` — the interface's canvas filling the output
     /// (the camera's levels are counted in it).
     pub zmin: f32,
@@ -38,30 +42,64 @@ pub struct Frame {
     pub wing: f32,
     pub hud_scale: i32,
     pub hud_x0: i32,
+    pub hud_y0: i32,
+    /// The interface's canvas: 960×540 at the least, grown to the output's proportions (2560×1440 — 1280×720 at ×2,
+    /// 1920×1200 — 960×600, 3440×1440 — 1720×720).
+    pub cw: i32,
+    pub ch: i32,
 }
 
 impl Frame {
-    /// An output of w×h: the whole field covers it at the widest, half as close again at the nearest; the interface
-    /// at the largest whole factor that fits, centred.
+    /// An output of w×h: the interface at the largest whole factor that keeps its canvas at least 960×540, the
+    /// canvas grown to fill the output; under it the screen's background, as big as the canvas.
     pub fn fit(w: i32, h: i32) -> Frame {
-        let base = (w as f32 / W as f32).max(h as f32 / H as f32);
-        let s = ((w / W).min(h / H)).max(1);
-        Frame { w, h, fw: W, fh: H, zmin: base, zmax: base * 1.5, zbase: base, wing: 34.0 * s as f32, hud_scale: s, hud_x0: (w - W * s) / 2 }
+        Frame::scaled(w, h, ((w / W).min(h / H)).max(1))
     }
 
-    /// The same output over a picture of fw×fh (the battlefield): the whole of it at the widest, the closest as
-    /// close as over the interface's own canvas.
+    /// The same at the whole factor `s` (the settings may ask for a smaller one: the canvas grows).
+    pub fn scaled(w: i32, h: i32, s: i32) -> Frame {
+        let (cw, ch) = ((w / s).max(W), (h / s).max(H));
+        let cover = (w as f32 / cw as f32).max(h as f32 / ch as f32);
+        // the battle camera's levels go by the canvas at the largest factor, whatever size the settings give the
+        // interface
+        let k = ((w / W).min(h / H)).max(1);
+        let base = (w as f32 / (w / k).max(W) as f32).max(h as f32 / (h / k).max(H) as f32);
+        Frame {
+            w,
+            h,
+            fw: cw,
+            fh: ch,
+            fx0: 0,
+            fy0: 0,
+            zmin: cover,
+            zmax: cover * 1.5,
+            zbase: base,
+            wing: 34.0 * s as f32,
+            hud_scale: s,
+            hud_x0: (w - cw * s) / 2,
+            hud_y0: (h - ch * s) / 2,
+            cw,
+            ch,
+        }
+    }
+
+    /// The same output over the battlefield of fw×fh, widened (or heightened) to the output's proportions — the
+    /// ground goes on round it: the whole of it at the widest, the closest as close as over the interface's own
+    /// canvas.
     pub fn over(mut self, fw: i32, fh: i32) -> Frame {
-        self.fw = fw;
-        self.fh = fh;
-        self.zmin = (self.w as f32 / fw as f32).max(self.h as f32 / fh as f32);
+        let (w, h) = (self.w as i64, self.h as i64);
+        self.fw = fw.max(((fh as i64 * w + h - 1) / h) as i32);
+        self.fh = fh.max(((fw as i64 * h + w - 1) / w) as i32);
+        self.fx0 = (self.fw - fw) / 2;
+        self.fy0 = (self.fh - fh) / 2;
+        self.zmin = (self.w as f32 / self.fw as f32).max(self.h as f32 / self.fh as f32);
         self.zmax = (self.zbase * 1.5).max(self.zmin);
         self
     }
 
-    /// Where an output pixel falls on the interface's own 960×540 canvas.
+    /// Where an output pixel falls on the interface's canvas.
     pub fn hud_point(&self, x: i32, y: i32) -> (i32, i32) {
-        ((x - self.hud_x0).div_euclid(self.hud_scale), y.div_euclid(self.hud_scale))
+        ((x - self.hud_x0).div_euclid(self.hud_scale), (y - self.hud_y0).div_euclid(self.hud_scale))
     }
 }
 
@@ -74,7 +112,8 @@ pub fn whole(fr: &Frame) -> Cam {
 pub fn target(rec: &Record, ff: f32, fr: &Frame) -> Cam {
     let f = (ff as i32).min(rec.frames() - 1);
     let shown = rec.shown(ff.min((rec.frames() - 1) as f32));
-    let at = |id: usize| shown.iter().find(|s| s.id == id && s.pose != Pose::Dead).map(|s| (s.x, s.y));
+    let (ox, oy) = (fr.fx0 as f32, fr.fy0 as f32);
+    let at = |id: usize| shown.iter().find(|s| s.id == id && s.pose != Pose::Dead).map(|s| (s.x + ox, s.y + oy));
     let mut ids = vec![];
     for r in ((f - 18).max(0) / FR) as usize..=(((f + 36) / FR) as usize).min(rec.rounds.len() - 1) {
         for m in rec.moments(r) {
@@ -193,7 +232,7 @@ pub fn compose(field: &Image, hud: &Image, c: Cam, light: f32, out: &mut [u8], f
         let (y0, y1, fy) = ys[y];
         let ra = &rows[(y0 - r0) as usize * w..][..w];
         let rb = &rows[(y1 - r0) as usize * w..][..w];
-        let hy = (y as i32).div_euclid(fr.hud_scale);
+        let hy = (y as i32 - fr.hud_y0).div_euclid(fr.hud_scale);
         let hrow = (0..hud.h).contains(&hy).then(|| &hud.px[(hy * hud.w) as usize..][..hud.w as usize]);
         for x in 0..w {
             let mut v = match fy {

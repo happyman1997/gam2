@@ -1,6 +1,7 @@
 //! Every screen to a PNG, no window needed (`--screens dir`): a run of each class set up and walked to each screen,
 //! the mouse put on one of its controls so its hover shows, the picture put together as the window would at
-//! 1920×1080. For a look at the screens from the cloud.
+//! 1920×1080 (or at the size asked: `--screens dir 2560x1440`, to see the canvas grown). For a look at the screens
+//! from the cloud.
 
 use crate::camera::{self, Frame};
 use crate::game::{CampStage, Ending, EventDone, From, Game, Overlay, Profile, Screen, Targeting};
@@ -9,54 +10,70 @@ use crate::render::{H, W};
 use crate::Demo;
 use sim::run::{Artifact, Class, Kind, Reward, Run};
 use std::path::Path;
+use std::sync::atomic::{AtomicI32, Ordering};
+
+/// The size of the pictures (the window's).
+static OUT_W: AtomicI32 = AtomicI32::new(1920);
+static OUT_H: AtomicI32 = AtomicI32::new(1080);
+
+fn out() -> (i32, i32) {
+    (OUT_W.load(Ordering::Relaxed), OUT_H.load(Ordering::Relaxed))
+}
+
+/// The pictures at w×h instead of 1920×1080.
+pub fn size(w: i32, h: i32) {
+    OUT_W.store(w, Ordering::Relaxed);
+    OUT_H.store(h, Ordering::Relaxed);
+}
+
+/// The output put together into a picture.
+fn picture(field: &Image, hud: &Image, cam: camera::Cam, light: f32, fr: &Frame) -> Image {
+    let mut buf = vec![0u8; (fr.w * fr.h * 3) as usize];
+    camera::compose(field, hud, cam, light, &mut buf, fr, 3);
+    let mut img = Image::new(fr.w, fr.h);
+    for (i, p) in img.px.iter_mut().enumerate() {
+        *p = [buf[i * 3], buf[i * 3 + 1], buf[i * 3 + 2], 255];
+    }
+    img
+}
 
 fn snap(g: &mut Game, dir: &str, name: &str, mouse: (i32, i32)) {
     snap_n(g, dir, name, mouse, 12)
 }
 
 fn snap_n(g: &mut Game, dir: &str, name: &str, mouse: (i32, i32), frames: usize) {
-    g.ui.mx = mouse.0;
-    g.ui.my = mouse.1;
-    let mut field = Image::new(W, H);
-    let mut hud = Image::clear(W, H);
+    let (ow, oh) = out();
+    let fr = Frame::fit(ow, oh);
+    // the mouse given on the 960×540 layout, which stands in the middle of a bigger canvas
+    g.ui.mouse_at(mouse.0 + (fr.cw - W) / 2, mouse.1 + (fr.ch - H) / 2);
+    let mut field = Image::new(fr.cw, fr.ch);
+    let mut hud = Image::clear(fr.cw, fr.ch);
     // a few frames, so a hover has eased in and the fade is gone
     for _ in 0..frames {
-        field = Image::new(W, H);
-        hud = Image::clear(W, H);
+        field = Image::new(fr.cw, fr.ch);
+        hud = Image::clear(fr.cw, fr.ch);
         g.step_fade(0.05);
         g.draw_bg(&mut field);
         g.draw_ui(&mut hud);
         g.ui.end(0.05);
     }
-    let fr = Frame::fit(1920, 1080);
-    let mut buf = vec![0u8; 1920 * 1080 * 3];
-    camera::compose(&field, &hud, camera::whole(&fr), g.light(), &mut buf, &fr, 3);
-    let mut img = Image::new(1920, 1080);
-    for (i, p) in img.px.iter_mut().enumerate() {
-        *p = [buf[i * 3], buf[i * 3 + 1], buf[i * 3 + 2], 255];
-    }
-    img.save(&Path::new(dir).join(format!("{name}.png"))).expect("save");
+    picture(&field, &hud, camera::whole(&fr), g.light(), &fr).save(&Path::new(dir).join(format!("{name}.png"))).expect("save");
     println!("{dir}/{name}.png");
 }
 
-/// A battle on the field: `rec` at frame `f`, the camera at `level` (0 — the whole field), at 1080p.
+/// A battle on the field: `rec` at frame `f`, the camera at `level` (0 — the whole field).
 fn snap_battle(g: &mut Game, dir: &str, name: &str, rec: crate::playback::Record, f: f32, level: u8) {
     use crate::render::{self, FH, FW};
     g.demo.load(rec);
     g.demo.view.frame = f;
-    let mut field = Image::new(FW, FH);
+    let (ow, oh) = out();
+    let fr = Frame::fit(ow, oh).over(FW, FH);
+    let mut field = Image::new(fr.fw, fr.fh);
     render::draw_field(&mut field, &g.demo.assets, &g.demo.rec, &g.demo.sparks, &g.demo.view);
-    let mut hud = Image::clear(W, H);
+    let mut hud = Image::clear(fr.cw, fr.ch);
     render::draw_hud(&mut hud, &g.demo.assets, &g.demo.rec, &g.demo.view);
-    let fr = Frame::fit(1920, 1080).over(FW, FH);
     let cam = camera::at_level(&g.demo.rec, f, &fr, level, &crate::game::ZOOMS);
-    let mut buf = vec![0u8; 1920 * 1080 * 3];
-    camera::compose(&field, &hud, cam, 1.0, &mut buf, &fr, 3);
-    let mut img = Image::new(1920, 1080);
-    for (i, p) in img.px.iter_mut().enumerate() {
-        *p = [buf[i * 3], buf[i * 3 + 1], buf[i * 3 + 2], 255];
-    }
-    img.save(&Path::new(dir).join(format!("{name}.png"))).expect("save");
+    picture(&field, &hud, cam, 1.0, &fr).save(&Path::new(dir).join(format!("{name}.png"))).expect("save");
     println!("{dir}/{name}.png");
 }
 

@@ -16,7 +16,7 @@ const FADE: f32 = 12.0; // game frames of the fade from and to black around a ba
 const WING: f32 = 68.0; // video rows the interface's wing covers (34 px of art at 2×)
 
 /// The video's output: 1920×1080, the field from 1× (all of it) to 3×, the interface at 2×.
-const FRAME: Frame = Frame { w: OW, h: OH, fw: FW, fh: FH, zmin: 1.0, zmax: 3.0, zbase: 2.0, wing: WING, hud_scale: 2, hud_x0: 0 };
+const FRAME: Frame = Frame { w: OW, h: OH, fw: FW, fh: FH, fx0: 0, fy0: 0, zmin: 1.0, zmax: 3.0, zbase: 2.0, wing: WING, hud_scale: 2, hud_x0: 0, hud_y0: 0, cw: W, ch: H };
 
 /// The battles of `seeds` one after another as raw 1920×1080 RGB frames to stdout; the sounds to `sound_path`.
 pub fn run(demo: &mut Demo, seeds: &[u64], sound_path: &str) {

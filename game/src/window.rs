@@ -34,7 +34,8 @@ struct App {
     game: Game,
     window: Option<Arc<Window>>,
     pixels: Option<Pixels<'static>>,
-    /// The picture under the camera: the battlefield (render::FW×FH) in a battle, a screen's background (W×H) else.
+    /// The picture under the camera: the battlefield (render::FW×FH, widened to the window's proportions) in a battle,
+    /// a screen's background (as big as the interface's canvas) else.
     field: gfx::Image,
     bg: gfx::Image,
     /// A battle was on at the last picture (its first one puts the camera straight where it wants to be).
@@ -55,12 +56,9 @@ struct App {
 
 /// The output's frame, with the interface's whole factor as the settings ask (0 — the largest that fits).
 fn frame_for(w: u32, h: u32, scale: u8) -> Frame {
-    let mut fr = Frame::fit(w as i32, h as i32);
+    let fr = Frame::fit(w as i32, h as i32);
     if scale > 0 && (scale as i32) < fr.hud_scale {
-        let s = scale as i32;
-        fr.hud_scale = s;
-        fr.hud_x0 = (w as i32 - render::W * s) / 2;
-        fr.wing = 34.0 * s as f32;
+        return Frame::scaled(w as i32, h as i32, scale as i32);
     }
     fr
 }
@@ -146,13 +144,9 @@ impl App {
         match px.window_pos_to_pixel(self.cursor) {
             Ok((x, y)) => {
                 let (hx, hy) = self.frame.hud_point(x as i32, y as i32);
-                self.game.ui.mx = hx;
-                self.game.ui.my = hy;
+                self.game.ui.mouse_at(hx, hy);
             }
-            Err(_) => {
-                self.game.ui.mx = -1;
-                self.game.ui.my = -1;
-            }
+            Err(_) => self.game.ui.mouse_at(-1, -1),
         }
     }
 
@@ -165,7 +159,7 @@ impl App {
         }
         self.game.step_fade(dt);
         let battle = self.game.in_battle();
-        let mut hud = gfx::Image::clear(render::W, render::H);
+        let mut hud = gfx::Image::clear(self.frame.cw, self.frame.ch);
         let mut ff = 0.0;
         if battle {
             // between two ticks: the picture runs ahead by the part of a tick already gone, so a walk is smooth
@@ -176,11 +170,18 @@ impl App {
                 let part = 1.0 - (self.next.saturating_duration_since(now).as_secs_f32() / TICK.as_secs_f32()).clamp(0.0, 1.0);
                 d.view.frame = (tick + part * d.view.speed as f32).min(end);
             }
+            let over = self.frame.over(render::FW, render::FH);
+            if (self.field.w, self.field.h) != (over.fw, over.fh) {
+                self.field = gfx::Image::new(over.fw, over.fh);
+            }
             render::draw_field(&mut self.field, &d.assets, &d.rec, &d.sparks, &d.view);
             render::draw_hud(&mut hud, &d.assets, &d.rec, &d.view);
             ff = d.view.frame;
             d.view.frame = tick;
         } else {
+            if (self.bg.w, self.bg.h) != (self.frame.cw, self.frame.ch) {
+                self.bg = gfx::Image::new(self.frame.cw, self.frame.ch);
+            }
             self.game.draw_bg(&mut self.bg);
         }
         let started = battle && !self.was_battle;
@@ -188,7 +189,10 @@ impl App {
         let fr = self.under();
         // where the mouse is on the battlefield (through the camera), for a click on a fighter
         let (w, h) = (fr.w as f32, fr.h as f32);
-        self.game.field_mouse = Some((self.cam.cx + (self.cursor.0 - w / 2.0) / self.cam.z, self.cam.cy + (self.cursor.1 - h / 2.0) / self.cam.z));
+        self.game.field_mouse = Some((
+            self.cam.cx - fr.fx0 as f32 + (self.cursor.0 - w / 2.0) / self.cam.z,
+            self.cam.cy - fr.fy0 as f32 + (self.cursor.1 - h / 2.0) / self.cam.z,
+        ));
         self.game.draw_ui(&mut hud);
         self.game.ui.end(dt);
         // the camera's level: how close it may come to the clash (0 — the whole field)

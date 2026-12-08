@@ -306,6 +306,8 @@ pub struct Game {
     pub inspect: Option<(String, Vec<crate::screens::SheetItem>)>,
     /// Where the mouse is on the battlefield, in its art pixels (the window works it out through the camera).
     pub field_mouse: Option<(f32, f32)>,
+    /// The last screen background grown to a bigger canvas (its name, the canvas's size, the picture).
+    pub bg_wide: Option<(String, i32, i32, crate::gfx::Image)>,
     /// The bodies of the battle being watched, in its units' order (ours, then the enemy's).
     pub battle_bodies: Vec<sim::model::Template>,
     /// What the last battle came to, for the spoils' screen.
@@ -359,6 +361,7 @@ impl Game {
             army_top: 0,
             inspect: None,
             field_mouse: None,
+            bg_wide: None,
             battle_bodies: vec![],
             summary: None,
             hive: vec![],
@@ -826,8 +829,8 @@ impl Game {
             self.demo.view.hover = None;
             return;
         }
-        let (mx, my) = (self.ui.mx, self.ui.my);
-        let b = render::button_at(&self.demo.rec, &self.demo.view, mx, my);
+        let (mx, my) = (self.ui.gx, self.ui.gy);
+        let b = render::button_at(&self.demo.rec, &self.demo.view, mx, my, self.ui.cw, self.ui.ch);
         self.demo.view.hover = b;
         let ended = self.demo.view.frame as i32 >= self.demo.rec.frames() + 12;
         let clicked = if self.ui.released { b } else { None };
