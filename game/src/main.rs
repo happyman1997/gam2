@@ -476,7 +476,7 @@ mod flow {
         let mech = run.army.iter().position(|m| m.t.name == "Механик").unwrap();
         let gun = run.army.iter().position(|m| m.t.name == "Орудие").unwrap();
         assert!(run.take_find(&module("flail"), Some(&Target::Member(mech))));
-        assert!(run.take_find(&module("mortar"), Some(&Target::Member(gun))));
+        assert!(run.take_find(&module("long"), Some(&Target::Member(gun))));
         run.money = 10;
         g.run = Some(run);
         g.screen = Screen::Camp { stage: CampStage::Choose, said: String::new() };
@@ -506,12 +506,12 @@ mod flow {
         click(&mut g, at);
         let r = g.run.as_ref().unwrap();
         assert!(r.army[mech].mods.is_empty() && r.army[gun].mods.len() == 2, "the flail did not move: {:?}", r.army[gun].mods);
-        // the flail (second cell) melted into the mortar (first)
-        let (at_flail, at_mortar) = (cell(&g, gun, 1), cell(&g, gun, 0));
+        // the flail (second cell) melted into the long barrel (first)
+        let (at_flail, at_long) = (cell(&g, gun, 1), cell(&g, gun, 0));
         click(&mut g, at_flail);
-        click(&mut g, at_mortar);
+        click(&mut g, at_long);
         let r = g.run.as_ref().unwrap();
-        assert_eq!(r.army[gun].mods, vec!["mortar".to_string()]);
+        assert_eq!(r.army[gun].mods, vec!["long".to_string()]);
         assert_eq!(r.army[gun].level(0), 2);
         assert_eq!(r.money, 10 - MELT);
         // after the camp's choice the workshop's «back» goes to the camp's end, not to the choice again
@@ -1194,8 +1194,10 @@ mod flow {
             Trait::Spark, Trait::Drum, Trait::Shackle, Trait::Lone, Trait::Spyglass, Trait::Tar, Trait::Censer, Trait::Trap,
             Trait::Siege, Trait::Raider, Trait::Sergeant, Trait::Alpha, Trait::Ossuary,
             Trait::Gatling, Trait::Saw, Trait::Sweep, Trait::VenomSilk, Trait::Avenge, Trait::Hush, Trait::Pop, Trait::Gluttony,
-            Trait::SporeWind, Trait::PlagueMarrow,
+            Trait::SporeWind, Trait::PlagueMarrow, Trait::Anchor, Trait::Breaker, Trait::Reflector, Trait::Spring, Trait::SawLegs,
+            Trait::Tracks, Trait::Gasnet, Trait::Signal, Trait::Keystone,
         ];
+        let traits: Vec<Trait> = traits.into_iter().chain(sim::model::Build::ALL.map(|b| Trait::Build { b })).collect();
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
         let relics = sim::model::Artifact::ALL.map(|a| Trait::Awake { a });
         let pairs = sim::model::Pair::ALL.map(|p| Trait::Bond { p });
@@ -1218,7 +1220,8 @@ mod flow {
             Ability::Hurl { every: 4, range: 6 }, Ability::Blueprint { n: 8 }, Ability::Lay { every: 2 }, Ability::Swap { every: 4 },
             Ability::Swallow { every: 3 }, Ability::Pandemic { n: 2 }, Ability::Raise { every: 3, n: 3 }, Ability::Call { every: 4, n: 2 },
             Ability::Turret { die: 4, range: 4 }, Ability::Claw { every: 3 }, Ability::Rockets { every: 4, die: 6, bonus: 0, range: 6 },
-            Ability::Harpoon { every: 3, range: 5 }, Ability::Piledriver { every: 4 },
+            Ability::Harpoon { every: 3, range: 5 }, Ability::Piledriver { every: 4 }, Ability::Magnet { every: 3, repel: false },
+            Ability::Magnet { every: 2, repel: true },
         ];
         for ab in &abilities {
             let l = ability_line(ab);

@@ -1,6 +1,6 @@
 //! The battle: rounds and phases as in docs/CONCEPT.md («Ходы», «Удар и числа»).
 
-use crate::model::{Ability, Artifact, Dmg, Element, Pair, Template, Trait, Weather};
+use crate::model::{Ability, Artifact, Build, Dmg, Element, Pair, Template, Trait, Weather};
 use crate::rng::Rng;
 use std::cmp::Reverse;
 use std::collections::VecDeque;
@@ -63,6 +63,33 @@ pub const GORGE: u32 = 8;
 /// Цепная пила: how much deeper each blow in a row at the same one bites, and how deep it goes.
 pub const SAW_BITE: i32 = 3;
 pub const SAW_DEEP: i32 = 9;
+/// Магнит: how far it pulls from.
+pub const MAGNET_REACH: i32 = 3;
+/// Ноги-пилы: the cut's die (slashing).
+pub const SAW_LEGS_DIE: u32 = 4;
+/// Пружинный рывок: how far it springs.
+pub const SPRING_REACH: i32 = 6;
+/// Развёртывание: how near an enemy deploys a construction golem.
+pub const DEPLOY_NEAR: i32 = 3;
+/// Бойницы: how much farther the tower shoots.
+pub const LOOPHOLE_REACH: u32 = 2;
+/// Громовая вышка: how often, how far.
+pub const TOWER_EVERY: u32 = 2;
+pub const TOWER_REACH: i32 = 4;
+/// Смоляной котёл: how often, how deep before it.
+pub const CAULDRON_EVERY: u32 = 3;
+pub const CAULDRON_DEPTH: i32 = 2;
+/// Подъёмная стрела: how often, how far it sets the lifted one down.
+pub const CRANE_EVERY: u32 = 3;
+pub const CRANE_REACH: i32 = 2;
+/// Полевая кузня: how often, how far, how much.
+pub const FORGE_EVERY: u32 = 2;
+pub const FORGE_REACH: i32 = 2;
+pub const FORGE_MEND: i32 = 6;
+/// The Devourer at his second stage: his size on the field (3×3 cells).
+pub const DEVOURER_BIG: u32 = 6;
+/// Гаснет: how many rounds the firebox stays out.
+pub const DOUSE: u32 = 2;
 /// Гроза: strikes from the sky a round. Землетрясение: the ground splits every this many rounds, at most this often.
 pub const STRIKES: u32 = 2;
 pub const QUAKE_EVERY: u32 = 4;
@@ -275,6 +302,18 @@ pub struct Unit {
     pub hot_at: u32,
     /// Удержание: held, it is going round its own to its holder, up to this round (it keeps on, not turns back).
     pub rounding: u32,
+    /// Отражатель: its one reflection is spent (a battle's, a wave's in the defense).
+    pub reflected: bool,
+    /// Якорь: rooted for good — an enemy came beside it (a battle's, a wave's in the defense).
+    pub rooted: bool,
+    /// A construction golem deployed (a building now: it walks no more, nothing moves it).
+    pub deployed: bool,
+    /// Гаснет: its firebox out — heat and fire modules silent up to and including this round.
+    pub doused_until: u32,
+    /// Ноги-пилы: the round a saw last cut it (one cut a round).
+    pub sawn: u32,
+    /// Пресс: its one crush is spent.
+    pub pressed: bool,
 }
 
 impl Unit {
@@ -406,6 +445,32 @@ pub enum Cast {
     Harpoon,
     /// Пневмомолот: a pile-drive at `t`.
     Piledriver,
+    /// Магнит: `t` pulled up to `u`.
+    Magnet,
+    /// Отталкивание: `u` throws back all the enemies beside it.
+    Repel,
+    /// Отражатель: the blow at `u` comes back at `t`.
+    Reflect,
+    /// Отбойник: `t` crushed against what stands behind it — the blow double.
+    Breaker,
+    /// Ноги-пилы: `u` rolling past cuts `t`.
+    SawCut,
+    /// Гусеницы: `u` rolls over `t`.
+    Crush,
+    /// A construction golem `u` deploys.
+    Deploy,
+    /// Смоляной котёл: boiling tar poured before `u` (`t`: one caught in it).
+    Cauldron,
+    /// Пресс: `t` crushed.
+    Press,
+    /// Громовая вышка: lightning at `t`.
+    Tower,
+    /// Подъёмная стрела: `t` lifted out of the fight.
+    Crane,
+    /// Полевая кузня: `t` mended.
+    Forge,
+    /// Гаснет: `u`'s firebox put out.
+    Douse,
 }
 
 #[derive(Clone, Debug)]
@@ -535,6 +600,8 @@ struct Hit {
     stun: bool,
     /// Knocked back away from this one rather than from the attacker (the body the Colossus hurled down on them).
     from: Option<usize>,
+    /// Отбойник: it knocks back, or, no room behind, it strikes double.
+    breaker: bool,
 }
 
 pub struct Battle {
@@ -550,6 +617,8 @@ pub struct Battle {
     pub log: Option<Vec<Event>>,
     /// Target marked by each side's Hive Mind.
     mark: [Option<usize>; 2],
+    /// Якорь: whether a side has an anchor on the field (read as the battle begins).
+    anchored: [bool; 2],
     /// The way-finding's own scratch (kept to spare an allocation a step): what each place costs to fight from, the
     /// first step of the way to each place.
     aim: Vec<u8>,
@@ -635,6 +704,7 @@ impl Battle {
             round: 0,
             log: None,
             mark: [None, None],
+            anchored: [false, false],
             aim: vec![],
             hold: vec![],
             first: vec![],
@@ -962,6 +1032,12 @@ impl Battle {
             grip: None,
             hot_at: 0,
             rounding: 0,
+            reflected: false,
+            rooted: false,
+            deployed: false,
+            doused_until: 0,
+            sawn: 0,
+            pressed: false,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -1096,11 +1172,32 @@ impl Battle {
     /// A unit's cells freed (it has fallen, left, been taken off): a building's layer or the bodies'.
     fn lift(&mut self, t: usize) {
         let (size, x, y) = (self.units[t].t.size, self.units[t].x, self.units[t].y);
-        if self.units[t].t.has(Trait::Building) {
+        if self.units[t].t.has(Trait::Building) || self.gate(t) {
             self.grid.sub_block(size, x, y);
         } else {
             self.grid.sub(size, x, y);
         }
+    }
+
+    /// Створки: a golem deployed as a gate — on the buildings' layer: its own walk through it, the enemy does not.
+    fn gate(&self, t: usize) -> bool {
+        self.units[t].deployed && self.units[t].t.build() == Some(Build::Gates)
+    }
+
+    /// Whether nothing moves `j` (no knockback, pull, throw, swap): the unstoppable, one rooted by its anchor, a golem
+    /// deployed.
+    fn rooted(&self, j: usize) -> bool {
+        let u = &self.units[j];
+        u.t.has(Trait::Unstoppable) || u.t.has(Trait::Anchor) || u.deployed
+    }
+
+    /// Whether `i` walks no more: rooted by its anchor once an enemy came beside it, or deployed.
+    fn planted(&mut self, i: usize) -> bool {
+        if self.units[i].t.has(Trait::Anchor) && !self.units[i].rooted {
+            let side = self.units[i].side;
+            self.units[i].rooted = self.live.iter().any(|&k| self.units[k].side != side && self.units[k].present() && self.dist(i, k) <= 1);
+        }
+        self.units[i].rooted || self.units[i].deployed
     }
 
     /// A body put on the field mid-battle (a building, a golem cast, a body hatched), as close to `(x, y)` as there is
@@ -1372,6 +1469,12 @@ impl Battle {
     // ---------------------------------------------------------------- movement
     fn movement(&mut self) {
         self.garrison = [self.garrisoned(0), self.garrisoned(1)];
+        // the grown Devourer spreads out where there was no room for him before
+        for i in 0..self.units.len() {
+            if self.units[i].growth >= 2 && self.units[i].t.size < DEVOURER_BIG && self.units[i].present() {
+                self.swell(i);
+            }
+        }
         if self.first_round() {
             // Подкидыши: two larvae hatch behind the enemy's lines — beside its rearmost body; at the second level
             // (Из-под ног) they burst out under the enemy's feet, those beside them stunned; at the third (Кукушата)
@@ -1410,6 +1513,10 @@ impl Battle {
                 if self.units[i].present() && self.units[i].t.has(Trait::Leap) {
                     self.leap(i);
                 }
+                // Пружинный рывок: it springs to the nearest enemy
+                if self.units[i].present() && self.units[i].t.has(Trait::Spring) {
+                    self.jump(i, false);
+                }
                 if self.units[i].present() && self.units[i].t.has(Trait::Changeling) {
                     let side = self.units[i].side;
                     if let Some(w) = self.live.iter().copied().find(|&k| {
@@ -1420,6 +1527,7 @@ impl Battle {
                 }
             }
         }
+        self.deployment();
         for step in 1..=4u32 {
             for i in 0..self.units.len() {
                 // three steps a round at most; «В атаку!»: side 0's army a step more
@@ -1427,23 +1535,319 @@ impl Battle {
                 if !self.units[i].present() || speed < step || self.units[i].glued_until >= self.round || self.units[i].stuck_until >= self.round {
                     continue;
                 }
-                if self.mired(i) {
+                if self.mired(i) || self.planted(i) {
                     continue;
                 }
+                let at = (self.units[i].x, self.units[i].y);
                 if self.units[i].t.has(Trait::Flyer) && !self.units[i].fleeing {
                     if step == 1 {
                         self.fly(i);
                     }
-                    continue;
+                } else {
+                    self.step_unit(i);
                 }
-                self.step_unit(i);
+                // Ноги-пилы: rolling on, it cuts those it comes beside
+                if self.units[i].present() && self.units[i].t.has(Trait::SawLegs) && (self.units[i].x, self.units[i].y) != at {
+                    self.saw(i);
+                }
             }
         }
     }
 
+    /// Ноги-пилы: the enemies beside where it has rolled — 1–4 slashing, one cut a round each.
+    fn saw(&mut self, i: usize) {
+        let round = self.round;
+        let near: Vec<usize> = self.enemies_of(i).filter(|&k| self.dist(i, k) <= 1 && self.units[k].sawn != round && !self.is_wall(k)).collect();
+        for k in near {
+            self.units[k].sawn = round;
+            self.ev(Event::Cast { u: i, kind: Cast::SawCut, t: k });
+            let raw = self.rng.damage(SAW_LEGS_DIE, 0);
+            self.apply(Hit { attacker: i, target: k, raw, dmg: Dmg::Slash, melee: true, ..Default::default() });
+        }
+    }
+
+    /// Развёртывание: the construction golems deploy — as an enemy comes within `DEPLOY_NEAR` cells, or all at once on
+    /// the 2nd round while their Architect stands (Сигнал к развёртыванию).
+    fn deployment(&mut self) {
+        let signal = [0u8, 1].map(|s| self.live.iter().any(|&k| self.units[k].side == s && self.units[k].present() && self.units[k].t.has(Trait::Signal)));
+        let signalled = self.round >= self.began + 2;
+        let n = self.live.len();
+        for k in 0..n {
+            let i = self.live[k];
+            let u = &self.units[i];
+            if !u.present() || u.deployed || u.fleeing || u.t.build().is_none() {
+                continue;
+            }
+            let near = self.enemies_of(i).any(|j| !self.is_wall(j) && self.dist(i, j) <= DEPLOY_NEAR);
+            if near || (signalled && signal[u.side as usize % 2]) {
+                self.unfold(i);
+            }
+        }
+    }
+
+    /// A construction golem deploys: a building from now on (`Build`).
+    fn unfold(&mut self, i: usize) {
+        let Some(b) = self.units[i].t.build() else { return };
+        self.units[i].deployed = true;
+        self.ev(Event::Cast { u: i, kind: Cast::Deploy, t: i });
+        let (side, size, x, y, f) = (self.units[i].side, self.units[i].t.size, self.units[i].x, self.units[i].y, self.units[i].fp());
+        match b {
+            Build::Loopholes => self.units[i].t.range += LOOPHOLE_REACH,
+            // a wall segment on either side of it, in line with its front
+            Build::ShieldWall => {
+                let front = if side % 2 == 0 { x + f - 1 } else { x };
+                let wall = crate::data::unit("stena");
+                for wy in [y - 1, y + f] {
+                    if self.grid.can_place(side, wall.size, front, wy) {
+                        let w = self.place(side, wall.clone(), front, wy);
+                        self.ev(Event::Summon { u: w });
+                        self.ev(Event::Cast { u: i, kind: Cast::Lay, t: w });
+                    }
+                }
+            }
+            // off the bodies' layer onto the buildings': its own walk through, the enemy does not
+            Build::Gates => {
+                self.grid.sub(size, x, y);
+                self.grid.add_block(side, size, x, y);
+            }
+            _ => {}
+        }
+    }
+
+    /// What a deployed golem does in its turn, besides its blow (`Build`).
+    fn built(&mut self, i: usize, b: Build, hits: &mut Vec<Hit>) {
+        let round = self.round;
+        match b {
+            // Пресс: the first enemy beside it is crushed — the biggest of those there
+            Build::Press if !self.units[i].pressed => {
+                let near = self.adjacent_enemies(i).into_iter().filter(|&j| !self.is_wall(j)).max_by_key(|&j| (self.units[j].t.size, self.units[j].hp, Reverse(j)));
+                if let Some(j) = near {
+                    self.units[i].pressed = true;
+                    self.ev(Event::Cast { u: i, kind: Cast::Press, t: j });
+                    hits.push(Hit { attacker: i, target: j, raw: self.rng.damage(21, 3), dmg: Dmg::Blunt, melee: true, ..Default::default() });
+                }
+            }
+            Build::Tower if round.is_multiple_of(TOWER_EVERY) => {
+                let near = self.enemies_of(i).filter(|&j| !self.is_wall(j) && self.dist(i, j) <= TOWER_REACH).min_by_key(|&j| (self.dist(i, j), j));
+                if let Some(j) = near {
+                    self.ev(Event::Cast { u: i, kind: Cast::Tower, t: j });
+                    hits.push(Hit { attacker: i, target: j, raw: self.rng.damage(8, 2), dmg: Dmg::Shock, ..Default::default() });
+                }
+            }
+            Build::Cauldron if round.is_multiple_of(CAULDRON_EVERY) && self.units[i].doused_until < round => self.cauldron(i),
+            Build::Crane if round.is_multiple_of(CRANE_EVERY) => self.crane(i),
+            Build::Forge if round.is_multiple_of(FORGE_EVERY) => self.field_forge(i),
+            _ => {}
+        }
+    }
+
+    /// Смоляной котёл: boiling tar on the cells before it, `CAULDRON_DEPTH` deep and a cell wider than it each way — the
+    /// enemies on them are held fast next round, and the tar lies there and burns like oil. Only with someone to catch.
+    fn cauldron(&mut self, i: usize) {
+        let (side, x, y, f) = (self.units[i].side, self.units[i].x, self.units[i].y, self.units[i].fp());
+        let ahead = if side % 2 == 0 { 1 } else { -1 };
+        let front = if ahead > 0 { x + f } else { x - 1 };
+        let mut cells = vec![];
+        for d in 0..CAULDRON_DEPTH {
+            for cy in y - 1..=y + f {
+                let cx = front + ahead * d;
+                if cx >= 0 && cy >= 0 && cx < W && cy < H {
+                    cells.push(Grid::idx(cx, cy));
+                }
+            }
+        }
+        let caught: Vec<usize> =
+            self.enemies_of(i).filter(|&j| !self.is_wall(j) && !self.units[j].t.has(Trait::Flyer) && self.cells_of(j).any(|c| cells.contains(&c))).collect();
+        if caught.is_empty() {
+            return;
+        }
+        self.ev(Event::Cast { u: i, kind: Cast::Cauldron, t: caught[0] });
+        for &c in &cells {
+            if self.ground[c] != CRUST {
+                self.ground[c] = OIL;
+            }
+        }
+        let round = self.round;
+        for j in caught {
+            if !self.units[j].t.has(Trait::Unstoppable) {
+                self.units[j].stuck_until = self.units[j].stuck_until.max(round + 1);
+            }
+        }
+    }
+
+    /// Подъёмная стрела: a golem of its own beside it, below half its health with an enemy at it, lifted out of the
+    /// fight — set down within `CRANE_REACH` of the crane where the enemy is farthest (farther than it was).
+    fn crane(&mut self, i: usize) {
+        let side = self.units[i].side;
+        let lift = self.live.iter().copied()
+            .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem && !self.rooted(k))
+            .filter(|&k| self.dist(i, k) <= 1 && self.units[k].hp * 2 < self.units[k].t.hp && self.enemies_of(k).any(|j| self.dist(k, j) <= 1))
+            .min_by_key(|&k| (self.units[k].hp, k));
+        let Some(k) = lift else { return };
+        let (size, x, y, f) = (self.units[k].t.size, self.units[k].x, self.units[k].y, self.units[k].fp());
+        let (ix, iy, ifp) = (self.units[i].x, self.units[i].y, self.units[i].fp());
+        let safety = |b: &Battle, nx: i32, ny: i32| b.enemies_of(k).map(|j| rect_dist(nx, ny, f, b.units[j].x, b.units[j].y, b.units[j].fp())).min().unwrap_or(99);
+        let here = safety(self, x, y);
+        self.grid.sub(size, x, y);
+        let mut best: Option<(i32, i32, i32)> = None;
+        for ny in iy - CRANE_REACH - f..=iy + ifp + CRANE_REACH {
+            for nx in ix - CRANE_REACH - f..=ix + ifp + CRANE_REACH {
+                if rect_dist(nx, ny, f, ix, iy, ifp) <= CRANE_REACH && self.grid.can_place(side, size, nx, ny) {
+                    let s = safety(self, nx, ny);
+                    if s > here && best.is_none_or(|b| s > b.0) {
+                        best = Some((s, nx, ny));
+                    }
+                }
+            }
+        }
+        match best {
+            Some((_, nx, ny)) => {
+                self.ev(Event::Cast { u: i, kind: Cast::Crane, t: k });
+                self.move_to(k, nx, ny);
+            }
+            None => self.grid.add(side, size, x, y),
+        }
+    }
+
+    /// Полевая кузня: the most worn golem of its own within `FORGE_REACH` cells mended `FORGE_MEND`.
+    fn field_forge(&mut self, i: usize) {
+        let side = self.units[i].side;
+        let worn = self.live.iter().copied()
+            .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem)
+            .filter(|&k| self.dist(i, k) <= FORGE_REACH && self.units[k].hp < self.units[k].t.hp && self.mendable(k))
+            .max_by_key(|&k| (self.units[k].t.hp - self.units[k].hp, Reverse(k)));
+        let Some(k) = worn else { return };
+        let heal = FORGE_MEND.min(self.units[k].t.hp - self.units[k].hp);
+        self.units[k].hp += heal;
+        self.ev(Event::Cast { u: i, kind: Cast::Forge, t: k });
+        self.ev(Event::Heal { u: i, t: k, amount: heal });
+    }
+
+    /// Магнит: the enemies within `MAGNET_REACH` cells (not bigger than it, not rooted) pulled up to it, a step at a time
+    /// while there is room; one in the air comes down, stunned.
+    fn magnet(&mut self, i: usize) {
+        let me = self.units[i].t.size;
+        let mut pulled: Vec<usize> = self
+            .enemies_of(i)
+            .filter(|&j| (2..=MAGNET_REACH).contains(&self.dist(i, j)) && !self.rooted(j) && !self.is_wall(j))
+            .filter(|&j| !self.units[j].t.has(Trait::Building) && !self.units[j].t.has(Trait::Cloud) && self.units[j].t.size <= me)
+            .collect();
+        pulled.sort_by_key(|&j| (self.dist(i, j), j));
+        let (mx, my, mf) = (self.units[i].x, self.units[i].y, self.units[i].fp());
+        for j in pulled {
+            let (side, size, f) = (self.units[j].side, self.units[j].t.size, self.units[j].fp());
+            let mut moved = false;
+            for _ in 0..MAGNET_REACH {
+                let (x, y) = (self.units[j].x, self.units[j].y);
+                let d = rect_dist(x, y, f, mx, my, mf);
+                if d <= 1 || !self.units[j].present() {
+                    break;
+                }
+                self.grid.sub(size, x, y);
+                let step = DIRS
+                    .iter()
+                    .map(|&(dx, dy)| (x + dx, y + dy))
+                    .filter(|&(nx, ny)| self.grid.can_place(side, size, nx, ny))
+                    .min_by_key(|&(nx, ny)| (rect_dist(nx, ny, f, mx, my, mf), center_d2(nx, ny, f, mx, my, mf)))
+                    .filter(|&(nx, ny)| rect_dist(nx, ny, f, mx, my, mf) < d);
+                let Some((nx, ny)) = step else {
+                    self.grid.add(side, size, x, y);
+                    break;
+                };
+                if !moved {
+                    self.ev(Event::Cast { u: i, kind: Cast::Magnet, t: j });
+                    moved = true;
+                }
+                self.move_to(j, nx, ny);
+            }
+            if moved && self.units[j].t.has(Trait::Flyer) {
+                self.stun(j);
+            }
+        }
+    }
+
+    /// Отталкивание (the magnet's third level): with three or more enemies beside it, it throws them all back.
+    fn repel(&mut self, i: usize) {
+        let adj = self.adjacent_enemies(i);
+        if adj.len() < 3 {
+            return;
+        }
+        self.ev(Event::Cast { u: i, kind: Cast::Repel, t: i });
+        let me = self.units[i].t.size;
+        for j in adj {
+            if self.units[j].present() && !self.rooted(j) && !self.is_wall(j) && !self.units[j].t.has(Trait::Building) && self.units[j].t.size <= me {
+                self.knockback(j, i);
+            }
+        }
+    }
+
+    /// Гусеницы: the straight step toward `(tx, ty)` is shut by enemies two sizes smaller (and only them) — it rolls over
+    /// them: each takes 1–6 +2 crushing, the survivors are thrown aside, and if the way is clear it rolls on. True when it
+    /// has done so (the unit back on the grid); false leaves it off the grid for its plain step.
+    fn crush_on(&mut self, i: usize, tx: i32, ty: i32, tf: i32) -> bool {
+        let (side, size, x, y, f) = (self.units[i].side, self.units[i].t.size, self.units[i].x, self.units[i].y, self.units[i].fp());
+        let step = DIRS
+            .iter()
+            .map(|&(dx, dy)| (x + dx, y + dy))
+            .filter(|&(nx, ny)| nx >= 0 && ny >= 0 && nx + f <= W && ny + f <= H)
+            .min_by_key(|&(nx, ny)| (rect_dist(nx, ny, f, tx, ty, tf), center_d2(nx, ny, f, tx, ty, tf)));
+        let Some((nx, ny)) = step else { return false };
+        if rect_dist(nx, ny, f, tx, ty, tf) >= rect_dist(x, y, f, tx, ty, tf) || self.grid.can_place(side, size, nx, ny) {
+            return false;
+        }
+        let under: Vec<usize> = self
+            .live
+            .iter()
+            .copied()
+            .filter(|&k| {
+                let u = &self.units[k];
+                k != i && u.present() && u.x < nx + f && nx < u.x + u.fp() && u.y < ny + f && ny < u.y + u.fp()
+            })
+            .collect();
+        let crushable = |b: &Battle, k: usize| {
+            let u = &b.units[k];
+            u.side != side && !b.is_wall(k) && !u.t.has(Trait::Building) && !u.t.has(Trait::Flyer) && !b.rooted(k) && u.t.size + 2 <= size
+        };
+        if under.is_empty() || !under.iter().all(|&k| crushable(self, k)) {
+            return false;
+        }
+        self.grid.add(side, size, x, y);
+        self.ev(Event::Cast { u: i, kind: Cast::Crush, t: under[0] });
+        let (dx, dy) = (nx - x, ny - y);
+        for &k in &under {
+            let raw = self.rng.damage(6, 2);
+            self.apply(Hit { attacker: i, target: k, raw, dmg: Dmg::Blunt, melee: true, ..Default::default() });
+            // thrown aside, off its way: to one side, the other, else on ahead
+            if self.units[k].present() && !self.push(k, dy, dx) && !self.push(k, -dy, -dx) {
+                self.push(k, dx, dy);
+            }
+        }
+        if !self.units[i].present() {
+            return true;
+        }
+        self.grid.sub(size, x, y);
+        if self.grid.can_place(side, size, nx, ny) {
+            self.move_to(i, nx, ny);
+        } else {
+            self.grid.add(side, size, x, y);
+        }
+        true
+    }
+
     /// Jump next to the farthest enemy within 6 cells (into the back rows).
     fn leap(&mut self, i: usize) {
-        let Some(tj) = self.enemies_of(i).filter(|&j| self.dist(i, j) <= 6).max_by_key(|&j| (self.dist(i, j), Reverse(j))) else { return };
+        self.jump(i, true);
+    }
+
+    /// A jump next to an enemy within `SPRING_REACH` cells: the farthest (`far`, into the back rows), else the nearest
+    /// not beside it yet (Пружинный рывок — not when one is beside it already).
+    fn jump(&mut self, i: usize, far: bool) {
+        if !far && !self.adjacent_enemies(i).is_empty() {
+            return;
+        }
+        let pick = self.enemies_of(i).filter(|&j| self.dist(i, j) <= SPRING_REACH && (far || !self.is_wall(j)));
+        let tj = if far { pick.max_by_key(|&j| (self.dist(i, j), Reverse(j))) } else { pick.min_by_key(|&j| (self.dist(i, j), j)) };
+        let Some(tj) = tj else { return };
         let (side, size, x, y, f) = {
             let u = &self.units[i];
             (u.side, u.t.size, u.x, u.y, u.fp())
@@ -1530,6 +1934,15 @@ impl Battle {
             return;
         }
         let Some((tj, d)) = self.goal(i) else { return };
+        // Гусеницы: small enemies in its way — the one it goes for too — are rolled over, not walked round
+        if self.units[i].t.has(Trait::Tracks) {
+            let (tx, ty, tf) = (self.units[tj].x, self.units[tj].y, self.units[tj].fp());
+            self.grid.sub(size, x, y);
+            if self.crush_on(i, tx, ty, tf) {
+                return;
+            }
+            self.grid.add(side, size, x, y);
+        }
         let reach = self.units[i].t.range.max(1) as i32;
         if d <= reach {
             return;
@@ -1795,6 +2208,13 @@ impl Battle {
         if !self.units[i].t.has(Trait::Flyer) && !self.has_set(side, Element::Wing) && self.cells_of(i).any(|c| self.rift[c]) {
             self.units[i].stuck_until = self.round;
         }
+        // Якорь: an enemy on foot that steps beside a rooted anchor is held there for the round
+        if !self.units[i].t.has(Trait::Flyer) && self.anchored[1 - side as usize % 2] {
+            let held = self.live.iter().any(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Anchor) && self.dist(i, k) <= 1);
+            if held {
+                self.units[i].stuck_until = self.units[i].stuck_until.max(self.round);
+            }
+        }
         // Трясина: in the nest set's slime the enemy sinks and walks no farther this round
         if !self.units[i].t.has(Trait::Flyer) && self.has_set(1 - side % 2, Element::Nest) && self.on_ground(i, GOO) {
             self.units[i].stuck_until = self.round;
@@ -2007,6 +2427,13 @@ impl Battle {
         self.carry = [0, 0];
         self.army0 = [0, 0];
         self.bannered = [false, false];
+        // what is once a battle comes back with a new one (a wave in the defense): the reflection, the press
+        for u in &mut self.units {
+            u.reflected = false;
+            u.pressed = false;
+            u.rooted = false;
+        }
+        self.anchored = [0u8, 1].map(|s| self.units.iter().any(|u| u.side == s && u.present() && u.t.has(Trait::Anchor)));
         self.banner = [false, false];
         self.overcharge = [false, false];
         for u in self.units.iter().filter(|u| u.present()) {
@@ -2288,6 +2715,8 @@ impl Battle {
             }
         }
         let powered = self.powered(i);
+        // Гаснет: the firebox out — the fire modules silent
+        let doused = self.units[i].doused_until >= round;
         let every_of = |every: u32, dmg: Dmg| if powered && matches!(dmg, Dmg::Fire | Dmg::Shock) { (every - 1).max(1) } else { every };
         // the Foundry's limb mounts work besides the blow, whatever else the golem does this round: an ability that takes
         // the blow's place (a throw, a quake) must not take theirs too
@@ -2317,7 +2746,7 @@ impl Battle {
                         hits.push(Hit { attacker: i, target: j, raw: self.rng.damage(6, 0), dmg: Dmg::Blunt, ..Default::default() });
                     }
                 }
-                Ability::Rockets { every, die, bonus, range } if round.is_multiple_of(every_of(every, Dmg::Fire)) => {
+                Ability::Rockets { every, die, bonus, range } if round.is_multiple_of(every_of(every, Dmg::Fire)) && !doused => {
                     // into the thickest of them: the enemy with the most of its own round it
                     let crowd = |b: &Battle, c: usize| b.enemies_of(i).filter(|&k| b.dist(k, c) <= 1).count();
                     let aim = self
@@ -2334,7 +2763,21 @@ impl Battle {
                     }
                 }
                 Ability::Harpoon { every, range } if round.is_multiple_of(every) => self.harpoon(i, range, hits),
+                Ability::Magnet { every, repel } => {
+                    if repel {
+                        self.repel(i);
+                    }
+                    if round.is_multiple_of(every) {
+                        self.magnet(i);
+                    }
+                }
                 _ => {}
+            }
+        }
+        // a deployed golem works as its build does, besides its blow
+        if self.units[i].deployed {
+            if let Some(b) = self.units[i].t.build() {
+                self.built(i, b, hits);
             }
         }
         let abilities = self.units[i].t.abilities.clone();
@@ -2352,7 +2795,7 @@ impl Battle {
                         return;
                     }
                 }
-                Ability::Fireball { every, die, bonus, range } if round.is_multiple_of(every_of(every, Dmg::Fire)) => {
+                Ability::Fireball { every, die, bonus, range } if round.is_multiple_of(every_of(every, Dmg::Fire)) && !doused => {
                     if let Some(tj) = self.ranged_target(i, range) {
                         self.ev(Event::Cast { u: i, kind: Cast::Fireball, t: tj });
                         let victims: Vec<usize> = self.enemies_of(i).filter(|&v| self.dist(v, tj) <= 1).collect();
@@ -2397,7 +2840,7 @@ impl Battle {
                         }
                     }
                 }
-                Ability::Volley { every, die, bonus, dmg } if round.is_multiple_of(every_of(every, dmg)) => {
+                Ability::Volley { every, die, bonus, dmg } if round.is_multiple_of(every_of(every, dmg)) && !(doused && dmg == Dmg::Fire) => {
                     if let Some(tj) = self.ranged_target(i, self.units[i].t.range) {
                         self.ev(Event::Cast { u: i, kind: Cast::Volley, t: tj });
                         let victims: Vec<usize> = self.enemies_of(i).filter(|&v| self.dist(v, tj) <= 1).collect();
@@ -2556,7 +2999,8 @@ impl Battle {
                 _ => {}
             }
         }
-        if self.units[i].t.has(Trait::NoAttack) {
+        // Долгая стройка: a construction golem strikes nothing till it has deployed
+        if self.units[i].t.has(Trait::NoAttack) || (self.units[i].t.build().is_some() && !self.units[i].deployed) {
             return;
         }
         self.normal_attack(i, hits);
@@ -2632,7 +3076,7 @@ impl Battle {
         let Some(t) = self
             .adjacent_enemies(i)
             .into_iter()
-            .filter(|&j| self.units[j].t.size <= 5 && !self.units[j].t.has(Trait::Unstoppable) && !self.is_wall(j))
+            .filter(|&j| self.units[j].t.size <= 5 && !self.rooted(j) && !self.is_wall(j))
             .max_by_key(|&j| (self.units[j].t.size, self.units[j].hp, Reverse(j)))
         else {
             return false;
@@ -2685,7 +3129,7 @@ impl Battle {
             .filter(|&j| (2..=range as i32).contains(&self.dist(i, j)))
             .filter(|&j| {
                 let u = &self.units[j];
-                !self.is_wall(j) && u.t.size <= me && !u.t.has(Trait::Unstoppable) && !u.t.has(Trait::Building) && !u.t.has(Trait::Boss) && !u.t.has(Trait::Ghost)
+                !self.is_wall(j) && u.t.size <= me && !self.rooted(j) && !u.t.has(Trait::Building) && !u.t.has(Trait::Boss) && !u.t.has(Trait::Ghost)
             })
             .max_by_key(|&j| (self.units[j].t.die as i32 + 2 * self.units[j].t.bonus, Reverse(self.dist(i, j)), Reverse(j)))
         else {
@@ -2900,7 +3344,7 @@ impl Battle {
             .enemies_of(i)
             .filter(|&j| {
                 let t = &self.units[j].t;
-                (t.range > 1 || t.has(Trait::Caster) || t.has(Trait::Leader)) && !t.has(Trait::Unstoppable) && !t.has(Trait::Wall) && t.is_army()
+                (t.range > 1 || t.has(Trait::Caster) || t.has(Trait::Leader)) && !t.has(Trait::Unstoppable) && !t.has(Trait::Anchor) && !t.has(Trait::Wall) && t.is_army()
             })
             .max_by_key(|&j| (safety(self, j), Reverse(j)))
         else {
@@ -3180,6 +3624,8 @@ impl Battle {
             (t.die, t.bonus, t.dmg, t.range + u32::from(t.range > 1 && self.units[i].aura & AURA_REACH != 0))
         };
         let dmg = self.mimic_dmg(i, dmg);
+        // Гаснет: with the firebox out a fire blow is only a blow
+        let dmg = if dmg == Dmg::Fire && self.units[i].doused_until >= self.round { Dmg::Blunt } else { dmg };
         let probivnoy = self.units[i].t.has(Trait::Probivnoy);
         if self.units[i].t.has(Trait::Caster) {
             // a spell: no secondary weapon; in melee it goes off one time in four; full power at any range
@@ -3243,7 +3689,8 @@ impl Battle {
             } else {
                 1
             };
-            hits.push(Hit { attacker: i, target: j, raw, dmg, probivnoy, venom, infect, ignite, ..Default::default() });
+            let breaker = self.units[i].t.has(Trait::Breaker);
+            hits.push(Hit { attacker: i, target: j, raw, dmg, probivnoy, venom, infect, ignite, breaker, ..Default::default() });
             for _ in 1..barrels {
                 let mut r = self.roll(i, die, bonus + self.units[i].zeal);
                 if far_half && !self.units[i].t.has(Trait::Navodka) && !self.units[i].t.has(Trait::Awake { a: Artifact::Truba }) {
@@ -3444,9 +3891,10 @@ impl Battle {
             if self.on_enemy(v, &self.web) && self.units[v].side != self.units[i].side {
                 raw = raw * 3 / 2;
             }
-            let ignite = mimic & MIMIC_FIRE != 0 || self.units[i].t.has(Trait::Blazing) || self.units[i].t.has(Trait::Torch);
+            let torch = self.units[i].t.has(Trait::Torch) && self.units[i].doused_until < self.round;
+            let ignite = mimic & MIMIC_FIRE != 0 || self.units[i].t.has(Trait::Blazing) || torch;
             let knock = charge || self.has_set(self.units[i].side, Element::Impact);
-            hits.push(Hit { attacker: i, target: v, raw, dmg, probivnoy, gaps: gaps && v == j, melee: true, knock, venom, infect, ignite, stun: false, from: None });
+            hits.push(Hit { attacker: i, target: v, raw, dmg, probivnoy, gaps: gaps && v == j, melee: true, knock, venom, infect, ignite, ..Default::default() });
             // Длинные лапы: the sting goes on into the one right behind
             if self.units[i].t.has(Trait::Reach) {
                 let dv = self.dist(i, v);
@@ -3540,7 +3988,7 @@ impl Battle {
         if self.units[h.attacker].aura & AURA_FIRE != 0 {
             h.ignite = true;
         }
-        if !h.melee && (self.units[t].aura & AURA_COVER != 0 || self.behind_wall(t)) {
+        if !h.melee && (self.units[t].aura & AURA_COVER != 0 || self.behind_wall(t) || self.loophole(t)) {
             h.raw = (h.raw + 1) / 2;
         }
         if self.units[t].t.has(Trait::Ghost) {
@@ -3598,7 +4046,32 @@ impl Battle {
                 t = k;
             }
         }
+        // Отражатель: an enemy's first blow at it in the battle comes back at the one who struck, of the same kind
+        let a0 = h.attacker;
+        if self.units[t].t.has(Trait::Reflector)
+            && !self.units[t].reflected
+            && h.raw > 0
+            && a0 != t
+            && self.units[a0].present()
+            && self.units[a0].side != self.units[t].side
+            && !self.is_wall(a0)
+        {
+            self.units[t].reflected = true;
+            self.ev(Event::Cast { u: t, kind: Cast::Reflect, t: a0 });
+            self.apply(Hit { attacker: t, target: a0, raw: h.raw, dmg: h.dmg, melee: h.melee, ..Default::default() });
+            return;
+        }
         let mut raw = if self.units[h.attacker].overloaded == self.round { h.raw * 2 } else { h.raw };
+        // Отбойник: the blow knocks the struck one back — with no room behind it (a wall, the field's edge, a body) it is
+        // crushed against it instead, the blow double
+        if h.breaker && self.units[t].side != self.units[a0].side && !self.rooted(t) && !self.is_wall(t) && !self.units[t].t.has(Trait::Building) {
+            if self.pinned(t, a0) {
+                raw *= 2;
+                self.ev(Event::Cast { u: a0, kind: Cast::Breaker, t });
+            } else {
+                h.knock = true;
+            }
+        }
         if h.melee && self.besieges(h.attacker) && self.stone(t) {
             raw *= 2;
         }
@@ -3706,6 +4179,9 @@ impl Battle {
         if h.dmg == Dmg::Acid {
             self.corrode(t);
             self.short_circuit(t);
+        }
+        if h.dmg == Dmg::Cold {
+            self.douse(t);
         }
         if ignite && !self.units[t].t.armor_type.immune(Dmg::Fire) {
             self.units[t].burn = 3;
@@ -3905,7 +4381,7 @@ impl Battle {
         // Раскалённая броня: the first to strike it close in a round catches fire — one a round (every striker set
         // alight was worth +55 % on a Guard, +90 % on the Colossus: the beasts run, the dead burn double)
         let round = self.round;
-        if h.melee && self.units[t].t.has(Trait::HotArmor) && self.units[t].hot_at != round && self.units[a].present() && !self.units[a].t.armor_type.immune(Dmg::Fire) {
+        if h.melee && self.units[t].t.has(Trait::HotArmor) && self.units[t].hot_at != round && self.units[t].doused_until < round && self.units[a].present() && !self.units[a].t.armor_type.immune(Dmg::Fire) {
             self.units[t].hot_at = round;
             self.units[a].burn = self.units[a].burn.max(3);
         }
@@ -4107,6 +4583,36 @@ impl Battle {
         }
     }
 
+    /// Гаснет: cold puts a Forge's firebox out for `DOUSE` rounds.
+    fn douse(&mut self, t: usize) {
+        if self.units[t].t.has(Trait::Gasnet) && self.units[t].present() {
+            if self.units[t].doused_until < self.round {
+                self.ev(Event::Cast { u: t, kind: Cast::Douse, t });
+            }
+            self.units[t].doused_until = self.round + DOUSE;
+        }
+    }
+
+    /// Бойницы: a deployed tower — shots at it do half.
+    fn loophole(&self, t: usize) -> bool {
+        self.units[t].deployed && self.units[t].t.build() == Some(Build::Loopholes)
+    }
+
+    /// Отбойник: no room right behind `t` as `a` strikes it — a wall, the field's edge, a body.
+    fn pinned(&mut self, t: usize, a: usize) -> bool {
+        let (ut, ua) = (&self.units[t], &self.units[a]);
+        let sx = ((2 * ut.x + ut.fp()) - (2 * ua.x + ua.fp())).signum();
+        let sy = ((2 * ut.y + ut.fp()) - (2 * ua.y + ua.fp())).signum();
+        if sx == 0 && sy == 0 {
+            return false;
+        }
+        let (side, size, x, y) = (ut.side, ut.t.size, ut.x, ut.y);
+        self.grid.sub(size, x, y);
+        let room = self.grid.can_place(side, size, x + sx, y + sy);
+        self.grid.add(side, size, x, y);
+        !room
+    }
+
     fn knockback(&mut self, t: usize, a: usize) {
         self.bowl(t, a, 0);
     }
@@ -4135,6 +4641,8 @@ impl Battle {
                         && u.present()
                         && u.side == self.units[t].side
                         && !u.t.has(Trait::Unstoppable)
+                        && !u.t.has(Trait::Anchor)
+                        && !u.deployed
                         && !u.t.has(Trait::Wall)
                         && !u.t.has(Trait::Flyer)
                         && !self.has_set(u.side, Element::Iron)
@@ -4173,6 +4681,9 @@ impl Battle {
 
     /// A step `(sx, sy)` for `t` if there is room (straight on, else the nearer of the two sides of it).
     fn push(&mut self, t: usize, sx: i32, sy: i32) -> bool {
+        if self.rooted(t) {
+            return false; // the anchored, the deployed, the unstoppable: nothing moves them
+        }
         let (side, size, x, y) = (self.units[t].side, self.units[t].t.size, self.units[t].x, self.units[t].y);
         self.grid.sub(size, x, y);
         for (cx, cy) in [(x + sx, y + sy), (x + sx, y), (x, y + sy)] {
@@ -4538,6 +5049,36 @@ impl Battle {
             let gain = u.t.hp / 2;
             u.t.hp += gain;
             u.hp += gain;
+            self.swell(a);
+        }
+    }
+
+    /// The Devourer grown to his second stage takes up more ground: 3×3 cells (`DEVOURER_BIG`) once there is room —
+    /// spreading from where he stands (he tries again every round till there is).
+    fn swell(&mut self, a: usize) {
+        let u = &self.units[a];
+        if !u.present() || u.growth < 2 || u.t.size >= DEVOURER_BIG || !u.t.has(Trait::Grows) || !u.t.has(Trait::Leader) {
+            return;
+        }
+        let (side, size, x, y) = (u.side, u.t.size, u.x, u.y);
+        let grow = footprint(DEVOURER_BIG) - footprint(size);
+        self.grid.sub(size, x, y);
+        let mut spots = vec![];
+        for dy in -grow..=0 {
+            for dx in -grow..=0 {
+                spots.push((dx.abs() + dy.abs(), x + dx, y + dy));
+            }
+        }
+        spots.sort();
+        match spots.into_iter().find(|&(_, nx, ny)| self.grid.can_place(side, DEVOURER_BIG, nx, ny)) {
+            Some((_, nx, ny)) => {
+                self.units[a].t.size = DEVOURER_BIG;
+                self.units[a].x = nx;
+                self.units[a].y = ny;
+                self.grid.add(side, DEVOURER_BIG, nx, ny);
+                self.ev(Event::Move { u: a, x: nx, y: ny });
+            }
+            None => self.grid.add(side, size, x, y),
         }
     }
 
@@ -5423,7 +5964,7 @@ impl Battle {
     fn lasting(&mut self) {
         let n = self.units.len();
         for i in 0..n {
-            if self.units[i].present() && self.units[i].t.has(Trait::ZharGorna) {
+            if self.units[i].present() && self.units[i].t.has(Trait::ZharGorna) && self.units[i].doused_until < self.round {
                 // one adjacent enemy per round: the first that is not burning yet
                 let adj = self.adjacent_enemies(i);
                 if let Some(&j) = adj.iter().find(|&&j| self.units[j].burn == 0).or(adj.first()) {
@@ -5434,6 +5975,23 @@ impl Battle {
                     if self.has_set(self.units[i].side, Element::Fire) {
                         self.blaze(j);
                     }
+                }
+            }
+        }
+        // Камень к камню: while the Architect stands, his deployed golems beside one another or beside his walls mend 1
+        for side in 0..2u8 {
+            let keystone = self.live.iter().any(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Keystone));
+            if !keystone {
+                continue;
+            }
+            let built: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].deployed).collect();
+            for k in built {
+                let beside = self.live.iter().any(|&o| {
+                    o != k && self.units[o].side == side && self.units[o].present() && (self.units[o].deployed || self.is_wall(o)) && self.dist(k, o) <= 1
+                });
+                if beside && self.units[k].hp < self.units[k].t.hp && self.mendable(k) {
+                    self.units[k].hp += 1;
+                    self.ev(Event::Heal { u: k, t: k, amount: 1 });
                 }
             }
         }

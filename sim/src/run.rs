@@ -927,7 +927,14 @@ impl Run {
         let m = &self.army[i];
         let Some(f) = data::finds().modules.iter().find(|f| f.key == key) else { return false };
         let frame = data::unit_key(&m.t.name).unwrap_or("");
-        (f.frames.is_empty() || f.frames.iter().any(|x| x == frame)) && m.mods.len() < self.cells(m) && !m.mods.iter().any(|x| x == key) && (m.t.golem || !f.frames.is_empty())
+        (f.frames.is_empty() || f.frames.iter().any(|x| x == frame))
+            && f.leader.as_ref().is_none_or(|l| l == self.leader_key())
+            && m.mods.len() < self.cells(m)
+            && !m.mods.iter().any(|x| x == key)
+            && !m.t.mods.iter().any(|(x, _)| x == key)
+            && (m.t.golem || !f.frames.is_empty())
+            // one building to a golem: a second construction module would never unfold
+            && !(f.give.traits.iter().any(|t| matches!(t, Trait::Build { .. })) && self.body(m).build().is_some())
     }
 
     /// Where a find can go: the golems a module fits; a mutation the whole swarm (`SWARM`, one target — nothing to

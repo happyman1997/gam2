@@ -95,6 +95,8 @@ pub struct State {
     pub alive: bool,
     pub hp: i32,
     pub growth: u32,
+    /// Its footprint now (the grown Devourer takes more ground).
+    pub fp: i32,
     /// What is on it now, `S_*` bits: burning, poisoned, stunned… (drawn as glyphs over its head, fire on its body).
     pub flags: u16,
 }
@@ -204,7 +206,7 @@ fn states(bt: &Battle) -> Vec<State> {
                     flags |= bit;
                 }
             }
-            State { x: u.x, y: u.y, present: u.on_field, alive: u.alive, hp: u.hp, growth: u.growth, flags }
+            State { x: u.x, y: u.y, present: u.on_field, alive: u.alive, hp: u.hp, growth: u.growth, fp: u.fp(), flags }
         })
         .collect()
 }
@@ -447,7 +449,7 @@ impl Record {
                 continue; // fled off the field, or not summoned yet
             }
             if !b.alive && !a.alive {
-                let (x, y) = Self::spot(a.x, a.y, info.fp); // killed earlier: it lies where it fell
+                let (x, y) = Self::spot(a.x, a.y, a.fp); // killed earlier: it lies where it fell
                 out.push(Shown { id, x, y, pose: Pose::Dead, cell: (a.x, a.y), dead_at: None });
                 continue;
             }
@@ -461,8 +463,8 @@ impl Record {
                     continue;
                 }
             }
-            let (bx, by) = Self::spot(b.x, b.y, info.fp);
-            let (ax, ay) = Self::spot(a.x, a.y, info.fp);
+            let (bx, by) = Self::spot(b.x, b.y, b.fp);
+            let (ax, ay) = Self::spot(a.x, a.y, a.fp);
             let (mut x, mut y) = if born_at.is_some() { (ax, ay) } else { (bx + (ax - bx) * e, by + (ay - by) * e) };
             if let Some((jf, jx, jy, thrown)) = jump {
                 // it walks to where it is grabbed (or swapped from), then flies in an arc (or is just there)
@@ -538,7 +540,7 @@ impl Record {
             }
             let mut last_volley: Option<(usize, i32)> = None;
             for m in self.moments(r) {
-                let at = |id: usize| Self::spot(round.after[id].x, round.after[id].y, self.units[id].fp).0;
+                let at = |id: usize| Self::spot(round.after[id].x, round.after[id].y, round.after[id].fp).0;
                 match m.ev {
                     Event::Hit { a, t, dmg } => {
                         let att = &self.units[a];
@@ -629,6 +631,14 @@ impl Record {
                             sim::Cast::Relic { a: sim::model::Artifact::Smola } => "squish",
                             sim::Cast::Relic { a: sim::model::Artifact::Kapkan } => "bite",
                             sim::Cast::Relic { .. } => "chime",
+                            // the Foundry's machinery: iron groans, tar hisses, the press comes down
+                            sim::Cast::Magnet | sim::Cast::Deploy | sim::Cast::Crane => "creak",
+                            sim::Cast::Repel | sim::Cast::Breaker | sim::Cast::Press | sim::Cast::Crush => "blast",
+                            sim::Cast::Reflect => "steel",
+                            sim::Cast::SawCut => "hit_metal",
+                            sim::Cast::Cauldron | sim::Cast::Douse => "squish",
+                            sim::Cast::Tower => "zap",
+                            sim::Cast::Forge => "heal",
                             _ => continue,
                         };
                         out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(u) });
@@ -693,7 +703,7 @@ impl Record {
             for m in self.moments(r) {
                 let at = |id: usize| {
                     let s = after[id];
-                    Self::spot(s.x, s.y, self.units[id].fp)
+                    Self::spot(s.x, s.y, s.fp)
                 };
                 match m.ev {
                     Event::Hit { a, t, dmg } => {
@@ -841,6 +851,47 @@ impl Record {
                             Cast::Harpoon => fx.push(fx_at("hit-spark", tx, ty - 14.0, m.frame + FLY, false)),
                             // the pile-drive: the ground jumps under the one struck
                             Cast::Piledriver => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
+                            // the magnet: a crackle between it and the one it drags in
+                            Cast::Magnet => {
+                                fx.push(Effect { name: "bolt", x: tx, y: ty, start: m.frame, link: Some((u, t)), flip: false, from: None });
+                                fx.push(fx_at("hit-spark", tx, ty - 14.0, m.frame, false));
+                            }
+                            // the push-back: the ground bursts round it
+                            Cast::Repel => fx.push(fx_at("ground-slam", ux, uy, m.frame, false)),
+                            // the reflected blow: a flash on the plate, and its name over it
+                            Cast::Reflect => {
+                                fx.push(fx_at("hit-spark", ux, uy - 24.0, m.frame, false));
+                                nums.push(Number { text: t_("num.reflect"), style: NumStyle::Status, x: ux, y: uy, start: m.frame, t: u, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // crushed against what stands behind it
+                            Cast::Breaker => {
+                                fx.push(fx_at("ground-slam", tx, ty, m.frame, false));
+                                nums.push(Number { text: t_("num.crushed"), style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // the saw legs bite as it rolls past
+                            Cast::SawCut => fx.push(fx_at("hit-spark", tx, ty - 8.0, m.frame, !left)),
+                            // the tracks roll over the small ones
+                            Cast::Crush => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
+                            // a construction golem deploys: dust where it digs in, and the word over it
+                            Cast::Deploy => {
+                                fx.push(fx_at("ground-slam", ux, uy, m.frame, false));
+                                nums.push(Number { text: t_("num.deploy"), style: NumStyle::Status, x: ux, y: uy, start: m.frame, t: u, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // boiling tar before the cauldron
+                            Cast::Cauldron => fx.push(fx_at("acid-splash", tx, ty - 4.0, m.frame, false)),
+                            Cast::Press => fx.push(fx_at("ground-slam", tx, ty, m.frame, false)),
+                            Cast::Tower => {
+                                fx.push(Effect { name: "bolt", x: tx, y: ty, start: m.frame, link: Some((u, t)), flip: false, from: None });
+                                fx.push(fx_at("zap-hit", tx, ty - 20.0, m.frame, false));
+                            }
+                            // the crane sets the lifted one down: dust where it lands
+                            Cast::Crane => fx.push(fx_at("ground-slam", tx, ty, m.frame + 2, false)),
+                            Cast::Forge => fx.push(fx_at("hit-spark", tx, ty - 20.0, m.frame, false)),
+                            // the firebox doused: steam, and the word over it
+                            Cast::Douse => {
+                                fx.push(fx_at("mana-burst", ux, uy - 30.0, m.frame, false));
+                                nums.push(Number { text: t_("num.doused"), style: NumStyle::Status, x: ux, y: uy, start: m.frame, t: u, k: 0, value: 0, end: i32::MAX });
+                            }
                             // an artifact at work: its name over the one it worked on, and a flash of its own
                             Cast::Relic { a } => {
                                 use sim::model::Artifact as A;
@@ -867,7 +918,8 @@ impl Record {
                         fx.push(Effect { name: "tesla", x, y, start: m.frame, link: Some((a, b)), flip: false, from: None });
                     }
                     Event::Swallow { u, t } => {
-                        let (x, y) = Self::spot(self.rounds[r].before[t].x, self.rounds[r].before[t].y, self.units[t].fp);
+                        let b = self.rounds[r].before[t];
+                        let (x, y) = Self::spot(b.x, b.y, b.fp);
                         let _ = u;
                         fx.push(Effect { name: "devour-splash", x, y, start: m.frame, link: None, flip: false, from: None });
                         nums.push(Number { text: t_("num.swallowed"), style: NumStyle::Status, x, y, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
@@ -878,7 +930,7 @@ impl Record {
                     }
                     Event::Morph { from, .. } => {
                         let st = self.rounds[r].before[from];
-                        let (x, y) = Self::spot(st.x, st.y, self.units[from].fp);
+                        let (x, y) = Self::spot(st.x, st.y, st.fp);
                         fx.push(Effect { name: "acid-splash", x, y: y - 4.0, start: m.frame, link: None, flip: false, from: None });
                     }
                     // lightning from the sky, its number on the one it struck

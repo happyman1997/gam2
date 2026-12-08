@@ -15,12 +15,13 @@ fn swarm_with(key: &str, lv: u8) -> Vec<Template> {
     army
 }
 
-/// The enemies: lines of every kind of fighter — shields, shooters, casters, a mender, the big ones; a crowd of men.
+/// The enemies: lines of every kind of fighter — shields, shooters, casters, a mender, the big ones; a crowd of men; the
+/// Maniac's start, whose Sage and Gun carry casts of their own (a puppet keeps them only at Своё оружие).
 fn enemies() -> Vec<Vec<Template>> {
     let mut a = start_zodchiy();
     a.extend([strazh(), mudrets(), orudie(), orudie(), gorn(), mekhanik(), otets_kolossa()]);
     let b = vec![strazh(), strazh(), gorn(), gorn(), orudie(), mudrets(), mekhanik()];
-    vec![a, b, many(voin(), 16)]
+    vec![a, b, many(voin(), 16), start_manyak()]
 }
 
 fn log(a: &[Template], b: &[Template], seed: u64) -> String {

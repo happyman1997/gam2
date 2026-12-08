@@ -51,7 +51,7 @@
         range: 1,
         armor_type: Cast,
         golem: true,
-        traits: [FireResist75, Mindless, PoisonImmune, ZharGorna],
+        traits: [FireResist75, Mindless, PoisonImmune, ZharGorna, Gasnet],
         abilities: [],
     ),
     "orudie": (
@@ -190,7 +190,7 @@
         range: 2,
         armor_type: Leather,
         golem: false,
-        traits: [FireResist75, Leader],
+        traits: [FireResist75, Leader, Signal, Keystone],
         abilities: [Blueprint(n: 8)],
     ),
     // ---- Рой: особь — рой из одинаковых особей, всё остальное дают мутации (CONCEPT.md, «Рой — масса и мутации»)

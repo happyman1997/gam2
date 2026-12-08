@@ -114,6 +114,9 @@ struct Entry {
     modules: Vec<String>,
     #[serde(default)]
     abilities: Vec<Ability>,
+    /// Finds of finds.ron on the body from the start, at level I: what each gives, and its picture.
+    #[serde(default)]
+    finds: Vec<String>,
 }
 
 fn one() -> usize {
@@ -202,6 +205,10 @@ pub struct ModuleFind {
     /// Its element: three of one in the army make a set.
     #[serde(default)]
     pub tag: Option<crate::model::Element>,
+    /// Offered only to the army this leader leads (its key in units.ron): the Inventor's augments, the Maniac's mad
+    /// modules, the Architect's construction modules.
+    #[serde(default)]
+    pub leader: Option<String>,
 }
 
 /// A mutation of the swarm (CONCEPT.md, «Рой — масса и мутации»): every body of the swarm takes it, now and in the
@@ -697,6 +704,12 @@ pub fn army(key: &str) -> Vec<Template> {
         for a in &e.abilities {
             t = t.with(*a);
         }
+        for k in &e.finds {
+            if let Some(f) = DATA.finds.modules.iter().find(|f| &f.key == k) {
+                f.give.apply(&mut t);
+                t.mods.push((k.clone(), 1));
+            }
+        }
         out.extend(std::iter::repeat_n(t, e.count));
     }
     out
@@ -722,6 +735,11 @@ pub fn check() -> Result<(), String> {
             for m in &e.modules {
                 if !DATA.modules.contains_key(m) {
                     return Err(format!("armies.ron \"{key}\": no module \"{m}\" in modules.ron"));
+                }
+            }
+            for k in &e.finds {
+                if !DATA.finds.modules.iter().any(|f| &f.key == k) {
+                    return Err(format!("armies.ron \"{key}\": no find \"{k}\" in finds.ron"));
                 }
             }
         }

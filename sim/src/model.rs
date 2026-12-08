@@ -425,6 +425,36 @@ pub enum Trait {
     /// Коса-маятник: its blow sweeps on through the `SWEEP_ARC` enemies beside it nearest the target, each next one 1
     /// weaker (the arc of CONCEPT.md, «Оружие»); the heavy arm swings last in the round (its initiative is the find's).
     Sweep,
+    // ---- the Foundry's modules that change how the battle moves (CONCEPT.md, «Корпус, детали и модули»)
+    /// Якорь (a Guard's): nothing moves it (no knockback, no pull, no throw); it walks up to the front, and once an
+    /// enemy is beside it, it roots and walks no more; an enemy on foot that steps beside it is held there for the
+    /// round: it holds a front. (Rooted from the start it was −10 % on the module stand: it never reached the front.)
+    Anchor,
+    /// Отбойник (a Gun's): its blow knocks the struck one a cell back; with a wall, the field's edge or another body
+    /// right behind it there is no room — the blow is double instead.
+    Breaker,
+    /// Отражатель (the Inventor's augment): the first blow of an enemy in the battle comes back at the one who struck,
+    /// of the same kind; it takes nothing.
+    Reflector,
+    /// Пружинный рывок (the Inventor's augment): as the battle begins it springs to the nearest enemy within 6 cells.
+    Spring,
+    /// Ноги-пилы (the Maniac's): it rolls on saws — every step it takes cuts the enemies beside where it comes, 1–4
+    /// slashing, one cut a round each; and it rolls a cell farther a round.
+    SawLegs,
+    /// Гусеницы: it rolls straight through enemies two sizes smaller than itself and crushes them (1–6 +2 crushing,
+    /// the survivors thrown aside); a bigger one stops it.
+    Tracks,
+    /// Гаснет (the Forge's weakness): cold puts its firebox out — for 2 rounds its heat and fire modules are silent.
+    Gasnet,
+    /// A construction module of the Architect's (Чертёжная мастерская): the golem deploys — as an enemy comes within
+    /// 3 cells, or all at once on the 2nd round when the Architect leads (Сигнал к развёртыванию) — and is a building
+    /// from then on: it walks no more, nothing moves it, and it does what its build does (`Build`). Долгая стройка:
+    /// till it has deployed, it does not strike.
+    Build { b: Build },
+    /// Сигнал к развёртыванию (the Architect): his golems with construction modules deploy all at once on the 2nd round.
+    Signal,
+    /// Камень к камню (the Architect): his deployed golems beside one another or beside his walls mend 1 a round.
+    Keystone,
     // ---- the swarm's grafts (finds.ron, `on`): each grows on one mutation and gives it a new trick
     /// Ядовитый шёлк (on the web): an enemy caught in the swarm's web takes 1–3 poison every round it stays there.
     VenomSilk,
@@ -466,6 +496,47 @@ pub enum Trait {
     Awake { a: Artifact },
     /// Two artifacts of a hidden pair together: their third effect (battle.rs).
     Bond { p: Pair },
+}
+
+/// What a construction module makes of a deployed golem (CONCEPT.md, «Зодчий»).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Build {
+    /// Бойницы (a Gun): a tower — it shoots two cells farther, and shots at it do half.
+    Loopholes,
+    /// Щит-стена (a Guard): a wall segment rises on either side of it, in line with its front.
+    ShieldWall,
+    /// Створки (a Guard): a gate — its own walk through it, the enemy does not.
+    Gates,
+    /// Смоляной котёл (a Forge): every 3rd round it pours boiling tar on the cells before it — the enemies there are
+    /// held fast a round, and the tar burns like oil.
+    Cauldron,
+    /// Пресс (a Guard): it digs in — the first enemy that comes beside it is crushed, 4–24 crushing.
+    Press,
+    /// Громовая вышка (a Sage): every 2nd round lightning at the nearest enemy within 4 cells, 1–8 +2.
+    Tower,
+    /// Подъёмная стрела (a Mechanic): every 3rd round it lifts a golem of its own beside it, below half its health
+    /// with an enemy at it, out of the fight to the free place nearby farthest from the enemy.
+    Crane,
+    /// Полевая кузня (a Mechanic): every 2nd round it mends the most worn golem within 2 cells, 6.
+    Forge,
+}
+
+impl Build {
+    pub const ALL: [Build; 8] = [Build::Loopholes, Build::ShieldWall, Build::Gates, Build::Cauldron, Build::Press, Build::Tower, Build::Crane, Build::Forge];
+
+    /// The find that carries it (finds.ron), and its words.
+    pub fn key(self) -> &'static str {
+        match self {
+            Build::Loopholes => "w_tower",
+            Build::ShieldWall => "w_wall",
+            Build::Gates => "w_gate",
+            Build::Cauldron => "w_pitch",
+            Build::Press => "w_press",
+            Build::Tower => "w_thunder",
+            Build::Crane => "w_boom",
+            Build::Forge => "w_forge",
+        }
+    }
 }
 
 /// What a find is made of, its element: three finds of one element in an army make a set (`Trait::Set`) — the
@@ -860,6 +931,10 @@ pub enum Ability {
     /// knocks it back (Кегли: into those behind it); what the fallen one did not need goes on into the enemy behind it,
     /// three at most (a plain blow already fells the small ones: tripled, it was all spent on one).
     Piledriver { every: u32 },
+    /// Магнит (a Forge's): every `every` rounds, besides its blow, it pulls the enemies within 3 cells up to it — those
+    /// in the air come down, stunned; `repel` (its third level, Отталкивание): when three or more enemies stand beside
+    /// it, it throws them all back, every round.
+    Magnet { every: u32, repel: bool },
 }
 
 impl Ability {
@@ -903,6 +978,8 @@ impl Ability {
             Harpoon { every, range } => Harpoon { every: sooner(every).max(2), range },
             // a pile-drive every round would be the golem's every blow doubled: once in two at most
             Piledriver { every } => Piledriver { every: sooner(every).max(2) },
+            // II: every 2nd round; III: Отталкивание
+            Magnet { every, repel } => if every > 2 { Magnet { every: every - 1, repel } } else { Magnet { every, repel: true } },
             other => other,
         }
     }
@@ -935,7 +1012,8 @@ impl Ability {
             | Ability::Claw { every }
             | Ability::Rockets { every, .. }
             | Ability::Harpoon { every, .. }
-            | Ability::Piledriver { every } => Some(every),
+            | Ability::Piledriver { every }
+            | Ability::Magnet { every, .. } => Some(every),
             _ => None,
         }
     }
@@ -985,6 +1063,11 @@ impl Template {
             Trait::Fear { die, radius } => Some((*die, *radius)),
             _ => None,
         })
+    }
+
+    /// Its construction module, if it has one (`Trait::Build`).
+    pub fn build(&self) -> Option<Build> {
+        self.traits.iter().find_map(|t| if let Trait::Build { b } = *t { Some(b) } else { None })
     }
 
     pub fn has_ability(&self, pred: impl Fn(&Ability) -> bool) -> bool {

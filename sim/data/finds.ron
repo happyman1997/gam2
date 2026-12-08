@@ -60,6 +60,36 @@
         // Коса-маятник: рубящий, дугой рубит цель и ещё двоих рядом с ней (`SWEEP_ARC`), каждого следующего на 1 слабее;
         // тяжёлая — бьёт последним (рубила всех рядом — на Страже против Чащи выходила втрое сильнее других)
         (key: "scythe", for: ["strazh", "otets_kolossa"], give: (dmg: Slash, traits: [Sweep], init: -9), tag: Iron),
+        // ---- Модули, что меняют ход боя (CONCEPT.md, «Корпус, детали и модули»; leader — только в армии этого лидера)
+        // Якорь (Страж): врастает в землю — не ходит, не сдвинуть; враг пешком, шагнувший к нему вплотную, стоит до
+        // конца раунда — держит фронт
+        (key: "anchor", for: ["strazh"], give: (traits: [Anchor]), tag: Iron),
+        // Магнит (Горн): раз в 3 хода стягивает врагов в 3 клетках вплотную, летунов сдёргивает (оглушены);
+        // II — раз в 2 хода, III — Отталкивание: трое и больше рядом — отбрасывает всех
+        (key: "magnet", for: ["gorn"], give: (abilities: [Magnet(every: 3, repel: false)]), tag: Iron),
+        // Отбойник (Орудие): удар отбрасывает; сзади стена, край поля или тело — некуда, удар вдвое
+        (key: "buffer", for: ["orudie"], give: (traits: [Breaker]), tag: Impact),
+        // Гусеницы (любой корпус): едет сквозь врагов на 2 размера меньше и давит их (1–6 +2 дробящий, выжившие
+        // отлетают в сторону); крупный враг его останавливает
+        (key: "tracks", for: [], give: (traits: [Tracks]), tag: Impact),
+        // Аугменты Изобретателя (Мастерская аугментов): Отражатель — первый удар врага в бою уходит обратно в
+        // ударившего тем же типом; Пружинный рывок — в начале боя прыжок к ближнему врагу в 6 клетках
+        (key: "a_mirror", for: [], give: (traits: [Reflector]), tag: Volt, leader: "izobretatel"),
+        (key: "a_spring", for: [], give: (traits: [Spring]), tag: Impact, leader: "izobretatel"),
+        // Безумный модуль Маньяка: Ноги-пилы — катится на клетку быстрее и каждым шагом режет врагов рядом, 1–4
+        // рубящий, раз за раунд каждого
+        (key: "c_saw", for: [], give: (traits: [SawLegs], speed: 1), tag: Impact, leader: "manyak"),
+        // ---- Строительные модули Зодчего (Чертёжная мастерская): голем разворачивается — враг ближе 3 клеток, или
+        // все разом на 2-м ходу (Сигнал к развёртыванию) — и становится постройкой: не ходит, не сдвинуть; пока не
+        // развернулся, не бьёт (Долгая стройка)
+        (key: "w_tower", for: ["orudie"], give: (traits: [Build(b: Loopholes)]), tag: Impact, leader: "zodchiy"),
+        (key: "w_wall", for: ["strazh"], give: (traits: [Build(b: ShieldWall)]), tag: Iron, leader: "zodchiy"),
+        (key: "w_gate", for: ["strazh"], give: (traits: [Build(b: Gates)]), tag: Iron, leader: "zodchiy"),
+        (key: "w_press", for: ["strazh"], give: (traits: [Build(b: Press)]), tag: Impact, leader: "zodchiy"),
+        (key: "w_pitch", for: ["gorn"], give: (traits: [Build(b: Cauldron)]), tag: Fire, leader: "zodchiy"),
+        (key: "w_thunder", for: ["mudrets"], give: (traits: [Build(b: Tower)]), tag: Volt, leader: "zodchiy"),
+        (key: "w_boom", for: ["mekhanik"], give: (traits: [Build(b: Crane)]), tag: Iron, leader: "zodchiy"),
+        (key: "w_forge", for: ["mekhanik"], give: (traits: [Build(b: Forge)]), tag: Iron, leader: "zodchiy"),
     ],
     // Мутации роя (CONCEPT.md, «Рой — масса и мутации»): рой — одинаковые жуки; после каждой победы — выбор одной
     // мутации из трёх, она ложится на всю особь, сейчас и в будущем выводке. Общего пула нет: у каждого лидера свой

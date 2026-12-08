@@ -2,31 +2,32 @@
 // Армии: стартовые армии лидеров и отряды для проверок баланса. Строка — боец из units.ron (unit) или особь роя
 // (swarm: (каста, форма) из swarm.ron); count — сколько таких (по умолчанию 1); smaller — на размер меньше
 // (малые фреймы Изобретателя: размер −1, удар −1, лидерство −1); modules — модули из modules.ron; abilities — способности
-// прямо числами. Только то, что симуляция уже умеет.
+// прямо числами; finds — находки finds.ron с самого начала, на уровне I (что дают и их картинка). Только то, что симуляция
+// уже умеет.
 {
     // ---- Литейщик
-    // Отец колосса: Броневые листы, Кистень (Магнит — пока нет); Механик с Ремонтом
+    // Отец колосса: Броневые листы, Кистень, Магнит; Механик с Ремонтом
     "start_otets": [
-        (unit: "otets_kolossa", abilities: [Plates(3), Flail]),
+        (unit: "otets_kolossa", abilities: [Plates(3), Flail, Magnet(every: 3, repel: false)]),
         (unit: "mekhanik", modules: ["remont"]),
     ],
     // Изобретатель: малый Мудрец с Перегрузкой и Грозовой катушкой, малое Орудие с Мортирой и Грозовой катушкой,
-    // малый Механик с Ремонтом (Отражатель — пока нет)
+    // малый Механик с Ремонтом и Отражателем
     "start_izobretatel": [
         (unit: "mudrets", smaller: true, modules: ["peregruzka", "grozovaya_katushka"]),
         (unit: "orudie", smaller: true, modules: ["mortira", "grozovaya_katushka"]),
-        (unit: "mekhanik", smaller: true, modules: ["remont"]),
+        (unit: "mekhanik", smaller: true, modules: ["remont"], finds: ["a_mirror"]),
         (unit: "izobretatel"),
     ],
-    // Маньяк: Мудрец с Огненным шаром (Ноги-пилы — пока нет), Орудие с Головой-катапультой и Картечью
+    // Маньяк: Мудрец с Огненным шаром и Ногами-пилами, Орудие с Головой-катапультой и Картечью
     "start_manyak": [
-        (unit: "mudrets", modules: ["ognenny_shar"]),
+        (unit: "mudrets", modules: ["ognenny_shar"], finds: ["c_saw"]),
         (unit: "orudie", modules: ["golova_katapulta"], abilities: [PointBlank]),
         (unit: "manyak"),
     ],
-    // Зодчий: Страж с Перехватом (Щит-стена — пока нет), Механик с Ремонтом, два Каменщика
+    // Зодчий: Страж с Перехватом и Щит-стеной, Механик с Ремонтом, два Каменщика
     "start_zodchiy": [
-        (unit: "strazh", abilities: [Intercept]),
+        (unit: "strazh", abilities: [Intercept], finds: ["w_wall"]),
         (unit: "mekhanik", modules: ["remont"]),
         (unit: "kamenshchik", count: 2),
         (unit: "zodchiy"),

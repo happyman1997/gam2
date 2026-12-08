@@ -226,6 +226,7 @@ pub fn ability_name(ab: &Ability) -> String {
         Ability::Rockets { .. } => "ab.rockets",
         Ability::Harpoon { .. } => "ab.harpoon",
         Ability::Piledriver { .. } => "ab.piledriver",
+        Ability::Magnet { .. } => "ab.magnet",
     };
     t(k)
 }
@@ -3796,6 +3797,20 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Gatling => n("tr.gatling", "tr.gatling.l"),
         T::Saw => n("tr.saw", "tr.saw.l"),
         T::Sweep => n("tr.sweep", "tr.sweep.l"),
+        // the modules that change how the battle moves, the Forge's weakness, the Architect's builds
+        T::Anchor => n("tr.anchor", "tr.anchor.l"),
+        T::Breaker => n("tr.breaker", "tr.breaker.l"),
+        T::Reflector => n("tr.reflector", "tr.reflector.l"),
+        T::Spring => n("tr.spring", "tr.spring.l"),
+        T::SawLegs => n("tr.sawlegs", "tr.sawlegs.l"),
+        T::Tracks => n("tr.tracks", "tr.tracks.l"),
+        T::Gasnet => n("tr.gasnet", "tr.gasnet.l"),
+        T::Signal => n("tr.signal", "tr.signal.l"),
+        T::Keystone => n("tr.keystone", "tr.keystone.l"),
+        T::Build { b } => (
+            tf("tr.build", &[("name", &t(&format!("find.{}", b.key())))]),
+            tf("tr.build.l", &[("what", &t(&format!("find.{}.l", b.key())))]),
+        ),
         // the swarm's grafts
         T::VenomSilk => n("tr.venomsilk", "tr.venomsilk.l"),
         T::Avenge => n("tr.avenge", "tr.avenge.l"),
@@ -3855,6 +3870,13 @@ pub fn ability_line(ab: &Ability) -> String {
         Ability::Rockets { every, die, bonus, range } => tf("ab.rockets.l", &[("e", &every), ("h", &hit(die, bonus)), ("r", &range)]),
         Ability::Harpoon { every, range } => tf("ab.harpoon.l", &[("e", &every), ("r", &range)]),
         Ability::Piledriver { every } => tf("ab.piledriver.l", &[("e", &every)]),
+        Ability::Magnet { every, repel } => {
+            let mut l = tf("ab.magnet.l", &[("e", &every)]);
+            if repel {
+                l += &t("ab.magnet.repel");
+            }
+            l
+        }
     }
 }
 

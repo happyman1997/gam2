@@ -223,13 +223,13 @@ fn modules_level_move_and_melt() {
     assert!(!r.raises(mech, "flail"));
     // a flail has no numbers to raise: each level is a harder blow
     assert_eq!(r.body(&r.army[mech]).bonus, base + 2);
-    // a mortar levelled: a round sooner, a die bigger
-    let mortar = Offer { key: "mortar".into(), units: vec![], price: 0, find: Find::Module("mortar".into()) };
-    assert!(r.take_find(&mortar, Some(&Target::Member(gun))));
+    // a rocket box levelled: a round sooner, a die bigger (the gun's own mortar is not taken again: it carries one)
+    let rockets = Offer { key: "rockets".into(), units: vec![], price: 0, find: Find::Module("rockets".into()) };
+    assert!(r.take_find(&rockets, Some(&Target::Member(gun))));
     let at1 = r.body(&r.army[gun]).abilities.clone();
-    assert!(r.take_find(&mortar, Some(&Target::Member(gun))));
+    assert!(r.take_find(&rockets, Some(&Target::Member(gun))));
     let at2 = r.body(&r.army[gun]).abilities.clone();
-    assert_ne!(at1, at2, "a mortar at level II the same as at I");
+    assert_ne!(at1, at2, "a rocket box at level II the same as at I");
     // moved to the gun (any frame takes a flail), its level with it
     assert!(r.move_module(mech, 0, gun));
     assert!(r.army[mech].mods.is_empty());
@@ -238,15 +238,15 @@ fn modules_level_move_and_melt() {
     // the gun's cells are full now: nothing more moves onto it
     assert!(r.take_find(&flail, Some(&Target::Member(mech))));
     assert!(!r.move_module(mech, 0, gun));
-    // melting needs one frame: the mechanic's flail can't go into the gun's mortar
-    let m = r.army[gun].mods.iter().position(|k| k == "mortar").unwrap();
+    // melting needs one frame: the mechanic's flail can't go into the gun's rocket box
+    let m = r.army[gun].mods.iter().position(|k| k == "rockets").unwrap();
     r.money = 10;
     assert!(!r.can_melt(mech, 0, gun, m));
-    // on one golem it can: the gun's flail into its mortar (II → III), the flail gone, the metal paid
+    // on one golem it can: the gun's flail into its rocket box (II → III), the flail gone, the metal paid
     let f = r.army[gun].mods.iter().position(|k| k == "flail").unwrap();
     assert!(r.melt(gun, f, gun, m));
     assert_eq!(r.money, 10 - MELT);
-    assert_eq!(r.army[gun].mods, vec!["mortar".to_string()]);
+    assert_eq!(r.army[gun].mods, vec!["rockets".to_string()]);
     assert_eq!(r.army[gun].level(0), MAX_LEVEL);
     // with no metal there is no melting
     r.money = 0;
