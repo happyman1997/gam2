@@ -1726,6 +1726,12 @@ impl Defense {
                 let wait = if lead { r.leader_return } else { r.return_rounds };
                 // the repair pit hauls the golems back twice as fast, the Father's dock the Colossus
                 let wait = if (pits && !lead) || (lead && self.standing("dok").is_some()) { wait / 2 } else { wait };
+                // Запасные части: broken beside a Mechanic with spare parts — out again twice as soon
+                let side = self.bt.units[u].side;
+                let spares = self.bt.live().any(|k| {
+                    k != u && self.bt.units[k].side == side && self.bt.units[k].present() && self.bt.units[k].t.has(Trait::Spares) && self.bt.dist(u, k) <= 1
+                });
+                let wait = if spares && !lead { wait / 2 } else { wait };
                 if lead && self.bt.units[u].t.has(Trait::Grows) {
                     self.kept = Some((m, self.bt.units[u].growth, self.bt.units[u].meals));
                 }

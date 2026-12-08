@@ -16,13 +16,55 @@
         (key: "overload", for: ["mudrets"], give: (module: "peregruzka"), tag: Volt),
         (key: "fireball", for: ["mudrets"], give: (module: "ognenny_shar"), tag: Fire),
         (key: "a_coil", for: ["mudrets", "gorn", "izobretatel"], give: (module: "grozovaya_katushka"), tag: Volt),
+        // Цепная молния: заклинание скачет цепью — от поражённого к ближнему врагу в 2 клетках от него, ещё на 3,
+        // каждому половина (без неё — на двоих рядом с целью); уровень — на одного дальше
+        (key: "chain", for: ["mudrets"], give: (abilities: [Lightning(n: 3)]), tag: Volt),
+        // Разряд в землю: раз в 3 хода вместо заклинания — все враги вокруг оглушены и получают 1–4 молнией (летунам
+        // ничего); II — раз в 2 хода, III — в радиусе 2
+        (key: "ground", for: ["mudrets"], give: (abilities: [Discharge(every: 3, radius: 1)]), tag: Volt),
+        // Огненная стена: раз за бой вместо заклинания — стена огня в 3 клетки поперёк пути врага, под его ногами,
+        // горит 3 раунда; уровень — стена на 2 клетки длиннее
+        (key: "firewall", for: ["mudrets"], give: (abilities: [Firewall(cells: 3)]), tag: Fire),
+        // Раскалённые клинки: раз в 2 хода, кроме заклинания, — соседний голем, что бьёт сильнее всех, в этот раунд
+        // поджигает всех, кого бьёт (вместо заклинания — Орден −5–10 %: заклинание дороже поджога)
+        (key: "blades", for: ["mudrets"], give: (abilities: [Blades(every: 2)]), tag: Fire),
+        // Горн
+        // Дымовая труба: соседние с ним клетки в дыму — вражеский выстрел по ним или из них уходит мимо через раз; свои
+        // стреляют сквозь свой дым (дым на всех — 0 %: свои стрелки мазали так же)
+        (key: "smoke", for: ["gorn"], give: (traits: [Smokestack]), tag: Iron),
+        // Паровой свисток: раз в 4 хода, кроме удара, — враги в 2 клетках проверяют боевой дух против 1–7
+        (key: "whistle", for: ["gorn"], give: (abilities: [Whistle(every: 4, die: 7, radius: 2)]), tag: Impact),
+        // Пасть топки: раз в 2 хода вместо удара — огонь на 2 клетки вперёд: 1–6 огнём каждому, поджигает; погашен —
+        // молчит
+        (key: "maw", for: ["gorn"], give: (abilities: [Breath(every: 2, die: 6)]), tag: Fire),
+        // Жадная топка: враг, павший горящим в 2 клетках, — пища топке; на третьем она, кроме удара, плюёт огненным
+        // шаром (1–6 +2, на 5 клеток). Врагов, что сами мечут огонь, в мире нет — топка ест чужой огонь, а не снаряды
+        (key: "greedy", for: ["gorn"], give: (traits: [Greedy]), tag: Fire),
         // Орудие
         (key: "mortar", for: ["orudie"], give: (module: "mortira"), tag: Impact),
         (key: "canister", for: ["orudie"], give: (abilities: [PointBlank]), tag: Impact),
         (key: "long", for: ["orudie"], give: (traits: [Pierce]), tag: Impact),
         (key: "c_catapult", for: ["orudie", "manyak"], give: (module: "golova_katapulta"), tag: Impact),
+        // Калёное ядро: попав, ядро катится дальше по прямой ещё на 2 клетки — дорожка горит, враги на ней получают
+        // половину дробящим и загораются
+        (key: "hotshot", for: ["orudie"], give: (traits: [Hotshot]), tag: Fire),
+        // Бомба с фитилём: раз в 3 хода вместо выстрела — бомба на клетку врага; фитиль шипит 2 раунда, потом взрыв
+        // огнём 1–6 +2 по клетке и соседним, клетка горит
+        (key: "bomb", for: ["orudie"], give: (abilities: [Bomb(every: 3, die: 6, bonus: 2)]), tag: Fire),
         // Механик
         (key: "repair", for: ["mekhanik"], give: (module: "remont"), tag: Iron),
+        // Кран: раз за бой голем рядом, падая, подхвачен — снова на ногах с четвертью прочности; уровень — ещё раз
+        (key: "crane", for: ["mekhanik"], give: (abilities: [Hoist(n: 1)]), tag: Iron),
+        // Запасные части: голем, сломанный рядом (оборона), возвращается в строй вдвое быстрее — детали под рукой
+        // (концепт — «модуль не теряет уровень»; уровни при поломке оборона не снимает)
+        (key: "spares", for: ["mekhanik"], give: (traits: [Spares]), tag: Iron),
+        // Маслёнка: раз в 2 хода смазывает соседа, что бьёт сильнее всех, — в следующем раунде тот ходит первым
+        (key: "oiler", for: ["mekhanik"], give: (abilities: [Grease(every: 2)]), tag: Iron),
+        // Сварка: раз в 2 хода заваривает самого побитого голема рядом на 3, искры жгут врагов рядом с ним, 1–4 огнём
+        (key: "welding", for: ["mekhanik"], give: (abilities: [Weld(every: 2, amount: 3)]), tag: Fire),
+        // Масляный бак: раз в 3 хода обливает маслом ближнего врага в 4 клетках — тот горит вдвое сильнее до конца
+        // боя, и масло под ним занимается от огня
+        (key: "oiltank", for: ["mekhanik"], give: (abilities: [OilTank(every: 3)]), tag: Fire),
         // любой корпус
         (key: "flail", for: [], give: (abilities: [Flail]), tag: Impact),
         (key: "ram", for: [], give: (traits: [Charge]), tag: Impact),

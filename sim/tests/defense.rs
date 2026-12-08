@@ -1708,3 +1708,27 @@ fn the_miser_calls_the_next_wave_once_its_army_is_whole() {
     d.bot();
     assert!(d.next_wave < at, "called with the swarm whole");
 }
+
+/// Запасные части: a golem broken beside a Mechanic with spare parts is hauled back and out again twice as soon.
+#[test]
+fn spare_parts_bring_the_broken_back_sooner() {
+    let due = |spares: bool| {
+        let mut d = Defense::new(Class::Foundry, 1, 19);
+        d.next_wave = u32::MAX; // no waves: nothing else breaks
+        d.step();
+        let g = (0..d.bt.units.len()).find(|&u| d.bt.units[u].side == 0 && d.bt.units[u].present() && d.bt.units[u].t.golem).unwrap();
+        if spares {
+            let mut m = sim::data::mekhanik();
+            m.traits.push(Trait::Spares);
+            let (x, y) = (d.bt.units[g].x, d.bt.units[g].y);
+            let k = d.bt.arrive(0, m, x, y, 2).unwrap();
+            assert!(d.bt.dist(g, k) <= 1, "the Mechanic is not beside the golem");
+        }
+        d.bt.hurt(g, 10_000, sim::model::Dmg::Blunt);
+        d.step();
+        assert_eq!(d.returning.len(), 1, "the broken golem is on its way back");
+        d.returning[0].1 - d.bt.round
+    };
+    let (plain, spared) = (due(false), due(true));
+    assert_eq!(spared, plain / 2, "{plain} rounds plain, {spared} with spare parts");
+}

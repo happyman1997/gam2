@@ -1195,7 +1195,8 @@ mod flow {
             Trait::Siege, Trait::Raider, Trait::Sergeant, Trait::Alpha, Trait::Ossuary,
             Trait::Gatling, Trait::Saw, Trait::Sweep, Trait::VenomSilk, Trait::Avenge, Trait::Hush, Trait::Pop, Trait::Gluttony,
             Trait::SporeWind, Trait::PlagueMarrow, Trait::Anchor, Trait::Breaker, Trait::Reflector, Trait::Spring, Trait::SawLegs,
-            Trait::Tracks, Trait::Gasnet, Trait::Signal, Trait::Keystone,
+            Trait::Tracks, Trait::Gasnet, Trait::Signal, Trait::Keystone, Trait::Smokestack, Trait::Greedy, Trait::Hotshot,
+            Trait::Spares,
         ];
         let traits: Vec<Trait> = traits.into_iter().chain(sim::model::Build::ALL.map(|b| Trait::Build { b })).collect();
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
@@ -1221,7 +1222,10 @@ mod flow {
             Ability::Swallow { every: 3 }, Ability::Pandemic { n: 2 }, Ability::Raise { every: 3, n: 3 }, Ability::Call { every: 4, n: 2 },
             Ability::Turret { die: 4, range: 4 }, Ability::Claw { every: 3 }, Ability::Rockets { every: 4, die: 6, bonus: 0, range: 6 },
             Ability::Harpoon { every: 3, range: 5 }, Ability::Piledriver { every: 4 }, Ability::Magnet { every: 3, repel: false },
-            Ability::Magnet { every: 2, repel: true },
+            Ability::Magnet { every: 2, repel: true }, Ability::Lightning { n: 3 }, Ability::Discharge { every: 3, radius: 1 },
+            Ability::Firewall { cells: 3 }, Ability::Blades { every: 2 }, Ability::Whistle { every: 4, die: 7, radius: 2 },
+            Ability::Breath { every: 2, die: 6 }, Ability::Bomb { every: 3, die: 6, bonus: 2 }, Ability::Grease { every: 2 },
+            Ability::Weld { every: 2, amount: 3 }, Ability::OilTank { every: 3 }, Ability::Hoist { n: 1 },
         ];
         for ab in &abilities {
             let l = ability_line(ab);

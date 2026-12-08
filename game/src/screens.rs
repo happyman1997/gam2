@@ -227,6 +227,17 @@ pub fn ability_name(ab: &Ability) -> String {
         Ability::Harpoon { .. } => "ab.harpoon",
         Ability::Piledriver { .. } => "ab.piledriver",
         Ability::Magnet { .. } => "ab.magnet",
+        Ability::Lightning { .. } => "ab.lightning",
+        Ability::Discharge { .. } => "ab.discharge",
+        Ability::Firewall { .. } => "ab.firewall",
+        Ability::Blades { .. } => "ab.blades",
+        Ability::Whistle { .. } => "ab.whistle",
+        Ability::Breath { .. } => "ab.breath",
+        Ability::Bomb { .. } => "ab.bomb",
+        Ability::Grease { .. } => "ab.grease",
+        Ability::Weld { .. } => "ab.weld",
+        Ability::OilTank { .. } => "ab.oiltank",
+        Ability::Hoist { .. } => "ab.hoist",
     };
     t(k)
 }
@@ -3807,6 +3818,11 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Gasnet => n("tr.gasnet", "tr.gasnet.l"),
         T::Signal => n("tr.signal", "tr.signal.l"),
         T::Keystone => n("tr.keystone", "tr.keystone.l"),
+        // the frame pools'
+        T::Smokestack => n("tr.smokestack", "tr.smokestack.l"),
+        T::Greedy => n("tr.greedy", "tr.greedy.l"),
+        T::Hotshot => n("tr.hotshot", "tr.hotshot.l"),
+        T::Spares => n("tr.spares", "tr.spares.l"),
         T::Build { b } => (
             tf("tr.build", &[("name", &t(&format!("find.{}", b.key())))]),
             tf("tr.build.l", &[("what", &t(&format!("find.{}.l", b.key())))]),
@@ -3877,6 +3893,17 @@ pub fn ability_line(ab: &Ability) -> String {
             }
             l
         }
+        Ability::Lightning { n } => tf("ab.lightning.l", &[("n", &n)]),
+        Ability::Discharge { every, radius } => tf("ab.discharge.l", &[("e", &every), ("r", &radius)]),
+        Ability::Firewall { cells } => tf("ab.firewall.l", &[("n", &cells)]),
+        Ability::Blades { every } => tf("ab.blades.l", &[("e", &every)]),
+        Ability::Whistle { every, die, radius } => tf("ab.whistle.l", &[("e", &every), ("d", &die), ("r", &radius)]),
+        Ability::Breath { every, die } => tf("ab.breath.l", &[("e", &every), ("h", &hit(die, 0))]),
+        Ability::Bomb { every, die, bonus } => tf("ab.bomb.l", &[("e", &every), ("h", &hit(die, bonus))]),
+        Ability::Grease { every } => tf("ab.grease.l", &[("e", &every)]),
+        Ability::Weld { every, amount } => tf("ab.weld.l", &[("e", &every), ("n", &amount)]),
+        Ability::OilTank { every } => tf("ab.oiltank.l", &[("e", &every)]),
+        Ability::Hoist { n } => tf("ab.hoist.l", &[("n", &n)]),
     }
 }
 

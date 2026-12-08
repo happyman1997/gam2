@@ -62241,6 +62241,4416 @@
    "h": 42,
    "ox": -7,
    "oy": 106
+  },
+  "mod/Мудрец_5_chain_1_idle": {
+   "file": "sprites/mod/Мудрец_5_chain_1_idle.png",
+   "w": 16,
+   "h": 13,
+   "ox": 11,
+   "oy": 55
+  },
+  "mod/Мудрец_5_chain_2_idle": {
+   "file": "sprites/mod/Мудрец_5_chain_2_idle.png",
+   "w": 16,
+   "h": 15,
+   "ox": 11,
+   "oy": 55
+  },
+  "mod/Мудрец_5_chain_3_idle": {
+   "file": "sprites/mod/Мудрец_5_chain_3_idle.png",
+   "w": 16,
+   "h": 14,
+   "ox": 11,
+   "oy": 55
+  },
+  "mod/Мудрец_5_ground_1_idle": {
+   "file": "sprites/mod/Мудрец_5_ground_1_idle.png",
+   "w": 25,
+   "h": 20,
+   "ox": 11,
+   "oy": 11
+  },
+  "mod/Мудрец_5_ground_2_idle": {
+   "file": "sprites/mod/Мудрец_5_ground_2_idle.png",
+   "w": 37,
+   "h": 24,
+   "ox": 17,
+   "oy": 15
+  },
+  "mod/Мудрец_5_ground_3_idle": {
+   "file": "sprites/mod/Мудрец_5_ground_3_idle.png",
+   "w": 44,
+   "h": 32,
+   "ox": 21,
+   "oy": 21
+  },
+  "mod/Мудрец_5_firewall_1_idle": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_idle.png",
+   "w": 31,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_idle": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_idle.png",
+   "w": 32,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_idle": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_idle.png",
+   "w": 32,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_idle": {
+   "file": "sprites/mod/Мудрец_5_blades_1_idle.png",
+   "w": 9,
+   "h": 24,
+   "ox": 19,
+   "oy": 69
+  },
+  "mod/Мудрец_5_blades_2_idle": {
+   "file": "sprites/mod/Мудрец_5_blades_2_idle.png",
+   "w": 11,
+   "h": 26,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_3_idle": {
+   "file": "sprites/mod/Мудрец_5_blades_3_idle.png",
+   "w": 15,
+   "h": 27,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_5_chain_1_attack": {
+   "file": "sprites/mod/Мудрец_5_chain_1_attack.png",
+   "w": 18,
+   "h": 17,
+   "ox": 21,
+   "oy": 70
+  },
+  "mod/Мудрец_5_chain_2_attack": {
+   "file": "sprites/mod/Мудрец_5_chain_2_attack.png",
+   "w": 18,
+   "h": 16,
+   "ox": 21,
+   "oy": 70
+  },
+  "mod/Мудрец_5_chain_3_attack": {
+   "file": "sprites/mod/Мудрец_5_chain_3_attack.png",
+   "w": 18,
+   "h": 17,
+   "ox": 21,
+   "oy": 70
+  },
+  "mod/Мудрец_5_ground_1_attack": {
+   "file": "sprites/mod/Мудрец_5_ground_1_attack.png",
+   "w": 30,
+   "h": 34,
+   "ox": 11,
+   "oy": 25
+  },
+  "mod/Мудрец_5_ground_2_attack": {
+   "file": "sprites/mod/Мудрец_5_ground_2_attack.png",
+   "w": 37,
+   "h": 34,
+   "ox": 17,
+   "oy": 25
+  },
+  "mod/Мудрец_5_ground_3_attack": {
+   "file": "sprites/mod/Мудрец_5_ground_3_attack.png",
+   "w": 44,
+   "h": 36,
+   "ox": 21,
+   "oy": 25
+  },
+  "mod/Мудрец_5_firewall_1_attack": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_attack.png",
+   "w": 34,
+   "h": 65,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_attack": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_attack.png",
+   "w": 34,
+   "h": 65,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_attack": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_attack.png",
+   "w": 34,
+   "h": 65,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_attack": {
+   "file": "sprites/mod/Мудрец_5_blades_1_attack.png",
+   "w": 11,
+   "h": 21,
+   "ox": 19,
+   "oy": 65
+  },
+  "mod/Мудрец_5_blades_2_attack": {
+   "file": "sprites/mod/Мудрец_5_blades_2_attack.png",
+   "w": 12,
+   "h": 23,
+   "ox": 20,
+   "oy": 66
+  },
+  "mod/Мудрец_5_blades_3_attack": {
+   "file": "sprites/mod/Мудрец_5_blades_3_attack.png",
+   "w": 13,
+   "h": 29,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_5_chain_1_broken": {
+   "file": "sprites/mod/Мудрец_5_chain_1_broken.png",
+   "w": 18,
+   "h": 15,
+   "ox": -6,
+   "oy": 18
+  },
+  "mod/Мудрец_5_chain_2_broken": {
+   "file": "sprites/mod/Мудрец_5_chain_2_broken.png",
+   "w": 17,
+   "h": 18,
+   "ox": -7,
+   "oy": 18
+  },
+  "mod/Мудрец_5_chain_3_broken": {
+   "file": "sprites/mod/Мудрец_5_chain_3_broken.png",
+   "w": 18,
+   "h": 18,
+   "ox": -6,
+   "oy": 18
+  },
+  "mod/Мудрец_5_ground_1_broken": {
+   "file": "sprites/mod/Мудрец_5_ground_1_broken.png",
+   "w": 24,
+   "h": 20,
+   "ox": 10,
+   "oy": 9
+  },
+  "mod/Мудрец_5_ground_2_broken": {
+   "file": "sprites/mod/Мудрец_5_ground_2_broken.png",
+   "w": 36,
+   "h": 22,
+   "ox": 17,
+   "oy": 9
+  },
+  "mod/Мудрец_5_ground_3_broken": {
+   "file": "sprites/mod/Мудрец_5_ground_3_broken.png",
+   "w": 46,
+   "h": 33,
+   "ox": 21,
+   "oy": 20
+  },
+  "mod/Мудрец_5_firewall_1_broken": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_broken.png",
+   "w": 33,
+   "h": 62,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_broken": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_broken.png",
+   "w": 33,
+   "h": 62,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_broken": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_broken.png",
+   "w": 33,
+   "h": 62,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_broken": {
+   "file": "sprites/mod/Мудрец_5_blades_1_broken.png",
+   "w": 11,
+   "h": 24,
+   "ox": 19,
+   "oy": 69
+  },
+  "mod/Мудрец_5_blades_2_broken": {
+   "file": "sprites/mod/Мудрец_5_blades_2_broken.png",
+   "w": 13,
+   "h": 26,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_3_broken": {
+   "file": "sprites/mod/Мудрец_5_blades_3_broken.png",
+   "w": 14,
+   "h": 27,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_5_chain_1_walk0": {
+   "file": "sprites/mod/Мудрец_5_chain_1_walk0.png",
+   "w": 17,
+   "h": 13,
+   "ox": 13,
+   "oy": 55
+  },
+  "mod/Мудрец_5_chain_2_walk0": {
+   "file": "sprites/mod/Мудрец_5_chain_2_walk0.png",
+   "w": 17,
+   "h": 15,
+   "ox": 13,
+   "oy": 55
+  },
+  "mod/Мудрец_5_chain_3_walk0": {
+   "file": "sprites/mod/Мудрец_5_chain_3_walk0.png",
+   "w": 17,
+   "h": 15,
+   "ox": 13,
+   "oy": 55
+  },
+  "mod/Мудрец_5_ground_1_walk0": {
+   "file": "sprites/mod/Мудрец_5_ground_1_walk0.png",
+   "w": 25,
+   "h": 16,
+   "ox": 11,
+   "oy": 7
+  },
+  "mod/Мудрец_5_ground_2_walk0": {
+   "file": "sprites/mod/Мудрец_5_ground_2_walk0.png",
+   "w": 37,
+   "h": 24,
+   "ox": 17,
+   "oy": 15
+  },
+  "mod/Мудрец_5_ground_3_walk0": {
+   "file": "sprites/mod/Мудрец_5_ground_3_walk0.png",
+   "w": 44,
+   "h": 32,
+   "ox": 21,
+   "oy": 21
+  },
+  "mod/Мудрец_5_firewall_1_walk0": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_walk0.png",
+   "w": 31,
+   "h": 64,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_walk0": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_walk0.png",
+   "w": 32,
+   "h": 65,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_walk0": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_walk0.png",
+   "w": 32,
+   "h": 65,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_walk0": {
+   "file": "sprites/mod/Мудрец_5_blades_1_walk0.png",
+   "w": 9,
+   "h": 24,
+   "ox": 19,
+   "oy": 69
+  },
+  "mod/Мудрец_5_blades_2_walk0": {
+   "file": "sprites/mod/Мудрец_5_blades_2_walk0.png",
+   "w": 11,
+   "h": 26,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_3_walk0": {
+   "file": "sprites/mod/Мудрец_5_blades_3_walk0.png",
+   "w": 13,
+   "h": 28,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_5_chain_1_walk1": {
+   "file": "sprites/mod/Мудрец_5_chain_1_walk1.png",
+   "w": 16,
+   "h": 14,
+   "ox": 11,
+   "oy": 56
+  },
+  "mod/Мудрец_5_chain_2_walk1": {
+   "file": "sprites/mod/Мудрец_5_chain_2_walk1.png",
+   "w": 15,
+   "h": 15,
+   "ox": 10,
+   "oy": 56
+  },
+  "mod/Мудрец_5_chain_3_walk1": {
+   "file": "sprites/mod/Мудрец_5_chain_3_walk1.png",
+   "w": 16,
+   "h": 15,
+   "ox": 11,
+   "oy": 56
+  },
+  "mod/Мудрец_5_ground_1_walk1": {
+   "file": "sprites/mod/Мудрец_5_ground_1_walk1.png",
+   "w": 25,
+   "h": 20,
+   "ox": 11,
+   "oy": 11
+  },
+  "mod/Мудрец_5_ground_2_walk1": {
+   "file": "sprites/mod/Мудрец_5_ground_2_walk1.png",
+   "w": 37,
+   "h": 24,
+   "ox": 17,
+   "oy": 15
+  },
+  "mod/Мудрец_5_ground_3_walk1": {
+   "file": "sprites/mod/Мудрец_5_ground_3_walk1.png",
+   "w": 44,
+   "h": 32,
+   "ox": 21,
+   "oy": 21
+  },
+  "mod/Мудрец_5_firewall_1_walk1": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_walk1.png",
+   "w": 31,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_walk1": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_walk1.png",
+   "w": 32,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_walk1": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_walk1.png",
+   "w": 32,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_walk1": {
+   "file": "sprites/mod/Мудрец_5_blades_1_walk1.png",
+   "w": 9,
+   "h": 23,
+   "ox": 19,
+   "oy": 69
+  },
+  "mod/Мудрец_5_blades_2_walk1": {
+   "file": "sprites/mod/Мудрец_5_blades_2_walk1.png",
+   "w": 11,
+   "h": 25,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_3_walk1": {
+   "file": "sprites/mod/Мудрец_5_blades_3_walk1.png",
+   "w": 12,
+   "h": 27,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_5_chain_1_walk2": {
+   "file": "sprites/mod/Мудрец_5_chain_1_walk2.png",
+   "w": 15,
+   "h": 13,
+   "ox": 8,
+   "oy": 54
+  },
+  "mod/Мудрец_5_chain_2_walk2": {
+   "file": "sprites/mod/Мудрец_5_chain_2_walk2.png",
+   "w": 15,
+   "h": 15,
+   "ox": 8,
+   "oy": 54
+  },
+  "mod/Мудрец_5_chain_3_walk2": {
+   "file": "sprites/mod/Мудрец_5_chain_3_walk2.png",
+   "w": 15,
+   "h": 15,
+   "ox": 8,
+   "oy": 54
+  },
+  "mod/Мудрец_5_ground_1_walk2": {
+   "file": "sprites/mod/Мудрец_5_ground_1_walk2.png",
+   "w": 17,
+   "h": 14,
+   "ox": 3,
+   "oy": 5
+  },
+  "mod/Мудрец_5_ground_2_walk2": {
+   "file": "sprites/mod/Мудрец_5_ground_2_walk2.png",
+   "w": 37,
+   "h": 24,
+   "ox": 17,
+   "oy": 15
+  },
+  "mod/Мудрец_5_ground_3_walk2": {
+   "file": "sprites/mod/Мудрец_5_ground_3_walk2.png",
+   "w": 44,
+   "h": 32,
+   "ox": 21,
+   "oy": 21
+  },
+  "mod/Мудрец_5_firewall_1_walk2": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_walk2.png",
+   "w": 31,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_walk2": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_walk2.png",
+   "w": 32,
+   "h": 67,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_walk2": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_walk2.png",
+   "w": 32,
+   "h": 67,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_walk2": {
+   "file": "sprites/mod/Мудрец_5_blades_1_walk2.png",
+   "w": 9,
+   "h": 24,
+   "ox": 19,
+   "oy": 69
+  },
+  "mod/Мудрец_5_blades_2_walk2": {
+   "file": "sprites/mod/Мудрец_5_blades_2_walk2.png",
+   "w": 11,
+   "h": 26,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_3_walk2": {
+   "file": "sprites/mod/Мудрец_5_blades_3_walk2.png",
+   "w": 13,
+   "h": 28,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_5_chain_1_walk3": {
+   "file": "sprites/mod/Мудрец_5_chain_1_walk3.png",
+   "w": 16,
+   "h": 14,
+   "ox": 11,
+   "oy": 56
+  },
+  "mod/Мудрец_5_chain_2_walk3": {
+   "file": "sprites/mod/Мудрец_5_chain_2_walk3.png",
+   "w": 15,
+   "h": 15,
+   "ox": 10,
+   "oy": 56
+  },
+  "mod/Мудрец_5_chain_3_walk3": {
+   "file": "sprites/mod/Мудрец_5_chain_3_walk3.png",
+   "w": 16,
+   "h": 15,
+   "ox": 11,
+   "oy": 56
+  },
+  "mod/Мудрец_5_ground_1_walk3": {
+   "file": "sprites/mod/Мудрец_5_ground_1_walk3.png",
+   "w": 25,
+   "h": 20,
+   "ox": 11,
+   "oy": 11
+  },
+  "mod/Мудрец_5_ground_2_walk3": {
+   "file": "sprites/mod/Мудрец_5_ground_2_walk3.png",
+   "w": 37,
+   "h": 24,
+   "ox": 17,
+   "oy": 15
+  },
+  "mod/Мудрец_5_ground_3_walk3": {
+   "file": "sprites/mod/Мудрец_5_ground_3_walk3.png",
+   "w": 44,
+   "h": 32,
+   "ox": 21,
+   "oy": 21
+  },
+  "mod/Мудрец_5_firewall_1_walk3": {
+   "file": "sprites/mod/Мудрец_5_firewall_1_walk3.png",
+   "w": 31,
+   "h": 64,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_2_walk3": {
+   "file": "sprites/mod/Мудрец_5_firewall_2_walk3.png",
+   "w": 32,
+   "h": 65,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_firewall_3_walk3": {
+   "file": "sprites/mod/Мудрец_5_firewall_3_walk3.png",
+   "w": 32,
+   "h": 66,
+   "ox": 18,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_1_walk3": {
+   "file": "sprites/mod/Мудрец_5_blades_1_walk3.png",
+   "w": 9,
+   "h": 23,
+   "ox": 19,
+   "oy": 69
+  },
+  "mod/Мудрец_5_blades_2_walk3": {
+   "file": "sprites/mod/Мудрец_5_blades_2_walk3.png",
+   "w": 11,
+   "h": 25,
+   "ox": 20,
+   "oy": 70
+  },
+  "mod/Мудрец_5_blades_3_walk3": {
+   "file": "sprites/mod/Мудрец_5_blades_3_walk3.png",
+   "w": 12,
+   "h": 27,
+   "ox": 21,
+   "oy": 71
+  },
+  "mod/Мудрец_4_chain_1_idle": {
+   "file": "sprites/mod/Мудрец_4_chain_1_idle.png",
+   "w": 12,
+   "h": 10,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_2_idle": {
+   "file": "sprites/mod/Мудрец_4_chain_2_idle.png",
+   "w": 12,
+   "h": 11,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_3_idle": {
+   "file": "sprites/mod/Мудрец_4_chain_3_idle.png",
+   "w": 12,
+   "h": 11,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_ground_1_idle": {
+   "file": "sprites/mod/Мудрец_4_ground_1_idle.png",
+   "w": 19,
+   "h": 17,
+   "ox": 9,
+   "oy": 10
+  },
+  "mod/Мудрец_4_ground_2_idle": {
+   "file": "sprites/mod/Мудрец_4_ground_2_idle.png",
+   "w": 28,
+   "h": 18,
+   "ox": 13,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_3_idle": {
+   "file": "sprites/mod/Мудрец_4_ground_3_idle.png",
+   "w": 32,
+   "h": 24,
+   "ox": 15,
+   "oy": 16
+  },
+  "mod/Мудрец_4_firewall_1_idle": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_idle.png",
+   "w": 22,
+   "h": 48,
+   "ox": 12,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_idle": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_idle.png",
+   "w": 22,
+   "h": 48,
+   "ox": 12,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_idle": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_idle.png",
+   "w": 22,
+   "h": 48,
+   "ox": 12,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_idle": {
+   "file": "sprites/mod/Мудрец_4_blades_1_idle.png",
+   "w": 6,
+   "h": 18,
+   "ox": 14,
+   "oy": 50
+  },
+  "mod/Мудрец_4_blades_2_idle": {
+   "file": "sprites/mod/Мудрец_4_blades_2_idle.png",
+   "w": 9,
+   "h": 19,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_3_idle": {
+   "file": "sprites/mod/Мудрец_4_blades_3_idle.png",
+   "w": 12,
+   "h": 20,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_1_attack": {
+   "file": "sprites/mod/Мудрец_4_chain_1_attack.png",
+   "w": 14,
+   "h": 13,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_2_attack": {
+   "file": "sprites/mod/Мудрец_4_chain_2_attack.png",
+   "w": 14,
+   "h": 13,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_3_attack": {
+   "file": "sprites/mod/Мудрец_4_chain_3_attack.png",
+   "w": 14,
+   "h": 13,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_ground_1_attack": {
+   "file": "sprites/mod/Мудрец_4_ground_1_attack.png",
+   "w": 22,
+   "h": 23,
+   "ox": 8,
+   "oy": 16
+  },
+  "mod/Мудрец_4_ground_2_attack": {
+   "file": "sprites/mod/Мудрец_4_ground_2_attack.png",
+   "w": 28,
+   "h": 23,
+   "ox": 13,
+   "oy": 16
+  },
+  "mod/Мудрец_4_ground_3_attack": {
+   "file": "sprites/mod/Мудрец_4_ground_3_attack.png",
+   "w": 32,
+   "h": 24,
+   "ox": 15,
+   "oy": 16
+  },
+  "mod/Мудрец_4_firewall_1_attack": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_attack.png",
+   "w": 24,
+   "h": 48,
+   "ox": 14,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_attack": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_attack.png",
+   "w": 24,
+   "h": 48,
+   "ox": 14,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_attack": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_attack.png",
+   "w": 24,
+   "h": 48,
+   "ox": 14,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_attack": {
+   "file": "sprites/mod/Мудрец_4_blades_1_attack.png",
+   "w": 8,
+   "h": 15,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Мудрец_4_blades_2_attack": {
+   "file": "sprites/mod/Мудрец_4_blades_2_attack.png",
+   "w": 9,
+   "h": 18,
+   "ox": 15,
+   "oy": 49
+  },
+  "mod/Мудрец_4_blades_3_attack": {
+   "file": "sprites/mod/Мудрец_4_blades_3_attack.png",
+   "w": 10,
+   "h": 20,
+   "ox": 16,
+   "oy": 50
+  },
+  "mod/Мудрец_4_chain_1_broken": {
+   "file": "sprites/mod/Мудрец_4_chain_1_broken.png",
+   "w": 14,
+   "h": 12,
+   "ox": -4,
+   "oy": 14
+  },
+  "mod/Мудрец_4_chain_2_broken": {
+   "file": "sprites/mod/Мудрец_4_chain_2_broken.png",
+   "w": 13,
+   "h": 14,
+   "ox": -5,
+   "oy": 14
+  },
+  "mod/Мудрец_4_chain_3_broken": {
+   "file": "sprites/mod/Мудрец_4_chain_3_broken.png",
+   "w": 14,
+   "h": 14,
+   "ox": -4,
+   "oy": 14
+  },
+  "mod/Мудрец_4_ground_1_broken": {
+   "file": "sprites/mod/Мудрец_4_ground_1_broken.png",
+   "w": 9,
+   "h": 11,
+   "ox": -1,
+   "oy": 3
+  },
+  "mod/Мудрец_4_ground_2_broken": {
+   "file": "sprites/mod/Мудрец_4_ground_2_broken.png",
+   "w": 28,
+   "h": 17,
+   "ox": 14,
+   "oy": 7
+  },
+  "mod/Мудрец_4_ground_3_broken": {
+   "file": "sprites/mod/Мудрец_4_ground_3_broken.png",
+   "w": 34,
+   "h": 25,
+   "ox": 15,
+   "oy": 15
+  },
+  "mod/Мудрец_4_firewall_1_broken": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_broken.png",
+   "w": 23,
+   "h": 46,
+   "ox": 14,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_broken": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_broken.png",
+   "w": 23,
+   "h": 46,
+   "ox": 14,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_broken": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_broken.png",
+   "w": 24,
+   "h": 46,
+   "ox": 14,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_broken": {
+   "file": "sprites/mod/Мудрец_4_blades_1_broken.png",
+   "w": 9,
+   "h": 18,
+   "ox": 14,
+   "oy": 50
+  },
+  "mod/Мудрец_4_blades_2_broken": {
+   "file": "sprites/mod/Мудрец_4_blades_2_broken.png",
+   "w": 10,
+   "h": 19,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_3_broken": {
+   "file": "sprites/mod/Мудрец_4_blades_3_broken.png",
+   "w": 12,
+   "h": 20,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_1_walk0": {
+   "file": "sprites/mod/Мудрец_4_chain_1_walk0.png",
+   "w": 13,
+   "h": 10,
+   "ox": 10,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_2_walk0": {
+   "file": "sprites/mod/Мудрец_4_chain_2_walk0.png",
+   "w": 13,
+   "h": 11,
+   "ox": 10,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_3_walk0": {
+   "file": "sprites/mod/Мудрец_4_chain_3_walk0.png",
+   "w": 13,
+   "h": 12,
+   "ox": 10,
+   "oy": 40
+  },
+  "mod/Мудрец_4_ground_1_walk0": {
+   "file": "sprites/mod/Мудрец_4_ground_1_walk0.png",
+   "w": 19,
+   "h": 17,
+   "ox": 9,
+   "oy": 10
+  },
+  "mod/Мудрец_4_ground_2_walk0": {
+   "file": "sprites/mod/Мудрец_4_ground_2_walk0.png",
+   "w": 28,
+   "h": 18,
+   "ox": 13,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_3_walk0": {
+   "file": "sprites/mod/Мудрец_4_ground_3_walk0.png",
+   "w": 32,
+   "h": 24,
+   "ox": 15,
+   "oy": 16
+  },
+  "mod/Мудрец_4_firewall_1_walk0": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_walk0.png",
+   "w": 22,
+   "h": 48,
+   "ox": 12,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_walk0": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_walk0.png",
+   "w": 22,
+   "h": 48,
+   "ox": 12,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_walk0": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_walk0.png",
+   "w": 22,
+   "h": 48,
+   "ox": 12,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_walk0": {
+   "file": "sprites/mod/Мудрец_4_blades_1_walk0.png",
+   "w": 6,
+   "h": 18,
+   "ox": 14,
+   "oy": 50
+  },
+  "mod/Мудрец_4_blades_2_walk0": {
+   "file": "sprites/mod/Мудрец_4_blades_2_walk0.png",
+   "w": 10,
+   "h": 19,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_3_walk0": {
+   "file": "sprites/mod/Мудрец_4_blades_3_walk0.png",
+   "w": 11,
+   "h": 20,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_1_walk1": {
+   "file": "sprites/mod/Мудрец_4_chain_1_walk1.png",
+   "w": 12,
+   "h": 10,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_2_walk1": {
+   "file": "sprites/mod/Мудрец_4_chain_2_walk1.png",
+   "w": 12,
+   "h": 11,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_3_walk1": {
+   "file": "sprites/mod/Мудрец_4_chain_3_walk1.png",
+   "w": 12,
+   "h": 10,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_ground_1_walk1": {
+   "file": "sprites/mod/Мудрец_4_ground_1_walk1.png",
+   "w": 19,
+   "h": 18,
+   "ox": 9,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_2_walk1": {
+   "file": "sprites/mod/Мудрец_4_ground_2_walk1.png",
+   "w": 28,
+   "h": 18,
+   "ox": 13,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_3_walk1": {
+   "file": "sprites/mod/Мудрец_4_ground_3_walk1.png",
+   "w": 32,
+   "h": 24,
+   "ox": 15,
+   "oy": 16
+  },
+  "mod/Мудрец_4_firewall_1_walk1": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_walk1.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_walk1": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_walk1.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_walk1": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_walk1.png",
+   "w": 23,
+   "h": 49,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_walk1": {
+   "file": "sprites/mod/Мудрец_4_blades_1_walk1.png",
+   "w": 6,
+   "h": 18,
+   "ox": 14,
+   "oy": 50
+  },
+  "mod/Мудрец_4_blades_2_walk1": {
+   "file": "sprites/mod/Мудрец_4_blades_2_walk1.png",
+   "w": 9,
+   "h": 19,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_3_walk1": {
+   "file": "sprites/mod/Мудрец_4_blades_3_walk1.png",
+   "w": 11,
+   "h": 20,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_1_walk2": {
+   "file": "sprites/mod/Мудрец_4_chain_1_walk2.png",
+   "w": 12,
+   "h": 10,
+   "ox": 6,
+   "oy": 39
+  },
+  "mod/Мудрец_4_chain_2_walk2": {
+   "file": "sprites/mod/Мудрец_4_chain_2_walk2.png",
+   "w": 12,
+   "h": 11,
+   "ox": 6,
+   "oy": 39
+  },
+  "mod/Мудрец_4_chain_3_walk2": {
+   "file": "sprites/mod/Мудрец_4_chain_3_walk2.png",
+   "w": 12,
+   "h": 11,
+   "ox": 6,
+   "oy": 39
+  },
+  "mod/Мудрец_4_ground_1_walk2": {
+   "file": "sprites/mod/Мудрец_4_ground_1_walk2.png",
+   "w": 19,
+   "h": 17,
+   "ox": 9,
+   "oy": 10
+  },
+  "mod/Мудрец_4_ground_2_walk2": {
+   "file": "sprites/mod/Мудрец_4_ground_2_walk2.png",
+   "w": 28,
+   "h": 18,
+   "ox": 13,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_3_walk2": {
+   "file": "sprites/mod/Мудрец_4_ground_3_walk2.png",
+   "w": 32,
+   "h": 24,
+   "ox": 15,
+   "oy": 16
+  },
+  "mod/Мудрец_4_firewall_1_walk2": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_walk2.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_walk2": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_walk2.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_walk2": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_walk2.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_walk2": {
+   "file": "sprites/mod/Мудрец_4_blades_1_walk2.png",
+   "w": 6,
+   "h": 18,
+   "ox": 14,
+   "oy": 50
+  },
+  "mod/Мудрец_4_blades_2_walk2": {
+   "file": "sprites/mod/Мудрец_4_blades_2_walk2.png",
+   "w": 10,
+   "h": 19,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_3_walk2": {
+   "file": "sprites/mod/Мудрец_4_blades_3_walk2.png",
+   "w": 12,
+   "h": 20,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Мудрец_4_chain_1_walk3": {
+   "file": "sprites/mod/Мудрец_4_chain_1_walk3.png",
+   "w": 12,
+   "h": 10,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_2_walk3": {
+   "file": "sprites/mod/Мудрец_4_chain_2_walk3.png",
+   "w": 12,
+   "h": 11,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_chain_3_walk3": {
+   "file": "sprites/mod/Мудрец_4_chain_3_walk3.png",
+   "w": 12,
+   "h": 10,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Мудрец_4_ground_1_walk3": {
+   "file": "sprites/mod/Мудрец_4_ground_1_walk3.png",
+   "w": 19,
+   "h": 18,
+   "ox": 9,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_2_walk3": {
+   "file": "sprites/mod/Мудрец_4_ground_2_walk3.png",
+   "w": 28,
+   "h": 18,
+   "ox": 13,
+   "oy": 11
+  },
+  "mod/Мудрец_4_ground_3_walk3": {
+   "file": "sprites/mod/Мудрец_4_ground_3_walk3.png",
+   "w": 32,
+   "h": 24,
+   "ox": 15,
+   "oy": 16
+  },
+  "mod/Мудрец_4_firewall_1_walk3": {
+   "file": "sprites/mod/Мудрец_4_firewall_1_walk3.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_2_walk3": {
+   "file": "sprites/mod/Мудрец_4_firewall_2_walk3.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_firewall_3_walk3": {
+   "file": "sprites/mod/Мудрец_4_firewall_3_walk3.png",
+   "w": 23,
+   "h": 48,
+   "ox": 13,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_1_walk3": {
+   "file": "sprites/mod/Мудрец_4_blades_1_walk3.png",
+   "w": 6,
+   "h": 18,
+   "ox": 14,
+   "oy": 50
+  },
+  "mod/Мудрец_4_blades_2_walk3": {
+   "file": "sprites/mod/Мудрец_4_blades_2_walk3.png",
+   "w": 9,
+   "h": 19,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Мудрец_4_blades_3_walk3": {
+   "file": "sprites/mod/Мудрец_4_blades_3_walk3.png",
+   "w": 11,
+   "h": 20,
+   "ox": 16,
+   "oy": 51
+  },
+  "mod/Горн_5_smoke_1_idle": {
+   "file": "sprites/mod/Горн_5_smoke_1_idle.png",
+   "w": 7,
+   "h": 18,
+   "ox": 14,
+   "oy": 72
+  },
+  "mod/Горн_5_smoke_2_idle": {
+   "file": "sprites/mod/Горн_5_smoke_2_idle.png",
+   "w": 10,
+   "h": 19,
+   "ox": 17,
+   "oy": 72
+  },
+  "mod/Горн_5_smoke_3_idle": {
+   "file": "sprites/mod/Горн_5_smoke_3_idle.png",
+   "w": 13,
+   "h": 20,
+   "ox": 20,
+   "oy": 72
+  },
+  "mod/Горн_5_whistle_1_idle": {
+   "file": "sprites/mod/Горн_5_whistle_1_idle.png",
+   "w": 9,
+   "h": 13,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_5_whistle_2_idle": {
+   "file": "sprites/mod/Горн_5_whistle_2_idle.png",
+   "w": 10,
+   "h": 14,
+   "ox": 18,
+   "oy": 54
+  },
+  "mod/Горн_5_whistle_3_idle": {
+   "file": "sprites/mod/Горн_5_whistle_3_idle.png",
+   "w": 13,
+   "h": 19,
+   "ox": 19,
+   "oy": 58
+  },
+  "mod/Горн_5_maw_1_idle": {
+   "file": "sprites/mod/Горн_5_maw_1_idle.png",
+   "w": 6,
+   "h": 9,
+   "ox": -8,
+   "oy": 37
+  },
+  "mod/Горн_5_maw_2_idle": {
+   "file": "sprites/mod/Горн_5_maw_2_idle.png",
+   "w": 10,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_idle": {
+   "file": "sprites/mod/Горн_5_maw_3_idle.png",
+   "w": 13,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_idle": {
+   "file": "sprites/mod/Горн_5_greedy_1_idle.png",
+   "w": 9,
+   "h": 11,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_5_greedy_2_idle": {
+   "file": "sprites/mod/Горн_5_greedy_2_idle.png",
+   "w": 13,
+   "h": 12,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_5_greedy_3_idle": {
+   "file": "sprites/mod/Горн_5_greedy_3_idle.png",
+   "w": 13,
+   "h": 12,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_5_smoke_1_attack": {
+   "file": "sprites/mod/Горн_5_smoke_1_attack.png",
+   "w": 7,
+   "h": 17,
+   "ox": 9,
+   "oy": 69
+  },
+  "mod/Горн_5_smoke_2_attack": {
+   "file": "sprites/mod/Горн_5_smoke_2_attack.png",
+   "w": 10,
+   "h": 18,
+   "ox": 12,
+   "oy": 69
+  },
+  "mod/Горн_5_smoke_3_attack": {
+   "file": "sprites/mod/Горн_5_smoke_3_attack.png",
+   "w": 13,
+   "h": 19,
+   "ox": 15,
+   "oy": 69
+  },
+  "mod/Горн_5_whistle_1_attack": {
+   "file": "sprites/mod/Горн_5_whistle_1_attack.png",
+   "w": 9,
+   "h": 12,
+   "ox": 13,
+   "oy": 50
+  },
+  "mod/Горн_5_whistle_2_attack": {
+   "file": "sprites/mod/Горн_5_whistle_2_attack.png",
+   "w": 10,
+   "h": 14,
+   "ox": 13,
+   "oy": 52
+  },
+  "mod/Горн_5_whistle_3_attack": {
+   "file": "sprites/mod/Горн_5_whistle_3_attack.png",
+   "w": 12,
+   "h": 20,
+   "ox": 15,
+   "oy": 56
+  },
+  "mod/Горн_5_maw_1_attack": {
+   "file": "sprites/mod/Горн_5_maw_1_attack.png",
+   "w": 8,
+   "h": 10,
+   "ox": -10,
+   "oy": 37
+  },
+  "mod/Горн_5_maw_2_attack": {
+   "file": "sprites/mod/Горн_5_maw_2_attack.png",
+   "w": 9,
+   "h": 12,
+   "ox": -9,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_attack": {
+   "file": "sprites/mod/Горн_5_maw_3_attack.png",
+   "w": 12,
+   "h": 12,
+   "ox": -9,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_attack": {
+   "file": "sprites/mod/Горн_5_greedy_1_attack.png",
+   "w": 9,
+   "h": 11,
+   "ox": 11,
+   "oy": 49
+  },
+  "mod/Горн_5_greedy_2_attack": {
+   "file": "sprites/mod/Горн_5_greedy_2_attack.png",
+   "w": 12,
+   "h": 12,
+   "ox": 13,
+   "oy": 50
+  },
+  "mod/Горн_5_greedy_3_attack": {
+   "file": "sprites/mod/Горн_5_greedy_3_attack.png",
+   "w": 12,
+   "h": 12,
+   "ox": 13,
+   "oy": 50
+  },
+  "mod/Горн_5_smoke_1_broken": {
+   "file": "sprites/mod/Горн_5_smoke_1_broken.png",
+   "w": 6,
+   "h": 19,
+   "ox": -9,
+   "oy": 57
+  },
+  "mod/Горн_5_smoke_2_broken": {
+   "file": "sprites/mod/Горн_5_smoke_2_broken.png",
+   "w": 9,
+   "h": 19,
+   "ox": -6,
+   "oy": 57
+  },
+  "mod/Горн_5_smoke_3_broken": {
+   "file": "sprites/mod/Горн_5_smoke_3_broken.png",
+   "w": 13,
+   "h": 20,
+   "ox": -2,
+   "oy": 57
+  },
+  "mod/Горн_5_whistle_1_broken": {
+   "file": "sprites/mod/Горн_5_whistle_1_broken.png",
+   "w": 8,
+   "h": 13,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Горн_5_whistle_2_broken": {
+   "file": "sprites/mod/Горн_5_whistle_2_broken.png",
+   "w": 11,
+   "h": 15,
+   "ox": 10,
+   "oy": 42
+  },
+  "mod/Горн_5_whistle_3_broken": {
+   "file": "sprites/mod/Горн_5_whistle_3_broken.png",
+   "w": 11,
+   "h": 19,
+   "ox": 10,
+   "oy": 46
+  },
+  "mod/Горн_5_maw_1_broken": {
+   "file": "sprites/mod/Горн_5_maw_1_broken.png",
+   "w": 8,
+   "h": 10,
+   "ox": -8,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_2_broken": {
+   "file": "sprites/mod/Горн_5_maw_2_broken.png",
+   "w": 9,
+   "h": 10,
+   "ox": -7,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_broken": {
+   "file": "sprites/mod/Горн_5_maw_3_broken.png",
+   "w": 11,
+   "h": 10,
+   "ox": -7,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_broken": {
+   "file": "sprites/mod/Горн_5_greedy_1_broken.png",
+   "w": 10,
+   "h": 11,
+   "ox": 8,
+   "oy": 39
+  },
+  "mod/Горн_5_greedy_2_broken": {
+   "file": "sprites/mod/Горн_5_greedy_2_broken.png",
+   "w": 12,
+   "h": 12,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Горн_5_greedy_3_broken": {
+   "file": "sprites/mod/Горн_5_greedy_3_broken.png",
+   "w": 12,
+   "h": 12,
+   "ox": 8,
+   "oy": 40
+  },
+  "mod/Горн_5_smoke_1_walk0": {
+   "file": "sprites/mod/Горн_5_smoke_1_walk0.png",
+   "w": 7,
+   "h": 18,
+   "ox": 14,
+   "oy": 72
+  },
+  "mod/Горн_5_smoke_2_walk0": {
+   "file": "sprites/mod/Горн_5_smoke_2_walk0.png",
+   "w": 10,
+   "h": 19,
+   "ox": 17,
+   "oy": 72
+  },
+  "mod/Горн_5_smoke_3_walk0": {
+   "file": "sprites/mod/Горн_5_smoke_3_walk0.png",
+   "w": 13,
+   "h": 20,
+   "ox": 20,
+   "oy": 72
+  },
+  "mod/Горн_5_whistle_1_walk0": {
+   "file": "sprites/mod/Горн_5_whistle_1_walk0.png",
+   "w": 9,
+   "h": 12,
+   "ox": 17,
+   "oy": 52
+  },
+  "mod/Горн_5_whistle_2_walk0": {
+   "file": "sprites/mod/Горн_5_whistle_2_walk0.png",
+   "w": 11,
+   "h": 14,
+   "ox": 18,
+   "oy": 54
+  },
+  "mod/Горн_5_whistle_3_walk0": {
+   "file": "sprites/mod/Горн_5_whistle_3_walk0.png",
+   "w": 12,
+   "h": 19,
+   "ox": 18,
+   "oy": 58
+  },
+  "mod/Горн_5_maw_1_walk0": {
+   "file": "sprites/mod/Горн_5_maw_1_walk0.png",
+   "w": 6,
+   "h": 9,
+   "ox": -8,
+   "oy": 37
+  },
+  "mod/Горн_5_maw_2_walk0": {
+   "file": "sprites/mod/Горн_5_maw_2_walk0.png",
+   "w": 10,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_walk0": {
+   "file": "sprites/mod/Горн_5_maw_3_walk0.png",
+   "w": 13,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_walk0": {
+   "file": "sprites/mod/Горн_5_greedy_1_walk0.png",
+   "w": 9,
+   "h": 10,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Горн_5_greedy_2_walk0": {
+   "file": "sprites/mod/Горн_5_greedy_2_walk0.png",
+   "w": 13,
+   "h": 11,
+   "ox": 17,
+   "oy": 52
+  },
+  "mod/Горн_5_greedy_3_walk0": {
+   "file": "sprites/mod/Горн_5_greedy_3_walk0.png",
+   "w": 13,
+   "h": 11,
+   "ox": 17,
+   "oy": 52
+  },
+  "mod/Горн_5_smoke_1_walk1": {
+   "file": "sprites/mod/Горн_5_smoke_1_walk1.png",
+   "w": 7,
+   "h": 18,
+   "ox": 14,
+   "oy": 73
+  },
+  "mod/Горн_5_smoke_2_walk1": {
+   "file": "sprites/mod/Горн_5_smoke_2_walk1.png",
+   "w": 10,
+   "h": 19,
+   "ox": 17,
+   "oy": 73
+  },
+  "mod/Горн_5_smoke_3_walk1": {
+   "file": "sprites/mod/Горн_5_smoke_3_walk1.png",
+   "w": 13,
+   "h": 20,
+   "ox": 20,
+   "oy": 73
+  },
+  "mod/Горн_5_whistle_1_walk1": {
+   "file": "sprites/mod/Горн_5_whistle_1_walk1.png",
+   "w": 10,
+   "h": 13,
+   "ox": 18,
+   "oy": 53
+  },
+  "mod/Горн_5_whistle_2_walk1": {
+   "file": "sprites/mod/Горн_5_whistle_2_walk1.png",
+   "w": 11,
+   "h": 15,
+   "ox": 18,
+   "oy": 55
+  },
+  "mod/Горн_5_whistle_3_walk1": {
+   "file": "sprites/mod/Горн_5_whistle_3_walk1.png",
+   "w": 12,
+   "h": 19,
+   "ox": 18,
+   "oy": 58
+  },
+  "mod/Горн_5_maw_1_walk1": {
+   "file": "sprites/mod/Горн_5_maw_1_walk1.png",
+   "w": 6,
+   "h": 9,
+   "ox": -8,
+   "oy": 37
+  },
+  "mod/Горн_5_maw_2_walk1": {
+   "file": "sprites/mod/Горн_5_maw_2_walk1.png",
+   "w": 10,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_walk1": {
+   "file": "sprites/mod/Горн_5_maw_3_walk1.png",
+   "w": 13,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_walk1": {
+   "file": "sprites/mod/Горн_5_greedy_1_walk1.png",
+   "w": 9,
+   "h": 11,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_5_greedy_2_walk1": {
+   "file": "sprites/mod/Горн_5_greedy_2_walk1.png",
+   "w": 13,
+   "h": 12,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_5_greedy_3_walk1": {
+   "file": "sprites/mod/Горн_5_greedy_3_walk1.png",
+   "w": 13,
+   "h": 12,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_5_smoke_1_walk2": {
+   "file": "sprites/mod/Горн_5_smoke_1_walk2.png",
+   "w": 7,
+   "h": 18,
+   "ox": 14,
+   "oy": 72
+  },
+  "mod/Горн_5_smoke_2_walk2": {
+   "file": "sprites/mod/Горн_5_smoke_2_walk2.png",
+   "w": 10,
+   "h": 19,
+   "ox": 17,
+   "oy": 72
+  },
+  "mod/Горн_5_smoke_3_walk2": {
+   "file": "sprites/mod/Горн_5_smoke_3_walk2.png",
+   "w": 13,
+   "h": 20,
+   "ox": 20,
+   "oy": 72
+  },
+  "mod/Горн_5_whistle_1_walk2": {
+   "file": "sprites/mod/Горн_5_whistle_1_walk2.png",
+   "w": 9,
+   "h": 12,
+   "ox": 17,
+   "oy": 52
+  },
+  "mod/Горн_5_whistle_2_walk2": {
+   "file": "sprites/mod/Горн_5_whistle_2_walk2.png",
+   "w": 11,
+   "h": 14,
+   "ox": 18,
+   "oy": 54
+  },
+  "mod/Горн_5_whistle_3_walk2": {
+   "file": "sprites/mod/Горн_5_whistle_3_walk2.png",
+   "w": 12,
+   "h": 19,
+   "ox": 18,
+   "oy": 58
+  },
+  "mod/Горн_5_maw_1_walk2": {
+   "file": "sprites/mod/Горн_5_maw_1_walk2.png",
+   "w": 6,
+   "h": 9,
+   "ox": -8,
+   "oy": 37
+  },
+  "mod/Горн_5_maw_2_walk2": {
+   "file": "sprites/mod/Горн_5_maw_2_walk2.png",
+   "w": 10,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_walk2": {
+   "file": "sprites/mod/Горн_5_maw_3_walk2.png",
+   "w": 13,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_walk2": {
+   "file": "sprites/mod/Горн_5_greedy_1_walk2.png",
+   "w": 9,
+   "h": 10,
+   "ox": 15,
+   "oy": 51
+  },
+  "mod/Горн_5_greedy_2_walk2": {
+   "file": "sprites/mod/Горн_5_greedy_2_walk2.png",
+   "w": 13,
+   "h": 11,
+   "ox": 17,
+   "oy": 52
+  },
+  "mod/Горн_5_greedy_3_walk2": {
+   "file": "sprites/mod/Горн_5_greedy_3_walk2.png",
+   "w": 13,
+   "h": 11,
+   "ox": 17,
+   "oy": 52
+  },
+  "mod/Горн_5_smoke_1_walk3": {
+   "file": "sprites/mod/Горн_5_smoke_1_walk3.png",
+   "w": 7,
+   "h": 18,
+   "ox": 14,
+   "oy": 73
+  },
+  "mod/Горн_5_smoke_2_walk3": {
+   "file": "sprites/mod/Горн_5_smoke_2_walk3.png",
+   "w": 10,
+   "h": 19,
+   "ox": 17,
+   "oy": 73
+  },
+  "mod/Горн_5_smoke_3_walk3": {
+   "file": "sprites/mod/Горн_5_smoke_3_walk3.png",
+   "w": 13,
+   "h": 20,
+   "ox": 20,
+   "oy": 73
+  },
+  "mod/Горн_5_whistle_1_walk3": {
+   "file": "sprites/mod/Горн_5_whistle_1_walk3.png",
+   "w": 10,
+   "h": 13,
+   "ox": 18,
+   "oy": 53
+  },
+  "mod/Горн_5_whistle_2_walk3": {
+   "file": "sprites/mod/Горн_5_whistle_2_walk3.png",
+   "w": 11,
+   "h": 15,
+   "ox": 18,
+   "oy": 55
+  },
+  "mod/Горн_5_whistle_3_walk3": {
+   "file": "sprites/mod/Горн_5_whistle_3_walk3.png",
+   "w": 12,
+   "h": 19,
+   "ox": 18,
+   "oy": 58
+  },
+  "mod/Горн_5_maw_1_walk3": {
+   "file": "sprites/mod/Горн_5_maw_1_walk3.png",
+   "w": 6,
+   "h": 9,
+   "ox": -8,
+   "oy": 37
+  },
+  "mod/Горн_5_maw_2_walk3": {
+   "file": "sprites/mod/Горн_5_maw_2_walk3.png",
+   "w": 10,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_maw_3_walk3": {
+   "file": "sprites/mod/Горн_5_maw_3_walk3.png",
+   "w": 13,
+   "h": 11,
+   "ox": -5,
+   "oy": 38
+  },
+  "mod/Горн_5_greedy_1_walk3": {
+   "file": "sprites/mod/Горн_5_greedy_1_walk3.png",
+   "w": 9,
+   "h": 11,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_5_greedy_2_walk3": {
+   "file": "sprites/mod/Горн_5_greedy_2_walk3.png",
+   "w": 13,
+   "h": 12,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_5_greedy_3_walk3": {
+   "file": "sprites/mod/Горн_5_greedy_3_walk3.png",
+   "w": 13,
+   "h": 12,
+   "ox": 17,
+   "oy": 53
+  },
+  "mod/Горн_4_smoke_1_idle": {
+   "file": "sprites/mod/Горн_4_smoke_1_idle.png",
+   "w": 6,
+   "h": 13,
+   "ox": 11,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_2_idle": {
+   "file": "sprites/mod/Горн_4_smoke_2_idle.png",
+   "w": 8,
+   "h": 14,
+   "ox": 13,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_3_idle": {
+   "file": "sprites/mod/Горн_4_smoke_3_idle.png",
+   "w": 10,
+   "h": 15,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_4_whistle_1_idle": {
+   "file": "sprites/mod/Горн_4_whistle_1_idle.png",
+   "w": 7,
+   "h": 10,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_whistle_2_idle": {
+   "file": "sprites/mod/Горн_4_whistle_2_idle.png",
+   "w": 8,
+   "h": 11,
+   "ox": 13,
+   "oy": 39
+  },
+  "mod/Горн_4_whistle_3_idle": {
+   "file": "sprites/mod/Горн_4_whistle_3_idle.png",
+   "w": 9,
+   "h": 14,
+   "ox": 13,
+   "oy": 42
+  },
+  "mod/Горн_4_maw_1_idle": {
+   "file": "sprites/mod/Горн_4_maw_1_idle.png",
+   "w": 6,
+   "h": 7,
+   "ox": -5,
+   "oy": 27
+  },
+  "mod/Горн_4_maw_2_idle": {
+   "file": "sprites/mod/Горн_4_maw_2_idle.png",
+   "w": 7,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_3_idle": {
+   "file": "sprites/mod/Горн_4_maw_3_idle.png",
+   "w": 9,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_greedy_1_idle": {
+   "file": "sprites/mod/Горн_4_greedy_1_idle.png",
+   "w": 7,
+   "h": 9,
+   "ox": 11,
+   "oy": 38
+  },
+  "mod/Горн_4_greedy_2_idle": {
+   "file": "sprites/mod/Горн_4_greedy_2_idle.png",
+   "w": 9,
+   "h": 9,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_greedy_3_idle": {
+   "file": "sprites/mod/Горн_4_greedy_3_idle.png",
+   "w": 9,
+   "h": 9,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_smoke_1_attack": {
+   "file": "sprites/mod/Горн_4_smoke_1_attack.png",
+   "w": 6,
+   "h": 13,
+   "ox": 7,
+   "oy": 50
+  },
+  "mod/Горн_4_smoke_2_attack": {
+   "file": "sprites/mod/Горн_4_smoke_2_attack.png",
+   "w": 8,
+   "h": 14,
+   "ox": 9,
+   "oy": 50
+  },
+  "mod/Горн_4_smoke_3_attack": {
+   "file": "sprites/mod/Горн_4_smoke_3_attack.png",
+   "w": 10,
+   "h": 14,
+   "ox": 11,
+   "oy": 50
+  },
+  "mod/Горн_4_whistle_1_attack": {
+   "file": "sprites/mod/Горн_4_whistle_1_attack.png",
+   "w": 7,
+   "h": 10,
+   "ox": 10,
+   "oy": 36
+  },
+  "mod/Горн_4_whistle_2_attack": {
+   "file": "sprites/mod/Горн_4_whistle_2_attack.png",
+   "w": 7,
+   "h": 12,
+   "ox": 10,
+   "oy": 38
+  },
+  "mod/Горн_4_whistle_3_attack": {
+   "file": "sprites/mod/Горн_4_whistle_3_attack.png",
+   "w": 11,
+   "h": 14,
+   "ox": 12,
+   "oy": 40
+  },
+  "mod/Горн_4_maw_1_attack": {
+   "file": "sprites/mod/Горн_4_maw_1_attack.png",
+   "w": 6,
+   "h": 7,
+   "ox": -7,
+   "oy": 26
+  },
+  "mod/Горн_4_maw_2_attack": {
+   "file": "sprites/mod/Горн_4_maw_2_attack.png",
+   "w": 7,
+   "h": 9,
+   "ox": -6,
+   "oy": 27
+  },
+  "mod/Горн_4_maw_3_attack": {
+   "file": "sprites/mod/Горн_4_maw_3_attack.png",
+   "w": 9,
+   "h": 9,
+   "ox": -6,
+   "oy": 27
+  },
+  "mod/Горн_4_greedy_1_attack": {
+   "file": "sprites/mod/Горн_4_greedy_1_attack.png",
+   "w": 8,
+   "h": 9,
+   "ox": 9,
+   "oy": 36
+  },
+  "mod/Горн_4_greedy_2_attack": {
+   "file": "sprites/mod/Горн_4_greedy_2_attack.png",
+   "w": 10,
+   "h": 9,
+   "ox": 10,
+   "oy": 36
+  },
+  "mod/Горн_4_greedy_3_attack": {
+   "file": "sprites/mod/Горн_4_greedy_3_attack.png",
+   "w": 10,
+   "h": 9,
+   "ox": 10,
+   "oy": 36
+  },
+  "mod/Горн_4_smoke_1_broken": {
+   "file": "sprites/mod/Горн_4_smoke_1_broken.png",
+   "w": 6,
+   "h": 14,
+   "ox": -6,
+   "oy": 41
+  },
+  "mod/Горн_4_smoke_2_broken": {
+   "file": "sprites/mod/Горн_4_smoke_2_broken.png",
+   "w": 8,
+   "h": 14,
+   "ox": -4,
+   "oy": 41
+  },
+  "mod/Горн_4_smoke_3_broken": {
+   "file": "sprites/mod/Горн_4_smoke_3_broken.png",
+   "w": 10,
+   "h": 15,
+   "ox": -2,
+   "oy": 41
+  },
+  "mod/Горн_4_whistle_1_broken": {
+   "file": "sprites/mod/Горн_4_whistle_1_broken.png",
+   "w": 9,
+   "h": 9,
+   "ox": 8,
+   "oy": 29
+  },
+  "mod/Горн_4_whistle_2_broken": {
+   "file": "sprites/mod/Горн_4_whistle_2_broken.png",
+   "w": 10,
+   "h": 11,
+   "ox": 8,
+   "oy": 31
+  },
+  "mod/Горн_4_whistle_3_broken": {
+   "file": "sprites/mod/Горн_4_whistle_3_broken.png",
+   "w": 9,
+   "h": 14,
+   "ox": 8,
+   "oy": 33
+  },
+  "mod/Горн_4_maw_1_broken": {
+   "file": "sprites/mod/Горн_4_maw_1_broken.png",
+   "w": 7,
+   "h": 8,
+   "ox": -5,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_2_broken": {
+   "file": "sprites/mod/Горн_4_maw_2_broken.png",
+   "w": 7,
+   "h": 9,
+   "ox": -5,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_3_broken": {
+   "file": "sprites/mod/Горн_4_maw_3_broken.png",
+   "w": 8,
+   "h": 9,
+   "ox": -5,
+   "oy": 28
+  },
+  "mod/Горн_4_greedy_1_broken": {
+   "file": "sprites/mod/Горн_4_greedy_1_broken.png",
+   "w": 8,
+   "h": 9,
+   "ox": 6,
+   "oy": 29
+  },
+  "mod/Горн_4_greedy_2_broken": {
+   "file": "sprites/mod/Горн_4_greedy_2_broken.png",
+   "w": 9,
+   "h": 9,
+   "ox": 6,
+   "oy": 29
+  },
+  "mod/Горн_4_greedy_3_broken": {
+   "file": "sprites/mod/Горн_4_greedy_3_broken.png",
+   "w": 9,
+   "h": 9,
+   "ox": 6,
+   "oy": 29
+  },
+  "mod/Горн_4_smoke_1_walk0": {
+   "file": "sprites/mod/Горн_4_smoke_1_walk0.png",
+   "w": 5,
+   "h": 14,
+   "ox": 11,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_2_walk0": {
+   "file": "sprites/mod/Горн_4_smoke_2_walk0.png",
+   "w": 7,
+   "h": 14,
+   "ox": 13,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_3_walk0": {
+   "file": "sprites/mod/Горн_4_smoke_3_walk0.png",
+   "w": 9,
+   "h": 15,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_4_whistle_1_walk0": {
+   "file": "sprites/mod/Горн_4_whistle_1_walk0.png",
+   "w": 6,
+   "h": 10,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_whistle_2_walk0": {
+   "file": "sprites/mod/Горн_4_whistle_2_walk0.png",
+   "w": 9,
+   "h": 11,
+   "ox": 14,
+   "oy": 39
+  },
+  "mod/Горн_4_whistle_3_walk0": {
+   "file": "sprites/mod/Горн_4_whistle_3_walk0.png",
+   "w": 10,
+   "h": 14,
+   "ox": 14,
+   "oy": 42
+  },
+  "mod/Горн_4_maw_1_walk0": {
+   "file": "sprites/mod/Горн_4_maw_1_walk0.png",
+   "w": 6,
+   "h": 7,
+   "ox": -5,
+   "oy": 27
+  },
+  "mod/Горн_4_maw_2_walk0": {
+   "file": "sprites/mod/Горн_4_maw_2_walk0.png",
+   "w": 7,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_3_walk0": {
+   "file": "sprites/mod/Горн_4_maw_3_walk0.png",
+   "w": 8,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_greedy_1_walk0": {
+   "file": "sprites/mod/Горн_4_greedy_1_walk0.png",
+   "w": 7,
+   "h": 8,
+   "ox": 11,
+   "oy": 37
+  },
+  "mod/Горн_4_greedy_2_walk0": {
+   "file": "sprites/mod/Горн_4_greedy_2_walk0.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 38
+  },
+  "mod/Горн_4_greedy_3_walk0": {
+   "file": "sprites/mod/Горн_4_greedy_3_walk0.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 38
+  },
+  "mod/Горн_4_smoke_1_walk1": {
+   "file": "sprites/mod/Горн_4_smoke_1_walk1.png",
+   "w": 6,
+   "h": 13,
+   "ox": 11,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_2_walk1": {
+   "file": "sprites/mod/Горн_4_smoke_2_walk1.png",
+   "w": 8,
+   "h": 14,
+   "ox": 13,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_3_walk1": {
+   "file": "sprites/mod/Горн_4_smoke_3_walk1.png",
+   "w": 10,
+   "h": 14,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_4_whistle_1_walk1": {
+   "file": "sprites/mod/Горн_4_whistle_1_walk1.png",
+   "w": 7,
+   "h": 9,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_whistle_2_walk1": {
+   "file": "sprites/mod/Горн_4_whistle_2_walk1.png",
+   "w": 8,
+   "h": 11,
+   "ox": 13,
+   "oy": 40
+  },
+  "mod/Горн_4_whistle_3_walk1": {
+   "file": "sprites/mod/Горн_4_whistle_3_walk1.png",
+   "w": 9,
+   "h": 14,
+   "ox": 13,
+   "oy": 42
+  },
+  "mod/Горн_4_maw_1_walk1": {
+   "file": "sprites/mod/Горн_4_maw_1_walk1.png",
+   "w": 6,
+   "h": 7,
+   "ox": -5,
+   "oy": 27
+  },
+  "mod/Горн_4_maw_2_walk1": {
+   "file": "sprites/mod/Горн_4_maw_2_walk1.png",
+   "w": 7,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_3_walk1": {
+   "file": "sprites/mod/Горн_4_maw_3_walk1.png",
+   "w": 8,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_greedy_1_walk1": {
+   "file": "sprites/mod/Горн_4_greedy_1_walk1.png",
+   "w": 7,
+   "h": 9,
+   "ox": 11,
+   "oy": 38
+  },
+  "mod/Горн_4_greedy_2_walk1": {
+   "file": "sprites/mod/Горн_4_greedy_2_walk1.png",
+   "w": 9,
+   "h": 10,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Горн_4_greedy_3_walk1": {
+   "file": "sprites/mod/Горн_4_greedy_3_walk1.png",
+   "w": 9,
+   "h": 10,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Горн_4_smoke_1_walk2": {
+   "file": "sprites/mod/Горн_4_smoke_1_walk2.png",
+   "w": 5,
+   "h": 14,
+   "ox": 11,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_2_walk2": {
+   "file": "sprites/mod/Горн_4_smoke_2_walk2.png",
+   "w": 7,
+   "h": 14,
+   "ox": 13,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_3_walk2": {
+   "file": "sprites/mod/Горн_4_smoke_3_walk2.png",
+   "w": 9,
+   "h": 15,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_4_whistle_1_walk2": {
+   "file": "sprites/mod/Горн_4_whistle_1_walk2.png",
+   "w": 6,
+   "h": 10,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_whistle_2_walk2": {
+   "file": "sprites/mod/Горн_4_whistle_2_walk2.png",
+   "w": 9,
+   "h": 11,
+   "ox": 14,
+   "oy": 39
+  },
+  "mod/Горн_4_whistle_3_walk2": {
+   "file": "sprites/mod/Горн_4_whistle_3_walk2.png",
+   "w": 10,
+   "h": 14,
+   "ox": 14,
+   "oy": 42
+  },
+  "mod/Горн_4_maw_1_walk2": {
+   "file": "sprites/mod/Горн_4_maw_1_walk2.png",
+   "w": 6,
+   "h": 7,
+   "ox": -5,
+   "oy": 27
+  },
+  "mod/Горн_4_maw_2_walk2": {
+   "file": "sprites/mod/Горн_4_maw_2_walk2.png",
+   "w": 7,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_3_walk2": {
+   "file": "sprites/mod/Горн_4_maw_3_walk2.png",
+   "w": 8,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_greedy_1_walk2": {
+   "file": "sprites/mod/Горн_4_greedy_1_walk2.png",
+   "w": 7,
+   "h": 8,
+   "ox": 11,
+   "oy": 37
+  },
+  "mod/Горн_4_greedy_2_walk2": {
+   "file": "sprites/mod/Горн_4_greedy_2_walk2.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 38
+  },
+  "mod/Горн_4_greedy_3_walk2": {
+   "file": "sprites/mod/Горн_4_greedy_3_walk2.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 38
+  },
+  "mod/Горн_4_smoke_1_walk3": {
+   "file": "sprites/mod/Горн_4_smoke_1_walk3.png",
+   "w": 6,
+   "h": 13,
+   "ox": 11,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_2_walk3": {
+   "file": "sprites/mod/Горн_4_smoke_2_walk3.png",
+   "w": 8,
+   "h": 14,
+   "ox": 13,
+   "oy": 52
+  },
+  "mod/Горн_4_smoke_3_walk3": {
+   "file": "sprites/mod/Горн_4_smoke_3_walk3.png",
+   "w": 10,
+   "h": 14,
+   "ox": 15,
+   "oy": 52
+  },
+  "mod/Горн_4_whistle_1_walk3": {
+   "file": "sprites/mod/Горн_4_whistle_1_walk3.png",
+   "w": 7,
+   "h": 9,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Горн_4_whistle_2_walk3": {
+   "file": "sprites/mod/Горн_4_whistle_2_walk3.png",
+   "w": 8,
+   "h": 11,
+   "ox": 13,
+   "oy": 40
+  },
+  "mod/Горн_4_whistle_3_walk3": {
+   "file": "sprites/mod/Горн_4_whistle_3_walk3.png",
+   "w": 9,
+   "h": 14,
+   "ox": 13,
+   "oy": 42
+  },
+  "mod/Горн_4_maw_1_walk3": {
+   "file": "sprites/mod/Горн_4_maw_1_walk3.png",
+   "w": 6,
+   "h": 7,
+   "ox": -5,
+   "oy": 27
+  },
+  "mod/Горн_4_maw_2_walk3": {
+   "file": "sprites/mod/Горн_4_maw_2_walk3.png",
+   "w": 7,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_maw_3_walk3": {
+   "file": "sprites/mod/Горн_4_maw_3_walk3.png",
+   "w": 8,
+   "h": 8,
+   "ox": -4,
+   "oy": 28
+  },
+  "mod/Горн_4_greedy_1_walk3": {
+   "file": "sprites/mod/Горн_4_greedy_1_walk3.png",
+   "w": 7,
+   "h": 9,
+   "ox": 11,
+   "oy": 38
+  },
+  "mod/Горн_4_greedy_2_walk3": {
+   "file": "sprites/mod/Горн_4_greedy_2_walk3.png",
+   "w": 9,
+   "h": 10,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Горн_4_greedy_3_walk3": {
+   "file": "sprites/mod/Горн_4_greedy_3_walk3.png",
+   "w": 9,
+   "h": 10,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Орудие_5_hotshot_1_idle": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_idle.png",
+   "w": 14,
+   "h": 13,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_2_idle": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_idle.png",
+   "w": 14,
+   "h": 13,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_3_idle": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_idle.png",
+   "w": 48,
+   "h": 51,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_bomb_1_idle": {
+   "file": "sprites/mod/Орудие_5_bomb_1_idle.png",
+   "w": 10,
+   "h": 11,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_2_idle": {
+   "file": "sprites/mod/Орудие_5_bomb_2_idle.png",
+   "w": 10,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_3_idle": {
+   "file": "sprites/mod/Орудие_5_bomb_3_idle.png",
+   "w": 13,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_hotshot_1_attack": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_attack.png",
+   "w": 13,
+   "h": 14,
+   "ox": 19,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_2_attack": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_attack.png",
+   "w": 13,
+   "h": 14,
+   "ox": 19,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_3_attack": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_attack.png",
+   "w": 52,
+   "h": 51,
+   "ox": 19,
+   "oy": 65
+  },
+  "mod/Орудие_5_bomb_1_attack": {
+   "file": "sprites/mod/Орудие_5_bomb_1_attack.png",
+   "w": 11,
+   "h": 12,
+   "ox": 18,
+   "oy": 29
+  },
+  "mod/Орудие_5_bomb_2_attack": {
+   "file": "sprites/mod/Орудие_5_bomb_2_attack.png",
+   "w": 11,
+   "h": 13,
+   "ox": 18,
+   "oy": 29
+  },
+  "mod/Орудие_5_bomb_3_attack": {
+   "file": "sprites/mod/Орудие_5_bomb_3_attack.png",
+   "w": 13,
+   "h": 13,
+   "ox": 18,
+   "oy": 29
+  },
+  "mod/Орудие_5_hotshot_1_broken": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_broken.png",
+   "w": 15,
+   "h": 14,
+   "ox": 7,
+   "oy": 54
+  },
+  "mod/Орудие_5_hotshot_2_broken": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_broken.png",
+   "w": 15,
+   "h": 14,
+   "ox": 7,
+   "oy": 54
+  },
+  "mod/Орудие_5_hotshot_3_broken": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_broken.png",
+   "w": 25,
+   "h": 85,
+   "ox": 7,
+   "oy": 54
+  },
+  "mod/Орудие_5_bomb_1_broken": {
+   "file": "sprites/mod/Орудие_5_bomb_1_broken.png",
+   "w": 14,
+   "h": 12,
+   "ox": 18,
+   "oy": 29
+  },
+  "mod/Орудие_5_bomb_2_broken": {
+   "file": "sprites/mod/Орудие_5_bomb_2_broken.png",
+   "w": 14,
+   "h": 13,
+   "ox": 18,
+   "oy": 29
+  },
+  "mod/Орудие_5_bomb_3_broken": {
+   "file": "sprites/mod/Орудие_5_bomb_3_broken.png",
+   "w": 14,
+   "h": 13,
+   "ox": 18,
+   "oy": 29
+  },
+  "mod/Орудие_5_hotshot_1_walk0": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_walk0.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_2_walk0": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_walk0.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_3_walk0": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_walk0.png",
+   "w": 46,
+   "h": 51,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_bomb_1_walk0": {
+   "file": "sprites/mod/Орудие_5_bomb_1_walk0.png",
+   "w": 10,
+   "h": 10,
+   "ox": 18,
+   "oy": 27
+  },
+  "mod/Орудие_5_bomb_2_walk0": {
+   "file": "sprites/mod/Орудие_5_bomb_2_walk0.png",
+   "w": 11,
+   "h": 11,
+   "ox": 18,
+   "oy": 27
+  },
+  "mod/Орудие_5_bomb_3_walk0": {
+   "file": "sprites/mod/Орудие_5_bomb_3_walk0.png",
+   "w": 13,
+   "h": 11,
+   "ox": 18,
+   "oy": 27
+  },
+  "mod/Орудие_5_hotshot_1_walk1": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_walk1.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 66
+  },
+  "mod/Орудие_5_hotshot_2_walk1": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_walk1.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 66
+  },
+  "mod/Орудие_5_hotshot_3_walk1": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_walk1.png",
+   "w": 50,
+   "h": 51,
+   "ox": 17,
+   "oy": 66
+  },
+  "mod/Орудие_5_bomb_1_walk1": {
+   "file": "sprites/mod/Орудие_5_bomb_1_walk1.png",
+   "w": 10,
+   "h": 11,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_2_walk1": {
+   "file": "sprites/mod/Орудие_5_bomb_2_walk1.png",
+   "w": 10,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_3_walk1": {
+   "file": "sprites/mod/Орудие_5_bomb_3_walk1.png",
+   "w": 13,
+   "h": 13,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_hotshot_1_walk2": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_walk2.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_2_walk2": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_walk2.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_hotshot_3_walk2": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_walk2.png",
+   "w": 51,
+   "h": 53,
+   "ox": 17,
+   "oy": 65
+  },
+  "mod/Орудие_5_bomb_1_walk2": {
+   "file": "sprites/mod/Орудие_5_bomb_1_walk2.png",
+   "w": 9,
+   "h": 11,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_2_walk2": {
+   "file": "sprites/mod/Орудие_5_bomb_2_walk2.png",
+   "w": 10,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_3_walk2": {
+   "file": "sprites/mod/Орудие_5_bomb_3_walk2.png",
+   "w": 13,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_hotshot_1_walk3": {
+   "file": "sprites/mod/Орудие_5_hotshot_1_walk3.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 66
+  },
+  "mod/Орудие_5_hotshot_2_walk3": {
+   "file": "sprites/mod/Орудие_5_hotshot_2_walk3.png",
+   "w": 16,
+   "h": 13,
+   "ox": 17,
+   "oy": 66
+  },
+  "mod/Орудие_5_hotshot_3_walk3": {
+   "file": "sprites/mod/Орудие_5_hotshot_3_walk3.png",
+   "w": 50,
+   "h": 51,
+   "ox": 17,
+   "oy": 66
+  },
+  "mod/Орудие_5_bomb_1_walk3": {
+   "file": "sprites/mod/Орудие_5_bomb_1_walk3.png",
+   "w": 10,
+   "h": 11,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_2_walk3": {
+   "file": "sprites/mod/Орудие_5_bomb_2_walk3.png",
+   "w": 12,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_5_bomb_3_walk3": {
+   "file": "sprites/mod/Орудие_5_bomb_3_walk3.png",
+   "w": 13,
+   "h": 12,
+   "ox": 18,
+   "oy": 28
+  },
+  "mod/Орудие_4_hotshot_1_idle": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_idle.png",
+   "w": 12,
+   "h": 10,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_2_idle": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_idle.png",
+   "w": 12,
+   "h": 10,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_3_idle": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_idle.png",
+   "w": 33,
+   "h": 37,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_bomb_1_idle": {
+   "file": "sprites/mod/Орудие_4_bomb_1_idle.png",
+   "w": 8,
+   "h": 8,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_2_idle": {
+   "file": "sprites/mod/Орудие_4_bomb_2_idle.png",
+   "w": 8,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_3_idle": {
+   "file": "sprites/mod/Орудие_4_bomb_3_idle.png",
+   "w": 9,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_hotshot_1_attack": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_attack.png",
+   "w": 9,
+   "h": 10,
+   "ox": 14,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_2_attack": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_attack.png",
+   "w": 9,
+   "h": 10,
+   "ox": 14,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_3_attack": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_attack.png",
+   "w": 40,
+   "h": 37,
+   "ox": 14,
+   "oy": 47
+  },
+  "mod/Орудие_4_bomb_1_attack": {
+   "file": "sprites/mod/Орудие_4_bomb_1_attack.png",
+   "w": 8,
+   "h": 9,
+   "ox": 13,
+   "oy": 21
+  },
+  "mod/Орудие_4_bomb_2_attack": {
+   "file": "sprites/mod/Орудие_4_bomb_2_attack.png",
+   "w": 8,
+   "h": 11,
+   "ox": 13,
+   "oy": 21
+  },
+  "mod/Орудие_4_bomb_3_attack": {
+   "file": "sprites/mod/Орудие_4_bomb_3_attack.png",
+   "w": 9,
+   "h": 11,
+   "ox": 13,
+   "oy": 21
+  },
+  "mod/Орудие_4_hotshot_1_broken": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_broken.png",
+   "w": 12,
+   "h": 10,
+   "ox": 6,
+   "oy": 39
+  },
+  "mod/Орудие_4_hotshot_2_broken": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_broken.png",
+   "w": 12,
+   "h": 10,
+   "ox": 6,
+   "oy": 39
+  },
+  "mod/Орудие_4_hotshot_3_broken": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_broken.png",
+   "w": 19,
+   "h": 61,
+   "ox": 6,
+   "oy": 39
+  },
+  "mod/Орудие_4_bomb_1_broken": {
+   "file": "sprites/mod/Орудие_4_bomb_1_broken.png",
+   "w": 10,
+   "h": 10,
+   "ox": 13,
+   "oy": 21
+  },
+  "mod/Орудие_4_bomb_2_broken": {
+   "file": "sprites/mod/Орудие_4_bomb_2_broken.png",
+   "w": 10,
+   "h": 10,
+   "ox": 13,
+   "oy": 21
+  },
+  "mod/Орудие_4_bomb_3_broken": {
+   "file": "sprites/mod/Орудие_4_bomb_3_broken.png",
+   "w": 10,
+   "h": 10,
+   "ox": 13,
+   "oy": 21
+  },
+  "mod/Орудие_4_hotshot_1_walk0": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_walk0.png",
+   "w": 12,
+   "h": 10,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_2_walk0": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_walk0.png",
+   "w": 12,
+   "h": 10,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_3_walk0": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_walk0.png",
+   "w": 33,
+   "h": 37,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_bomb_1_walk0": {
+   "file": "sprites/mod/Орудие_4_bomb_1_walk0.png",
+   "w": 8,
+   "h": 8,
+   "ox": 13,
+   "oy": 19
+  },
+  "mod/Орудие_4_bomb_2_walk0": {
+   "file": "sprites/mod/Орудие_4_bomb_2_walk0.png",
+   "w": 8,
+   "h": 10,
+   "ox": 13,
+   "oy": 19
+  },
+  "mod/Орудие_4_bomb_3_walk0": {
+   "file": "sprites/mod/Орудие_4_bomb_3_walk0.png",
+   "w": 9,
+   "h": 10,
+   "ox": 13,
+   "oy": 19
+  },
+  "mod/Орудие_4_hotshot_1_walk1": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_walk1.png",
+   "w": 12,
+   "h": 9,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_2_walk1": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_walk1.png",
+   "w": 12,
+   "h": 9,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_3_walk1": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_walk1.png",
+   "w": 36,
+   "h": 37,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_bomb_1_walk1": {
+   "file": "sprites/mod/Орудие_4_bomb_1_walk1.png",
+   "w": 8,
+   "h": 8,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_2_walk1": {
+   "file": "sprites/mod/Орудие_4_bomb_2_walk1.png",
+   "w": 8,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_3_walk1": {
+   "file": "sprites/mod/Орудие_4_bomb_3_walk1.png",
+   "w": 9,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_hotshot_1_walk2": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_walk2.png",
+   "w": 12,
+   "h": 10,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_2_walk2": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_walk2.png",
+   "w": 12,
+   "h": 10,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_3_walk2": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_walk2.png",
+   "w": 37,
+   "h": 39,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_bomb_1_walk2": {
+   "file": "sprites/mod/Орудие_4_bomb_1_walk2.png",
+   "w": 7,
+   "h": 8,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_2_walk2": {
+   "file": "sprites/mod/Орудие_4_bomb_2_walk2.png",
+   "w": 8,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_3_walk2": {
+   "file": "sprites/mod/Орудие_4_bomb_3_walk2.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_hotshot_1_walk3": {
+   "file": "sprites/mod/Орудие_4_hotshot_1_walk3.png",
+   "w": 12,
+   "h": 9,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_2_walk3": {
+   "file": "sprites/mod/Орудие_4_hotshot_2_walk3.png",
+   "w": 12,
+   "h": 9,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_hotshot_3_walk3": {
+   "file": "sprites/mod/Орудие_4_hotshot_3_walk3.png",
+   "w": 36,
+   "h": 37,
+   "ox": 12,
+   "oy": 47
+  },
+  "mod/Орудие_4_bomb_1_walk3": {
+   "file": "sprites/mod/Орудие_4_bomb_1_walk3.png",
+   "w": 8,
+   "h": 8,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_2_walk3": {
+   "file": "sprites/mod/Орудие_4_bomb_2_walk3.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Орудие_4_bomb_3_walk3": {
+   "file": "sprites/mod/Орудие_4_bomb_3_walk3.png",
+   "w": 10,
+   "h": 9,
+   "ox": 13,
+   "oy": 20
+  },
+  "mod/Механик_4_crane_1_idle": {
+   "file": "sprites/mod/Механик_4_crane_1_idle.png",
+   "w": 18,
+   "h": 19,
+   "ox": 8,
+   "oy": 55
+  },
+  "mod/Механик_4_crane_2_idle": {
+   "file": "sprites/mod/Механик_4_crane_2_idle.png",
+   "w": 20,
+   "h": 19,
+   "ox": 8,
+   "oy": 55
+  },
+  "mod/Механик_4_crane_3_idle": {
+   "file": "sprites/mod/Механик_4_crane_3_idle.png",
+   "w": 24,
+   "h": 20,
+   "ox": 12,
+   "oy": 56
+  },
+  "mod/Механик_4_spares_1_idle": {
+   "file": "sprites/mod/Механик_4_spares_1_idle.png",
+   "w": 7,
+   "h": 7,
+   "ox": -2,
+   "oy": 19
+  },
+  "mod/Механик_4_spares_2_idle": {
+   "file": "sprites/mod/Механик_4_spares_2_idle.png",
+   "w": 8,
+   "h": 10,
+   "ox": -2,
+   "oy": 21
+  },
+  "mod/Механик_4_spares_3_idle": {
+   "file": "sprites/mod/Механик_4_spares_3_idle.png",
+   "w": 10,
+   "h": 12,
+   "ox": 0,
+   "oy": 21
+  },
+  "mod/Механик_4_oiler_1_idle": {
+   "file": "sprites/mod/Механик_4_oiler_1_idle.png",
+   "w": 11,
+   "h": 8,
+   "ox": 12,
+   "oy": 37
+  },
+  "mod/Механик_4_oiler_2_idle": {
+   "file": "sprites/mod/Механик_4_oiler_2_idle.png",
+   "w": 13,
+   "h": 12,
+   "ox": 14,
+   "oy": 37
+  },
+  "mod/Механик_4_oiler_3_idle": {
+   "file": "sprites/mod/Механик_4_oiler_3_idle.png",
+   "w": 15,
+   "h": 12,
+   "ox": 14,
+   "oy": 37
+  },
+  "mod/Механик_4_welding_1_idle": {
+   "file": "sprites/mod/Механик_4_welding_1_idle.png",
+   "w": 7,
+   "h": 22,
+   "ox": 14,
+   "oy": 44
+  },
+  "mod/Механик_4_welding_2_idle": {
+   "file": "sprites/mod/Механик_4_welding_2_idle.png",
+   "w": 13,
+   "h": 24,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_welding_3_idle": {
+   "file": "sprites/mod/Механик_4_welding_3_idle.png",
+   "w": 24,
+   "h": 24,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_oiltank_1_idle": {
+   "file": "sprites/mod/Механик_4_oiltank_1_idle.png",
+   "w": 6,
+   "h": 13,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_idle": {
+   "file": "sprites/mod/Механик_4_oiltank_2_idle.png",
+   "w": 7,
+   "h": 13,
+   "ox": 17,
+   "oy": 32
+  },
+  "mod/Механик_4_oiltank_3_idle": {
+   "file": "sprites/mod/Механик_4_oiltank_3_idle.png",
+   "w": 18,
+   "h": 17,
+   "ox": 17,
+   "oy": 36
+  },
+  "mod/Механик_4_crane_1_attack": {
+   "file": "sprites/mod/Механик_4_crane_1_attack.png",
+   "w": 16,
+   "h": 18,
+   "ox": 4,
+   "oy": 54
+  },
+  "mod/Механик_4_crane_2_attack": {
+   "file": "sprites/mod/Механик_4_crane_2_attack.png",
+   "w": 19,
+   "h": 18,
+   "ox": 4,
+   "oy": 54
+  },
+  "mod/Механик_4_crane_3_attack": {
+   "file": "sprites/mod/Механик_4_crane_3_attack.png",
+   "w": 23,
+   "h": 18,
+   "ox": 8,
+   "oy": 54
+  },
+  "mod/Механик_4_spares_1_attack": {
+   "file": "sprites/mod/Механик_4_spares_1_attack.png",
+   "w": 4,
+   "h": 2,
+   "ox": -4,
+   "oy": 14
+  },
+  "mod/Механик_4_spares_2_attack": {
+   "file": "sprites/mod/Механик_4_spares_2_attack.png",
+   "w": 5,
+   "h": 8,
+   "ox": -4,
+   "oy": 19
+  },
+  "mod/Механик_4_spares_3_attack": {
+   "file": "sprites/mod/Механик_4_spares_3_attack.png",
+   "w": 9,
+   "h": 10,
+   "ox": 0,
+   "oy": 19
+  },
+  "mod/Механик_4_oiler_1_attack": {
+   "file": "sprites/mod/Механик_4_oiler_1_attack.png",
+   "w": 11,
+   "h": 10,
+   "ox": 8,
+   "oy": 36
+  },
+  "mod/Механик_4_oiler_2_attack": {
+   "file": "sprites/mod/Механик_4_oiler_2_attack.png",
+   "w": 15,
+   "h": 12,
+   "ox": 12,
+   "oy": 36
+  },
+  "mod/Механик_4_oiler_3_attack": {
+   "file": "sprites/mod/Механик_4_oiler_3_attack.png",
+   "w": 16,
+   "h": 12,
+   "ox": 12,
+   "oy": 36
+  },
+  "mod/Механик_4_welding_1_attack": {
+   "file": "sprites/mod/Механик_4_welding_1_attack.png",
+   "w": 9,
+   "h": 26,
+   "ox": 12,
+   "oy": 44
+  },
+  "mod/Механик_4_welding_2_attack": {
+   "file": "sprites/mod/Механик_4_welding_2_attack.png",
+   "w": 19,
+   "h": 27,
+   "ox": 12,
+   "oy": 45
+  },
+  "mod/Механик_4_welding_3_attack": {
+   "file": "sprites/mod/Механик_4_welding_3_attack.png",
+   "w": 26,
+   "h": 27,
+   "ox": 12,
+   "oy": 45
+  },
+  "mod/Механик_4_oiltank_1_attack": {
+   "file": "sprites/mod/Механик_4_oiltank_1_attack.png",
+   "w": 9,
+   "h": 14,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_attack": {
+   "file": "sprites/mod/Механик_4_oiltank_2_attack.png",
+   "w": 10,
+   "h": 14,
+   "ox": 17,
+   "oy": 32
+  },
+  "mod/Механик_4_oiltank_3_attack": {
+   "file": "sprites/mod/Механик_4_oiltank_3_attack.png",
+   "w": 18,
+   "h": 17,
+   "ox": 17,
+   "oy": 35
+  },
+  "mod/Механик_4_crane_1_broken": {
+   "file": "sprites/mod/Механик_4_crane_1_broken.png",
+   "w": 17,
+   "h": 18,
+   "ox": 3,
+   "oy": 47
+  },
+  "mod/Механик_4_crane_2_broken": {
+   "file": "sprites/mod/Механик_4_crane_2_broken.png",
+   "w": 20,
+   "h": 18,
+   "ox": 3,
+   "oy": 47
+  },
+  "mod/Механик_4_crane_3_broken": {
+   "file": "sprites/mod/Механик_4_crane_3_broken.png",
+   "w": 22,
+   "h": 19,
+   "ox": 5,
+   "oy": 48
+  },
+  "mod/Механик_4_spares_1_broken": {
+   "file": "sprites/mod/Механик_4_spares_1_broken.png",
+   "w": 2,
+   "h": 3,
+   "ox": -4,
+   "oy": 19
+  },
+  "mod/Механик_4_spares_2_broken": {
+   "file": "sprites/mod/Механик_4_spares_2_broken.png",
+   "w": 4,
+   "h": 4,
+   "ox": -4,
+   "oy": 19
+  },
+  "mod/Механик_4_spares_3_broken": {
+   "file": "sprites/mod/Механик_4_spares_3_broken.png",
+   "w": 4,
+   "h": 4,
+   "ox": -4,
+   "oy": 19
+  },
+  "mod/Механик_4_oiler_1_broken": {
+   "file": "sprites/mod/Механик_4_oiler_1_broken.png",
+   "w": 10,
+   "h": 9,
+   "ox": 6,
+   "oy": 28
+  },
+  "mod/Механик_4_oiler_2_broken": {
+   "file": "sprites/mod/Механик_4_oiler_2_broken.png",
+   "w": 15,
+   "h": 15,
+   "ox": 11,
+   "oy": 34
+  },
+  "mod/Механик_4_oiler_3_broken": {
+   "file": "sprites/mod/Механик_4_oiler_3_broken.png",
+   "w": 17,
+   "h": 15,
+   "ox": 11,
+   "oy": 34
+  },
+  "mod/Механик_4_welding_1_broken": {
+   "file": "sprites/mod/Механик_4_welding_1_broken.png",
+   "w": 8,
+   "h": 26,
+   "ox": 10,
+   "oy": 43
+  },
+  "mod/Механик_4_welding_2_broken": {
+   "file": "sprites/mod/Механик_4_welding_2_broken.png",
+   "w": 10,
+   "h": 36,
+   "ox": 10,
+   "oy": 45
+  },
+  "mod/Механик_4_welding_3_broken": {
+   "file": "sprites/mod/Механик_4_welding_3_broken.png",
+   "w": 28,
+   "h": 36,
+   "ox": 10,
+   "oy": 45
+  },
+  "mod/Механик_4_oiltank_1_broken": {
+   "file": "sprites/mod/Механик_4_oiltank_1_broken.png",
+   "w": 9,
+   "h": 14,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_broken": {
+   "file": "sprites/mod/Механик_4_oiltank_2_broken.png",
+   "w": 10,
+   "h": 14,
+   "ox": 17,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_3_broken": {
+   "file": "sprites/mod/Механик_4_oiltank_3_broken.png",
+   "w": 19,
+   "h": 16,
+   "ox": 17,
+   "oy": 35
+  },
+  "mod/Механик_4_crane_1_walk0": {
+   "file": "sprites/mod/Механик_4_crane_1_walk0.png",
+   "w": 18,
+   "h": 19,
+   "ox": 8,
+   "oy": 55
+  },
+  "mod/Механик_4_crane_2_walk0": {
+   "file": "sprites/mod/Механик_4_crane_2_walk0.png",
+   "w": 20,
+   "h": 19,
+   "ox": 8,
+   "oy": 55
+  },
+  "mod/Механик_4_crane_3_walk0": {
+   "file": "sprites/mod/Механик_4_crane_3_walk0.png",
+   "w": 24,
+   "h": 20,
+   "ox": 12,
+   "oy": 56
+  },
+  "mod/Механик_4_spares_1_walk0": {
+   "file": "sprites/mod/Механик_4_spares_1_walk0.png",
+   "w": 7,
+   "h": 8,
+   "ox": -2,
+   "oy": 19
+  },
+  "mod/Механик_4_spares_2_walk0": {
+   "file": "sprites/mod/Механик_4_spares_2_walk0.png",
+   "w": 8,
+   "h": 11,
+   "ox": -2,
+   "oy": 21
+  },
+  "mod/Механик_4_spares_3_walk0": {
+   "file": "sprites/mod/Механик_4_spares_3_walk0.png",
+   "w": 10,
+   "h": 12,
+   "ox": 0,
+   "oy": 21
+  },
+  "mod/Механик_4_oiler_1_walk0": {
+   "file": "sprites/mod/Механик_4_oiler_1_walk0.png",
+   "w": 11,
+   "h": 9,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_2_walk0": {
+   "file": "sprites/mod/Механик_4_oiler_2_walk0.png",
+   "w": 13,
+   "h": 14,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_3_walk0": {
+   "file": "sprites/mod/Механик_4_oiler_3_walk0.png",
+   "w": 14,
+   "h": 14,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_welding_1_walk0": {
+   "file": "sprites/mod/Механик_4_welding_1_walk0.png",
+   "w": 7,
+   "h": 20,
+   "ox": 14,
+   "oy": 44
+  },
+  "mod/Механик_4_welding_2_walk0": {
+   "file": "sprites/mod/Механик_4_welding_2_walk0.png",
+   "w": 13,
+   "h": 22,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_welding_3_walk0": {
+   "file": "sprites/mod/Механик_4_welding_3_walk0.png",
+   "w": 24,
+   "h": 22,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_oiltank_1_walk0": {
+   "file": "sprites/mod/Механик_4_oiltank_1_walk0.png",
+   "w": 6,
+   "h": 13,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_walk0": {
+   "file": "sprites/mod/Механик_4_oiltank_2_walk0.png",
+   "w": 7,
+   "h": 13,
+   "ox": 17,
+   "oy": 32
+  },
+  "mod/Механик_4_oiltank_3_walk0": {
+   "file": "sprites/mod/Механик_4_oiltank_3_walk0.png",
+   "w": 18,
+   "h": 17,
+   "ox": 17,
+   "oy": 36
+  },
+  "mod/Механик_4_crane_1_walk1": {
+   "file": "sprites/mod/Механик_4_crane_1_walk1.png",
+   "w": 18,
+   "h": 18,
+   "ox": 8,
+   "oy": 56
+  },
+  "mod/Механик_4_crane_2_walk1": {
+   "file": "sprites/mod/Механик_4_crane_2_walk1.png",
+   "w": 20,
+   "h": 18,
+   "ox": 8,
+   "oy": 56
+  },
+  "mod/Механик_4_crane_3_walk1": {
+   "file": "sprites/mod/Механик_4_crane_3_walk1.png",
+   "w": 24,
+   "h": 18,
+   "ox": 12,
+   "oy": 56
+  },
+  "mod/Механик_4_spares_1_walk1": {
+   "file": "sprites/mod/Механик_4_spares_1_walk1.png",
+   "w": 7,
+   "h": 6,
+   "ox": -2,
+   "oy": 18
+  },
+  "mod/Механик_4_spares_2_walk1": {
+   "file": "sprites/mod/Механик_4_spares_2_walk1.png",
+   "w": 8,
+   "h": 10,
+   "ox": -2,
+   "oy": 21
+  },
+  "mod/Механик_4_spares_3_walk1": {
+   "file": "sprites/mod/Механик_4_spares_3_walk1.png",
+   "w": 9,
+   "h": 12,
+   "ox": -1,
+   "oy": 21
+  },
+  "mod/Механик_4_oiler_1_walk1": {
+   "file": "sprites/mod/Механик_4_oiler_1_walk1.png",
+   "w": 10,
+   "h": 9,
+   "ox": 11,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_2_walk1": {
+   "file": "sprites/mod/Механик_4_oiler_2_walk1.png",
+   "w": 13,
+   "h": 13,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_3_walk1": {
+   "file": "sprites/mod/Механик_4_oiler_3_walk1.png",
+   "w": 14,
+   "h": 13,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_welding_1_walk1": {
+   "file": "sprites/mod/Механик_4_welding_1_walk1.png",
+   "w": 7,
+   "h": 22,
+   "ox": 14,
+   "oy": 44
+  },
+  "mod/Механик_4_welding_2_walk1": {
+   "file": "sprites/mod/Механик_4_welding_2_walk1.png",
+   "w": 13,
+   "h": 24,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_welding_3_walk1": {
+   "file": "sprites/mod/Механик_4_welding_3_walk1.png",
+   "w": 24,
+   "h": 24,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_oiltank_1_walk1": {
+   "file": "sprites/mod/Механик_4_oiltank_1_walk1.png",
+   "w": 7,
+   "h": 13,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_walk1": {
+   "file": "sprites/mod/Механик_4_oiltank_2_walk1.png",
+   "w": 7,
+   "h": 13,
+   "ox": 17,
+   "oy": 32
+  },
+  "mod/Механик_4_oiltank_3_walk1": {
+   "file": "sprites/mod/Механик_4_oiltank_3_walk1.png",
+   "w": 18,
+   "h": 16,
+   "ox": 17,
+   "oy": 35
+  },
+  "mod/Механик_4_crane_1_walk2": {
+   "file": "sprites/mod/Механик_4_crane_1_walk2.png",
+   "w": 18,
+   "h": 19,
+   "ox": 8,
+   "oy": 55
+  },
+  "mod/Механик_4_crane_2_walk2": {
+   "file": "sprites/mod/Механик_4_crane_2_walk2.png",
+   "w": 20,
+   "h": 19,
+   "ox": 8,
+   "oy": 55
+  },
+  "mod/Механик_4_crane_3_walk2": {
+   "file": "sprites/mod/Механик_4_crane_3_walk2.png",
+   "w": 24,
+   "h": 20,
+   "ox": 12,
+   "oy": 56
+  },
+  "mod/Механик_4_spares_1_walk2": {
+   "file": "sprites/mod/Механик_4_spares_1_walk2.png",
+   "w": 7,
+   "h": 9,
+   "ox": -2,
+   "oy": 20
+  },
+  "mod/Механик_4_spares_2_walk2": {
+   "file": "sprites/mod/Механик_4_spares_2_walk2.png",
+   "w": 10,
+   "h": 10,
+   "ox": -2,
+   "oy": 21
+  },
+  "mod/Механик_4_spares_3_walk2": {
+   "file": "sprites/mod/Механик_4_spares_3_walk2.png",
+   "w": 11,
+   "h": 13,
+   "ox": -1,
+   "oy": 21
+  },
+  "mod/Механик_4_oiler_1_walk2": {
+   "file": "sprites/mod/Механик_4_oiler_1_walk2.png",
+   "w": 11,
+   "h": 9,
+   "ox": 12,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_2_walk2": {
+   "file": "sprites/mod/Механик_4_oiler_2_walk2.png",
+   "w": 13,
+   "h": 14,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_3_walk2": {
+   "file": "sprites/mod/Механик_4_oiler_3_walk2.png",
+   "w": 14,
+   "h": 14,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_welding_1_walk2": {
+   "file": "sprites/mod/Механик_4_welding_1_walk2.png",
+   "w": 7,
+   "h": 24,
+   "ox": 14,
+   "oy": 44
+  },
+  "mod/Механик_4_welding_2_walk2": {
+   "file": "sprites/mod/Механик_4_welding_2_walk2.png",
+   "w": 13,
+   "h": 26,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_welding_3_walk2": {
+   "file": "sprites/mod/Механик_4_welding_3_walk2.png",
+   "w": 24,
+   "h": 26,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_oiltank_1_walk2": {
+   "file": "sprites/mod/Механик_4_oiltank_1_walk2.png",
+   "w": 6,
+   "h": 14,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_walk2": {
+   "file": "sprites/mod/Механик_4_oiltank_2_walk2.png",
+   "w": 7,
+   "h": 14,
+   "ox": 17,
+   "oy": 32
+  },
+  "mod/Механик_4_oiltank_3_walk2": {
+   "file": "sprites/mod/Механик_4_oiltank_3_walk2.png",
+   "w": 18,
+   "h": 18,
+   "ox": 17,
+   "oy": 36
+  },
+  "mod/Механик_4_crane_1_walk3": {
+   "file": "sprites/mod/Механик_4_crane_1_walk3.png",
+   "w": 18,
+   "h": 18,
+   "ox": 8,
+   "oy": 56
+  },
+  "mod/Механик_4_crane_2_walk3": {
+   "file": "sprites/mod/Механик_4_crane_2_walk3.png",
+   "w": 20,
+   "h": 18,
+   "ox": 8,
+   "oy": 56
+  },
+  "mod/Механик_4_crane_3_walk3": {
+   "file": "sprites/mod/Механик_4_crane_3_walk3.png",
+   "w": 24,
+   "h": 18,
+   "ox": 12,
+   "oy": 56
+  },
+  "mod/Механик_4_spares_1_walk3": {
+   "file": "sprites/mod/Механик_4_spares_1_walk3.png",
+   "w": 7,
+   "h": 7,
+   "ox": -2,
+   "oy": 19
+  },
+  "mod/Механик_4_spares_2_walk3": {
+   "file": "sprites/mod/Механик_4_spares_2_walk3.png",
+   "w": 8,
+   "h": 10,
+   "ox": -2,
+   "oy": 21
+  },
+  "mod/Механик_4_spares_3_walk3": {
+   "file": "sprites/mod/Механик_4_spares_3_walk3.png",
+   "w": 9,
+   "h": 10,
+   "ox": -1,
+   "oy": 21
+  },
+  "mod/Механик_4_oiler_1_walk3": {
+   "file": "sprites/mod/Механик_4_oiler_1_walk3.png",
+   "w": 10,
+   "h": 9,
+   "ox": 11,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_2_walk3": {
+   "file": "sprites/mod/Механик_4_oiler_2_walk3.png",
+   "w": 13,
+   "h": 13,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_oiler_3_walk3": {
+   "file": "sprites/mod/Механик_4_oiler_3_walk3.png",
+   "w": 14,
+   "h": 13,
+   "ox": 14,
+   "oy": 38
+  },
+  "mod/Механик_4_welding_1_walk3": {
+   "file": "sprites/mod/Механик_4_welding_1_walk3.png",
+   "w": 7,
+   "h": 22,
+   "ox": 14,
+   "oy": 44
+  },
+  "mod/Механик_4_welding_2_walk3": {
+   "file": "sprites/mod/Механик_4_welding_2_walk3.png",
+   "w": 13,
+   "h": 24,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_welding_3_walk3": {
+   "file": "sprites/mod/Механик_4_welding_3_walk3.png",
+   "w": 24,
+   "h": 24,
+   "ox": 14,
+   "oy": 46
+  },
+  "mod/Механик_4_oiltank_1_walk3": {
+   "file": "sprites/mod/Механик_4_oiltank_1_walk3.png",
+   "w": 7,
+   "h": 13,
+   "ox": 16,
+   "oy": 33
+  },
+  "mod/Механик_4_oiltank_2_walk3": {
+   "file": "sprites/mod/Механик_4_oiltank_2_walk3.png",
+   "w": 7,
+   "h": 13,
+   "ox": 17,
+   "oy": 32
+  },
+  "mod/Механик_4_oiltank_3_walk3": {
+   "file": "sprites/mod/Механик_4_oiltank_3_walk3.png",
+   "w": 18,
+   "h": 16,
+   "ox": 17,
+   "oy": 35
+  },
+  "mod/Механик_3_crane_1_idle": {
+   "file": "sprites/mod/Механик_3_crane_1_idle.png",
+   "w": 16,
+   "h": 16,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_2_idle": {
+   "file": "sprites/mod/Механик_3_crane_2_idle.png",
+   "w": 18,
+   "h": 16,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_3_idle": {
+   "file": "sprites/mod/Механик_3_crane_3_idle.png",
+   "w": 21,
+   "h": 16,
+   "ox": 10,
+   "oy": 49
+  },
+  "mod/Механик_3_spares_1_idle": {
+   "file": "sprites/mod/Механик_3_spares_1_idle.png",
+   "w": 6,
+   "h": 6,
+   "ox": -2,
+   "oy": 16
+  },
+  "mod/Механик_3_spares_2_idle": {
+   "file": "sprites/mod/Механик_3_spares_2_idle.png",
+   "w": 7,
+   "h": 8,
+   "ox": -2,
+   "oy": 18
+  },
+  "mod/Механик_3_spares_3_idle": {
+   "file": "sprites/mod/Механик_3_spares_3_idle.png",
+   "w": 9,
+   "h": 10,
+   "ox": 0,
+   "oy": 18
+  },
+  "mod/Механик_3_oiler_1_idle": {
+   "file": "sprites/mod/Механик_3_oiler_1_idle.png",
+   "w": 10,
+   "h": 7,
+   "ox": 11,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_2_idle": {
+   "file": "sprites/mod/Механик_3_oiler_2_idle.png",
+   "w": 12,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_3_idle": {
+   "file": "sprites/mod/Механик_3_oiler_3_idle.png",
+   "w": 14,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_welding_1_idle": {
+   "file": "sprites/mod/Механик_3_welding_1_idle.png",
+   "w": 6,
+   "h": 19,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Механик_3_welding_2_idle": {
+   "file": "sprites/mod/Механик_3_welding_2_idle.png",
+   "w": 11,
+   "h": 21,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_welding_3_idle": {
+   "file": "sprites/mod/Механик_3_welding_3_idle.png",
+   "w": 21,
+   "h": 21,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_oiltank_1_idle": {
+   "file": "sprites/mod/Механик_3_oiltank_1_idle.png",
+   "w": 6,
+   "h": 11,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_idle": {
+   "file": "sprites/mod/Механик_3_oiltank_2_idle.png",
+   "w": 7,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_idle": {
+   "file": "sprites/mod/Механик_3_oiltank_3_idle.png",
+   "w": 14,
+   "h": 16,
+   "ox": 15,
+   "oy": 32
+  },
+  "mod/Механик_3_crane_1_attack": {
+   "file": "sprites/mod/Механик_3_crane_1_attack.png",
+   "w": 15,
+   "h": 15,
+   "ox": 4,
+   "oy": 47
+  },
+  "mod/Механик_3_crane_2_attack": {
+   "file": "sprites/mod/Механик_3_crane_2_attack.png",
+   "w": 17,
+   "h": 15,
+   "ox": 4,
+   "oy": 47
+  },
+  "mod/Механик_3_crane_3_attack": {
+   "file": "sprites/mod/Механик_3_crane_3_attack.png",
+   "w": 21,
+   "h": 16,
+   "ox": 8,
+   "oy": 48
+  },
+  "mod/Механик_3_spares_1_attack": {
+   "file": "sprites/mod/Механик_3_spares_1_attack.png",
+   "w": 4,
+   "h": 2,
+   "ox": -4,
+   "oy": 12
+  },
+  "mod/Механик_3_spares_2_attack": {
+   "file": "sprites/mod/Механик_3_spares_2_attack.png",
+   "w": 5,
+   "h": 7,
+   "ox": -3,
+   "oy": 17
+  },
+  "mod/Механик_3_spares_3_attack": {
+   "file": "sprites/mod/Механик_3_spares_3_attack.png",
+   "w": 8,
+   "h": 8,
+   "ox": 0,
+   "oy": 17
+  },
+  "mod/Механик_3_oiler_1_attack": {
+   "file": "sprites/mod/Механик_3_oiler_1_attack.png",
+   "w": 9,
+   "h": 8,
+   "ox": 7,
+   "oy": 31
+  },
+  "mod/Механик_3_oiler_2_attack": {
+   "file": "sprites/mod/Механик_3_oiler_2_attack.png",
+   "w": 13,
+   "h": 10,
+   "ox": 11,
+   "oy": 31
+  },
+  "mod/Механик_3_oiler_3_attack": {
+   "file": "sprites/mod/Механик_3_oiler_3_attack.png",
+   "w": 14,
+   "h": 10,
+   "ox": 11,
+   "oy": 31
+  },
+  "mod/Механик_3_welding_1_attack": {
+   "file": "sprites/mod/Механик_3_welding_1_attack.png",
+   "w": 8,
+   "h": 24,
+   "ox": 11,
+   "oy": 39
+  },
+  "mod/Механик_3_welding_2_attack": {
+   "file": "sprites/mod/Механик_3_welding_2_attack.png",
+   "w": 19,
+   "h": 25,
+   "ox": 11,
+   "oy": 40
+  },
+  "mod/Механик_3_welding_3_attack": {
+   "file": "sprites/mod/Механик_3_welding_3_attack.png",
+   "w": 24,
+   "h": 25,
+   "ox": 11,
+   "oy": 40
+  },
+  "mod/Механик_3_oiltank_1_attack": {
+   "file": "sprites/mod/Механик_3_oiltank_1_attack.png",
+   "w": 8,
+   "h": 13,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_attack": {
+   "file": "sprites/mod/Механик_3_oiltank_2_attack.png",
+   "w": 9,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_attack": {
+   "file": "sprites/mod/Механик_3_oiltank_3_attack.png",
+   "w": 13,
+   "h": 15,
+   "ox": 15,
+   "oy": 31
+  },
+  "mod/Механик_3_crane_1_broken": {
+   "file": "sprites/mod/Механик_3_crane_1_broken.png",
+   "w": 14,
+   "h": 16,
+   "ox": 2,
+   "oy": 42
+  },
+  "mod/Механик_3_crane_2_broken": {
+   "file": "sprites/mod/Механик_3_crane_2_broken.png",
+   "w": 17,
+   "h": 16,
+   "ox": 2,
+   "oy": 42
+  },
+  "mod/Механик_3_crane_3_broken": {
+   "file": "sprites/mod/Механик_3_crane_3_broken.png",
+   "w": 20,
+   "h": 16,
+   "ox": 5,
+   "oy": 42
+  },
+  "mod/Механик_3_spares_1_broken": {
+   "file": "sprites/mod/Механик_3_spares_1_broken.png",
+   "w": 3,
+   "h": 4,
+   "ox": -3,
+   "oy": 17
+  },
+  "mod/Механик_3_spares_2_broken": {
+   "file": "sprites/mod/Механик_3_spares_2_broken.png",
+   "w": 4,
+   "h": 4,
+   "ox": -3,
+   "oy": 17
+  },
+  "mod/Механик_3_spares_3_broken": {
+   "file": "sprites/mod/Механик_3_spares_3_broken.png",
+   "w": 4,
+   "h": 4,
+   "ox": -3,
+   "oy": 17
+  },
+  "mod/Механик_3_oiler_1_broken": {
+   "file": "sprites/mod/Механик_3_oiler_1_broken.png",
+   "w": 9,
+   "h": 8,
+   "ox": 4,
+   "oy": 25
+  },
+  "mod/Механик_3_oiler_2_broken": {
+   "file": "sprites/mod/Механик_3_oiler_2_broken.png",
+   "w": 15,
+   "h": 13,
+   "ox": 10,
+   "oy": 30
+  },
+  "mod/Механик_3_oiler_3_broken": {
+   "file": "sprites/mod/Механик_3_oiler_3_broken.png",
+   "w": 15,
+   "h": 13,
+   "ox": 10,
+   "oy": 30
+  },
+  "mod/Механик_3_welding_1_broken": {
+   "file": "sprites/mod/Механик_3_welding_1_broken.png",
+   "w": 8,
+   "h": 23,
+   "ox": 9,
+   "oy": 38
+  },
+  "mod/Механик_3_welding_2_broken": {
+   "file": "sprites/mod/Механик_3_welding_2_broken.png",
+   "w": 9,
+   "h": 33,
+   "ox": 9,
+   "oy": 40
+  },
+  "mod/Механик_3_welding_3_broken": {
+   "file": "sprites/mod/Механик_3_welding_3_broken.png",
+   "w": 24,
+   "h": 33,
+   "ox": 9,
+   "oy": 40
+  },
+  "mod/Механик_3_oiltank_1_broken": {
+   "file": "sprites/mod/Механик_3_oiltank_1_broken.png",
+   "w": 8,
+   "h": 13,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_broken": {
+   "file": "sprites/mod/Механик_3_oiltank_2_broken.png",
+   "w": 9,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_broken": {
+   "file": "sprites/mod/Механик_3_oiltank_3_broken.png",
+   "w": 16,
+   "h": 15,
+   "ox": 15,
+   "oy": 31
+  },
+  "mod/Механик_3_crane_1_walk0": {
+   "file": "sprites/mod/Механик_3_crane_1_walk0.png",
+   "w": 16,
+   "h": 18,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_2_walk0": {
+   "file": "sprites/mod/Механик_3_crane_2_walk0.png",
+   "w": 18,
+   "h": 18,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_3_walk0": {
+   "file": "sprites/mod/Механик_3_crane_3_walk0.png",
+   "w": 21,
+   "h": 18,
+   "ox": 10,
+   "oy": 49
+  },
+  "mod/Механик_3_spares_1_walk0": {
+   "file": "sprites/mod/Механик_3_spares_1_walk0.png",
+   "w": 6,
+   "h": 7,
+   "ox": -2,
+   "oy": 16
+  },
+  "mod/Механик_3_spares_2_walk0": {
+   "file": "sprites/mod/Механик_3_spares_2_walk0.png",
+   "w": 7,
+   "h": 9,
+   "ox": -2,
+   "oy": 18
+  },
+  "mod/Механик_3_spares_3_walk0": {
+   "file": "sprites/mod/Механик_3_spares_3_walk0.png",
+   "w": 9,
+   "h": 10,
+   "ox": 0,
+   "oy": 18
+  },
+  "mod/Механик_3_oiler_1_walk0": {
+   "file": "sprites/mod/Механик_3_oiler_1_walk0.png",
+   "w": 10,
+   "h": 8,
+   "ox": 11,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_2_walk0": {
+   "file": "sprites/mod/Механик_3_oiler_2_walk0.png",
+   "w": 12,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_3_walk0": {
+   "file": "sprites/mod/Механик_3_oiler_3_walk0.png",
+   "w": 13,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_welding_1_walk0": {
+   "file": "sprites/mod/Механик_3_welding_1_walk0.png",
+   "w": 6,
+   "h": 18,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Механик_3_welding_2_walk0": {
+   "file": "sprites/mod/Механик_3_welding_2_walk0.png",
+   "w": 11,
+   "h": 20,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_welding_3_walk0": {
+   "file": "sprites/mod/Механик_3_welding_3_walk0.png",
+   "w": 21,
+   "h": 20,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_oiltank_1_walk0": {
+   "file": "sprites/mod/Механик_3_oiltank_1_walk0.png",
+   "w": 5,
+   "h": 10,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_walk0": {
+   "file": "sprites/mod/Механик_3_oiltank_2_walk0.png",
+   "w": 6,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_walk0": {
+   "file": "sprites/mod/Механик_3_oiltank_3_walk0.png",
+   "w": 14,
+   "h": 16,
+   "ox": 15,
+   "oy": 32
+  },
+  "mod/Механик_3_crane_1_walk1": {
+   "file": "sprites/mod/Механик_3_crane_1_walk1.png",
+   "w": 16,
+   "h": 16,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_2_walk1": {
+   "file": "sprites/mod/Механик_3_crane_2_walk1.png",
+   "w": 18,
+   "h": 16,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_3_walk1": {
+   "file": "sprites/mod/Механик_3_crane_3_walk1.png",
+   "w": 21,
+   "h": 17,
+   "ox": 10,
+   "oy": 50
+  },
+  "mod/Механик_3_spares_1_walk1": {
+   "file": "sprites/mod/Механик_3_spares_1_walk1.png",
+   "w": 6,
+   "h": 6,
+   "ox": -2,
+   "oy": 16
+  },
+  "mod/Механик_3_spares_2_walk1": {
+   "file": "sprites/mod/Механик_3_spares_2_walk1.png",
+   "w": 7,
+   "h": 8,
+   "ox": -2,
+   "oy": 18
+  },
+  "mod/Механик_3_spares_3_walk1": {
+   "file": "sprites/mod/Механик_3_spares_3_walk1.png",
+   "w": 9,
+   "h": 10,
+   "ox": 0,
+   "oy": 18
+  },
+  "mod/Механик_3_oiler_1_walk1": {
+   "file": "sprites/mod/Механик_3_oiler_1_walk1.png",
+   "w": 10,
+   "h": 7,
+   "ox": 11,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_2_walk1": {
+   "file": "sprites/mod/Механик_3_oiler_2_walk1.png",
+   "w": 12,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_3_walk1": {
+   "file": "sprites/mod/Механик_3_oiler_3_walk1.png",
+   "w": 12,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_welding_1_walk1": {
+   "file": "sprites/mod/Механик_3_welding_1_walk1.png",
+   "w": 6,
+   "h": 19,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Механик_3_welding_2_walk1": {
+   "file": "sprites/mod/Механик_3_welding_2_walk1.png",
+   "w": 11,
+   "h": 21,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_welding_3_walk1": {
+   "file": "sprites/mod/Механик_3_welding_3_walk1.png",
+   "w": 21,
+   "h": 21,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_oiltank_1_walk1": {
+   "file": "sprites/mod/Механик_3_oiltank_1_walk1.png",
+   "w": 5,
+   "h": 11,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_walk1": {
+   "file": "sprites/mod/Механик_3_oiltank_2_walk1.png",
+   "w": 6,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_walk1": {
+   "file": "sprites/mod/Механик_3_oiltank_3_walk1.png",
+   "w": 14,
+   "h": 16,
+   "ox": 15,
+   "oy": 32
+  },
+  "mod/Механик_3_crane_1_walk2": {
+   "file": "sprites/mod/Механик_3_crane_1_walk2.png",
+   "w": 16,
+   "h": 18,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_2_walk2": {
+   "file": "sprites/mod/Механик_3_crane_2_walk2.png",
+   "w": 18,
+   "h": 18,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_3_walk2": {
+   "file": "sprites/mod/Механик_3_crane_3_walk2.png",
+   "w": 21,
+   "h": 18,
+   "ox": 10,
+   "oy": 49
+  },
+  "mod/Механик_3_spares_1_walk2": {
+   "file": "sprites/mod/Механик_3_spares_1_walk2.png",
+   "w": 6,
+   "h": 6,
+   "ox": -2,
+   "oy": 16
+  },
+  "mod/Механик_3_spares_2_walk2": {
+   "file": "sprites/mod/Механик_3_spares_2_walk2.png",
+   "w": 8,
+   "h": 8,
+   "ox": -2,
+   "oy": 18
+  },
+  "mod/Механик_3_spares_3_walk2": {
+   "file": "sprites/mod/Механик_3_spares_3_walk2.png",
+   "w": 9,
+   "h": 11,
+   "ox": -1,
+   "oy": 18
+  },
+  "mod/Механик_3_oiler_1_walk2": {
+   "file": "sprites/mod/Механик_3_oiler_1_walk2.png",
+   "w": 10,
+   "h": 8,
+   "ox": 11,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_2_walk2": {
+   "file": "sprites/mod/Механик_3_oiler_2_walk2.png",
+   "w": 12,
+   "h": 12,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_3_walk2": {
+   "file": "sprites/mod/Механик_3_oiler_3_walk2.png",
+   "w": 13,
+   "h": 12,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_welding_1_walk2": {
+   "file": "sprites/mod/Механик_3_welding_1_walk2.png",
+   "w": 6,
+   "h": 21,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Механик_3_welding_2_walk2": {
+   "file": "sprites/mod/Механик_3_welding_2_walk2.png",
+   "w": 11,
+   "h": 23,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_welding_3_walk2": {
+   "file": "sprites/mod/Механик_3_welding_3_walk2.png",
+   "w": 21,
+   "h": 23,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_oiltank_1_walk2": {
+   "file": "sprites/mod/Механик_3_oiltank_1_walk2.png",
+   "w": 5,
+   "h": 12,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_walk2": {
+   "file": "sprites/mod/Механик_3_oiltank_2_walk2.png",
+   "w": 6,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_walk2": {
+   "file": "sprites/mod/Механик_3_oiltank_3_walk2.png",
+   "w": 14,
+   "h": 16,
+   "ox": 15,
+   "oy": 32
+  },
+  "mod/Механик_3_crane_1_walk3": {
+   "file": "sprites/mod/Механик_3_crane_1_walk3.png",
+   "w": 16,
+   "h": 16,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_2_walk3": {
+   "file": "sprites/mod/Механик_3_crane_2_walk3.png",
+   "w": 18,
+   "h": 16,
+   "ox": 7,
+   "oy": 49
+  },
+  "mod/Механик_3_crane_3_walk3": {
+   "file": "sprites/mod/Механик_3_crane_3_walk3.png",
+   "w": 21,
+   "h": 17,
+   "ox": 10,
+   "oy": 50
+  },
+  "mod/Механик_3_spares_1_walk3": {
+   "file": "sprites/mod/Механик_3_spares_1_walk3.png",
+   "w": 6,
+   "h": 6,
+   "ox": -2,
+   "oy": 16
+  },
+  "mod/Механик_3_spares_2_walk3": {
+   "file": "sprites/mod/Механик_3_spares_2_walk3.png",
+   "w": 7,
+   "h": 8,
+   "ox": -2,
+   "oy": 18
+  },
+  "mod/Механик_3_spares_3_walk3": {
+   "file": "sprites/mod/Механик_3_spares_3_walk3.png",
+   "w": 9,
+   "h": 8,
+   "ox": 0,
+   "oy": 18
+  },
+  "mod/Механик_3_oiler_1_walk3": {
+   "file": "sprites/mod/Механик_3_oiler_1_walk3.png",
+   "w": 10,
+   "h": 7,
+   "ox": 11,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_2_walk3": {
+   "file": "sprites/mod/Механик_3_oiler_2_walk3.png",
+   "w": 12,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_oiler_3_walk3": {
+   "file": "sprites/mod/Механик_3_oiler_3_walk3.png",
+   "w": 12,
+   "h": 13,
+   "ox": 13,
+   "oy": 33
+  },
+  "mod/Механик_3_welding_1_walk3": {
+   "file": "sprites/mod/Механик_3_welding_1_walk3.png",
+   "w": 6,
+   "h": 19,
+   "ox": 12,
+   "oy": 39
+  },
+  "mod/Механик_3_welding_2_walk3": {
+   "file": "sprites/mod/Механик_3_welding_2_walk3.png",
+   "w": 11,
+   "h": 21,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_welding_3_walk3": {
+   "file": "sprites/mod/Механик_3_welding_3_walk3.png",
+   "w": 21,
+   "h": 21,
+   "ox": 12,
+   "oy": 41
+  },
+  "mod/Механик_3_oiltank_1_walk3": {
+   "file": "sprites/mod/Механик_3_oiltank_1_walk3.png",
+   "w": 5,
+   "h": 11,
+   "ox": 14,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_2_walk3": {
+   "file": "sprites/mod/Механик_3_oiltank_2_walk3.png",
+   "w": 6,
+   "h": 13,
+   "ox": 15,
+   "oy": 29
+  },
+  "mod/Механик_3_oiltank_3_walk3": {
+   "file": "sprites/mod/Механик_3_oiltank_3_walk3.png",
+   "w": 14,
+   "h": 16,
+   "ox": 15,
+   "oy": 32
   }
  },
  "fx": {

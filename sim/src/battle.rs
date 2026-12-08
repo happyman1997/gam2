@@ -90,6 +90,10 @@ pub const FORGE_MEND: i32 = 6;
 pub const DEVOURER_BIG: u32 = 6;
 /// Гаснет: how many rounds the firebox stays out.
 pub const DOUSE: u32 = 2;
+/// Once-a-battle modules spent (`Unit::once` bits): Огненная стена.
+const ONCE_FIREWALL: u8 = 1;
+/// Бомба с фитилём: rounds the fuse hisses before the bomb bursts.
+pub const FUSE: u32 = 2;
 /// Гроза: strikes from the sky a round. Землетрясение: the ground splits every this many rounds, at most this often.
 pub const STRIKES: u32 = 2;
 pub const QUAKE_EVERY: u32 = 4;
@@ -314,6 +318,18 @@ pub struct Unit {
     pub sawn: u32,
     /// Пресс: its one crush is spent.
     pub pressed: bool,
+    /// Once-a-battle modules spent (`ONCE_*` bits): the wall of fire.
+    pub once: u8,
+    /// Кран: the golems it has caught this battle.
+    pub hoists: u8,
+    /// Раскалённые клинки: the round its blows set alight all they strike.
+    pub blazing: u32,
+    /// Маслёнка: the round it acts first of all.
+    pub greased: u32,
+    /// Масляный бак: doused with oil — it burns twice as hard.
+    pub soaked: bool,
+    /// Жадная топка: the burning enemies its firebox has swallowed toward its next fireball.
+    pub furnace: u8,
 }
 
 impl Unit {
@@ -384,6 +400,8 @@ pub enum Event {
     Bell { u: usize },
     /// Помутнение: `t` strikes its own (or no one) this round.
     Muddled { t: usize },
+    /// Бомба с фитилём: a bomb on the cell `(x, y)`, its fuse hissing — `left` rounds to go; 0: it bursts.
+    Bomb { x: i32, y: i32, left: u32 },
 }
 
 /// What goes off in an `Event::Cast`.
@@ -471,6 +489,32 @@ pub enum Cast {
     Forge,
     /// Гаснет: `u`'s firebox put out.
     Douse,
+    /// Разряд в землю: the ground round `u` jolts.
+    Discharge,
+    /// Огненная стена: a wall of fire laid under `t`'s feet.
+    Firewall,
+    /// Раскалённые клинки: the golem `t`'s blades glow this round.
+    Blades,
+    /// Паровой свисток: `u` shrieks.
+    Whistle,
+    /// Пасть топки: fire breathed at `t` and those beside it.
+    Breath,
+    /// Жадная топка: the burning `t` fallen by it feeds `u`'s firebox.
+    Gulp,
+    /// Бомба с фитилём: a bomb thrown onto `t`'s cell.
+    Bomb,
+    /// Маслёнка: `t` oiled — it acts first next round.
+    Grease,
+    /// Сварка: `t` welded up.
+    Weld,
+    /// Масляный бак: `t` doused with oil.
+    Oil,
+    /// Кран: `t`, falling beside `u`, caught and set on its feet.
+    Hoist,
+    /// Дымовая труба: the shot at `t` lost in `u`'s smoke.
+    Smoke,
+    /// Калёное ядро: the ball rolls on past `t`, a burning trail behind it.
+    Hotshot,
 }
 
 #[derive(Clone, Debug)]
@@ -582,6 +626,18 @@ impl Grid {
     }
 }
 
+/// Бомба с фитилём: a bomb lying on the cell `(x, y)`, its fuse hissing till round `at`; thrown by `by` of `side`.
+#[derive(Clone, Debug)]
+struct Bomb {
+    x: i32,
+    y: i32,
+    at: u32,
+    by: usize,
+    side: u8,
+    die: u32,
+    bonus: i32,
+}
+
 #[derive(Default)]
 struct Hit {
     attacker: usize,
@@ -690,6 +746,8 @@ pub struct Battle {
     /// The damage each unit has done with its blows (and the defense's buildings with their deeds), for the defense's
     /// summary of a battle.
     pub dealt: Vec<i32>,
+    /// Бомба с фитилём: the bombs lying on the field, their fuses hissing.
+    bombs: Vec<Bomb>,
 }
 
 impl Battle {
@@ -740,6 +798,7 @@ impl Battle {
             held: [0, 0],
             charge: false,
             dealt: vec![],
+            bombs: vec![],
         }
     }
 
@@ -1038,6 +1097,12 @@ impl Battle {
             doused_until: 0,
             sawn: 0,
             pressed: false,
+            once: 0,
+            hoists: 0,
+            blazing: 0,
+            greased: 0,
+            soaked: false,
+            furnace: 0,
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -2432,6 +2497,9 @@ impl Battle {
             u.reflected = false;
             u.pressed = false;
             u.rooted = false;
+            u.once = 0;
+            u.hoists = 0;
+            u.furnace = 0;
         }
         self.anchored = [0u8, 1].map(|s| self.units.iter().any(|u| u.side == s && u.present() && u.t.has(Trait::Anchor)));
         self.banner = [false, false];
@@ -2575,11 +2643,13 @@ impl Battle {
         }
         self.turrets();
         let mut order: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && !self.units[i].fleeing).collect();
-        order.sort_by_key(|&i| (Reverse(self.units[i].t.init), i));
+        // Маслёнка: the oiled one acts first of all
+        let init = |b: &Battle, i: usize| if b.units[i].greased == round { u32::MAX } else { b.units[i].t.init };
+        order.sort_by_key(|&i| (Reverse(init(self, i)), i));
         let mut k = 0;
         while k < order.len() {
-            let init = self.units[order[k]].t.init;
-            let group: Vec<usize> = order[k..].iter().copied().take_while(|&i| self.units[i].t.init == init).collect();
+            let first = init(self, order[k]);
+            let group: Vec<usize> = order[k..].iter().copied().take_while(|&i| init(self, i) == first).collect();
             let mut hits = vec![];
             for &i in &group {
                 let u = &self.units[i];
@@ -2771,7 +2841,64 @@ impl Battle {
                         self.magnet(i);
                     }
                 }
+                Ability::Blades { every } if round.is_multiple_of(every_of(every, Dmg::Fire)) => {
+                    let side = self.units[i].side;
+                    let ally = self.live.iter().copied()
+                        .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem)
+                        .filter(|&k| !self.units[k].t.has(Trait::NoAttack) && self.dist(i, k) <= 1)
+                        .max_by_key(|&k| (self.units[k].t.die as i32 + 2 * self.units[k].t.bonus, Reverse(k)));
+                    if let Some(k) = ally {
+                        self.units[k].blazing = round;
+                        self.ev(Event::Cast { u: i, kind: Cast::Blades, t: k });
+                    }
+                }
+                Ability::Whistle { every, die, radius } if round.is_multiple_of(every) => {
+                    let near: Vec<usize> = self.enemies_of(i).filter(|&j| !self.is_wall(j) && self.dist(i, j) <= radius as i32).collect();
+                    if !near.is_empty() {
+                        self.ev(Event::Cast { u: i, kind: Cast::Whistle, t: i });
+                        for j in near {
+                            self.fear_check(j, die);
+                        }
+                    }
+                }
+                Ability::Grease { every } if round.is_multiple_of(every) => {
+                    let side = self.units[i].side;
+                    let ally = self.live.iter().copied()
+                        .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem)
+                        .filter(|&k| !self.units[k].t.has(Trait::NoAttack) && self.dist(i, k) <= 1)
+                        .max_by_key(|&k| (self.units[k].t.die as i32 + 2 * self.units[k].t.bonus, Reverse(k)));
+                    if let Some(k) = ally {
+                        self.units[k].greased = round + 1;
+                        self.ev(Event::Cast { u: i, kind: Cast::Grease, t: k });
+                    }
+                }
+                Ability::OilTank { every } if round.is_multiple_of(every) => {
+                    let near = self
+                        .enemies_of(i)
+                        .filter(|&j| !self.units[j].soaked && !self.is_wall(j) && !self.units[j].t.has(Trait::Building) && self.dist(i, j) <= 4)
+                        .min_by_key(|&j| (self.dist(i, j), j));
+                    if let Some(j) = near {
+                        self.units[j].soaked = true;
+                        self.ev(Event::Cast { u: i, kind: Cast::Oil, t: j });
+                        let cells: Vec<usize> = self.cells_of(j).filter(|&c| self.ground[c] != CRUST && self.flames[c] == 0).collect();
+                        for c in cells {
+                            self.ground[c] = OIL;
+                        }
+                    }
+                }
                 _ => {}
+            }
+        }
+        // Жадная топка: fed three burning ones, the firebox spits a fireball, besides its blow
+        if self.units[i].t.has(Trait::Greedy) && self.units[i].furnace >= 3 && !doused {
+            if let Some(tj) = self.ranged_target(i, 5) {
+                self.units[i].furnace -= 3;
+                self.ev(Event::Cast { u: i, kind: Cast::Fireball, t: tj });
+                let victims: Vec<usize> = self.enemies_of(i).filter(|&v| self.dist(v, tj) <= 1).collect();
+                for v in victims {
+                    let raw = self.rng.damage(6, 2);
+                    hits.push(Hit { attacker: i, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+                }
             }
         }
         // a deployed golem works as its build does, besides its blow
@@ -2783,6 +2910,61 @@ impl Battle {
         let abilities = self.units[i].t.abilities.clone();
         for ab in abilities {
             match ab {
+                Ability::Discharge { every, radius } if round.is_multiple_of(every_of(every, Dmg::Shock)) => {
+                    // through the ground: those in the air feel nothing
+                    let near: Vec<usize> =
+                        self.enemies_of(i).filter(|&j| !self.is_wall(j) && !self.units[j].t.has(Trait::Flyer) && self.dist(i, j) <= radius as i32).collect();
+                    if !near.is_empty() {
+                        self.ev(Event::Cast { u: i, kind: Cast::Discharge, t: i });
+                        for j in near {
+                            let raw = self.rng.damage(4, 0);
+                            hits.push(Hit { attacker: i, target: j, raw, dmg: Dmg::Shock, stun: true, ..Default::default() });
+                        }
+                        return;
+                    }
+                }
+                Ability::Firewall { cells } if self.units[i].once & ONCE_FIREWALL == 0 => {
+                    if let Some(tj) = self.ranged_target(i, self.units[i].t.range) {
+                        self.units[i].once |= ONCE_FIREWALL;
+                        self.ev(Event::Cast { u: i, kind: Cast::Firewall, t: tj });
+                        self.fire_wall(i, tj, cells);
+                        return;
+                    }
+                }
+                Ability::Breath { every, die } if round.is_multiple_of(every_of(every, Dmg::Fire)) && !doused => {
+                    if let Some((tj, _)) = self.nearest_enemy(i).filter(|&(_, d)| d <= 2) {
+                        // ahead: toward the nearest one, two cells out
+                        let c = |b: &Battle, k: usize| (2 * b.units[k].x + b.units[k].fp(), 2 * b.units[k].y + b.units[k].fp());
+                        let ((ix, iy), (tx, ty)) = (c(self, i), c(self, tj));
+                        let victims: Vec<usize> = self
+                            .enemies_of(i)
+                            .filter(|&v| !self.is_wall(v) && self.dist(i, v) <= 2)
+                            .filter(|&v| {
+                                let (vx, vy) = c(self, v);
+                                (vx - ix) * (tx - ix) + (vy - iy) * (ty - iy) > 0
+                            })
+                            .collect();
+                        self.ev(Event::Cast { u: i, kind: Cast::Breath, t: tj });
+                        for v in victims {
+                            let raw = self.rng.damage(die, 0);
+                            hits.push(Hit { attacker: i, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+                        }
+                        return;
+                    }
+                }
+                Ability::Bomb { every, die, bonus } if round.is_multiple_of(every_of(every, Dmg::Fire)) && !doused => {
+                    if let Some(tj) = self.ranged_target(i, self.units[i].t.range) {
+                        let (x, y, side) = (self.units[tj].x, self.units[tj].y, self.units[i].side);
+                        self.ev(Event::Cast { u: i, kind: Cast::Bomb, t: tj });
+                        self.bombs.push(Bomb { x, y, at: round + FUSE, by: i, side, die, bonus });
+                        return;
+                    }
+                }
+                Ability::Weld { every, amount } if round.is_multiple_of(every) => {
+                    if self.weld(i, amount, hits) {
+                        return;
+                    }
+                }
                 Ability::Overload { every } if round.is_multiple_of(every) => {
                     let side = self.units[i].side;
                     let ally = self.live.iter().copied()
@@ -2917,6 +3099,9 @@ impl Battle {
                         normal
                     };
                     if let Some(tj) = target {
+                        if range > 1 && self.smoke_miss(i, tj) {
+                            return;
+                        }
                         self.ev(Event::Cast { u: i, kind: Cast::Bolt, t: tj });
                         let raw = self.rng.damage(die, bonus);
                         // Пси-стрела: at its second level (Эхо) the thought leaps on to one beside the target, at its
@@ -3635,10 +3820,27 @@ impl Battle {
             let Some(j) = self.ranged_target(i, range) else { return };
             let raw = self.roll(i, die, bonus);
             hits.push(Hit { attacker: i, target: j, raw, dmg, ..Default::default() });
-            // lightning leaps on to two more enemies beside the target, at half its power (CONCEPT.md, «Молния»)
+            // lightning leaps on to two more enemies beside the target, at half its power (CONCEPT.md, «Молния»);
+            // Цепная молния: on as a chain — from the one struck to the nearest within 2 cells of it, and on
             if dmg == Dmg::Shock {
-                for v in self.beside(i, j, 2) {
-                    hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg, ..Default::default() });
+                let chain = self.units[i].t.abilities.iter().find_map(|a| if let Ability::Lightning { n } = *a { Some(n) } else { None });
+                if let Some(n) = chain {
+                    let mut struck = vec![j];
+                    for _ in 0..n {
+                        let last = *struck.last().unwrap();
+                        let next = self
+                            .enemies_of(i)
+                            .filter(|&v| !struck.contains(&v) && !self.is_wall(v) && self.dist(v, last) <= 2)
+                            .min_by_key(|&v| (self.dist(v, last), v));
+                        let Some(v) = next else { break };
+                        self.ev(Event::Arc { a: last, b: v });
+                        hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg, ..Default::default() });
+                        struck.push(v);
+                    }
+                } else {
+                    for v in self.beside(i, j, 2) {
+                        hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg, ..Default::default() });
+                    }
                 }
             }
             return;
@@ -3666,6 +3868,10 @@ impl Battle {
                 return; // Перезарядка: it winds its crossbow
             }
             let Some(j) = self.ranged_target(i, range) else { return };
+            // Дымовая труба: a shot into the smoke or out of it is lost one time in two
+            if self.smoke_miss(i, j) {
+                return;
+            }
             let mut raw = self.roll(i, die, bonus + self.units[i].zeal);
             let far_half = self.dist(i, j) > (range as i32 + 1) / 2;
             // Подзорная труба: a shot at the enemy's shooters counts; awoken, the far half no longer halves it
@@ -3706,6 +3912,10 @@ impl Battle {
                 {
                     hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg, probivnoy, ignite, ..Default::default() });
                 }
+            }
+            // Калёное ядро: the ball rolls on past the one it hit, a burning trail behind it
+            if self.units[i].t.has(Trait::Hotshot) {
+                self.hot_roll(i, j, raw, hits);
             }
             // Дальний плевок: the acid splashes the target's neighbours
             if self.units[i].t.has(Trait::Splash) {
@@ -3985,7 +4195,8 @@ impl Battle {
             return; // already dead: the blow is wasted
         }
         // the defense's buildings: the forge's heat sets the blow's target burning; steam or cover halves a shot
-        if self.units[h.attacker].aura & AURA_FIRE != 0 {
+        // Раскалённые клинки: this round every blow of the golem sets alight
+        if self.units[h.attacker].aura & AURA_FIRE != 0 || self.units[h.attacker].blazing == self.round {
             h.ignite = true;
         }
         if !h.melee && (self.units[t].aura & AURA_COVER != 0 || self.behind_wall(t) || self.loophole(t)) {
@@ -4486,6 +4697,10 @@ impl Battle {
         if self.units[t].hp * 2 < self.units[t].t.hp {
             self.take_apart(t);
         }
+        // Кран: a golem falling beside a Mechanic with a crane is caught and set on its feet
+        if self.units[t].hp <= 0 && self.hoisted(t) {
+            return;
+        }
         if self.units[t].hp <= 0 {
             // killed by its first wound: at the mutation's second level (Почка из смерти) it still lets a small bud
             // away, with a quarter of the health
@@ -4590,6 +4805,168 @@ impl Battle {
                 self.ev(Event::Cast { u: t, kind: Cast::Douse, t });
             }
             self.units[t].doused_until = self.round + DOUSE;
+        }
+    }
+
+    /// Дымовая труба: a shot of `i` at `j` with an enemy smokestack beside either of them (or `j` it) is lost one time
+    /// in two; its own side sees through its smoke.
+    fn smoke_miss(&mut self, i: usize, j: usize) -> bool {
+        let side = self.units[i].side;
+        let stack = self.live.iter().copied().find(|&k| {
+            self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Smokestack) && (self.dist(k, i) <= 1 || self.dist(k, j) <= 1)
+        });
+        let Some(k) = stack else { return false };
+        if self.rng.die(2) != 1 {
+            return false;
+        }
+        self.ev(Event::Cast { u: k, kind: Cast::Smoke, t: j });
+        true
+    }
+
+    /// Огненная стена: `cells` of burning oil across the way from `i` to `j`, under `j`'s feet — never under `i`'s own.
+    fn fire_wall(&mut self, i: usize, j: usize, cells: u32) {
+        let (ui, uj) = (&self.units[i], &self.units[j]);
+        let dx = (2 * uj.x + uj.fp()) - (2 * ui.x + ui.fp());
+        let dy = (2 * uj.y + uj.fp()) - (2 * ui.y + ui.fp());
+        let (jx, jy, jf, side) = (uj.x, uj.y, uj.fp(), ui.side);
+        let half = cells as i32 / 2;
+        let line: Vec<(i32, i32)> = if dx.abs() >= dy.abs() {
+            let x = if dx > 0 { jx } else { jx + jf - 1 };
+            (-half..=half).map(|k| (x, jy + jf / 2 + k)).collect()
+        } else {
+            let y = if dy > 0 { jy } else { jy + jf - 1 };
+            (-half..=half).map(|k| (jx + jf / 2 + k, y)).collect()
+        };
+        let own: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].side == side && self.units[k].present()).flat_map(|k| self.cells_of(k)).collect();
+        for (x, y) in line {
+            if !(0..W).contains(&x) || !(0..H).contains(&y) {
+                continue;
+            }
+            let c = Grid::idx(x, y);
+            if self.ground[c] != CRUST && !own.contains(&c) {
+                self.ground[c] = OIL;
+                self.flames[c] = self.flames[c].max(OIL_BURNS);
+            }
+        }
+    }
+
+    /// Калёное ядро: past `j` the ball rolls on 2 cells straight away from `i` (a wall stops it); the cells burn — not
+    /// under its own — and the enemies in them are struck half of `raw` and set alight.
+    fn hot_roll(&mut self, i: usize, j: usize, raw: i32, hits: &mut Vec<Hit>) {
+        let (ui, uj) = (&self.units[i], &self.units[j]);
+        let dx = (2 * uj.x + uj.fp()) - (2 * ui.x + ui.fp());
+        let dy = (2 * uj.y + uj.fp()) - (2 * ui.y + ui.fp());
+        // straight on: along the line of the shot, a slant only when it is nearly as steep as it is long
+        let sx = if dy.abs() < 2 * dx.abs() { dx.signum() } else { 0 };
+        let sy = if dx.abs() < 2 * dy.abs() { dy.signum() } else { 0 };
+        if sx == 0 && sy == 0 {
+            return;
+        }
+        let (jx, jy, jf, side) = (uj.x, uj.y, uj.fp(), ui.side);
+        // from the far edge of the one it hit
+        let ex = if sx > 0 { jx + jf - 1 } else if sx < 0 { jx } else { jx + jf / 2 };
+        let ey = if sy > 0 { jy + jf - 1 } else if sy < 0 { jy } else { jy + jf / 2 };
+        self.ev(Event::Cast { u: i, kind: Cast::Hotshot, t: j });
+        let mut struck = vec![j];
+        for k in 1..=2 {
+            let (x, y) = (ex + sx * k, ey + sy * k);
+            if !(0..W).contains(&x) || !(0..H).contains(&y) {
+                break;
+            }
+            let c = Grid::idx(x, y);
+            let on = |b: &Battle, v: usize| b.units[v].present() && b.cells_of(v).any(|cv| cv == c);
+            if self.live.iter().any(|&w| self.is_wall(w) && on(self, w)) {
+                break;
+            }
+            let here: Vec<usize> = self.live.iter().copied().filter(|&v| on(self, v)).collect();
+            if self.ground[c] != CRUST && !here.iter().any(|&v| self.units[v].side == side) {
+                self.ground[c] = OIL;
+                self.flames[c] = self.flames[c].max(OIL_BURNS);
+            }
+            for v in here {
+                if self.units[v].side != side && !struck.contains(&v) && !self.units[v].t.has(Trait::Flyer) {
+                    struck.push(v);
+                    hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg: Dmg::Blunt, ignite: true, ..Default::default() });
+                }
+            }
+        }
+    }
+
+    /// Сварка: the most damaged golem beside `i` welded up by `amount`; the sparks burn the enemies beside it, 1–4
+    /// fire. Whether there was one to weld.
+    fn weld(&mut self, i: usize, amount: i32, hits: &mut Vec<Hit>) -> bool {
+        let side = self.units[i].side;
+        let best = self.live.iter().copied()
+            .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem)
+            .filter(|&k| self.dist(i, k) <= 1 && self.units[k].hp < self.units[k].t.hp && self.mendable(k))
+            .max_by_key(|&k| (self.units[k].t.hp - self.units[k].hp, Reverse(k)));
+        let Some(k) = best else { return false };
+        self.ev(Event::Cast { u: i, kind: Cast::Weld, t: k });
+        let heal = amount.min(self.units[k].t.hp - self.units[k].hp);
+        self.units[k].hp += heal;
+        self.ev(Event::Heal { u: i, t: k, amount: heal });
+        let near: Vec<usize> = self.enemies_of(i).filter(|&v| !self.is_wall(v) && self.dist(v, k) <= 1).collect();
+        for v in near {
+            let raw = self.rng.damage(4, 0);
+            hits.push(Hit { attacker: i, target: v, raw, dmg: Dmg::Fire, ..Default::default() });
+        }
+        true
+    }
+
+    /// Кран: `t`, a golem falling beside a Mechanic of its side with a crane (a catch of his left this battle), is
+    /// caught and set on its feet with a quarter of its health. Whether it was.
+    fn hoisted(&mut self, t: usize) -> bool {
+        let u = &self.units[t];
+        if !u.alive || !u.on_field || !u.t.golem || u.t.has(Trait::Building) || self.is_wall(t) {
+            return false;
+        }
+        let side = u.side;
+        let catches = |b: &Battle, k: usize| b.units[k].t.abilities.iter().find_map(|a| if let Ability::Hoist { n } = *a { Some(n) } else { None });
+        let crane = self.live.iter().copied().find(|&k| {
+            k != t
+                && self.units[k].side == side
+                && self.units[k].present()
+                && catches(self, k).is_some_and(|n| u32::from(self.units[k].hoists) < n)
+                && self.dist(k, t) <= 1
+        });
+        let Some(k) = crane else { return false };
+        self.units[k].hoists += 1;
+        self.units[t].hp = (self.units[t].t.hp / 4).max(1);
+        self.units[t].burn = 0;
+        self.ev(Event::Cast { u: k, kind: Cast::Hoist, t });
+        true
+    }
+
+    /// Бомба с фитилём: the bombs' fuses hiss; those burnt down burst — fire on whoever of the enemy stands on the cell
+    /// and beside it, set alight, and the cell burns.
+    fn bombs_round(&mut self) {
+        if self.bombs.is_empty() {
+            return;
+        }
+        let round = self.round;
+        let (ripe, lying): (Vec<Bomb>, Vec<Bomb>) = std::mem::take(&mut self.bombs).into_iter().partition(|b| b.at <= round);
+        for b in &lying {
+            self.ev(Event::Bomb { x: b.x, y: b.y, left: b.at - round });
+        }
+        self.bombs = lying;
+        for b in ripe {
+            self.ev(Event::Bomb { x: b.x, y: b.y, left: 0 });
+            let victims: Vec<usize> = self
+                .live
+                .iter()
+                .copied()
+                .filter(|&v| self.units[v].side != b.side && self.units[v].present() && !self.is_wall(v))
+                .filter(|&v| rect_dist(b.x, b.y, 1, self.units[v].x, self.units[v].y, self.units[v].fp()) <= 1)
+                .collect();
+            for v in victims {
+                let raw = self.rng.damage(b.die, b.bonus);
+                self.apply(Hit { attacker: b.by, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+            }
+            let c = Grid::idx(b.x, b.y);
+            if self.ground[c] != CRUST {
+                self.ground[c] = OIL;
+                self.flames[c] = self.flames[c].max(OIL_BURNS);
+            }
         }
     }
 
@@ -5093,6 +5470,21 @@ impl Battle {
         }
         self.units[t].alive = false;
         self.ev(Event::Kill { t });
+        // Жадная топка: an enemy falling burning (or burnt) within 2 cells of a greedy firebox feeds it
+        if on && (self.units[t].burn > 0 || self.units[t].last_dmg == Some(Dmg::Fire)) {
+            let round = self.round;
+            let feed = self
+                .live
+                .iter()
+                .copied()
+                .filter(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::Greedy) && self.units[k].doused_until < round)
+                .filter(|&k| self.dist(k, t) <= 2)
+                .min_by_key(|&k| (self.dist(k, t), k));
+            if let Some(k) = feed {
+                self.units[k].furnace = (self.units[k].furnace + 1).min(9);
+                self.ev(Event::Cast { u: k, kind: Cast::Gulp, t });
+            }
+        }
         // Знамя: the army's fallen count toward its awakening; Кровавая чаша, awoken: one of its own falling mends
         // those beside it
         if on && self.units[t].t.is_army() {
@@ -5423,6 +5815,7 @@ impl Battle {
                 self.digest(i);
             }
         }
+        self.bombs_round();
         self.lasting();
         self.contagion();
         self.metamorph();
@@ -6027,6 +6420,8 @@ impl Battle {
                 self.web_fire(j);
                 self.units[j].burn -= 1;
                 let d = self.calc(j, 3, Dmg::Fire, false);
+                // Масляный бак: oiled, it burns twice as hard
+                let d = if self.units[j].soaked { d * 2 } else { d };
                 self.units[j].hp -= d;
                 self.units[j].last_dmg = Some(Dmg::Fire);
                 // a beast set alight runs from the fire it carries
@@ -6034,7 +6429,7 @@ impl Battle {
                     self.fear_check(j, 16);
                 }
                 self.ev(Event::Burn { t: j, dmg: d });
-                if self.units[j].hp <= 0 {
+                if self.units[j].hp <= 0 && !self.hoisted(j) {
                     self.kill(j);
                 }
             }

@@ -455,6 +455,19 @@ pub enum Trait {
     Signal,
     /// Камень к камню (the Architect): his deployed golems beside one another or beside his walls mend 1 a round.
     Keystone,
+    // ---- the frame pools' modules (CONCEPT.md, «Пулы модулей по фреймам»)
+    /// Дымовая труба (a Forge's): the cells beside it are in smoke — an enemy's shot into them or out of them misses
+    /// one time in two (its own side's shooters see through their own smoke).
+    Smokestack,
+    /// Жадная топка (a Forge's): its firebox swallows the fire round it — an enemy that falls burning within 2 cells
+    /// feeds it, and fed three times it spits a fireball (its own, besides its blow). The firebox doused, it is cold.
+    Greedy,
+    /// Калёное ядро (a Gun's): the ball rolls on past the one it hit, straight on for 2 cells, and leaves a burning
+    /// trail — the enemies in it struck half and set alight.
+    Hotshot,
+    /// Запасные части (a Mechanic's): a golem broken beside him (the defense) is hauled back and out again twice as
+    /// soon — the parts are at hand.
+    Spares,
     // ---- the swarm's grafts (finds.ron, `on`): each grows on one mutation and gives it a new trick
     /// Ядовитый шёлк (on the web): an enemy caught in the swarm's web takes 1–3 poison every round it stays there.
     VenomSilk,
@@ -935,6 +948,42 @@ pub enum Ability {
     /// in the air come down, stunned; `repel` (its third level, Отталкивание): when three or more enemies stand beside
     /// it, it throws them all back, every round.
     Magnet { every: u32, repel: bool },
+    // ---- the frame pools' modules (CONCEPT.md, «Пулы модулей по фреймам»)
+    /// Цепная молния (a Sage's): his spell leaps on as a chain — from the one struck to the nearest enemy within 2
+    /// cells of it not struck yet, and on from that one: `n` more, half each (without it a spell leaps to two beside
+    /// the target).
+    Lightning { n: u32 },
+    /// Разряд в землю (a Sage's): every `every` rounds, instead of his spell, a jolt through the ground — every enemy
+    /// within `radius` cells stunned and struck 1–4 lightning (not those in the air).
+    Discharge { every: u32, radius: u32 },
+    /// Огненная стена (a Sage's): once a battle, instead of his spell, a wall of fire `cells` long across the way of
+    /// the enemy he would strike, under its feet — it burns 3 rounds, and whoever stands in it burns.
+    Firewall { cells: u32 },
+    /// Раскалённые клинки (a Sage's): every `every` rounds, besides his spell, the golem beside him that strikes
+    /// hardest sets alight all it strikes this round.
+    Blades { every: u32 },
+    /// Паровой свисток (a Forge's): every `every` rounds, besides its blow, a shriek — every enemy within `radius`
+    /// cells tests its morale against 1–`die`.
+    Whistle { every: u32, die: u32, radius: u32 },
+    /// Пасть топки (a Forge's): every `every` rounds, instead of its blow, it breathes fire 2 cells ahead, at the
+    /// enemies before it toward the nearest: 1–`die` fire each, set alight. Doused, it is silent.
+    Breath { every: u32, die: u32 },
+    /// Бомба с фитилём (a Gun's): every `every` rounds, instead of its shot, a bomb onto the cell of the enemy it would
+    /// shoot; the fuse hisses 2 rounds, then it bursts — fire `1–die + bonus` on whoever stands on the cell and beside
+    /// it, set alight, and the cell burns.
+    Bomb { every: u32, die: u32, bonus: i32 },
+    /// Маслёнка (a Mechanic's): every `every` rounds he oils the golem beside him that strikes hardest — next round it
+    /// acts first of all.
+    Grease { every: u32 },
+    /// Сварка (a Mechanic's): every `every` rounds he welds up the most damaged golem beside him, `amount`, and the
+    /// sparks burn the enemies beside that one, 1–4 fire.
+    Weld { every: u32, amount: i32 },
+    /// Масляный бак (a Mechanic's): every `every` rounds he douses the nearest enemy within 4 cells not doused yet with
+    /// oil — it burns twice as hard to the battle's end, and the oil under it catches from it.
+    OilTank { every: u32 },
+    /// Кран (a Mechanic's): `n` times a battle a golem of his side falling beside him is caught — back on its feet at
+    /// once with a quarter of its health (a level: one catch more).
+    Hoist { n: u32 },
 }
 
 impl Ability {
@@ -980,6 +1029,19 @@ impl Ability {
             Piledriver { every } => Piledriver { every: sooner(every).max(2) },
             // II: every 2nd round; III: Отталкивание
             Magnet { every, repel } => if every > 2 { Magnet { every: every - 1, repel } } else { Magnet { every, repel: true } },
+            // the frame pools': a chain a leap longer, a wall two cells longer; the jolt every 2nd round, then (III)
+            // two cells round
+            Lightning { n } => Lightning { n: n + 1 },
+            Discharge { every, radius } => if every > 2 { Discharge { every: every - 1, radius } } else { Discharge { every, radius: 2 } },
+            Firewall { cells } => Firewall { cells: cells + 2 },
+            Blades { every } => Blades { every: sooner(every) },
+            Whistle { every, die, radius } => Whistle { every: sooner(every), die: die + 2, radius },
+            Breath { every, die } => Breath { every: sooner(every), die: die + 2 },
+            Bomb { every, die, bonus } => Bomb { every: sooner(every).max(2), die: die + 2, bonus },
+            Grease { every } => Grease { every: sooner(every) },
+            Weld { every, amount } => Weld { every: sooner(every), amount: amount + 2 },
+            OilTank { every } => OilTank { every: sooner(every) },
+            Hoist { n } => Hoist { n: n + 1 },
             other => other,
         }
     }
@@ -1013,7 +1075,15 @@ impl Ability {
             | Ability::Rockets { every, .. }
             | Ability::Harpoon { every, .. }
             | Ability::Piledriver { every }
-            | Ability::Magnet { every, .. } => Some(every),
+            | Ability::Magnet { every, .. }
+            | Ability::Discharge { every, .. }
+            | Ability::Blades { every }
+            | Ability::Whistle { every, .. }
+            | Ability::Breath { every, .. }
+            | Ability::Bomb { every, .. }
+            | Ability::Grease { every }
+            | Ability::Weld { every, .. }
+            | Ability::OilTank { every } => Some(every),
             _ => None,
         }
     }

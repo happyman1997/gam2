@@ -639,6 +639,16 @@ impl Record {
                             sim::Cast::Cauldron | sim::Cast::Douse => "squish",
                             sim::Cast::Tower => "zap",
                             sim::Cast::Forge => "heal",
+                            // the frame pools': the jolt and the blades crackle, the whistle shrieks, the firebox gulps,
+                            // the oil squelches, the weld rings, the crane groans, the shot is lost in the smoke
+                            sim::Cast::Discharge | sim::Cast::Blades => "zap",
+                            sim::Cast::Whistle => "wail",
+                            sim::Cast::Gulp => "bite",
+                            sim::Cast::Grease | sim::Cast::Oil => "squish",
+                            sim::Cast::Weld => "hit_metal",
+                            sim::Cast::Hoist => "creak",
+                            sim::Cast::Smoke => "miss",
+                            sim::Cast::Bomb => "shot",
                             _ => continue,
                         };
                         out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(u) });
@@ -662,6 +672,8 @@ impl Record {
                     Event::Rewind { t } | Event::Banner { u: t } => out.push(Cue { frame: m.frame, name: "heal", gain: 0.0, x: at(t) }),
                     Event::Cocoon { t } => out.push(Cue { frame: m.frame, name: "squish", gain: 0.0, x: at(t) }),
                     Event::Bell { u } => out.push(Cue { frame: m.frame, name: "zap", gain: -2.0, x: at(u) }),
+                    // Бомба с фитилём: the burst
+                    Event::Bomb { x, y, left: 0 } => out.push(Cue { frame: m.frame, name: "blast", gain: 0.0, x: Self::spot(x, y, 1).0 }),
                     _ => {}
                 }
             }
@@ -887,6 +899,42 @@ impl Record {
                             // the crane sets the lifted one down: dust where it lands
                             Cast::Crane => fx.push(fx_at("ground-slam", tx, ty, m.frame + 2, false)),
                             Cast::Forge => fx.push(fx_at("hit-spark", tx, ty - 20.0, m.frame, false)),
+                            // the frame pools': the ground jolts round the Sage; the wall of fire (its flames are on
+                            // the ground) bursts up where it is laid; the blades glow on the golem
+                            Cast::Discharge => fx.push(fx_at("zap-hit", ux, uy - 6.0, m.frame, false)),
+                            Cast::Firewall => fx.push(fx_at("fire-breath", tx, ty - 20.0, m.frame, left)),
+                            Cast::Blades => {
+                                fx.push(Effect { name: "bolt", x: tx, y: ty, start: m.frame, link: Some((u, t)), flip: false, from: None });
+                                fx.push(fx_at("burn-body", tx, ty - 20.0, m.frame, false));
+                            }
+                            // the whistle's steam; the maw's fire; the firebox swallowing the burning one
+                            Cast::Whistle => fx.push(fx_at("mana-burst", ux, uy - 40.0, m.frame, false)),
+                            Cast::Breath => fx.push(fx_at("fire-breath", ux, uy - 30.0, m.frame, left)),
+                            Cast::Gulp => fx.push(fx_at("fire-breath", tx, ty - 10.0, m.frame, !left)),
+                            // the bomb thrown in an arc (its fuse and its burst are `Event::Bomb`)
+                            Cast::Bomb => fx.push(Effect { name: "stone", x: tx, y: ty - 6.0, start: m.frame, link: None, flip: left, from: Some((ux, uy - 40.0)) }),
+                            // the oil can, the weld, the oil tank's gob
+                            Cast::Grease => fx.push(fx_at("hit-spark", tx, ty - 10.0, m.frame, false)),
+                            Cast::Weld => {
+                                fx.push(fx_at("hit-spark", tx, ty - 16.0, m.frame, false));
+                                fx.push(fx_at("hit-spark", tx, ty - 6.0, m.frame + 2, true));
+                            }
+                            Cast::Oil => {
+                                fx.push(Effect { name: "gob", x: tx, y: ty - 8.0, start: m.frame, link: None, flip: left, from: Some((ux, uy - 10.0)) });
+                                nums.push(Number { text: t_("num.oil"), style: NumStyle::Status, x: tx, y: ty, start: m.frame + FLY, t, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // the crane catches the falling one
+                            Cast::Hoist => {
+                                fx.push(fx_at("ground-slam", tx, ty, m.frame + 2, false));
+                                nums.push(Number { text: t_("num.hoist"), style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // the shot lost in the smoke: a puff where it went
+                            Cast::Smoke => {
+                                fx.push(fx_at("mana-burst", tx, ty - 10.0, m.frame, false));
+                                nums.push(Number { text: t_("num.smoke"), style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // the hot ball rolls on: sparks where it leaves the one it hit
+                            Cast::Hotshot => fx.push(fx_at("small-explosion", tx, ty, m.frame + FLY, false)),
                             // the firebox doused: steam, and the word over it
                             Cast::Douse => {
                                 fx.push(fx_at("mana-burst", ux, uy - 30.0, m.frame, false));
@@ -906,6 +954,12 @@ impl Record {
                                 nums.push(Number { text, style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
                             }
                         }
+                    }
+                    // Бомба с фитилём: the fuse hisses on the cell; then it bursts
+                    Event::Bomb { x, y, left } => {
+                        let (sx, sy) = Self::spot(x, y, 1);
+                        let (name, dy) = if left == 0 { ("small-explosion", 0.0) } else { ("hit-spark", 8.0) };
+                        fx.push(Effect { name, x: sx, y: sy - dy, start: m.frame, link: None, flip: false, from: None });
                     }
                     Event::Arc { a, b } => {
                         netted.push(a);

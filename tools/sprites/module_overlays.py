@@ -20,7 +20,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DST = os.path.join(HERE, "..", "..", "game", "assets")
 
 # the run's module keys (finds.ron) by frame, and the art's: the same keys
-FOUNDRY_MODS = {"Мудрец": ("overload", "fireball"), "Орудие": ("mortar", "canister", "long"), "Механик": ("repair",),
+FOUNDRY_MODS = {"Мудрец": ("overload", "fireball", "chain", "ground", "firewall", "blades"),
+                "Горн": ("smoke", "whistle", "maw", "greedy"),
+                "Орудие": ("mortar", "canister", "long", "hotshot", "bomb"),
+                "Механик": ("repair", "crane", "spares", "oiler", "welding", "oiltank"),
                 "Страж": ("intercept", "plates", "tower", "counter", "hot")}
 
 
