@@ -1,7 +1,9 @@
 """The Founder's weapons on the golems (finds.ron, «Оружие Литейщика»): each a part bolted on where the half-turned
 view sees it, at levels I–III, on the humanoid frames (golems_h) and on the Guard (humanoid.py) alike. The run puts
 them on any frame (the turret, the claw, the rockets), on the Gun only (the gatling), or on the melee frames (the
-harpoon, the chain saw, the pile driver, the scythe); module_overlays.py bakes each as a layer over the frame.
+harpoon, the chain saw, the pile driver, the scythe); the older modules the same way (the flail, the ram, the spark
+hammer, the torch, the lightning rod, the hot plates on any golem; the coil on the Inventor, the Sage and the Forge,
+the catapult on the Maniac and the Gun); module_overlays.py bakes each as a layer over the frame.
 
 Where each goes, so that two of them on one golem do not sit in one place:
     turret     — on the far pauldron, over the head's shoulder;   rockets — a launcher box on the back;
@@ -9,7 +11,10 @@ Where each goes, so that two of them on one golem do not sit in one place:
     harpoon    — a swivel gun on the near pauldron, a line basket behind it;
     chainsaw   — under the near forearm, the bar out past the fist;  piledriver — on top of the near forearm;
     scythe     — a swing arm from the near hip, the blade forward at the knees;
-    gatling    — a barrel cluster round the Gun's near cannon.
+    gatling    — a barrel cluster round the Gun's near cannon;
+    flail      — a cuff on the near wrist, the chain and the ball hanging;  ram — a wedge on the chest;
+    spark      — a flint-headed hammer in the outer fist;  rod — a copper mast on the back, its cable to the ground;
+    torch, hot — flames, red seams over the body;  a_coil — on a pauldron;  c_catapult — a bucket over the head.
 At III each gets a new look as well as size: a gun shield and drum, a third jaw, a hood and a loaded rocket, the
 hot barrels, a toggle-head, a second bar, a recoil spring, a second blade.
 
@@ -21,7 +26,11 @@ from r3d import Mat, rot_z, rot_y
 from golem6 import M_IRON, M_DIRON, M_STEEL, M_HOLE, spike, tbox
 from golems_h import arr, unit, lerp, rivets, ram, axle, SAW, rim_light
 import frame_modules as FM
+import golems_h as GH
+import leaders_h as LH
 from frame_modules import BRASS, HOT, CHAIN, RED, ROPE, GLASS, box_of, top_at
+
+GH.BY_NAME.setdefault("Изобретатель", LH.INVENTOR)          # the Inventor carries his coil: built like the frames
 
 WOOD = Mat(ramp("#1e120a", "#36220f", "#553818", "#7a5428", "#a07440"))
 EDGE = Mat(ramp("#3a3e48", "#6a707c", "#a4aab4", "#d8dce2", "#ffffff"))
@@ -47,18 +56,21 @@ def anchors(G, info, guard=False, frame=None):
     pt_n = top(sh + (0, 0, 0.8), ("pauldron_n", "arm_n.ball"))
     pt_f = top(shf + (0, 0, -0.8), ("pauldron_f", "arm_f.ball", "chest"))
     return dict(sh=sh, el=el, w=w, rear=back[0][0], head=box_of(G, "head"), hip=hip, hz=hz, guard=guard,
-                pt_n=pt_n, pt_f=pt_f, line=max(pt_n[1], pt_f[1]), at=PLACE.get(frame, {}))
+                pt_n=pt_n, pt_f=pt_f, line=max(pt_n[1], pt_f[1]), at=PLACE.get(frame, {}), legs=info.get("legs"),
+                front=surface(G, arr((-4.0, sh[1] - 6.0, 0.0)), arr((1.0, 0, 0)), ("chest", "spine", "pelvis", "boiler", "robe"), r=1.2))
 
 
 # a body's own room for a weapon, where the common place is taken: the Gorn's chimney stands up from its back, the
 # Guard carries its maul over the near shoulder
-PLACE = {"Горн": dict(rockets_z=-9.0, claw_z=-4.0), "Страж": dict(rockets_z=-8.5, rockets_up=2.0, claw_z=-1.0, harpoon_up=4.5),
+PLACE = {"Горн": dict(rockets_z=-9.0, claw_z=-4.0, rod_z=5.0), "Страж": dict(rockets_z=-8.5, rockets_up=2.0, claw_z=-1.0, harpoon_up=4.5),
          "Отец колосса": dict(rockets_z=-11.0, k=1.7)}
 # what a weapon grows about on a bigger body (the Colossus): its mount
 PIVOT = {"turret": lambda A: A["pt_f"], "harpoon": lambda A: A["pt_n"], "chainsaw": lambda A: A["w"],
          "piledriver": lambda A: A["w"], "scythe": lambda A: arr((0.0, A["hip"] - 1.0, A["hz"] + 5.0)),
          "rockets": lambda A: arr((A["rear"] + 1.0, A["line"], 0.0)),
-         "claw": lambda A: arr(((A["head"][0][0] + A["head"][1][0]) / 2, A["head"][1][1], 0.0))}
+         "claw": lambda A: arr(((A["head"][0][0] + A["head"][1][0]) / 2, A["head"][1][1], 0.0)),
+         "flail": lambda A: A["w"], "spark": lambda A: A["w"], "ram": lambda A: A["front"],
+         "rod": lambda A: arr((A["rear"], A["line"] - 3.0, 0.0))}
 
 
 def forearm(A):
@@ -408,21 +420,306 @@ def scythe(G, A, t, g="m"):
     return ["leg_n", "pelvis", "leg_n.ram", "robe", "hammer", "hand_n", "arm_n", "item_n", "leg_f"]
 
 
+# ================================================================ the older modules, on any frame (finds.ron)
+COPPER = Mat(ramp("#2a1006", "#5a240e", "#8a4018", "#b8662a", "#e09a50"))
+PORC = Mat(ramp("#5a5a62", "#8e8e98", "#bcbcc6", "#dcdce4", "#f6f6fa"))
+FLINT = Mat(ramp("#1c1a18", "#363230", "#5a5450", "#827a72", "#aaa096"))
+WEDGE = Mat(ramp("#121216", "#22242a", "#363a42", "#525862", "#747b86"))       # a dark forged wedge: lit, still iron
+GLOW = Mat(ramp("#3a1006", "#7a2a0c", "#b8501a", "#e88a34", "#ffc070"), emissive=hexc("#ff7a28"), glow_r=5, glow_k=0.3)
+BODY = ("chest", "spine", "pelvis", "back", "boiler", "robe", "pauldron_n", "pauldron_f", "head")
+
+
+def surface(G, p, e, keys, r=1.0):
+    """Where a ray from p along e leaves the body: the farthest voxel of `keys` within r of the ray (p if none)."""
+    from clipcheck import cells, STEP
+    best = 0.0
+    for k in keys:
+        if k not in G:
+            continue
+        c = np.array(list(cells(G[k])), float) * STEP
+        if not len(c):
+            continue
+        v = c - p
+        s = v @ e
+        off = np.linalg.norm(v - np.outer(s, e), axis=1)
+        m = (off <= r) & (s > 0)
+        if m.any():
+            best = max(best, float(s[m].max()))
+    return p + e * best
+
+
+def flames(fx, p, sz, seed=0):
+    """A ragged fire standing on p: a main tongue licking back, a lesser one beside it, a wisp above."""
+    rnd = np.random.RandomState(seed)
+    lean = arr((-0.35, 0, 0))
+    a = sz * rnd.uniform(0.85, 1.15)
+    fx.ell(p + arr((0, a * 0.8, 0)), (a * 0.85, a * 1.3, a * 0.85), FM.FLAME)
+    fx.ell(p + arr((0, a * 2.0, 0)) + lean * a, (a * 0.55, a * 1.0, a * 0.55), FM.FLAME)
+    b = a * rnd.uniform(0.5, 0.75)
+    o = arr((rnd.uniform(-0.8, 0.8), 0, rnd.uniform(-1.2, 1.2))) * sz
+    fx.ell(p + o + arr((0, b * 0.9, 0)), (b * 0.7, b * 1.4, b * 0.7), FM.FLAME)
+    fx.ell(p + arr((0, a * 3.1, 0)) + lean * a * 1.8 + o * 0.3, (a * 0.25, a * 0.5, a * 0.25), FM.FLAME)
+
+
+# ---------------------------------------------------------------- Кистень
+def flail(G, A, t, g="m"):
+    """A ball on a chain from an iron cuff on the near wrist, hanging forward at the knee: I — a spiked ball;
+    II — a bigger ball, more spikes, a longer chain; III — a second chain and ball."""
+    g = G[g]
+    d, u, e = forearm(A)
+    w = A["w"]
+    rad = max(0.9, np.linalg.norm(surface(G, w - d * 0.8, e, ("arm_n", "hand_n", "arm_n.ram"), r=0.8) - (w - d * 0.8)))
+    g.cyl(w - d * 1.6, w - d * 0.4, rad + 0.35, M_DIRON, seg=12)                              # the cuff
+    rivets(g, [w - d * 1.0 + (u * np.cos(a) + e * np.sin(a)) * (rad + 0.4) for a in (0.3, 1.9, 3.5, 5.1)], r=0.28)
+    ring = w - d * 1.0 - u * (rad + 0.6)
+    g.cyl(ring - d * 0.25, ring + d * 0.25, 0.6, M_IRON, seg=8)
+    s = 1.0 if t == 1 else 1.2
+    balls = [(arr((3.2, -5.4, 1.6)), 1.0)] + ([(arr((1.0, -4.2, 4.0)), 0.8)] if t >= 3 else [])
+    for off, sc in balls:
+        b = ring + off * s
+        b[1] = max(b[1], 3.2 * s * sc)
+        R = 1.9 * s * sc
+        FM.chain(g, ring, b + unit(ring - b) * R, r=0.42)
+        g.ell(b, (R, R, R), M_DIRON)
+        g.cyl(b - arr((0, 0, R * 1.02)), b + arr((0, 0, R * 1.02)), R * 0.55, M_IRON, seg=10)  # the band round it
+        dirs = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0.7, 0.7, 0)]
+        if t >= 2:
+            dirs += [(1, 1, 1), (1, -1, 1), (-1, 1, 1), (1, -1, -1)]
+        for v in dirs:
+            v = unit(arr(v))
+            spike(g, b + v * R * 0.85, b + v * (R + 0.9 * sc), 0.55 * sc, M_IRON)
+    return ["arm_n", "hand_n", "item_n", "arm_n.ram", "leg_n", "leg_n.ram", "leg_f", "hammer", "robe", "pelvis"]
+
+
+# ---------------------------------------------------------------- Таранный нос
+def ram_nose(G, A, t, g="m"):
+    """An iron wedge on the breast, point forward: I — a plain wedge on a backing plate; II — bigger, riveted;
+    III — «Клин»: blades out to the sides."""
+    g = G[g]
+    y = A["front"][1]
+    x = A["front"][0] - 0.4
+    L = 4.0 if t == 1 else 5.6
+    hw = 3.0 if t == 1 else 3.4
+    base = [arr((x, y + hw, -hw)), arr((x, y + hw, hw)), arr((x, y - hw, hw)), arr((x, y - hw, -hw))]
+    tip = arr((x + L, y, 0.0))
+    g.solid(base + [tip], [[0, 1, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]], WEDGE)
+    g.box(arr((x - 0.2, y, 0)), (0.6, hw * 2 + 0.6, hw * 2 + 0.6), M_IRON)
+    g.cyl(tip - arr((1.0, 0, 0)), tip + arr((0.15, 0, 0)), 0.55, EDGE, r1=0.1, seg=6)                # the worn point
+    if t >= 2:
+        rivets(g, [arr((x + 0.4, y + yy, zz)) for yy in (-hw + 0.6, hw - 0.6) for zz in (-hw + 0.6, hw - 0.6)], r=0.35)
+    if t >= 3:
+        for sz in (-1, 1):
+            g.solid([arr((x + 1.0, y + 1.0, sz * 2.6)), arr((x + 1.0, y - 1.0, sz * 2.6)), arr((x + 2.4, y, sz * 7.0)),
+                     arr((x + 3.0, y, sz * 2.0))], [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]], WEDGE)
+    return ["chest", "spine", "pelvis", "item_n", "item_f", "hand_n", "hand_f", "arm_n", "arm_f", "robe", "boiler", "hose",
+            "manip", "leg_n", "leg_f"]
+
+
+# ---------------------------------------------------------------- Искрящий молот
+def spark_hammer(G, A, t, g="m"):
+    """A short sledge strapped along the outside of the near fist, its head across beyond the knuckles with flint
+    faces: I — the sledge; II — heavier, a copper winding round the haft; III — the faces glowing, sparks."""
+    gg = G[g]
+    d, u, e = forearm(A)
+    w = A["w"]
+    rad = max(0.9, np.linalg.norm(surface(G, w, e, ("arm_n", "hand_n", "arm_n.ram"), r=0.8) - w))
+    k = 1.0 if t == 1 else 1.3
+    a = w + e * (rad + 0.7) - d * 2.4
+    b = w + e * (rad + 0.7) + d * 2.6
+    gg.cyl(a, b, 0.55, WOOD, seg=6)                                                             # the haft
+    for p in (lerp(a, b, 0.25), lerp(a, b, 0.6)):                                                # straps
+        gg.cyl(p - d * 0.3, p + d * 0.3, 0.8, M_DIRON, seg=8)
+    head = b + d * 0.9 * k
+    R = frame_of(d, u)
+    gg.box(head, (2.0 * k, 4.6 * k, 2.2 * k), M_IRON, R)
+    for sg in (1, -1):
+        gg.box(head + u * sg * 2.5 * k, (1.7 * k, 0.6, 1.9 * k), GLOW if t >= 3 else FLINT, R)
+    if t >= 2:
+        for i in range(5):
+            p = lerp(a, b, 0.3 + i * 0.07)
+            gg.cyl(p - d * 0.1, p + d * 0.1, 0.72, COPPER, seg=8)
+    if t >= 3:
+        GH.sparks(G["fx"], head + u * 3.2 * k + d * 0.6, n=6, spread=2.0, seed=9, big=False)
+    return ["arm_n", "hand_n", "item_n", "arm_n.ram", "chest", "pelvis", "robe", "hammer"]
+
+
+# ---------------------------------------------------------------- Живой факел
+def torch(G, A, t, g="m"):
+    """The golem set alight for the whole battle: I — flames on its shoulders and head; II — on its forearm and
+    thighs too; III — wrapped in fire, on its breast and back."""
+    fx = G["fx"]
+    hlo, hhi = A["head"]
+    pts = [A["pt_n"], A["pt_f"], arr(((hlo[0] + hhi[0]) / 2, hhi[1], (hlo[2] + hhi[2]) / 2))]
+    if t >= 2:
+        pts.append(lerp(A["el"], A["w"], 0.5) + arr((0, 1.4, 0.6)))
+        for (h, k, a_, s_) in A["legs"]:
+            pts.append(lerp(h, k, 0.5) + arr((0.8, 1.0, s_ * 1.6)))
+    if t >= 3:
+        y = A["sh"][1] - 5.0
+        front = surface(G, arr((-4.0, y, 0.0)), arr((1.0, 0, 0)), BODY, r=1.5)
+        pts += [front + arr((0.4, 0, z)) for z in (-2.6, 2.6)]
+        pts += [arr((A["rear"] - 0.6, A["line"] - 3.0, z)) for z in (-3.0, 3.0)]
+    K = A["at"].get("k", 1.0)
+    for i, p in enumerate(pts):
+        flames(fx, p, (0.9 + 0.3 * t) * (0.8 if i >= 3 else 1.0) * K, seed=i)
+    G[g].ell(A["pt_n"] + arr((0, -0.4, 0)), (1.6, 0.4, 1.6), GLOW)                              # the scorched plates
+    G[g].ell(A["pt_f"] + arr((0, -0.4, 0)), (1.6, 0.4, 1.6), GLOW)
+    return list(BODY) + ["arm_n", "leg_n", "leg_f"]
+
+
+# ---------------------------------------------------------------- Громоотвод
+def rod(G, A, t, g="m"):
+    """A copper lightning rod on a mast up from the back, a cable down to the far heel: I — a spike; II — porcelain
+    insulators and a ring; III — a crown of three prongs, a charge sitting on it."""
+    gg = G[g]
+    hlo, hhi = A["head"]
+    z = A["at"].get("rod_z", -3.0)
+    root = arr((A["rear"] + 0.8, A["line"] - 3.0, z))
+    top = arr((A["rear"] - 0.6, max(hhi[1], A["line"]) + 8.0, z - 0.6))
+    gg.box(root, (2.0, 3.0, 2.2), M_DIRON)
+    rivets(gg, [root + arr((-1.05, yy, zz)) for yy in (-0.9, 0.9) for zz in (-0.7, 0.7)], r=0.25)
+    gg.cyl(root, top, 0.45, COPPER, seg=8)
+    gg.cyl(lerp(root, top, 0.35), lerp(root, top, 0.38), 0.75, M_IRON, seg=8)
+    dm = unit(top - root)
+    if t == 1 or t == 2:
+        spike(gg, top, top + dm * 2.6, 0.5, COPPER)
+    if t >= 2:
+        for k in (0.55, 0.68, 0.81):
+            p = lerp(root, top, k)
+            gg.cyl(p - dm * 0.2, p + dm * 0.2, 1.0, PORC, seg=10)
+        gg.cyl(top - dm * 0.9, top - dm * 0.6, 1.4, BRASS, seg=12)
+    if t >= 3:
+        side = unit(np.cross(dm, arr((1.0, 0, 0))))
+        for v in (arr((0, 0, 0)), side, -side):
+            b = top + v * 0.9
+            spike(gg, b, b + dm * 2.4 + v * 0.9, 0.38, COPPER)
+        G["fx"].ell(top + dm * 2.6, (0.9, 0.9, 0.9), GH.ENERGY)
+        from leaders_h import zigzag
+        for i, o in enumerate(((1.6, 1.2, 0.8), (-1.2, 1.6, -0.9))):
+            zigzag(G["fx"], top + dm * 2.4, top + dm * 2.4 + arr(o), n=3, amp=0.35, seed=i, r=0.16)
+    legs = A.get("legs") or []
+    if legs:                                                                    # the cable to the ground by the far heel
+        h, k, a_, s_ = legs[-1]
+        foot = arr((a_[0] - 1.4, 0.6, a_[2] - s_ * 1.0))
+        pts = [root + arr((-0.6, -1.0, 0)), arr((A["rear"] - 0.4, (root[1] + foot[1]) * 0.55, (z + foot[2]) / 2)), foot]
+        gc = G["ground"]                                                       # not grown with the rod on a big body
+        for p, q in zip(pts, pts[1:]):
+            gc.cyl(p, q, 0.22, COPPER, seg=5)
+        gc.box(foot, (1.4, 0.4, 1.0), COPPER)
+    return list(BODY) + ["leg_f", "leg_n", "stacks", "hose", "arm_f", "item_f"]
+
+
+# ---------------------------------------------------------------- Раскалённая броня
+def hot(G, A, t, g="m"):
+    """The furnace's heat let into the armour: I — glowing seams down the near forearm and thigh; II — across the
+    breast and the near pauldron too; III — the plates themselves red-hot, fire on the shoulders."""
+    gg = G[g]
+    K = A["at"].get("k", 1.0)
+    d, u, e = forearm(A)
+    el, w = A["el"], A["w"]
+    R = frame_of(d, e)
+    L = np.linalg.norm(w - el)
+    for s in (0.35, 0.7):
+        p = surface(G, lerp(el, w, s), e, ("arm_n", "arm_n.ram", "hand_n"), r=0.8 * K)
+        gg.box(p + e * 0.1, (L * 0.3, 0.25 * K, 0.45 * K), HOT, R)
+    legs = A.get("legs") or []
+    if legs:
+        h, k, a_, s_ = legs[0]
+        dl = unit(k - h)
+        out = unit(arr((0.3, 0, s_)))
+        Rl = frame_of(dl, out)
+        for s in (0.35, 0.65):
+            p = surface(G, lerp(h, k, s), out, ("leg_n", "leg_n.ram", "robe"), r=0.8)
+            gg.box(p + out * 0.1, (np.linalg.norm(k - h) * 0.25, 0.25, 0.45), HOT, Rl)
+    if t >= 2:
+        for dy in (-3.0, -6.5):
+            y = A["sh"][1] + dy
+            p = surface(G, arr((-4.0, y, 0.0)), arr((1.0, 0, 0)), ("chest", "spine", "pelvis", "boiler", "robe"), r=1.2)
+            gg.box(p + arr((0.1, 0, 0)), (0.3, 0.45, 5.0), HOT, rot_z(-0.1))
+        gg.box(A["pt_n"] + arr((0, 0.05, 0)), (3.6, 0.3, 0.5), HOT)
+        for i, o in enumerate(((2.0, 6.0, 1.5), (-1.5, 8.0, -1.5))):
+            G["fx"].ell(A["pt_n"] + arr(o) * arr((1, 0.6, 1)), (1.6, 2.2, 1.6),
+                        Mat(ramp("#2a1a14", "#4a2e22", "#6e4632", "#96644a", "#c08a68"), dither=True))
+    if t >= 3:
+        p = surface(G, lerp(el, w, 0.5), e, ("arm_n", "arm_n.ram"), r=0.8)
+        gg.box(p + e * 0.05, (L * 0.5, 0.2, 2.0), GLOW, frame_of(d, e))
+        if legs:
+            p = surface(G, lerp(h, k, 0.5), out, ("leg_n", "leg_n.ram", "robe"), r=0.8)
+            gg.box(p + out * 0.05, (np.linalg.norm(k - h) * 0.45, 0.2, 2.2), GLOW, Rl)
+        for p in (A["pt_n"], A["pt_f"]):
+            flames(G["fx"], p, 1.0)
+    return ["arm_n", "arm_n.ram", "hand_n", "leg_n", "leg_n.ram", "chest", "pauldron_n", "spine", "pelvis", "robe",
+            "boiler", "item_n"]
+
+
+# ---------------------------------------------------------------- Грозовая катушка (the Sage, the Gorn, the Inventor)
+def coil(G, info, t, g="m"):
+    """A Tesla coil on the near shoulder (augments.coil): I — the coil; II — bigger, a second toroid; III — arcs
+    off it all round."""
+    import augments as AU
+    spot = 1 if "pauldron_n" not in G else 0
+    allow = AU.coil(G, info["S"], info["A"], info, False, spot)
+    lo, hi = box_of(G, "aug")
+    top = arr(((lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2))
+    if t >= 2:
+        G["aug"].ell(top - arr((0, 1.6, 0)), (2.0, 0.5, 2.0), FM.BRASS)
+        G["aug"].ell(top - arr((0, 1.6, 0)), (1.2, 0.55, 1.2), M_DIRON)
+    if t >= 3:
+        from leaders_h import zigzag
+        for i, o in enumerate(((3.0, 0.6, 1.6), (-2.6, 1.2, -1.4), (0.6, 2.6, 2.4), (2.0, -1.4, -2.2))):
+            zigzag(G["fx"], top, top + arr(o), n=4, amp=0.45, seed=10 + i, r=0.18)
+        G["fx"].ell(top, (1.0, 1.0, 1.0), GH.ENERGY)
+    return [p for _, p in allow]
+
+
+# ---------------------------------------------------------------- Голова-катапульта (the Gun, the Maniac)
+def catapult(G, info, t, g="m"):
+    """A torsion catapult (constructs.catapult) bolted on the head, its arm cocked back: I — wooden cheeks;
+    II — a longer arm, iron-banded cheeks; III — a lump of scrap red-hot in its cup."""
+    import constructs as CO
+    from r3d import Model, I3
+    hlo, hhi = box_of(G, "head")
+    base = arr(((hlo[0] + hhi[0]) / 2 - 0.6, hhi[1] - 0.4, (hlo[2] + hhi[2]) / 2))
+    q = 1.4                                                                  # big enough to read as a war engine
+    L = 7.0 if t == 1 else 8.0
+    T = Model()
+    c = CO.catapult(T, (0, 0, 0), -0.95, cup_scrap=True, L=L)
+    if t >= 2:
+        for z in (-1.7, 1.7):
+            for yy in (1.2, 3.2):
+                T.box(arr((0, yy, z)), (2.8, 0.4, 0.7), M_IRON)
+        rivets(T, [arr((1.35, yy, z)) for yy in (1.2, 3.2) for z in (-1.7, 1.7)], r=0.25)
+    if t >= 3:
+        T.ell(c["cup"] + c["d"] * 0.9, (1.25, 0.95, 1.15), GLOW)
+    G[g].extend(T.scaled(q).transformed(I3, base))
+    if t >= 3:
+        GH.sparks(G["fx"], base + (c["cup"] + c["d"] * 1.6) * q, n=4, spread=1.4, seed=5, big=False)
+    return ["head", "chest", "back", "pauldron_n", "pauldron_f", "manip", "spine", "item_f", "hammer"]
+
+
 # the run's key -> (builder, the frames it goes on in the art); the Gun's gatling is on its cannon
 WEAPONS = {"turret": turret, "claw": claw, "rockets": rockets, "harpoon": harpoon, "chainsaw": chainsaw,
-           "piledriver": piledriver, "scythe": scythe}
-ANY = ("Страж", "Мудрец", "Горн", "Орудие", "Механик", "Каменщик", "Отец колосса", "Маньяк")
+           "piledriver": piledriver, "scythe": scythe, "flail": flail, "ram": ram_nose, "spark": spark_hammer,
+           "torch": torch, "rod": rod, "hot": hot}
+# the run puts a module of `for: []` on golems only (run.rs, `fits`): the leaders who are men — the Inventor, the
+# Maniac, the Architect — carry only what names them (the coil, the catapult)
+ANY = ("Страж", "Мудрец", "Горн", "Орудие", "Механик", "Каменщик", "Отец колосса")
 MELEE = ("Страж", "Горн", "Отец колосса")
 ON = {"turret": ANY, "claw": ANY, "rockets": ANY, "gatling": ("Орудие",), "harpoon": MELEE, "chainsaw": MELEE,
-      "piledriver": MELEE, "scythe": ("Страж", "Отец колосса")}
+      "piledriver": MELEE, "scythe": ("Страж", "Отец колосса"),
+      "flail": ANY, "ram": ANY, "spark": ANY, "torch": ANY, "rod": ANY,
+      "hot": tuple(f for f in ANY if f != "Страж"),                       # the Guard's is guard_modules.hot_armour
+      "a_coil": ("Мудрец", "Горн", "Изобретатель"), "c_catapult": ("Орудие", "Маньяк")}
+# drawn off the frame's own build (frame_modules.golem's info), not off the anchors
+ON_INFO = {"gatling": gatling, "a_coil": coil, "c_catapult": catapult}
 
 
 def put(G, info, key, t, guard=False, g="m", frame=None):
     """Bolt the weapon `key` at level t on a body built by frame_modules.golem (or the Guard's guard_idle)."""
-    if key == "gatling":
-        return [(g, p) for p in gatling(G, info, t, g)]
+    if key in ON_INFO:
+        return [(g, p) for p in ON_INFO[key](G, info, t, g)]
     A = anchors(G, info, guard, frame)
-    k = A["at"].get("k", 1.0)
+    k = A["at"].get("k", 1.0) if key in PIVOT else 1.0                  # what lies on the body's skin keeps its size
     if k == 1.0:
         allow = WEAPONS[key](G, A, t, g)
     else:                                                                   # built at its size, grown about its mount
@@ -430,7 +727,11 @@ def put(G, info, key, t, guard=False, g="m", frame=None):
         T = Parts()
         allow = WEAPONS[key](T, A, t, g)
         p = PIVOT[key](A)
-        G[g].extend(T[g].transformed(t=-p).scaled(k).transformed(t=p))
+        for grp in list(T.keys()):
+            if grp == "ground":                                             # it runs to the ground: drawn as it is
+                G[grp].extend(T[grp])
+                continue
+            G[grp].extend(T[grp].transformed(t=-p).scaled(k).transformed(t=p))
     return [(g, p) for p in allow]
 
 

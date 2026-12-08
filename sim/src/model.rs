@@ -210,6 +210,7 @@ pub enum Trait {
     Trophies,
     /// A wall segment of the Architect's (Стена): stands, does not strike, holds a whole cell; no army. The enemy goes
     /// round it, and breaks it only when there is nothing else beside to strike; shooters do not waste shots on it.
+    /// Укрытие: a shot at one of its own beside it does half (`Battle::behind_wall`).
     Wall,
     /// A building of the defense (docs/DEFENSE.md): stands where it was built, never moves, flees or falls apart in
     /// fear; no army — but the enemy goes for it like for any body of the player's, and breaks it.
@@ -421,8 +422,8 @@ pub enum Trait {
     /// Цепная пила: it bites in from the first blow — +3, and every blow in a row at the one same enemy +3 on the one
     /// before, up to +9 (`battle::SAW_BITE`, `SAW_DEEP`); a new target, and it starts again.
     Saw,
-    /// Коса-маятник: its blow sweeps every enemy beside it, each next one 1 weaker (the full sweep of CONCEPT.md,
-    /// «Оружие»); the heavy arm swings last in the round (its initiative is the find's).
+    /// Коса-маятник: its blow sweeps on through the `SWEEP_ARC` enemies beside it nearest the target, each next one 1
+    /// weaker (the arc of CONCEPT.md, «Оружие»); the heavy arm swings last in the round (its initiative is the find's).
     Sweep,
     // ---- the swarm's grafts (finds.ron, `on`): each grows on one mutation and gives it a new trick
     /// Ядовитый шёлк (on the web): an enemy caught in the swarm's web takes 1–3 poison every round it stays there.
@@ -796,7 +797,8 @@ pub enum Ability {
     Spit { every: u32, die: u32 },
     /// Every `every` rounds: `n` larvae (workers) hatch next to it; they act from the next round (Матка).
     Brood { every: u32, n: u32 },
-    /// Every `every` rounds: marks the most dangerous enemy; allies who reach it hit it first, +1 (Разум улья).
+    /// Every `every` rounds: marks the most dangerous enemy; allies who reach it hit it first, and while the Hive Mind
+    /// lives their blows find where its armor parts — the armor holds none of them (Разум улья).
     Mark { every: u32 },
     /// Every `every` rounds, instead of the spell: an adjacent allied golem hits twice as hard this round (Перегрузка).
     Overload { every: u32 },
@@ -818,7 +820,7 @@ pub enum Ability {
     Hurl { every: u32, range: u32 },
     /// Чертёж (Зодчий): as the battle begins `n` wall segments rise in front of his army — two by two with a gap of two
     /// between, corridors for the enemy; while a wall stands his army waits behind them (Гарнизон) and steps out only
-    /// to an enemy within 3 cells (up to round 10).
+    /// to an enemy within 3 cells (up to round 10); a shot at one beside a wall of his does half (Укрытие).
     Blueprint { n: u32 },
     /// Кладка стены (Каменщик): every `every` rounds, instead of his blow, lays a wall segment beside him on the enemy's
     /// side — between him and the nearest enemy, never beside or behind him (at most 3 a battle), once an enemy is

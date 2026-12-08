@@ -1488,26 +1488,23 @@ mod finds {
                 assert!(a.ui.contains_key(&format!("camp_{k}_{c}")), "no camp scene {k} {c}");
             }
         }
-        // the modules drawn on frames: at rest, at each level, on each size of the frame; the Founder's weapons on every
-        // frame they go on (finds.ron), seen at rest
-        let weapons = ["turret", "claw", "rockets"];
-        let melee = ["harpoon", "chainsaw", "piledriver"];
-        let mut frames: Vec<(&str, Vec<&str>)> = vec![
-            ("Мудрец", vec!["overload", "fireball"]),
-            ("Горн", vec![]),
-            ("Орудие", vec!["mortar", "canister", "long", "gatling"]),
-            ("Механик", vec!["repair"]),
-            ("Каменщик", vec![]),
-            ("Страж", vec!["intercept", "plates", "tower", "counter", "hot", "scythe"]),
-            ("Отец колосса", vec!["scythe"]),
-            ("Маньяк", vec![]),
-        ];
-        for (frame, keys) in frames.iter_mut() {
-            keys.extend(weapons);
-            if ["Горн", "Страж", "Отец колосса"].contains(frame) {
-                keys.extend(melee);
+        // the modules drawn on frames: every module the run can put on a body (finds.ron, as `Run::fits` reads it — the
+        // frames named, or any golem), seen at rest, at each level, on each size of the body
+        let bodies = ["strazh", "mudrets", "gorn", "orudie", "mekhanik", "kamenshchik", "otets_kolossa", "izobretatel", "manyak", "zodchiy"];
+        let mut frames: Vec<(String, Vec<String>)> = vec![];
+        for key in bodies {
+            let t = sim::data::unit(key);
+            let keys: Vec<String> = sim::data::finds()
+                .modules
+                .iter()
+                .filter(|f| if f.frames.is_empty() { t.golem } else { f.frames.iter().any(|x| x == key) })
+                .map(|f| f.key.clone())
+                .collect();
+            if !keys.is_empty() {
+                frames.push((t.name.to_string(), keys));
             }
         }
+        assert!(frames.iter().any(|(f, _)| f == "Изобретатель") && frames.iter().any(|(f, _)| f == "Маньяк"));
         for (frame, keys) in &frames {
             let sizes: Vec<String> = a.sprites.keys().filter_map(|n| n.strip_prefix(&format!("{frame}_")).and_then(|r| r.strip_suffix("_idle")).map(String::from)).collect();
             assert!(!sizes.is_empty(), "no {frame} at all");
@@ -1517,6 +1514,17 @@ mod finds {
                         let n = format!("mod/{frame}_{size}_{key}_{lvl}_idle");
                         assert!(a.sprites.contains_key(&n), "no layer {n}");
                     }
+                }
+            }
+        }
+        // a swarm leader's own grafts (`personal`): a layer over him in each pose, at each stage of the Devourer
+        for mu in sim::data::finds().mutations.iter().filter(|m| m.personal) {
+            let name = sim::data::unit(&mu.leader).name;
+            let stages: Vec<String> = if name == "Пожиратель" { (0..4).map(|k| format!("{name}_{k}")).collect() } else { vec![name.to_string()] };
+            for pre in &stages {
+                for pose in ["idle", "attack", "walk0", "walk1", "dead"] {
+                    let n = format!("mod/{pre}_{}_1_{pose}", mu.key);
+                    assert!(a.sprites.contains_key(&n), "no layer {n}");
                 }
             }
         }

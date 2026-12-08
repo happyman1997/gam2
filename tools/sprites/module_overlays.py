@@ -3,7 +3,9 @@ the workshop shows over it as a layer of its own: the frame drawn with the modul
 scale, and what changed between them — the module where it is seen, the body where the module covers it, nothing
 where the body hides the module. Every module the run can put on a frame (finds.ron) that its builder draws
 (frame_modules.py: the Sage, the Gun, the Mechanic in any pose; guard_modules.py: the Guard at rest;
-weapon_modules.py: the Founder's weapons on the Guard, the four frames, the Colossus and the Maniac), at each level.
+weapon_modules.py: the Founder's weapons and the older modules — the flail, the ram, the spark hammer, the torch, the
+rod, the hot plates — on every golem, the Inventor's coil and the Maniac's catapult on them and on the frames that
+can take them too), at each level.
 
 battle_bake.bake calls bake(manifest): sprites/mod/<frame>_<size>_<module>_<level>_<pose>.png, each with its ground
 point like the bodies' (the game lays it over the body's sprite of that pose).

@@ -1,11 +1,12 @@
 //! Each leader's own wild thing does what it says in a battle (CONCEPT.md, «Лидеры»): the Colossus hurls enemies, the
 //! Inventor's net shocks whoever stands between his golems, the Maniac bolts trophies on, the Architect's walls rise and
-//! his army waits behind them, the Mother's larvae turn into the form that kills, the Hive Mind swaps a shooter into the
-//! swarm, the Devourer swallows whole, the Plague's infection spreads on its own.
+//! his army waits behind them (and they shelter it from shots), the Mother's larvae turn into the form that kills, the
+//! Hive Mind swaps a shooter into the swarm and its mark parts the armor, the Devourer swallows whole, the Plague's
+//! infection spreads on its own.
 
 use sim::battle::{Cast, Event};
 use sim::data::*;
-use sim::model::{Template, Trait};
+use sim::model::{Ability, Template, Trait};
 use sim::Battle;
 
 /// Battles of `a` (left) against `b` (right) over `seeds`, with their logs.
@@ -125,6 +126,60 @@ fn the_architects_walls_rise_and_his_army_waits_behind_them() {
     assert!(laid >= 3, "masons laid walls in only {laid} of 6 battles");
 }
 
+/// Укрытие: one of the Architect's own beside his wall is sheltered from shots; one standing off it is not, nor the wall
+/// itself, nor an enemy who comes up to it.
+#[test]
+fn the_architects_wall_shelters_its_own() {
+    let mut bt = Battle::new(1);
+    let w = bt.place(0, unit("stena"), 10, 10);
+    let near = bt.place(0, unit("osob"), 9, 10);
+    let far = bt.place(0, unit("osob"), 4, 10);
+    let foe = bt.place(1, unit("osob"), 11, 10);
+    assert!(bt.behind_wall(near), "beside its own wall, unsheltered");
+    assert!(!bt.behind_wall(far) && !bt.behind_wall(w) && !bt.behind_wall(foe), "sheltered where no wall of its own stands by");
+}
+
+/// Метка under the Hive Mind: the swarm's blows on the marked one go where its armor parts — a Guard's cast plates,
+/// that hold a bug's bite, let them through; the mark of a mind that is no Hive Mind gives only +1.
+#[test]
+fn the_hive_minds_mark_parts_the_armor() {
+    let bites = |hive: bool| -> i32 {
+        (0..6)
+            .map(|seed| {
+                let mut bt = Battle::new(seed).with_log();
+                let mut r = unit("razum");
+                r.speed = 0;
+                r.abilities.retain(|a| matches!(a, Ability::Mark { .. }));
+                if !hive {
+                    r.traits.retain(|t| *t != Trait::HiveMind);
+                }
+                bt.place(0, r, 4, 10);
+                let mut g = unit("strazh");
+                g.speed = 0;
+                let g = bt.place(1, g, 11, 10);
+                let bugs: Vec<usize> = [(10, 9), (10, 10), (10, 11)]
+                    .iter()
+                    .map(|&(x, y)| {
+                        let mut o = unit("osob");
+                        o.speed = 0;
+                        o.traits.retain(|t| *t != Trait::Staya);
+                        bt.place(0, o, x, y)
+                    })
+                    .collect();
+                for _ in 0..4 {
+                    bt.step();
+                }
+                bt.log.as_ref().unwrap().iter().filter_map(|e| match e {
+                    Event::Hit { a, t, dmg } if *t == g && bugs.contains(a) => Some(*dmg),
+                    _ => None,
+                }).sum::<i32>()
+            })
+            .sum()
+    };
+    let (with, without) = (bites(true), bites(false));
+    assert!(with > without + 6, "the mark parted no armor: {with} with the Hive Mind, {without} without");
+}
+
 #[test]
 fn the_mothers_larvae_turn_into_the_killers() {
     let mut morphs = 0;
@@ -142,8 +197,12 @@ fn the_mothers_larvae_turn_into_the_killers() {
 
 #[test]
 fn the_hive_mind_swaps_a_shooter_into_the_swarm() {
+    // sixty of its swarm, not the whole start: the whole start overruns the Architect's before the swap comes twice
+    let mut mind = army("start_razum");
+    let n = mind.len();
+    mind.drain(60..n - 1);
     let mut swapped = 0;
-    for bt in battles(&start_zodchiy(), &army("start_razum"), 10) {
+    for bt in battles(&start_zodchiy(), &mind, 10) {
         for e in bt.log.as_ref().unwrap() {
             if let Event::Swap { a, b, .. } = *e {
                 swapped += 1;

@@ -182,9 +182,9 @@ fn the_piledriver_stuns_and_knocks_back() {
     assert!(knocked || !bt.units[k].alive, "the barrow-wight was not knocked back");
 }
 
-/// Коса-маятник: one swing, every enemy beside it.
+/// Коса-маятник: one swing in an arc — its target and the two beside it nearest the target, not the whole ring.
 #[test]
-fn the_scythe_sweeps_all_beside() {
+fn the_scythe_sweeps_an_arc() {
     let mut bt = Battle::new(8).with_log();
     let mut sc = with(still(strazh()), Trait::Sweep);
     sc.init = 0;
@@ -194,6 +194,18 @@ fn the_scythe_sweeps_all_beside() {
     }
     bt.step();
     assert!(hits_by(&bt, g) >= 3, "the scythe struck {} of three", hits_by(&bt, g));
+    // a ring of five round it: one swing reaches three of them
+    let mut bt = Battle::new(8).with_log();
+    let mut sc = with(still(strazh()), Trait::Sweep);
+    sc.init = 0;
+    let g = bt.place(0, sc, 10, 10);
+    for (x, y) in [(13, 9), (13, 11), (13, 13), (9, 13), (9, 8)] {
+        bt.place(1, still(unit("shchitonosets")), x, y);
+    }
+    bt.step();
+    let struck: std::collections::BTreeSet<usize> =
+        log(&bt).iter().filter_map(|e| match e { Event::Hit { a, t, .. } if *a == g => Some(*t), _ => None }).collect();
+    assert_eq!(struck.len(), 1 + sim::battle::SWEEP_ARC, "the scythe's arc struck {struck:?}");
 }
 
 /// The weapons are finds: on the frames they are made for, and with words to tell what they do.

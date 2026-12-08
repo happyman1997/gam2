@@ -166,7 +166,9 @@ def razum(r):
 
 # ---- Пожиратель ----------------------------------------------------------------------------------------------------
 
-def pozhiratel(r, stage, s):
+def pozhiratel(r, stage, s, jaws=False):
+    """`jaws` — Жвалы вожака (his graft on Кислотные жвалы): his tusks drip acid, the throat glows with it, his bite
+    spatters it."""
     a = r.attack
     bob = r.bob
     G = B.GY
@@ -201,6 +203,9 @@ def pozhiratel(r, stage, s):
         x, y = tx_ + 4.5 * s * math.cos(ang), ty_ + 6.2 * s * math.sin(ang)
         r.dots(42 + i * 0.01, [(x, y, BONE[4]), (x + (1 if math.cos(ang) > 0 else -1), y, BONE[2])])
     open_ = 1.7 if a else 1.0
+    if jaws:                                            # the acid welling up in the throat
+        r.blob(41.7, tx_ + 1.5 * s, ty_ + 1.5 * s, 2.0 * s, 2.6 * s, 0.0, TOXIC, seam=0.0)
+        r.dots(41.8, [(tx_ + 1 * s, ty_ + 2.5 * s, TOXIC[4]), (tx_ + 2 * s, ty_ + 0.5 * s, TOXIC[3])])
 
     def tusk(z, x0, y0, sign, reach, base):
         """A jaw: thick at its root, bent out and forward, hooking back in at its point."""
@@ -208,10 +213,19 @@ def pozhiratel(r, stage, s):
         for (pa, pb), w in zip(zip(pts, pts[1:]), (3, 2, 1)):
             r.line(z, [pa, pb], max(1, int(round(w * s))), BONE, base)
         r.dots(z + 0.1, [(pts[-1][0], pts[-1][1], BONE[4])])
+        if jaws:                                        # acid along the hook, dripping off its point
+            r.line(z + 0.2, [pts[-2], pts[-1]], 1, TOXIC, 3, seam=0.0)
+            tx, ty = pts[-1]
+            r.dots(z + 0.3, [(tx, ty, TOXIC[4]), (tx, ty + 2, TOXIC[3]), (tx, ty + 3, TOXIC[2])]
+                   + ([(tx + 1, ty + 5, TOXIC[3])] if sign > 0 or not a else []))
     tusk(47, tx_ - 3 * s, ty_ - 6 * s, -1, 16, 3)                       # the upper pair
     tusk(45, tx_ - 5 * s, ty_ - 4.5 * s, -1, 13, 1)
     tusk(46, tx_ - 3 * s, ty_ + 6 * s, 1, 15, 2)                        # the lower pair
     tusk(44, tx_ - 5 * s, ty_ + 4.5 * s, 1, 12, 1)
+    if jaws and a:                                      # the bite spatters it on what stands by the prey
+        sx, sy = tx_ + 16 * s, ty_
+        r.dots(48, [(sx + dx * s, sy + dy * s, TOXIC[k]) for dx, dy, k in
+                    ((2, -4, 4), (5, -2, 3), (4, 2, 4), (7, 0, 2), (1, 4, 3), (6, -5, 3), (8, 3, 2))])
     ex, ey = hx - 3 * s, hy - 5 * s
     for x, y in ((ex, ey), (ex + 3, ey + 1), (ex - 2, ey + 1.5)):
         B.eye(r, x, y)
@@ -278,10 +292,11 @@ def chuma(r):
 LEADER = {"Матка": "matka", "Разум улья": "razum", "Пожиратель": "pozhiratel", "Чума": "kukushka"}
 
 
-def leader(name, pose="idle", stage=0):
-    """A leader in a pose (the Devourer at his stage 0–3) on its own canvas: (Pic, (w, h, gx, gy))."""
+def leader(name, pose="idle", stage=0, jaws=False):
+    """A leader in a pose (the Devourer at his stage 0–3; `jaws` — with Жвалы вожака) on its own canvas:
+    (Pic, (w, h, gx, gy))."""
     if pose == "dead":
-        p, size = leader(name, "curled", stage)
+        p, size = leader(name, "curled", stage, jaws)
         with B.canvas(*size):
             return B.dead(p), size
     if name == "Пожиратель":
@@ -296,7 +311,7 @@ def leader(name, pose="idle", stage=0):
         elif name == "Разум улья":
             razum(r)
         elif name == "Пожиратель":
-            pozhiratel(r, stage, GROW[stage])
+            pozhiratel(r, stage, GROW[stage], jaws)
         else:
             chuma(r)
         p = r.draw()
@@ -339,8 +354,9 @@ def sprite(name, pose="idle", stage=0, k=1, fit=None):
 
 
 def bake_into(save):
-    """The leaders' battle sprites (`Матка_<pose>`, `Пожиратель_<stage>_<pose>`…) and their portraits for the cards
-    (`portrait/<name>`: the idle sprite blown up pixel for pixel — twice, the Mother once)."""
+    """The leaders' battle sprites (`Матка_<pose>`, `Пожиратель_<stage>_<pose>`…), their portraits for the cards
+    (`portrait/<name>`: the idle sprite blown up pixel for pixel — twice, the Mother once) and the layers of their own
+    grafts (bake_personal)."""
     n = 0
     for name in ("Матка", "Разум улья", "Чума", "Пожиратель"):
         for stage in (range(4) if name == "Пожиратель" else (None,)):
@@ -352,6 +368,36 @@ def bake_into(save):
         k = 1 if name == "Матка" else 2
         big = np.repeat(np.repeat(rgba, k, axis=0), k, axis=1)
         save(f"portrait/{name}", big, ox * k + k // 2, oy * k + k - 1)
+    return n + bake_personal(save)
+
+
+class _Spr:
+    """A drawn leader as module_overlays.overlay takes it."""
+
+    def __init__(self, p, size):
+        self.rgb, self.a = p.rgb, p.a
+        self.ox, self.oy = size[2], size[3]
+
+
+# the leader's own grafts (finds.ron, `personal: true`), drawn over him as a layer: key -> what draws it on him
+PERSONAL = {"g_jaws": ("Пожиратель", "jaws")}
+
+
+def bake_personal(save):
+    """The layers of the leaders' own grafts: `mod/<leader>_<stage>_<key>_1_<pose>`, over each stage and pose."""
+    from module_overlays import overlay
+    n = 0
+    for key, (name, flag) in PERSONAL.items():
+        for stage in (range(4) if name == "Пожиратель" else (None,)):
+            for pose in POSES:
+                w, size = leader(name, pose, stage or 0, **{flag: True})
+                wo, _ = leader(name, pose, stage or 0)
+                got = overlay(_Spr(w, size), _Spr(wo, size))
+                if got is None:
+                    continue
+                pre = f"{name}_{stage}" if stage is not None else name
+                save(f"mod/{pre}_{key}_1_{pose}", *got)
+                n += 1
     return n
 
 

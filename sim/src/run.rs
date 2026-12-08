@@ -706,7 +706,8 @@ impl Run {
             }
         }
         // the swarm's mutations onto every body of it (not the leader); in the picture they reshape it: the first its
-        // body, every next one its organ on it (drawn as a layer, like a golem's module)
+        // body, every next one its organ on it (drawn as a layer, like a golem's module). The leader takes its own
+        // (`personal`) the same way; on him each is a layer over his own sprite (the Devourer's jaws)
         if self.class == Class::Swarm {
             let lead = self.is_leader(m);
             let taken: Vec<(&'static data::MutationFind, u8)> =
@@ -714,9 +715,7 @@ impl Run {
             for (mu, lv) in &taken {
                 mu.apply(&mut t, *lv);
             }
-            if !lead {
-                dress(&mut t, taken.iter().map(|(mu, _)| *mu));
-            }
+            dress(&mut t, taken.iter().map(|(mu, _)| *mu));
         }
         let lead = self.is_leader(m);
         for &a in &self.artifacts {
@@ -2271,7 +2270,8 @@ impl Run {
 
 /// What a body of the swarm looks like — only that: its mutations in the order taken (`Template::mods`); the game
 /// reshapes the bug by the first and grows the others' organs on it, a graft over the organ it grows on (taken after
-/// it, so laid after it). It is still «Особь»: the mutations are mutations.
+/// it, so laid after it). It is still «Особь»: the mutations are mutations. On a leader (his `personal` ones) each is
+/// a layer over his own sprite, as a module over a golem's.
 pub fn dress(t: &mut Template, taken: impl Iterator<Item = &'static data::MutationFind>) {
     t.mods = taken.map(|mu| (mu.key.clone(), 1)).collect();
 }

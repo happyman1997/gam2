@@ -34,6 +34,8 @@ pub const LAY_MAX: u8 = 3;
 pub const WALLS_STANDING: usize = 12;
 /// Гарнизон: the Architect's army waits behind his walls up to this round at most.
 pub const GARRISON_ROUNDS: u32 = 10;
+/// Коса-маятник: how many enemies beside the target its swing goes on through.
+pub const SWEEP_ARC: usize = 2;
 /// The ground of a cell (`Battle::ground`): bare, the slime a fallen body of the swarm leaves, the oil a broken
 /// machine spills.
 pub const GOO: u8 = 1;
@@ -522,6 +524,8 @@ struct Hit {
     raw: i32,
     dmg: Dmg,
     probivnoy: bool,
+    /// Метка under the Hive Mind: struck where the armor parts — the armor holds nothing.
+    gaps: bool,
     melee: bool,
     knock: bool,
     venom: u32,
@@ -977,9 +981,12 @@ impl Battle {
         if !u.t.has(Trait::Staya) {
             return base;
         }
-        let side = u.side;
-        let hive = self.live.iter().copied().any(|k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::HiveMind));
-        base + if hive { 4 } else { self.allies_adjacent(j).min(4) as u32 }
+        base + if self.hive(u.side) { 4 } else { self.allies_adjacent(j).min(4) as u32 }
+    }
+
+    /// Whether `side`'s Hive Mind stands on the field.
+    fn hive(&self, side: u8) -> bool {
+        self.live.iter().copied().any(|k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::HiveMind))
     }
 
     /// Free spot for a unit of `size` near `(x, y)`, closest first.
@@ -1062,6 +1069,16 @@ impl Battle {
 
     pub fn is_wall(&self, j: usize) -> bool {
         self.units[j].t.has(Trait::Wall)
+    }
+
+    /// Укрытие: `j` stands beside a wall of the Architect's own side (not the defense's buildings) — shots at it do half.
+    pub fn behind_wall(&self, j: usize) -> bool {
+        let side = self.units[j].side;
+        !self.is_wall(j)
+            && self.live.iter().any(|&k| {
+                let u = &self.units[k];
+                u.side == side && u.present() && u.t.has(Trait::Wall) && !u.t.has(Trait::Building) && self.dist(j, k) <= 1
+            })
     }
 
     // ---------------------------------------------------------------- the defense's hands on the battle
@@ -3291,9 +3308,12 @@ impl Battle {
             }
         }
         self.melee_blow(i, j, hits);
-        // Коса-маятник: the swing goes on through every enemy beside it, each a point weaker
+        // Коса-маятник: the swing goes on in an arc — through the enemies beside it nearest its target, two at most, each
+        // a point weaker (round the whole body it cut a ring of wolves at a blow on the Colossus's size)
         if self.units[i].t.has(Trait::Sweep) {
-            let rest: Vec<usize> = self.adjacent_enemies(i).into_iter().filter(|&w| w != j && !self.is_wall(w)).collect();
+            let mut rest: Vec<usize> = self.adjacent_enemies(i).into_iter().filter(|&w| w != j && !self.is_wall(w)).collect();
+            rest.sort_by_key(|&w| (self.dist(w, j), w));
+            rest.truncate(SWEEP_ARC);
             for (k, w) in rest.into_iter().enumerate() {
                 self.melee_blow_less(i, w, hits, k as i32 + 1);
             }
@@ -3337,6 +3357,8 @@ impl Battle {
         };
         let dmg = self.mimic_dmg(i, dmg);
         let mimic = if self.units[i].t.has(Trait::Mimic) { self.mimicry[self.units[i].side as usize % 2] } else { 0 };
+        // Метка under the Hive Mind: the swarm strikes the marked one where its armor parts — the armor holds nothing
+        let gaps = Some(j) == self.mark[self.units[i].side as usize] && self.hive(self.units[i].side);
         let probivnoy = self.units[i].t.has(Trait::Probivnoy);
         let tj = &self.units[j];
         // the Devourer at its third stage, the Colossus's size: the blow tramples every enemy of size 5 or less beside it
@@ -3365,7 +3387,8 @@ impl Battle {
         if self.units[i].t.has(Trait::Stroy) && self.allies_adjacent(i) >= 3 {
             extra += 1;
         }
-        if Some(j) == self.mark[self.units[i].side as usize] {
+        // Свора: the Devourer's prey, +1 (the Hive Mind's mark parts the armor instead — above)
+        if Some(j) == self.mark[self.units[i].side as usize] && !gaps {
             extra += 1;
         }
         extra += 2 * self.units[i].growth as i32;
@@ -3423,7 +3446,7 @@ impl Battle {
             }
             let ignite = mimic & MIMIC_FIRE != 0 || self.units[i].t.has(Trait::Blazing) || self.units[i].t.has(Trait::Torch);
             let knock = charge || self.has_set(self.units[i].side, Element::Impact);
-            hits.push(Hit { attacker: i, target: v, raw, dmg, probivnoy, melee: true, knock, venom, infect, ignite, stun: false, from: None });
+            hits.push(Hit { attacker: i, target: v, raw, dmg, probivnoy, gaps: gaps && v == j, melee: true, knock, venom, infect, ignite, stun: false, from: None });
             // Длинные лапы: the sting goes on into the one right behind
             if self.units[i].t.has(Trait::Reach) {
                 let dv = self.dist(i, v);
@@ -3484,6 +3507,14 @@ impl Battle {
 
     /// Damage after vulnerability, stun, armor, resistance and elemental resistance.
     pub fn calc(&self, target: usize, raw: i32, dmg: Dmg, probivnoy: bool) -> i32 {
+        self.calc_bare(target, raw, dmg, probivnoy, false)
+    }
+
+    /// The same; `bare` — struck where its armor parts (the Hive Mind's mark): the armor holds nothing.
+    fn calc_bare(&self, target: usize, raw: i32, dmg: Dmg, probivnoy: bool, bare: bool) -> i32 {
+        if bare {
+            return crate::model::mitigate(raw, dmg, &self.units[target].t, 0, self.units[target].stunned, false);
+        }
         let t = &self.units[target];
         // a mimic that broke a Guard: its shell two points harder
         let shell = 2 * (t.t.has(Trait::Mimic) && self.mimicry[t.side as usize % 2] & MIMIC_SHELL != 0) as i32;
@@ -3509,7 +3540,7 @@ impl Battle {
         if self.units[h.attacker].aura & AURA_FIRE != 0 {
             h.ignite = true;
         }
-        if !h.melee && self.units[t].aura & AURA_COVER != 0 {
+        if !h.melee && (self.units[t].aura & AURA_COVER != 0 || self.behind_wall(t)) {
             h.raw = (h.raw + 1) / 2;
         }
         if self.units[t].t.has(Trait::Ghost) {
@@ -3638,7 +3669,7 @@ impl Battle {
         let mut d = if self.units[h.attacker].t.has(Trait::Cloud) && !self.units[t].t.armor_type.immune(h.dmg) {
             raw
         } else {
-            self.calc(t, raw, h.dmg, h.probivnoy)
+            self.calc_bare(t, raw, h.dmg, h.probivnoy, h.gaps && t == h.target)
         };
         if d > 0 && self.units[t].plates > 0 {
             self.units[t].plates -= 1;
