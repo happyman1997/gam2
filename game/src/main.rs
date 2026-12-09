@@ -607,6 +607,8 @@ mod flow {
                 match rnd(100) {
                     0..=69 => {
                         g.ui.mouse_at(rnd(960) as i32, rnd(540) as i32);
+                        // the battlefield's point under it (the defense builds and picks by it)
+                        g.field_mouse = Some((rnd(1920) as f32, rnd(1080) as f32));
                         frame(&mut g);
                         g.ui.mouse_down();
                         g.ui.mouse_up();
@@ -629,6 +631,12 @@ mod flow {
                 // a battle runs out now and then (in the window it plays on its own)
                 if g.in_battle() && rnd(8) == 0 {
                     g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
+                }
+                // the defense goes on by its ticks: a few at a time, now and then many (a wave, the core's fall)
+                if matches!(g.screen, Screen::Defense) {
+                    for _ in 0..if rnd(20) == 0 { 400 } else { rnd(6) } {
+                        g.tick();
+                    }
                 }
                 g.step_fade(0.05);
                 frame(&mut g);
