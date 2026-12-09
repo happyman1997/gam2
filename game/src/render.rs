@@ -4,7 +4,7 @@
 
 use crate::assets::{Align, Assets, Font};
 use crate::gfx::Image;
-use crate::playback::{Effect, Number, NumStyle, Pose, Record, CH, CW, FLY, FR, S_BURN, STATUS_GLYPHS, X0, Y0};
+use crate::playback::{Effect, Lying, Number, NumStyle, Pose, Record, CH, CW, FLY, FR, S_BURN, STATUS_GLYPHS, X0, Y0};
 use sim::Event;
 use std::sync::OnceLock;
 
@@ -108,19 +108,40 @@ fn pool_layer(cells: &[usize], pool: &Pool, slot: u8) -> std::rc::Rc<Vec<Px>> {
         let (x0, x1) = (cells.iter().map(|c| c.0).fold(f32::MAX, f32::min) as i32 - 40, cells.iter().map(|c| c.0).fold(f32::MIN, f32::max) as i32 + 40);
         let (y0, y1) = (cells.iter().map(|c| c.1).fold(f32::MAX, f32::min) as i32 - 30, cells.iter().map(|c| c.1).fold(f32::MIN, f32::max) as i32 + 30);
         let (w, h) = (x1 - x0 + 1, y1 - y0 + 1);
+        // a cell's blob, the same round every cell's middle (the middles fall on whole pixels): worked out once
+        const KW: i32 = 56;
+        const KH: i32 = 40;
+        thread_local!(static BLOB: Vec<f32> = (-KH..=KH)
+            .flat_map(|oy| (-KW..=KW).map(move |ox| {
+                let (dx, dy) = (ox as f32 / 28.0, oy as f32 / 19.0);
+                (-(dx * dx + dy * dy)).exp()
+            }))
+            .collect());
         let mut f = vec![0f32; (w * h) as usize];
-        for &(cx, cy) in &cells {
-            for y in (cy as i32 - 40).max(y0)..=(cy as i32 + 40).min(y1) {
-                for x in (cx as i32 - 56).max(x0)..=(cx as i32 + 56).min(x1) {
-                    let (dx, dy) = ((x as f32 - cx) / 28.0, (y as f32 - cy) / 19.0);
-                    f[((y - y0) * w + x - x0) as usize] += (-(dx * dx + dy * dy)).exp();
+        BLOB.with(|blob| {
+            for &(cx, cy) in &cells {
+                let (cx, cy) = (cx as i32, cy as i32);
+                for y in (cy - KH).max(y0)..=(cy + KH).min(y1) {
+                    let row = ((y - cy + KH) * (2 * KW + 1)) as usize;
+                    let (xa, xb) = ((cx - KW).max(x0), (cx + KW).min(x1));
+                    let dst = &mut f[((y - y0) * w + xa - x0) as usize..=((y - y0) * w + xb - x0) as usize];
+                    let src = &blob[row + (xa - cx + KW) as usize..=row + (xb - cx + KW) as usize];
+                    for (d, s) in dst.iter_mut().zip(src) {
+                        *d += s;
+                    }
                 }
             }
-        }
+        });
         let at = |x: i32, y: i32| if x < x0 || y < y0 || x > x1 || y > y1 { 0.0 } else { f[((y - y0) * w + x - x0) as usize] };
-        for y in y0..=y1 {
+        // row by row on all the cores (a long defense pools over half the field)
+        use rayon::prelude::*;
+        let rows: Vec<Vec<Px>> = (y0..=y1).into_par_iter().map(|y| {
+            let mut out = vec![];
             for x in x0..=x1 {
                 let v = at(x, y);
+                if v < 0.72 {
+                    continue; // under the lowest level the outline wanders to
+                }
                 // the outline lumpy: the level wanders a little, in blocks of three pixels (a pixel-art edge)
                 let n = (cell_hash(((x / 3) * 7919 + (y / 3) * 104_729) as usize) % 100) as f32 / 100.0;
                 let level = 0.72 + 0.12 * n;
@@ -145,15 +166,17 @@ fn pool_layer(cells: &[usize], pool: &Pool, slot: u8) -> std::rc::Rc<Vec<Px>> {
                 };
                 out.push((x, y, pool.cols[k], pool.alpha[k]));
             }
-        }
+            out
+        }).collect();
+        out = rows.concat();
     }
     let l = std::rc::Rc::new(out);
     KEPT.with(|k| k.borrow_mut().insert(slot, (key, l.clone())));
     l
 }
 
-fn honey_layer(rec: &Record, r: usize) -> std::rc::Rc<Vec<Px>> {
-    let cells: Vec<usize> = rec.rounds[r].honey.iter().enumerate().filter(|(_, &s)| s != -1).map(|(c, _)| c).collect();
+fn honey_layer(honey: &[i8]) -> std::rc::Rc<Vec<Px>> {
+    let cells: Vec<usize> = honey.iter().enumerate().filter(|(_, &s)| s != -1).map(|(c, _)| c).collect();
     pool_layer(&cells, &HONEY, 0)
 }
 
@@ -185,9 +208,8 @@ fn rift_line(cv: &mut Image, col: i32) {
     }
 }
 
-/// What lies on the field's ground at round `r`: the swarm's honey, then its web over it.
-fn ground_layers(cv: &mut Image, rec: &Record, r: usize) {
-    let round = &rec.rounds[r];
+/// What lies on the field's ground: the slime and oil, the cracks, the swarm's honey, then its web over it.
+fn ground_layers(cv: &mut Image, round: &Lying) {
     let cols = sim::battle::W;
     // the fallen's slime and the machines' oil, the swarm's honey over them
     if !round.ground.is_empty() {
@@ -203,7 +225,7 @@ fn ground_layers(cv: &mut Image, rec: &Record, r: usize) {
             rift_line(cv, c);
         }
     }
-    for &(x, y, col, a) in honey_layer(rec, r).iter() {
+    for &(x, y, col, a) in honey_layer(&round.honey).iter() {
         cv.blend_px(x, y, [col[0], col[1], col[2], 255], a);
     }
     for (c, _) in round.web.iter().enumerate().filter(|(_, &s)| s != -1) {
@@ -527,13 +549,33 @@ struct Anim {
     flash: f32,
 }
 
-/// The life on top of the battle's record (frame `ff`, the round's moments `ms`):
+/// The round's blows by the body: those it struck (`own`) and those it took (`taken`), each with the frame it lands on.
+#[derive(Default)]
+struct Blows {
+    own: std::collections::HashMap<usize, Vec<(i32, usize)>>,
+    taken: std::collections::HashMap<usize, Vec<(i32, usize, i32)>>,
+}
+
+impl Blows {
+    fn of(ms: &[crate::playback::Moment]) -> Blows {
+        let mut b = Blows::default();
+        for m in ms {
+            if let Event::Hit { a, t, dmg } = m.ev {
+                b.own.entry(a).or_default().push((m.frame, t));
+                b.taken.entry(t).or_default().push((m.frame, a, dmg));
+            }
+        }
+        b
+    }
+}
+
+/// The life on top of the battle's record (frame `ff`, the round's blows):
 /// - standing, a body breathes: one pixel up and down, each at its own pace (a machine slower than a beast);
 /// - an attack is a swing: it draws back for a moment, lunges at the target as the blow lands and settles back;
 ///   a shot or a discharge kicks the shooter back instead;
 /// - a hit target flashes white and is knocked a couple of pixels away from the blow, then steadies;
 /// - a killed one flashes and shudders for three frames before it falls (the fall itself: in the drawing loop).
-fn animate(rec: &Record, ms: &[crate::playback::Moment], s: &crate::playback::Shown, ff: f32, at: &dyn Fn(usize) -> Option<(f32, f32)>) -> Anim {
+fn animate(rec: &Record, blows: &Blows, s: &crate::playback::Shown, ff: f32, at: &dyn Fn(usize) -> Option<(f32, f32)>) -> Anim {
     let info = &rec.units[s.id];
     let mut an = Anim { pose: s.pose, dx: 0.0, dy: 0.0, flash: 0.0 };
     let unit = |dx: f32, dy: f32| {
@@ -565,15 +607,12 @@ fn animate(rec: &Record, ms: &[crate::playback::Moment], s: &crate::playback::Sh
     }
     let ranged = matches!(info.name.as_str(), "Мудрец" | "Орудие" | "Изобретатель");
     // its own blow nearest in time
-    if let Some((m, t)) = ms
-        .iter()
-        .filter_map(|m| match m.ev {
-            Event::Hit { a, t, .. } if a == s.id => Some((m, t)),
-            _ => None,
-        })
-        .min_by(|p, q| (ff - p.0.frame as f32).abs().partial_cmp(&(ff - q.0.frame as f32).abs()).unwrap())
+    if let Some(&(frame, t)) = blows
+        .own
+        .get(&s.id)
+        .and_then(|v| v.iter().min_by(|p, q| (ff - p.0 as f32).abs().partial_cmp(&(ff - q.0 as f32).abs()).unwrap()))
     {
-        let rel = ff - m.frame as f32;
+        let rel = ff - frame as f32;
         if let Some((tx, ty)) = at(t) {
             let (ux, uy) = unit(tx - s.x, ty - s.y);
             let push = if ranged {
@@ -592,19 +631,17 @@ fn animate(rec: &Record, ms: &[crate::playback::Moment], s: &crate::playback::Sh
         }
     }
     // a blow it took
-    for m in ms {
-        if let Event::Hit { a, t, dmg } = m.ev {
-            let rel = ff - m.frame as f32;
-            if t != s.id || dmg <= 0 || !(0.0..5.0).contains(&rel) {
-                continue;
-            }
-            an.flash = an.flash.max([0.75, 0.35, 0.0, 0.0, 0.0][rel as usize]); // two frames: a blink, not a glow
-            if let Some((ax, ay)) = at(a) {
-                let (ux, uy) = unit(s.x - ax, s.y - ay);
-                let k = 2.5 * (1.0 - rel / 5.0) * if info.fp >= 2 { 0.5 } else { 1.0 };
-                an.dx += ux * k;
-                an.dy += uy * k * 0.6;
-            }
+    for &(frame, a, dmg) in blows.taken.get(&s.id).map(|v| v.as_slice()).unwrap_or(&[]) {
+        let rel = ff - frame as f32;
+        if dmg <= 0 || !(0.0..5.0).contains(&rel) {
+            continue;
+        }
+        an.flash = an.flash.max([0.75, 0.35, 0.0, 0.0, 0.0][rel as usize]); // two frames: a blink, not a glow
+        if let Some((ax, ay)) = at(a) {
+            let (ux, uy) = unit(s.x - ax, s.y - ay);
+            let k = 2.5 * (1.0 - rel / 5.0) * if info.fp >= 2 { 0.5 } else { 1.0 };
+            an.dx += ux * k;
+            an.dy += uy * k * 0.6;
         }
     }
     an
@@ -991,27 +1028,194 @@ pub fn draw(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number>, Vec
     draw_hud(cv, a, rec, view);
 }
 
-/// The field: the ground, the units, their health, the effects and numbers; dimmed at the end.
-pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number>, Vec<Effect>), view: &View) {
-    let total = rec.frames();
-    let f = (view.frame as i32).min(total - 1);
-    // the ground (an ordinary fight's, an elite's, a boss's), opaque and the field's own size: copied whole (a blend
-    // of two million pixels is most of a frame)
-    let ground = rec.ground.checked_sub(1).and_then(|k| a.grounds.get(k)).and_then(|g| g.as_ref()).unwrap_or(&a.ground);
-    // a field wider (or taller) than the battle's own — a screen of other proportions: the battle in the middle, the
-    // same ground going on round it, mirrored at the seam (no cell is drawn out there)
-    cv.set_origin(0, 0);
+/// Grounds laid (by what lies on them), the last few; the field's size as last drawn; the grounds being laid ahead.
+static LAID: std::sync::Mutex<Vec<(u64, std::sync::Arc<Image>)>> = std::sync::Mutex::new(vec![]);
+static FIELD: std::sync::Mutex<(i32, i32)> = std::sync::Mutex::new((0, 0));
+static LAYING: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(vec![]);
+static LAID_NOW: std::sync::Condvar = std::sync::Condvar::new();
+/// The asset grounds shared with the thread laying ahead (by where the asset's pixels are).
+static GROUNDS: std::sync::Mutex<Vec<(usize, std::sync::Arc<Image>)>> = std::sync::Mutex::new(vec![]);
+
+fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The ground under a battle: an ordinary fight's, an elite's, a boss's.
+fn ground_of(a: &Assets, kind: usize) -> &Image {
+    kind.checked_sub(1).and_then(|k| a.grounds.get(k)).and_then(|g| g.as_ref()).unwrap_or(&a.ground)
+}
+
+/// A laid ground's key: the field's size, the asset ground (where its pixels are), the veins, what lies on it.
+fn laid_key(w: i32, h: i32, ground: &Image, kind: usize, veins: &[(i32, i32)], lying: &Lying) -> u64 {
+    with_lying(base_key(w, h, ground, kind, veins), lying)
+}
+
+fn base_key(w: i32, h: i32, ground: &Image, kind: usize, veins: &[(i32, i32)]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hs = std::collections::hash_map::DefaultHasher::new();
+    (w, h, ground.px.as_ptr() as usize, kind, veins).hash(&mut hs);
+    hs.finish()
+}
+
+fn with_lying(base: u64, lying: &Lying) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hs = std::collections::hash_map::DefaultHasher::new();
+    (base, lying).hash(&mut hs);
+    hs.finish()
+}
+
+fn keep_laid(key: u64, img: Image) {
+    let mut l = lock(&LAID);
+    l.retain(|k| k.0 != key);
+    l.push((key, std::sync::Arc::new(img)));
+    if l.len() > 3 {
+        l.remove(0);
+    }
+}
+
+/// The ground and what lies on it, over the whole canvas (the battle in its middle).
+fn lay(cv: &mut Image, ground: &Image, veins: &[(i32, i32)], lying: &Lying) {
     let (ox, oy) = ((cv.w - FW) / 2, (cv.h - FH) / 2);
+    cv.set_origin(0, 0);
     if (cv.w, cv.h) == (ground.w, ground.h) {
         cv.px.copy_from_slice(&ground.px);
     } else {
         mirrored(cv, ground, ox, oy, ground.w.max(ground.h));
     }
     cv.set_origin(ox, oy);
-    ground_layers(cv, rec, (f / FR) as usize);
-    for &(x, y) in &rec.veins {
+    ground_layers(cv, lying);
+    for &(x, y) in veins {
         vein(cv, x, y);
     }
+}
+
+/// What laying a round's ground in another thread takes of the picture: the field's size as last drawn, the battle's
+/// ground (shared), the veins.
+pub struct LayAhead {
+    w: i32,
+    h: i32,
+    ground: std::sync::Arc<Image>,
+    veins: Vec<(i32, i32)>,
+    /// The key of what is laid but for what lies on it (made with the asset ground, not its shared copy).
+    key: u64,
+}
+
+impl LayAhead {
+    /// None before the field is first drawn.
+    pub fn new(a: &Assets, rec: &Record) -> Option<LayAhead> {
+        let (w, h) = *lock(&FIELD);
+        if w < FW || h < FH {
+            return None;
+        }
+        let ground = ground_of(a, rec.ground);
+        let at = ground.px.as_ptr() as usize;
+        let mut g = lock(&GROUNDS);
+        let shared = match g.iter().find(|s| s.0 == at) {
+            Some(s) => s.1.clone(),
+            None => {
+                let s = std::sync::Arc::new(ground.clone());
+                g.push((at, s.clone()));
+                if g.len() > 3 {
+                    g.remove(0);
+                }
+                s
+            }
+        };
+        let key = base_key(w, h, ground, rec.ground, &rec.veins);
+        Some(LayAhead { w, h, ground: shared, veins: rec.veins.clone(), key })
+    }
+
+    /// The ground with `lying` on it to be laid, unless it is already kept or being laid: claimed at once (a frame
+    /// that wants it waits for it then), laid by `Laying::lay`.
+    pub fn claim(self, lying: Lying) -> Option<Laying> {
+        let key = with_lying(self.key, &lying);
+        if lock(&LAID).iter().any(|l| l.0 == key) {
+            return None;
+        }
+        let mut laying = lock(&LAYING);
+        if laying.contains(&key) {
+            return None;
+        }
+        laying.push(key);
+        Some(Laying { p: self, lying, key })
+    }
+}
+
+/// A ground claimed for laying.
+pub struct Laying {
+    p: LayAhead,
+    lying: Lying,
+    key: u64,
+}
+
+impl Laying {
+    /// Laid and kept for the picture, from the caller's thread on a pool of its own: the shared pool is the
+    /// frame's (its workers finish all the rows of a pool before they take up a frame's composing).
+    pub fn lay(self) {
+        static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
+        let pool = POOL.get_or_init(|| {
+            let n = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).max(1);
+            rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|k| format!("lay-{k}")).build().ok()
+        });
+        let mut cv = Image::new(self.p.w, self.p.h);
+        match pool {
+            Some(p) => p.install(|| lay(&mut cv, &self.p.ground, &self.p.veins, &self.lying)),
+            None => lay(&mut cv, &self.p.ground, &self.p.veins, &self.lying),
+        }
+        keep_laid(self.key, cv);
+        lock(&LAYING).retain(|&k| k != self.key);
+        LAID_NOW.notify_all();
+    }
+}
+
+/// The ground of the record's last round laid in another thread (if the round fought ahead did not lay it).
+pub fn lay_ahead(a: &Assets, rec: &Record) {
+    let Some(round) = rec.rounds.last() else { return };
+    if let Some(job) = LayAhead::new(a, rec).and_then(|p| p.claim(Lying::of_round(round))) {
+        std::thread::spawn(move || job.lay());
+    }
+}
+
+/// A ground laid and kept, or None — waited for while another thread lays it (a little, at most).
+fn laid(key: u64, len: usize) -> Option<std::sync::Arc<Image>> {
+    let mut laying = lock(&LAYING);
+    let till = std::time::Instant::now() + std::time::Duration::from_millis(250);
+    loop {
+        if let Some(img) = lock(&LAID).iter().find(|l| l.0 == key && l.1.px.len() == len).map(|l| l.1.clone()) {
+            return Some(img);
+        }
+        let now = std::time::Instant::now();
+        if !laying.contains(&key) || now >= till {
+            return None;
+        }
+        laying = LAID_NOW.wait_timeout(laying, till - now).unwrap_or_else(|e| e.into_inner()).0;
+    }
+}
+
+/// The field: the ground, the units, their health, the effects and numbers; dimmed at the end.
+pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number>, Vec<Effect>), view: &View) {
+    let total = rec.frames();
+    let f = (view.frame as i32).min(total - 1);
+    // the ground (an ordinary fight's, an elite's, a boss's), opaque and the field's own size: copied whole (a blend
+    // of two million pixels is most of a frame); a field wider (or taller) than the battle's own — a screen of other
+    // proportions: the battle in the middle, the same ground going on round it, mirrored at the seam
+    let ground = ground_of(a, rec.ground);
+    cv.set_origin(0, 0);
+    let (ox, oy) = ((cv.w - FW) / 2, (cv.h - FH) / 2);
+    // the ground and what lies on it this round (pools, honey, web, cracks, veins) change only with the round: made
+    // once (the live defense makes the next round's ahead, in another thread), then copied whole each frame
+    *lock(&FIELD) = (cv.w, cv.h);
+    let r = (f / FR) as usize;
+    let lying = Lying::of_round(&rec.rounds[r]);
+    let key = laid_key(cv.w, cv.h, ground, rec.ground, &rec.veins, &lying);
+    match laid(key, cv.px.len()) {
+        Some(img) => cv.px.copy_from_slice(&img.px),
+        None => {
+            lay(cv, ground, &rec.veins, &lying);
+            keep_laid(key, cv.clone());
+        }
+    }
+    cv.set_origin(ox, oy);
     burning_ground(cv, a, rec, (f / FR) as usize, view.frame);
     // a building being placed: the player's zone lit faintly, the cells it would take green or red under it
     if let Some(p) = &view.place {
@@ -1056,6 +1260,12 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
             packs.entry(key(o.id, o.cell)).or_default().push(o.id);
         }
     }
+    // each shown body by its id, and the living of each pack (looked up: a long defense shows a thousand bodies)
+    let index: std::collections::HashMap<usize, usize> = shown.iter().enumerate().map(|(i, o)| (o.id, i)).collect();
+    let living = |id: usize| index.get(&id).is_some_and(|&i| shown[i].dead_at.is_none());
+    let pack_alive: std::collections::HashMap<PackKey, Vec<usize>> =
+        packs.iter().map(|(k, v)| (*k, v.iter().copied().filter(|&i| living(i)).collect())).collect();
+    let blows = Blows::of(&ms);
     struct Placed<'a> {
         y: f32,
         x: f32,
@@ -1087,7 +1297,7 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
                     if rank >= 3 {
                         continue; // hidden in the pack: a dot under it, its moves shown by the body in front
                     }
-                    let alive: Vec<usize> = pack.iter().copied().filter(|&i| shown.iter().any(|o| o.id == i && o.dead_at.is_none())).collect();
+                    let alive = &pack_alive[&key(s.id, s.cell)];
                     stands_for = alive.iter().copied().enumerate().filter(|(r, _)| r % 3 == rank).map(|(_, i)| i).collect();
                     if !stands_for.contains(&s.id) {
                         stands_for.insert(0, s.id);
@@ -1103,7 +1313,7 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         placed.push(Placed { y, x, s, lying, stands_for });
     }
     placed.sort_by(|p, q| (!p.lying).cmp(&!q.lying).then(p.y.partial_cmp(&q.y).unwrap()));
-    let at = |id: usize| shown.iter().find(|o| o.id == id).map(|o| (o.x, o.y));
+    let at = |id: usize| index.get(&id).map(|&i| (shown[i].x, shown[i].y));
     // a death is drawn again over the fire and smoke: the flash of the killed and the dust of its fall must show
     // even inside a blast
     let mut over: Vec<Dying> = vec![];
@@ -1114,15 +1324,15 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         let (x, y, s, lying) = (p.x, p.y, p.s, p.lying);
         let info = &rec.units[s.id];
         // the body's own life, and the swing or the hit of any it stands for
-        let mut anim = animate(rec, &ms, s, ff, &at);
+        let mut anim = animate(rec, &blows, s, ff, &at);
         if info.building.is_some() {
             // a building does not lunge or reel: it only flashes when struck
             anim.dx = 0.0;
             anim.dy = 0.0;
         }
         for &id in p.stands_for.iter().filter(|&&i| i != s.id) {
-            let Some(o) = shown.iter().find(|o| o.id == id) else { continue };
-            let other = animate(rec, &ms, o, ff, &at);
+            let Some(o) = index.get(&id).map(|&i| &shown[i]) else { continue };
+            let other = animate(rec, &blows, o, ff, &at);
             if other.pose == Pose::Attack && anim.pose != Pose::Attack {
                 anim.pose = Pose::Attack;
                 anim.dx = other.dx;
@@ -1228,7 +1438,7 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
             let body = p.stands_for.iter().fold(0, |m, &id| m | rec.state_at(id, f).flags);
             let pack = small(s.id).then(|| packs.get(&key(s.id, s.cell))).flatten();
             // a pack's row goes over its first living body (the one in front may be falling)
-            let bearer = pack.and_then(|v| v.iter().copied().find(|&i| shown.iter().any(|o| o.id == i && o.dead_at.is_none())));
+            let bearer = pack.and_then(|v| v.iter().copied().find(|&i| living(i)));
             let (row, all) = match pack {
                 Some(v) if bearer == Some(s.id) => (true, v.iter().fold(0, |m, &id| m | rec.state_at(id, f).flags)),
                 Some(_) => (false, 0),
@@ -1305,7 +1515,7 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         if info.building.is_some() && !core && st.hp >= info.max_hp {
             continue;
         }
-        if let Some(s) = shown.iter().find(|s| s.id == id) {
+        if let Some(s) = index.get(&id).map(|&i| &shown[i]) {
             let top = sprite(a, rec, id, s.pose, f).map(|(sp, _)| sp.oy).unwrap_or(40);
             let lit = ((st.hp.max(0) * 10 + info.max_hp - 1) / info.max_hp.max(1)).clamp(0, 10);
             // over his head; at the very edge it slides just enough to stay on the screen

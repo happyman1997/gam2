@@ -197,21 +197,45 @@ fn round_of(bt: &Battle, mut before: Vec<State>, after: Vec<State>, n0: usize) -
         before.push(s);
     }
     let events = bt.log.as_ref().map(|l| l[n0..].to_vec()).unwrap_or_default();
-    let layer = |l: &[i8]| if l.iter().any(|&c| c != -1) { l.to_vec() } else { vec![] };
     // the battle notes what any side would take up from a machine; only a side with Мимикрия does
     let mimic = |side: u8| if bt.units.iter().any(|u| u.side == side && u.t.has(Trait::Mimic)) { bt.mimicry(side) } else { 0 };
-    let bytes = |l: &[u8]| if l.iter().any(|&c| c != 0) { l.to_vec() } else { vec![] };
-    let rift: Vec<u8> = bt.rift().iter().map(|&c| c as u8).collect();
+    let Lying { web, honey, ground, rift } = Lying::of(bt);
     Round {
         before,
         after,
         events,
-        web: layer(bt.web()),
-        honey: layer(bt.honey()),
+        web,
+        honey,
         mimic: [mimic(0), mimic(1)],
-        ground: bytes(bt.ground()),
+        ground,
         flames: bytes(bt.flames()),
-        rift: bytes(&rift),
+        rift,
+    }
+}
+
+fn bytes(l: &[u8]) -> Vec<u8> {
+    if l.iter().any(|&c| c != 0) { l.to_vec() } else { vec![] }
+}
+
+/// What lies on the ground as a round ends: the web and the honey, the slime and oil, the cracks — as the round keeps
+/// them (empty where the field has none).
+#[derive(Hash)]
+pub struct Lying {
+    pub web: Vec<i8>,
+    pub honey: Vec<i8>,
+    pub ground: Vec<u8>,
+    pub rift: Vec<u8>,
+}
+
+impl Lying {
+    pub fn of(bt: &Battle) -> Lying {
+        let layer = |l: &[i8]| if l.iter().any(|&c| c != -1) { l.to_vec() } else { vec![] };
+        let rift: Vec<u8> = bt.rift().iter().map(|&c| c as u8).collect();
+        Lying { web: layer(bt.web()), honey: layer(bt.honey()), ground: bytes(bt.ground()), rift: bytes(&rift) }
+    }
+
+    pub fn of_round(r: &Round) -> Lying {
+        Lying { web: r.web.clone(), honey: r.honey.clone(), ground: r.ground.clone(), rift: r.rift.clone() }
     }
 }
 
@@ -529,23 +553,46 @@ impl Record {
         let walked = if ff as i32 == f { ff - (r as i32 * FR) as f32 } else { ph as f32 };
         let t = (walked / MOVE as f32).clamp(0.0, 1.0);
         let e = 1.0 - (1.0 - t) * (1.0 - t);
+        // the round's moments by the body they befall, each the first of its kind (a long defense has thousands of
+        // bodies and moments: looked up, not searched)
+        use std::collections::HashMap;
+        let (mut killed, mut born, mut gone): (HashMap<usize, i32>, HashMap<usize, i32>, HashMap<usize, i32>) = Default::default();
+        let mut jumps: HashMap<usize, (i32, i32, i32, bool)> = HashMap::new();
+        let mut hits: HashMap<usize, Vec<i32>> = HashMap::new();
+        for m in &ms {
+            match m.ev {
+                Event::Kill { t } => {
+                    killed.entry(t).or_insert(m.frame);
+                }
+                // summoned, or out of the belly that swallowed it: it appears there and then
+                Event::Summon { u: t } | Event::Burst { t } => {
+                    born.entry(t).or_insert(m.frame);
+                }
+                // swallowed, or pupated into another: gone at that moment, no corpse
+                Event::Swallow { t, .. } | Event::Morph { from: t, .. } => {
+                    gone.entry(t).or_insert(m.frame);
+                }
+                // hurled, or swapped in a flash: where it stood when it happened, and when
+                Event::Thrown { t, fx, fy, .. } => {
+                    jumps.entry(t).or_insert((m.frame, fx, fy, true));
+                }
+                Event::Swap { a, ax, ay, b, bx, by } => {
+                    jumps.entry(a).or_insert((m.frame, ax, ay, false));
+                    jumps.entry(b).or_insert((m.frame, bx, by, false));
+                }
+                Event::Hit { a, .. } => hits.entry(a).or_default().push(m.frame),
+                _ => {}
+            }
+        }
         for (id, info) in self.units.iter().enumerate() {
             let (b, a) = (round.before[id], round.after[id]);
-            let killed_at = ms.iter().find(|m| matches!(m.ev, Event::Kill { t } if t == id)).map(|m| m.frame);
-            // summoned, or out of the belly that swallowed it: it appears there and then
-            let born_at = ms.iter().find(|m| matches!(m.ev, Event::Summon { u } if u == id) || matches!(m.ev, Event::Burst { t } if t == id)).map(|m| m.frame);
-            // swallowed, or pupated into another: gone at that moment, no corpse
-            let gone_at = ms.iter().find(|m| matches!(m.ev, Event::Swallow { t, .. } if t == id) || matches!(m.ev, Event::Morph { from, .. } if from == id)).map(|m| m.frame);
-            // hurled, or swapped in a flash: where it stood when it happened, and when
-            let jump = ms.iter().find_map(|m| match m.ev {
-                Event::Thrown { t, fx, fy, .. } if t == id => Some((m.frame, fx, fy, true)),
-                Event::Swap { a, ax, ay, .. } if a == id => Some((m.frame, ax, ay, false)),
-                Event::Swap { b, bx, by, .. } if b == id => Some((m.frame, bx, by, false)),
-                _ => None,
-            });
             if !b.present && !a.present {
                 continue; // fled off the field, or not summoned yet
             }
+            let killed_at = killed.get(&id).copied();
+            let born_at = born.get(&id).copied();
+            let gone_at = gone.get(&id).copied();
+            let jump = jumps.get(&id).copied();
             if !b.alive && !a.alive {
                 let (x, y) = Self::spot(a.x, a.y, a.fp); // killed earlier: it lies where it fell
                 out.push(Shown { id, x, y, pose: Pose::Dead, cell: (a.x, a.y), dead_at: None });
@@ -581,7 +628,7 @@ impl Record {
             if !a.present && !dead && ph >= MOVE && gone_at.is_none() {
                 continue;
             }
-            let attacking = ms.iter().any(|m| matches!(m.ev, Event::Hit { a: at, .. } if at == id) && (f - m.frame).abs() <= 4);
+            let attacking = hits.get(&id).is_some_and(|v| v.iter().any(|&k| (f - k).abs() <= 4));
             let walking = (b.x, b.y) != (a.x, a.y) && walked < MOVE as f32;
             let pose = if dead {
                 Pose::Dead

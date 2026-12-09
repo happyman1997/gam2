@@ -580,11 +580,11 @@ pub fn defense(demo: Demo, dir: &str) {
             let l = g.live.as_deref_mut().unwrap();
             if !l.d.growth.is_empty() {
                 let k = l.d.growth[0].clone();
-                l.d.order(sim::defense::Order::Grow { key: k });
+                l.d_mut().order(sim::defense::Order::Grow { key: k });
             }
             l.panel = Panel::None;
             l.told = None;
-            l.d.bot();
+            l.d_mut().bot();
             g.demo.view.paused = false;
             if l.d.broken >= 4 {
                 break;
@@ -602,7 +602,7 @@ pub fn defense(demo: Demo, dir: &str) {
         // a building being placed by the core
         let l = g.live.as_deref_mut().unwrap();
         let key = l.d.buildable().into_iter().find(|b| !b.core && !b.mine && b.leader.is_none()).map(|b| b.key.clone()).unwrap();
-        l.d.run.money += 200;
+        l.d_mut().run.money += 200;
         let core = l.d.bt.units[l.d.core()].clone();
         let f = sim::battle::footprint(sim::data::building(&key).body.size);
         let (cx, cy) = (core.x + core.fp(), core.y);

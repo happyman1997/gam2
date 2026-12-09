@@ -224,6 +224,7 @@ pub struct Summary {
     pub dealt: Vec<(String, i32)>,
 }
 
+#[derive(Clone)]
 pub struct Defense {
     pub run: Run,
     pub bt: Battle,

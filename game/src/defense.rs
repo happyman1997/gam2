@@ -15,6 +15,7 @@ use crate::render::{self, Place};
 use crate::text::{t, tf};
 use crate::ui::{self, At, Key, Rect, Ui, EDGE, GOLD, INK, MUTED, PALE, RED};
 use crate::Demo;
+use std::sync::mpsc;
 use sim::data;
 use sim::defense::{Defense, Order, CASTABLE, MAX_LEVEL};
 use sim::model::Trait;
@@ -45,7 +46,11 @@ pub enum Do {
 }
 
 pub struct Live {
+    /// The defense. Changed by hand only through `order` and `d_mut` (they let go the round fought ahead).
     pub d: Defense,
+    /// The next round fought ahead on a copy in another thread while the picture plays this one (a late wave's round
+    /// takes up to a tenth of a second); let go if the defense is changed meanwhile.
+    ahead: Option<mpsc::Receiver<(Defense, bool)>>,
     /// Rounds let go from the front of the record's window, and every round pushed.
     pub first: u32,
     pushed: u32,
@@ -74,6 +79,7 @@ impl Live {
         d.strategy = sim::defense::Strategy::Mixed;
         Live {
             d,
+            ahead: None,
             first: 0,
             pushed: 0,
             died: vec![],
@@ -135,7 +141,13 @@ impl Live {
     fn step(&mut self, demo: &mut Demo) {
         let mut before = playback::states(&self.d.bt);
         self.patch(&mut before);
-        let going = self.d.step();
+        let (going, laid) = match self.ahead.take().and_then(|rx| rx.recv().ok()) {
+            Some((d, going)) => {
+                self.d = d;
+                (going, true)
+            }
+            None => (self.d.step(), false),
+        };
         self.pushed += 1;
         self.died.resize(self.d.bt.units.len(), None);
         for (u, unit) in self.d.bt.units.iter().enumerate() {
@@ -162,10 +174,41 @@ impl Live {
             self.stops.push(self.pushed);
         }
         self.fresh.clear();
+        if !laid {
+            render::lay_ahead(&demo.assets, &demo.rec);
+        }
+        self.think_ahead(demo);
+    }
+
+    /// The next round started on a copy in another thread; the ground it leaves laid there too, for the picture (the
+    /// record runs only a few frames ahead of it).
+    fn think_ahead(&mut self, demo: &Demo) {
+        if self.ahead.is_some() || self.d.over {
+            return;
+        }
+        let mut d = self.d.clone();
+        let lay = render::LayAhead::new(&demo.assets, &demo.rec);
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let going = d.step();
+            let job = lay.and_then(|l| l.claim(playback::Lying::of(&d.bt)));
+            let _ = tx.send((d, going));
+            if let Some(job) = job {
+                job.lay();
+            }
+        });
+        self.ahead = Some(rx);
+    }
+
+    /// The defense to be changed by hand: the round fought ahead on it as it was is let go.
+    pub fn d_mut(&mut self) -> &mut Defense {
+        self.ahead = None;
+        &mut self.d
     }
 
     /// Before a tick: the record runs ahead of the picture by at least a round (none past the core's fall).
     pub fn feed(&mut self, demo: &mut Demo) {
+        self.think_ahead(demo);
         while !self.d.over && demo.view.frame as i32 + demo.view.speed as i32 + 2 >= demo.rec.frames() {
             self.step(demo);
         }
@@ -244,7 +287,7 @@ impl Live {
             Order::Build { key, x, y } => Some(Place { key: key.clone(), x: *x, y: *y, fp: sim::battle::footprint(data::building(key).body.size), ok: true, zone: 0 }),
             _ => None,
         };
-        let ok = self.d.order(o);
+        let ok = self.d_mut().order(o);
         if let (true, Some(p)) = (ok, place) {
             self.fresh.push(p);
         }

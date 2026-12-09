@@ -555,6 +555,7 @@ pub struct Outcome {
     pub hp_left: [f32; 2],
 }
 
+#[derive(Clone)]
 struct Grid {
     used: Vec<u8>,
     side: Vec<i8>,
@@ -699,6 +700,7 @@ struct Hit {
     breaker: bool,
 }
 
+#[derive(Clone)]
 pub struct Battle {
     pub units: Vec<Unit>,
     /// The units still alive, in their order — a superset (it is thinned at each round's start; the dead never come

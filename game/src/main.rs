@@ -999,7 +999,7 @@ mod flow {
             // a building put down beside the core: in the sim at once, in the picture from the next round
             let l = g.live.as_deref_mut().expect("no defense");
             let key = l.d.buildable().into_iter().find(|b| !b.core && !b.mine && b.leader.is_none()).expect("nothing to build").key.clone();
-            l.d.run.money += 100;
+            l.d_mut().run.money += 100;
             let core = l.d.bt.units[l.d.core()].clone();
             let spot = (-2..8).flat_map(|dx| (-3..6).map(move |dy| (dx, dy))).map(|(dx, dy)| (core.x + dx, core.y + dy)).find(|&(x, y)| l.d.can_build(&key, x, y));
             let (x, y) = spot.unwrap_or_else(|| panic!("{cls:?}: no room for {key} by the core"));
