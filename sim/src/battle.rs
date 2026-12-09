@@ -92,6 +92,19 @@ pub const DEVOURER_BIG: u32 = 6;
 pub const DOUSE: u32 = 2;
 /// Once-a-battle modules spent (`Unit::once` bits): Огненная стена.
 const ONCE_FIREWALL: u8 = 1;
+/// Сопла: the dash spent.
+const ONCE_NOZZLES: u8 = 2;
+/// Огненный смерч: the firestorm raised.
+const ONCE_STORM: u8 = 4;
+/// Сопла: the farthest a dash goes.
+const DASH: i32 = 4;
+/// Скачущее ядро: the bounces after the hit.
+const BOUNCES: usize = 3;
+/// Огненный смерч: the fires (burning cells and burning bodies) within `STORM_REACH` cells that it takes to raise one,
+/// and the rounds it roams.
+const STORM_FIRES: usize = 2;
+const STORM_REACH: i32 = 3;
+const STORM_ROUNDS: u32 = 3;
 /// Бомба с фитилём: rounds the fuse hisses before the bomb bursts.
 pub const FUSE: u32 = 2;
 /// Гроза: strikes from the sky a round. Землетрясение: the ground splits every this many rounds, at most this often.
@@ -330,6 +343,8 @@ pub struct Unit {
     pub soaked: bool,
     /// Жадная топка: the burning enemies its firebox has swallowed toward its next fireball.
     pub furnace: u8,
+    /// Колёса-жернова: the way it rolls, a step on each axis ((0, 0) — none: it is set at its goal).
+    pub roll: (i32, i32),
 }
 
 impl Unit {
@@ -402,6 +417,8 @@ pub enum Event {
     Muddled { t: usize },
     /// Бомба с фитилём: a bomb on the cell `(x, y)`, its fuse hissing — `left` rounds to go; 0: it bursts.
     Bomb { x: i32, y: i32, left: u32 },
+    /// Огненный смерч: a firestorm on the cell `(x, y)`, `left` rounds more to roam (0 — it dies down).
+    Storm { x: i32, y: i32, left: u32 },
 }
 
 /// What goes off in an `Event::Cast`.
@@ -515,6 +532,18 @@ pub enum Cast {
     Smoke,
     /// Калёное ядро: the ball rolls on past `t`, a burning trail behind it.
     Hotshot,
+    /// Сопла: `u` dashes at `t` on a jet of fire.
+    Nozzles,
+    /// Скачущее ядро: the ball bounces off `u` on to `t`.
+    Bounce,
+    /// Огненный смерч: the fires by `u` merge into a firestorm (`Event::Storm`).
+    Storm,
+    /// Щит-купол: `t`'s shot breaks on `u`'s dome.
+    Dome,
+    /// Кочерга: `t` thrown by `u` into the fire.
+    Poker,
+    /// Котёл-бомба: `u`, broken, blows up.
+    CoreBlast,
 }
 
 #[derive(Clone, Debug)]
@@ -638,6 +667,16 @@ struct Bomb {
     bonus: i32,
 }
 
+/// Огненный смерч: a firestorm on the cell `(x, y)`, raised by `by` of `side`, `left` rounds more to roam.
+#[derive(Clone, Debug)]
+struct Storm {
+    x: i32,
+    y: i32,
+    left: u32,
+    by: usize,
+    side: u8,
+}
+
 #[derive(Default)]
 struct Hit {
     attacker: usize,
@@ -748,6 +787,7 @@ pub struct Battle {
     pub dealt: Vec<i32>,
     /// Бомба с фитилём: the bombs lying on the field, their fuses hissing.
     bombs: Vec<Bomb>,
+    storms: Vec<Storm>,
 }
 
 impl Battle {
@@ -799,6 +839,7 @@ impl Battle {
             charge: false,
             dealt: vec![],
             bombs: vec![],
+            storms: vec![],
         }
     }
 
@@ -855,6 +896,13 @@ impl Battle {
     /// Pours `GOO` or `OIL` on a cell (a set piece, a test).
     pub fn pour(&mut self, x: i32, y: i32, kind: u8) {
         self.ground[Grid::idx(x, y)] = kind;
+    }
+
+    /// Sets a cell burning: oil poured and alight (a set piece, a test).
+    pub fn set_fire(&mut self, x: i32, y: i32) {
+        let c = Grid::idx(x, y);
+        self.ground[c] = OIL;
+        self.flames[c] = OIL_BURNS;
     }
 
     /// The honey on the field, cell by cell: the side whose dead flooded it, -1 none.
@@ -1103,6 +1151,7 @@ impl Battle {
             greased: 0,
             soaked: false,
             furnace: 0,
+            roll: (0, 0),
         });
         self.units[id].kind = crate::data::unit_key(&self.units[id].t.name).and_then(|k| crate::model::KNOWN.iter().position(|x| *x == k)).map(|k| k as u8);
         id
@@ -1604,11 +1653,15 @@ impl Battle {
                     continue;
                 }
                 let at = (self.units[i].x, self.units[i].y);
+                // Сопла: once a battle, a dash on a jet of fire at an enemy still far off
+                if step == 1 && self.units[i].t.has(Trait::Nozzles) && self.units[i].once & ONCE_NOZZLES == 0 && self.dash(i) {
+                    continue;
+                }
                 if self.units[i].t.has(Trait::Flyer) && !self.units[i].fleeing {
                     if step == 1 {
                         self.fly(i);
                     }
-                } else {
+                } else if !(self.units[i].t.has(Trait::Mill) && !self.units[i].fleeing && self.roll_on(i)) {
                     self.step_unit(i);
                 }
                 // Ноги-пилы: rolling on, it cuts those it comes beside
@@ -1850,14 +1903,25 @@ impl Battle {
     /// them: each takes 1–6 +2 crushing, the survivors are thrown aside, and if the way is clear it rolls on. True when it
     /// has done so (the unit back on the grid); false leaves it off the grid for its plain step.
     fn crush_on(&mut self, i: usize, tx: i32, ty: i32, tf: i32) -> bool {
-        let (side, size, x, y, f) = (self.units[i].side, self.units[i].t.size, self.units[i].x, self.units[i].y, self.units[i].fp());
+        let (x, y, f) = (self.units[i].x, self.units[i].y, self.units[i].fp());
         let step = DIRS
             .iter()
             .map(|&(dx, dy)| (x + dx, y + dy))
             .filter(|&(nx, ny)| nx >= 0 && ny >= 0 && nx + f <= W && ny + f <= H)
             .min_by_key(|&(nx, ny)| (rect_dist(nx, ny, f, tx, ty, tf), center_d2(nx, ny, f, tx, ty, tf)));
         let Some((nx, ny)) = step else { return false };
-        if rect_dist(nx, ny, f, tx, ty, tf) >= rect_dist(x, y, f, tx, ty, tf) || self.grid.can_place(side, size, nx, ny) {
+        if rect_dist(nx, ny, f, tx, ty, tf) >= rect_dist(x, y, f, tx, ty, tf) {
+            return false;
+        }
+        self.crush_cell(i, nx, ny)
+    }
+
+    /// Over the enemies in the cell `(nx, ny)` a step from `i` (its own cells lifted off the grid): all of them smaller
+    /// by 2 sizes, they are rolled over — 1–6 +2 blunt, thrown aside — and it takes the cell if room is made. False if
+    /// the cell is free or something there cannot be rolled over (it is left lifted then).
+    fn crush_cell(&mut self, i: usize, nx: i32, ny: i32) -> bool {
+        let (side, size, x, y, f) = (self.units[i].side, self.units[i].t.size, self.units[i].x, self.units[i].y, self.units[i].fp());
+        if self.grid.can_place(side, size, nx, ny) {
             return false;
         }
         let under: Vec<usize> = self
@@ -2500,6 +2564,7 @@ impl Battle {
             u.once = 0;
             u.hoists = 0;
             u.furnace = 0;
+            u.roll = (0, 0);
         }
         self.anchored = [0u8, 1].map(|s| self.units.iter().any(|u| u.side == s && u.present() && u.t.has(Trait::Anchor)));
         self.banner = [false, false];
@@ -3869,7 +3934,7 @@ impl Battle {
             }
             let Some(j) = self.ranged_target(i, range) else { return };
             // Дымовая труба: a shot into the smoke or out of it is lost one time in two
-            if self.smoke_miss(i, j) {
+            if self.smoke_miss(i, j) || self.dome_block(i, j) {
                 return;
             }
             let mut raw = self.roll(i, die, bonus + self.units[i].zeal);
@@ -3882,7 +3947,8 @@ impl Battle {
                 raw = (raw + 1) / 2;
             }
             let (venom, infect) = self.blow_effects(i);
-            let ignite = self.units[i].t.has(Trait::Flare);
+            let ignite = self.units[i].t.has(Trait::Flare) || self.fire_core(i) || self.units[i].t.has(Trait::Bounce);
+            let stun = self.volt_stun(i, j);
             // Многоствольник: the barrels spin up round after round of fire — one, two, three shots; every round without
             // fire they run down a barrel
             let barrels = if self.units[i].t.has(Trait::Gatling) {
@@ -3896,7 +3962,7 @@ impl Battle {
                 1
             };
             let breaker = self.units[i].t.has(Trait::Breaker);
-            hits.push(Hit { attacker: i, target: j, raw, dmg, probivnoy, venom, infect, ignite, breaker, ..Default::default() });
+            hits.push(Hit { attacker: i, target: j, raw, dmg, probivnoy, venom, infect, ignite, breaker, stun, ..Default::default() });
             for _ in 1..barrels {
                 let mut r = self.roll(i, die, bonus + self.units[i].zeal);
                 if far_half && !self.units[i].t.has(Trait::Navodka) && !self.units[i].t.has(Trait::Awake { a: Artifact::Truba }) {
@@ -3917,6 +3983,12 @@ impl Battle {
             if self.units[i].t.has(Trait::Hotshot) {
                 self.hot_roll(i, j, raw, hits);
             }
+            // Скачущее ядро: the ball bounces on from enemy to enemy
+            if self.units[i].t.has(Trait::Bounce) {
+                self.bounce(i, j, raw, hits);
+            }
+            // Грозовое ядро: the shot's lightning leaps to two beside the target
+            self.volt_leap(i, j, raw, hits);
             // Дальний плевок: the acid splashes the target's neighbours
             if self.units[i].t.has(Trait::Splash) {
                 for v in self.beside(i, j, 8) {
@@ -4102,9 +4174,11 @@ impl Battle {
                 raw = raw * 3 / 2;
             }
             let torch = self.units[i].t.has(Trait::Torch) && self.units[i].doused_until < self.round;
-            let ignite = mimic & MIMIC_FIRE != 0 || self.units[i].t.has(Trait::Blazing) || torch;
+            let ignite = mimic & MIMIC_FIRE != 0 || self.units[i].t.has(Trait::Blazing) || torch || self.fire_core(i);
             let knock = charge || self.has_set(self.units[i].side, Element::Impact);
-            hits.push(Hit { attacker: i, target: v, raw, dmg, probivnoy, gaps: gaps && v == j, melee: true, knock, venom, infect, ignite, ..Default::default() });
+            let stun = self.volt_stun(i, v);
+            hits.push(Hit { attacker: i, target: v, raw, dmg, probivnoy, gaps: gaps && v == j, melee: true, knock, venom, infect, ignite, stun, ..Default::default() });
+            self.volt_leap(i, v, raw, hits);
             // Длинные лапы: the sting goes on into the one right behind
             if self.units[i].t.has(Trait::Reach) {
                 let dv = self.dist(i, v);
@@ -4139,6 +4213,10 @@ impl Battle {
                     }
                 }
             }
+        }
+        // Кочерга: the blow throws the enemy into the fire
+        if self.units[i].t.has(Trait::Poker) && self.units[j].present() {
+            self.poke(i, j);
         }
     }
 
@@ -4970,6 +5048,288 @@ impl Battle {
         }
     }
 
+    /// Огненное ядро: its blows set alight (not while doused).
+    fn fire_core(&self, i: usize) -> bool {
+        self.units[i].t.has(Trait::FireCore) && self.units[i].doused_until < self.round
+    }
+
+    /// Грозовое ядро: the one it strikes, in metal or a machine, stunned one time in three.
+    fn volt_stun(&mut self, i: usize, v: usize) -> bool {
+        self.units[i].t.has(Trait::VoltCore) && (self.units[v].t.armor_type.metal() || machine(&self.units[v].t)) && self.rng.die(3) == 1
+    }
+
+    /// Грозовое ядро: the blow's lightning leaps from `v` to two enemies beside it, half.
+    fn volt_leap(&mut self, i: usize, v: usize, raw: i32, hits: &mut Vec<Hit>) {
+        if !self.units[i].t.has(Trait::VoltCore) {
+            return;
+        }
+        for w in self.beside(i, v, 2) {
+            if self.is_wall(w) {
+                continue;
+            }
+            self.ev(Event::Arc { a: v, b: w });
+            hits.push(Hit { attacker: i, target: w, raw: (raw + 1) / 2, dmg: Dmg::Shock, ..Default::default() });
+        }
+    }
+
+    /// Скачущее ядро: from `j` the ball bounces on to the nearest enemy within 2 cells not struck yet, `BOUNCES` times;
+    /// each takes half, blunt, and catches fire.
+    fn bounce(&mut self, i: usize, j: usize, raw: i32, hits: &mut Vec<Hit>) {
+        let mut struck = vec![j];
+        let mut from = j;
+        for _ in 0..BOUNCES {
+            let next = self.enemies_of(i).filter(|&v| !struck.contains(&v) && !self.is_wall(v) && self.dist(from, v) <= 2).min_by_key(|&v| (self.dist(from, v), v));
+            let Some(v) = next else { break };
+            self.ev(Event::Cast { u: from, kind: Cast::Bounce, t: v });
+            hits.push(Hit { attacker: i, target: v, raw: (raw + 1) / 2, dmg: Dmg::Blunt, ignite: true, ..Default::default() });
+            struck.push(v);
+            from = v;
+        }
+    }
+
+    /// Щит-купол: `i`'s shot at `j` breaks on a dome of `j`'s side within a cell of `j` — unless `i` shoots from under it.
+    fn dome_block(&mut self, i: usize, j: usize) -> bool {
+        let side = self.units[i].side;
+        let dome = self.live.iter().copied().find(|&k| {
+            let u = &self.units[k];
+            u.side != side && u.present() && u.t.has(Trait::Dome) && self.dist(k, j) <= 1 && self.dist(k, i) > 1
+        });
+        let Some(k) = dome else { return false };
+        self.ev(Event::Cast { u: k, kind: Cast::Dome, t: i });
+        true
+    }
+
+    /// Кочерга: `j` thrown into the nearest burning cell within 2 of it where there is room, and set alight; nothing
+    /// burning near, the poker rakes the coals — `j`'s own cells catch.
+    fn poke(&mut self, i: usize, j: usize) {
+        let u = &self.units[j];
+        if u.t.has(Trait::Flyer) || u.t.has(Trait::Building) || self.rooted(j) || self.is_wall(j) {
+            return;
+        }
+        let (side, size, x, y, f) = (u.side, u.t.size, u.x, u.y, u.fp());
+        let catches = !u.t.armor_type.immune(Dmg::Fire);
+        self.grid.sub(size, x, y);
+        let mut best: Option<(i32, i32, i32, i32)> = None;
+        for dy in -2..=2 {
+            for dx in -2..=2 {
+                let (nx, ny) = (x + dx, y + dy);
+                if (dx, dy) == (0, 0) || nx < 0 || ny < 0 || nx + f > W || ny + f > H || !self.grid.can_place(side, size, nx, ny) {
+                    continue;
+                }
+                let burning = (ny..ny + f).any(|yy| (nx..nx + f).any(|xx| self.flames[Grid::idx(xx, yy)] > 0));
+                let key = (dx.abs().max(dy.abs()), dx.abs() + dy.abs(), nx, ny);
+                if burning && best.is_none_or(|b| key < b) {
+                    best = Some(key);
+                }
+            }
+        }
+        self.ev(Event::Cast { u: i, kind: Cast::Poker, t: j });
+        if let Some((_, _, nx, ny)) = best {
+            self.move_to(j, nx, ny);
+            if catches {
+                self.units[j].burn = self.units[j].burn.max(2);
+            }
+            return;
+        }
+        self.grid.add(side, size, x, y);
+        let cells: Vec<usize> = self.cells_of(j).collect();
+        for c in cells {
+            if self.ground[c] != CRUST {
+                self.flames[c] = self.flames[c].max(OIL_BURNS);
+            }
+        }
+    }
+
+    /// Сопла: at its goal 3 cells off or more, a dash straight at it up to `DASH` cells (to beside it at most, while
+    /// there is room); the cells it leaves behind burn, its blows this round set alight, and it stands the next round.
+    /// False if there is no such enemy or no room to go.
+    fn dash(&mut self, i: usize) -> bool {
+        if self.rooted(i) {
+            return false;
+        }
+        let Some((j, d)) = self.goal(i) else { return false };
+        if d < 3 {
+            return false;
+        }
+        let (ui, uj) = (&self.units[i], &self.units[j]);
+        let dx = (2 * uj.x + uj.fp()) - (2 * ui.x + ui.fp());
+        let dy = (2 * uj.y + uj.fp()) - (2 * ui.y + ui.fp());
+        let (sx, sy) = if dx.abs() >= dy.abs() { (dx.signum(), 0) } else { (0, dy.signum()) };
+        let (side, size, f, x0, y0) = (ui.side, ui.t.size, ui.fp(), ui.x, ui.y);
+        let (jx, jy, jf) = (uj.x, uj.y, uj.fp());
+        self.grid.sub(size, x0, y0);
+        let (mut x, mut y) = (x0, y0);
+        for _ in 0..DASH {
+            let (nx, ny) = (x + sx, y + sy);
+            if nx < 0 || ny < 0 || nx + f > W || ny + f > H || !self.grid.can_place(side, size, nx, ny) {
+                break;
+            }
+            (x, y) = (nx, ny);
+            if rect_dist(x, y, f, jx, jy, jf) <= 1 {
+                break;
+            }
+        }
+        if (x, y) == (x0, y0) {
+            self.grid.add(side, size, x0, y0);
+            return false;
+        }
+        self.ev(Event::Cast { u: i, kind: Cast::Nozzles, t: j });
+        self.move_to(i, x, y);
+        // the cells it left behind burn
+        let now: Vec<usize> = self.cells_of(i).collect();
+        for yy in y0.min(y)..y0.max(y) + f {
+            for xx in x0.min(x)..x0.max(x) + f {
+                let c = Grid::idx(xx, yy);
+                if !now.contains(&c) && self.ground[c] != CRUST {
+                    self.flames[c] = self.flames[c].max(OIL_BURNS);
+                }
+            }
+        }
+        let round = self.round;
+        let u = &mut self.units[i];
+        u.once |= ONCE_NOZZLES;
+        u.blazing = round;
+        u.stuck_until = u.stuck_until.max(round + 1);
+        true
+    }
+
+    /// Колёса-жернова: a step of its roll — straight on its way (set at its goal when it has none; not begun while
+    /// the goal is in reach), over small enemies there (`crush_cell`). The edge, a wall, its own or a big enemy stops
+    /// it, and the way is set again; a way just set and blocked at once is walked round as anything walks. False if it
+    /// does not roll this step (it steps as anything does).
+    fn roll_on(&mut self, i: usize) -> bool {
+        let fresh = self.units[i].roll == (0, 0);
+        if fresh {
+            let Some((tj, d)) = self.goal(i) else { return false };
+            if d <= self.units[i].t.range.max(1) as i32 {
+                return true;
+            }
+            let (ui, uj) = (&self.units[i], &self.units[tj]);
+            let dx = (2 * uj.x + uj.fp()) - (2 * ui.x + ui.fp());
+            let dy = (2 * uj.y + uj.fp()) - (2 * ui.y + ui.fp());
+            self.units[i].roll = if dx.abs() >= dy.abs() { (dx.signum(), 0) } else { (0, dy.signum()) };
+        }
+        let (side, size, x, y, f) = (self.units[i].side, self.units[i].t.size, self.units[i].x, self.units[i].y, self.units[i].fp());
+        let (sx, sy) = self.units[i].roll;
+        let (nx, ny) = (x + sx, y + sy);
+        if nx < 0 || ny < 0 || nx + f > W || ny + f > H {
+            self.units[i].roll = (0, 0);
+            return !fresh;
+        }
+        self.grid.sub(size, x, y);
+        if self.grid.can_place(side, size, nx, ny) {
+            self.move_to(i, nx, ny);
+            return true;
+        }
+        if self.crush_cell(i, nx, ny) {
+            return true;
+        }
+        self.grid.add(side, size, x, y);
+        self.units[i].roll = (0, 0);
+        !fresh
+    }
+
+    /// Огненный смерч: once a battle, with `STORM_FIRES` fires or more within `STORM_REACH` cells of one with the fan — burning
+    /// cells and burning bodies, its own too — the fires merge into a firestorm where they are (the cells go out, the
+    /// bodies burn on); each goes 2 cells a round at the nearest enemy and burns every enemy beside it — 1–6 +2 fire, set
+    /// alight — and the cell under it, for `STORM_ROUNDS` rounds.
+    fn storms_round(&mut self) {
+        let round = self.round;
+        for i in 0..self.units.len() {
+            let u = &self.units[i];
+            if !u.present() || !u.t.has(Trait::Firestorm) || u.once & ONCE_STORM != 0 || u.doused_until >= round {
+                continue;
+            }
+            let (x, y, f, side) = (u.x, u.y, u.fp(), u.side);
+            let fires: Vec<usize> = (0..self.flames.len()).filter(|&c| self.flames[c] > 0 && rect_dist(x, y, f, c as i32 % W, c as i32 / W, 1) <= STORM_REACH).collect();
+            let bodies: Vec<(i32, i32)> = self
+                .live
+                .iter()
+                .copied()
+                .filter(|&k| self.units[k].present() && self.units[k].burn > 0 && rect_dist(x, y, f, self.units[k].x, self.units[k].y, self.units[k].fp()) <= STORM_REACH)
+                .map(|k| (self.units[k].x + self.units[k].fp() / 2, self.units[k].y + self.units[k].fp() / 2))
+                .collect();
+            if fires.len() + bodies.len() < STORM_FIRES {
+                continue;
+            }
+            let at: Vec<(i32, i32)> = fires.iter().map(|&c| (c as i32 % W, c as i32 / W)).chain(bodies).collect();
+            let n = at.len() as i32;
+            let cx = at.iter().map(|p| p.0).sum::<i32>() / n;
+            let cy = at.iter().map(|p| p.1).sum::<i32>() / n;
+            for &c in &fires {
+                self.flames[c] = 0;
+                if self.ground[c] == OIL {
+                    self.ground[c] = 0;
+                }
+            }
+            self.units[i].once |= ONCE_STORM;
+            self.ev(Event::Cast { u: i, kind: Cast::Storm, t: i });
+            self.storms.push(Storm { x: cx, y: cy, left: STORM_ROUNDS, by: i, side });
+        }
+        if self.storms.is_empty() {
+            return;
+        }
+        let mut storms = std::mem::take(&mut self.storms);
+        for s in &mut storms {
+            for _ in 0..2 {
+                let near = self
+                    .live
+                    .iter()
+                    .copied()
+                    .filter(|&v| self.units[v].side != s.side && self.units[v].present() && !self.is_wall(v))
+                    .map(|v| (rect_dist(s.x, s.y, 1, self.units[v].x, self.units[v].y, self.units[v].fp()), v))
+                    .min();
+                let Some((d, v)) = near else { break };
+                if d == 0 {
+                    break;
+                }
+                let (vx, vy, vf) = (self.units[v].x, self.units[v].y, self.units[v].fp());
+                s.x += ((2 * vx + vf) - (2 * s.x + 1)).signum();
+                s.y += ((2 * vy + vf) - (2 * s.y + 1)).signum();
+            }
+            s.left -= 1;
+            self.ev(Event::Storm { x: s.x, y: s.y, left: s.left });
+            let victims: Vec<usize> = self
+                .live
+                .iter()
+                .copied()
+                .filter(|&v| self.units[v].side != s.side && self.units[v].present() && !self.is_wall(v))
+                .filter(|&v| rect_dist(s.x, s.y, 1, self.units[v].x, self.units[v].y, self.units[v].fp()) <= 1)
+                .collect();
+            for v in victims {
+                let raw = self.rng.damage(6, 2);
+                self.apply(Hit { attacker: s.by, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+            }
+            let c = Grid::idx(s.x, s.y);
+            if self.ground[c] != CRUST {
+                self.flames[c] = self.flames[c].max(1);
+            }
+        }
+        storms.retain(|s| s.left > 0);
+        self.storms = storms;
+    }
+
+    /// Котёл-бомба: `t` of `side` broken — its boiler blows up: every enemy beside it takes 1–8 +2 fire, set alight,
+    /// and is thrown a cell back.
+    fn core_blast(&mut self, t: usize, side: u8) {
+        let (x, y, f) = (self.units[t].x, self.units[t].y, self.units[t].fp());
+        self.ev(Event::Cast { u: t, kind: Cast::CoreBlast, t });
+        let victims: Vec<usize> = self
+            .live
+            .iter()
+            .copied()
+            .filter(|&v| v != t && self.units[v].side != side && self.units[v].present() && !self.is_wall(v))
+            .filter(|&v| rect_dist(x, y, f, self.units[v].x, self.units[v].y, self.units[v].fp()) <= 1)
+            .collect();
+        for v in victims {
+            let raw = self.rng.damage(8, 2);
+            self.apply(Hit { attacker: t, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+            if self.units[v].present() && !self.rooted(v) && !self.units[v].t.has(Trait::Building) {
+                self.knockback(v, t);
+            }
+        }
+    }
+
     /// Бойницы: a deployed tower — shots at it do half.
     fn loophole(&self, t: usize) -> bool {
         self.units[t].deployed && self.units[t].t.build() == Some(Build::Loopholes)
@@ -5470,6 +5830,10 @@ impl Battle {
         }
         self.units[t].alive = false;
         self.ev(Event::Kill { t });
+        // Котёл-бомба: a golem with the boiler-bomb for its core blows up as it breaks
+        if on && self.units[t].t.has(Trait::BombCore) {
+            self.core_blast(t, side);
+        }
         // Жадная топка: an enemy falling burning (or burnt) within 2 cells of a greedy firebox feeds it
         if on && (self.units[t].burn > 0 || self.units[t].last_dmg == Some(Dmg::Fire)) {
             let round = self.round;
@@ -5816,6 +6180,7 @@ impl Battle {
             }
         }
         self.bombs_round();
+        self.storms_round();
         self.lasting();
         self.contagion();
         self.metamorph();

@@ -38,6 +38,8 @@ pub struct UnitInfo {
     pub wall: bool,
     /// How it sounds: its blow, its death.
     pub voice: Voice,
+    /// A building of the defense's base (defense.ron key): drawn as its building, its level from `State::level`.
+    pub building: Option<String>,
 }
 
 /// How a fighter sounds in battle (`Record::cues`): the swarm's jaws, the golems' iron, and each faction of the world
@@ -99,6 +101,8 @@ pub struct State {
     pub fp: i32,
     /// What is on it now, `S_*` bits: burning, poisoned, stunned… (drawn as glyphs over its head, fire on its body).
     pub flags: u16,
+    /// A building's level now (I–III; 0 — no building).
+    pub level: u8,
 }
 
 pub const S_BURN: u16 = 1;
@@ -155,6 +159,8 @@ pub struct Record {
     pub seed: u64,
     /// The frame each unit was killed on (for a corpse's age).
     pub died_at: Vec<Option<i32>>,
+    /// The frame a construction golem deployed on: from then on its building stands unfolded round it.
+    pub deployed_at: Vec<Option<i32>>,
     /// What the battle did to side 0's army (who of it fell, by its place in the army) and how many of side 1 fell.
     pub dead0: Vec<usize>,
     pub kills1: u32,
@@ -176,9 +182,40 @@ pub struct Record {
     /// The side it is heard from (its end's jingle, a win or a loss): the player's, 0, in a run; the demo is watched
     /// from the swarm's, 1.
     pub mine: u8,
+    /// The defense's: the veins of ore under the field (cells), drawn on its ground.
+    pub veins: Vec<(i32, i32)>,
+    /// Recorded as it is fought (the defense): the rounds are a window that moves on, the battle has no end but the
+    /// core's fall (`outcome.winner` stays None till then).
+    pub live: bool,
 }
 
-fn states(bt: &Battle) -> Vec<State> {
+/// One round of a battle as it went: `before` and `after` its step (`states`), the log from `n0` on.
+fn round_of(bt: &Battle, mut before: Vec<State>, after: Vec<State>, n0: usize) -> Round {
+    while before.len() < after.len() {
+        let mut s = after[before.len()]; // born this round: it appears where it hatched
+        s.present = false;
+        before.push(s);
+    }
+    let events = bt.log.as_ref().map(|l| l[n0..].to_vec()).unwrap_or_default();
+    let layer = |l: &[i8]| if l.iter().any(|&c| c != -1) { l.to_vec() } else { vec![] };
+    // the battle notes what any side would take up from a machine; only a side with Мимикрия does
+    let mimic = |side: u8| if bt.units.iter().any(|u| u.side == side && u.t.has(Trait::Mimic)) { bt.mimicry(side) } else { 0 };
+    let bytes = |l: &[u8]| if l.iter().any(|&c| c != 0) { l.to_vec() } else { vec![] };
+    let rift: Vec<u8> = bt.rift().iter().map(|&c| c as u8).collect();
+    Round {
+        before,
+        after,
+        events,
+        web: layer(bt.web()),
+        honey: layer(bt.honey()),
+        mimic: [mimic(0), mimic(1)],
+        ground: bytes(bt.ground()),
+        flames: bytes(bt.flames()),
+        rift: bytes(&rift),
+    }
+}
+
+pub fn states(bt: &Battle) -> Vec<State> {
     let r = bt.round;
     bt.units
         .iter()
@@ -206,12 +243,12 @@ fn states(bt: &Battle) -> Vec<State> {
                     flags |= bit;
                 }
             }
-            State { x: u.x, y: u.y, present: u.on_field, alive: u.alive, hp: u.hp, growth: u.growth, fp: u.fp(), flags }
+            State { x: u.x, y: u.y, present: u.on_field, alive: u.alive, hp: u.hp, growth: u.growth, fp: u.fp(), flags, level: 0 }
         })
         .collect()
 }
 
-fn infos(bt: &Battle) -> Vec<UnitInfo> {
+pub fn infos(bt: &Battle) -> Vec<UnitInfo> {
     bt.units
         .iter()
         .map(|u| {
@@ -231,6 +268,13 @@ fn infos(bt: &Battle) -> Vec<UnitInfo> {
                 mods: u.t.mods.clone(),
                 wall: u.t.has(Trait::Wall),
                 voice: Voice::of(&u.t, machine),
+                // a building by its name among the base's (the building Горн and the golem Горн share a name: only a
+                // body that is a building is looked up)
+                building: u
+                    .t
+                    .has(Trait::Building)
+                    .then(|| sim::data::defense().buildings.iter().find(|b| b.body.name == u.t.name).map(|b| b.key.clone()))
+                    .flatten(),
             }
         })
         .collect()
@@ -255,30 +299,7 @@ pub fn record_in(seed: u64, a: &[Template], b: &[Template], weather: Weather) ->
         let before = states(&bt);
         let n0 = bt.log.as_ref().map(|l| l.len()).unwrap_or(0);
         let done = bt.step();
-        let mut before = before;
-        let after = states(&bt);
-        while before.len() < after.len() {
-            let mut s = after[before.len()]; // born this round: it appears where it hatched
-            s.present = false;
-            before.push(s);
-        }
-        let events = bt.log.as_ref().map(|l| l[n0..].to_vec()).unwrap_or_default();
-        let layer = |l: &[i8]| if l.iter().any(|&c| c != -1) { l.to_vec() } else { vec![] };
-        // the battle notes what any side would take up from a machine; only a side with Мимикрия does
-        let mimic = |side: u8| if bt.units.iter().any(|u| u.side == side && u.t.has(Trait::Mimic)) { bt.mimicry(side) } else { 0 };
-        let bytes = |l: &[u8]| if l.iter().any(|&c| c != 0) { l.to_vec() } else { vec![] };
-        let rift: Vec<u8> = bt.rift().iter().map(|&c| c as u8).collect();
-        rounds.push(Round {
-            before,
-            after,
-            events,
-            web: layer(bt.web()),
-            honey: layer(bt.honey()),
-            mimic: [mimic(0), mimic(1)],
-            ground: bytes(bt.ground()),
-            flames: bytes(bt.flames()),
-            rift: bytes(&rift),
-        });
+        rounds.push(round_of(&bt, before, states(&bt), n0));
         if let Some(o) = done {
             break o;
         }
@@ -296,6 +317,7 @@ pub fn record_in(seed: u64, a: &[Template], b: &[Template], weather: Weather) ->
         outcome,
         seed,
         died_at: vec![],
+        deployed_at: vec![],
         dead0: res.dead,
         kills1: res.kills,
         kills,
@@ -307,16 +329,92 @@ pub fn record_in(seed: u64, a: &[Template], b: &[Template], weather: Weather) ->
         affix: sim::model::Affix::None,
         affix2: sim::model::Affix::None,
         mine: 0,
+        veins: vec![],
+        live: false,
     };
     rec.died_at = vec![None; rec.units.len()];
+    rec.deployed_at = vec![None; rec.units.len()];
     for r in 0..rec.rounds.len() {
-        for m in rec.moments(r) {
-            if let Event::Kill { t } = m.ev {
-                rec.died_at[t].get_or_insert(m.frame);
+        rec.note_round(r);
+    }
+    rec
+}
+
+impl Record {
+    /// A record to be filled as the battle is fought (the defense): no rounds yet.
+    pub fn live(bt: &Battle, seed: u64) -> Record {
+        let units = infos(bt);
+        let n = units.len();
+        Record {
+            units,
+            rounds: vec![],
+            outcome: Outcome { winner: None, rounds: 0, hp_left: [1.0, 1.0] },
+            seed,
+            died_at: vec![None; n],
+            deployed_at: vec![None; n],
+            dead0: vec![],
+            kills1: 0,
+            kills: vec![0; n],
+            ground: 0,
+            foe_kills: vec![],
+            eaten: vec![],
+            marks: vec![],
+            weather: bt.weather,
+            affix: sim::model::Affix::None,
+            affix2: sim::model::Affix::None,
+            mine: 0,
+            veins: vec![],
+            live: true,
+        }
+    }
+
+    /// The round just fought appended (`before` its step, `after` it, the log from `n0`): the units as they are now
+    /// (bodies refitted, the new ones), the older rounds' states grown to them. Its first frame back.
+    pub fn push(&mut self, bt: &Battle, before: Vec<State>, after: Vec<State>, n0: usize) -> i32 {
+        self.units = infos(bt);
+        let n = self.units.len();
+        self.died_at.resize(n, None);
+        self.deployed_at.resize(n, None);
+        self.kills = bt.units.iter().map(|u| u.kills).collect();
+        self.weather = bt.weather;
+        for r in &mut self.rounds {
+            r.before.resize(n, State::default());
+            r.after.resize(n, State::default());
+        }
+        let mut round = round_of(bt, before, after, n0);
+        round.before.resize(n, State::default());
+        round.after.resize(n, State::default());
+        self.rounds.push(round);
+        let r = self.rounds.len() - 1;
+        self.note_round(r);
+        r as i32 * FR
+    }
+
+    /// The window's oldest round let go: every frame counted from it moves a round back (the caller shifts its own).
+    pub fn drop_first(&mut self) {
+        if self.rounds.len() < 2 {
+            return;
+        }
+        self.rounds.remove(0);
+        for d in self.died_at.iter_mut().chain(self.deployed_at.iter_mut()).flatten() {
+            *d -= FR;
+        }
+    }
+
+    /// What a round tells of each unit for good: the frame it was killed on, the frame it deployed on.
+    fn note_round(&mut self, r: usize) {
+        for m in self.moments(r) {
+            match m.ev {
+                Event::Kill { t } => {
+                    self.died_at[t].get_or_insert(m.frame);
+                }
+                Event::Cast { u, kind: sim::Cast::Deploy, .. } => {
+                    self.deployed_at[u].get_or_insert(m.frame);
+                }
+                _ => {}
             }
         }
     }
-    rec
 }
 
 /// What a frame shows of one unit.
@@ -519,6 +617,11 @@ impl Record {
     /// from the Graveyard, the Order's bell); the jingle at the end. The swarm's chirring under it all is a loop
     /// (audio.rs), not a cue.
     pub fn cues(&self) -> Vec<Cue> {
+        self.cues_in(0..self.rounds.len())
+    }
+
+    /// The sounds of rounds `rs` (the omen with the first round, the end's jingle with the last of a finished battle).
+    pub fn cues_in(&self, rs: std::ops::Range<usize>) -> Vec<Cue> {
         let mut out = vec![];
         let omen = self.units.iter().find_map(|u| match u.voice {
             Voice::Beast | Voice::Big | Voice::Crow => Some("howl"),
@@ -526,10 +629,11 @@ impl Record {
             Voice::Order | Voice::Bolt => Some("chime"),
             _ => None,
         });
-        if let Some(name) = omen {
+        if let Some(name) = omen.filter(|_| rs.start == 0 && !self.live) {
             out.push(Cue { frame: 3, name, gain: -2.0, x: 480.0 });
         }
-        for r in 0..self.rounds.len() {
+        let last = rs.end >= self.rounds.len();
+        for r in rs {
             let round = &self.rounds[r];
             let walked = self.units.iter().enumerate().any(|(i, u)| {
                 u.machine && round.before[i].alive && (round.before[i].x, round.before[i].y) != (round.after[i].x, round.after[i].y)
@@ -649,6 +753,11 @@ impl Record {
                             sim::Cast::Hoist => "creak",
                             sim::Cast::Smoke => "miss",
                             sim::Cast::Bomb => "shot",
+                            // the rare modules: the jet roars, the ball rings off, the storm and the boiler blow, the
+                            // dome rings, the poker clangs
+                            sim::Cast::Nozzles | sim::Cast::Storm | sim::Cast::CoreBlast => "blast",
+                            sim::Cast::Bounce | sim::Cast::Poker => "hit_metal",
+                            sim::Cast::Dome => "steel",
                             _ => continue,
                         };
                         out.push(Cue { frame: m.frame, name, gain: 0.0, x: at(u) });
@@ -674,12 +783,16 @@ impl Record {
                     Event::Bell { u } => out.push(Cue { frame: m.frame, name: "zap", gain: -2.0, x: at(u) }),
                     // Бомба с фитилём: the burst
                     Event::Bomb { x, y, left: 0 } => out.push(Cue { frame: m.frame, name: "blast", gain: 0.0, x: Self::spot(x, y, 1).0 }),
+                    // Огненный смерч: its roar each round it roams
+                    Event::Storm { x, y, .. } => out.push(Cue { frame: m.frame, name: "roar", gain: -6.0, x: Self::spot(x, y, 1).0 }),
                     _ => {}
                 }
             }
         }
         let end = if self.outcome.winner == Some(self.mine) { "win" } else { "lose" };
-        out.push(Cue { frame: self.frames() + 2, name: end, gain: 0.0, x: 480.0 });
+        if last && (!self.live || self.outcome.rounds > 0) {
+            out.push(Cue { frame: self.frames() + 2, name: end, gain: 0.0, x: 480.0 });
+        }
         out.sort_by_key(|c| c.frame);
         // a volley that kills five at once: two deaths are heard, the rest would only be a wall of noise; a second
         // blow of a kind within a third of a second comes a little quieter
@@ -703,9 +816,14 @@ impl Record {
 
     /// The numbers and effects of the whole battle, each with the frame it starts on.
     pub fn sparks(&self) -> (Vec<Number>, Vec<Effect>) {
+        self.sparks_in(0..self.rounds.len())
+    }
+
+    /// The numbers and effects of rounds `rs`.
+    pub fn sparks_in(&self, rs: std::ops::Range<usize>) -> (Vec<Number>, Vec<Effect>) {
         let mut nums = vec![];
         let mut fx = vec![];
-        for r in 0..self.rounds.len() {
+        for r in rs {
             let after = &self.rounds[r].after;
             let mut last_volley: Option<(usize, i32)> = None;
             // who cast something this round: its hits are shown by the cast's own effect, not a spark each
@@ -935,6 +1053,28 @@ impl Record {
                             }
                             // the hot ball rolls on: sparks where it leaves the one it hit
                             Cast::Hotshot => fx.push(fx_at("small-explosion", tx, ty, m.frame + FLY, false)),
+                            // the dash's jet; the ball off one enemy to the next; the fires gathering into the storm
+                            Cast::Nozzles => fx.push(fx_at("fire-breath", ux, uy - 20.0, m.frame, !left)),
+                            Cast::Bounce => {
+                                fx.push(Effect { name: "stone", x: tx, y: ty - 6.0, start: m.frame + FLY, link: None, flip: left, from: Some((ux, uy - 10.0)) });
+                                fx.push(fx_at("burn-body", tx, ty - 16.0, m.frame + 2 * FLY, false));
+                            }
+                            Cast::Storm => fx.push(fx_at("fireball", ux, uy - 10.0, m.frame, false)),
+                            // the shot rings off the dome
+                            Cast::Dome => {
+                                fx.push(fx_at("mana-burst", ux, uy - 50.0, m.frame, false));
+                                nums.push(Number { text: t_("num.dome"), style: NumStyle::Status, x: ux, y: uy, start: m.frame, t: u, k: 0, value: 0, end: i32::MAX });
+                            }
+                            // the poker flings the enemy into the fire
+                            Cast::Poker => {
+                                fx.push(fx_at("hit-spark", tx, ty - 14.0, m.frame, false));
+                                fx.push(fx_at("burn-body", tx, ty - 16.0, m.frame + 2, false));
+                            }
+                            // the boiler-bomb goes up
+                            Cast::CoreBlast => {
+                                fx.push(fx_at("fireball", ux, uy - 10.0, m.frame, false));
+                                nums.push(Number { text: t_("num.blast"), style: NumStyle::Status, x: ux, y: uy, start: m.frame, t: u, k: 0, value: 0, end: i32::MAX });
+                            }
                             // the firebox doused: steam, and the word over it
                             Cast::Douse => {
                                 fx.push(fx_at("mana-burst", ux, uy - 30.0, m.frame, false));
@@ -954,6 +1094,12 @@ impl Record {
                                 nums.push(Number { text, style: NumStyle::Status, x: tx, y: ty, start: m.frame, t, k: 0, value: 0, end: i32::MAX });
                             }
                         }
+                    }
+                    // Огненный смерч: the storm where it roams this round
+                    Event::Storm { x, y, .. } => {
+                        let (sx, sy) = Self::spot(x, y, 1);
+                        fx.push(Effect { name: "fire-breath", x: sx, y: sy - 18.0, start: m.frame, link: None, flip: false, from: None });
+                        fx.push(Effect { name: "burn-body", x: sx, y: sy - 8.0, start: m.frame + 2, link: None, flip: true, from: None });
                     }
                     // Бомба с фитилём: the fuse hisses on the cell; then it bursts
                     Event::Bomb { x, y, left } => {

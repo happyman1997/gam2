@@ -81,8 +81,8 @@ fn base_lang() -> String {
     crate::text::BASE.into()
 }
 
-/// The screens with a first-time hint: the leaders, the fork, a battle, the spoils, the trader, the camp.
-pub const HINTS: u8 = 6;
+/// The screens with a first-time hint: the leaders, the fork, a battle, the spoils, the trader, the camp, the defense.
+pub const HINTS: u8 = 7;
 
 impl Settings {
     /// The camera's level now: 0 — the whole field (the camera off), 1..=4 — how close it may come.
@@ -217,6 +217,8 @@ pub enum Screen {
     /// An event; `done` — what came of the option taken.
     Event { id: usize, done: Option<EventDone> },
     Camp { stage: CampStage, said: String },
+    /// The defense (docs/DEFENSE.md): the endless battle at the base, `Game::live`.
+    Defense,
     End { victory: bool },
 }
 
@@ -324,6 +326,12 @@ pub struct Game {
     pub shop_sell: bool,
     /// Whose spoils the spoils' screen shows: a battle's, an event's, a lost ambush's.
     pub spoils: Spoils,
+    /// The defense going on (or just ended, for its end screen).
+    pub live: Option<Box<crate::defense::Live>>,
+    /// The buildings' pictures for the defense's cards, made once.
+    pub thumbs: Vec<(String, crate::gfx::Image)>,
+    /// A defense to begin when the shutters are shut: its class, leader, seed.
+    pub(crate) pending_def: Option<(Class, usize, u64)>,
 }
 
 /// Where the spoils on the spoils' screen came from.
@@ -377,6 +385,9 @@ impl Game {
             ending: None,
             shop_sell: false,
             spoils: Spoils::Battle,
+            live: None,
+            thumbs: vec![],
+            pending_def: None,
         };
         g.apply_volume();
         g
@@ -394,12 +405,22 @@ impl Game {
     pub fn class(&self) -> Class {
         match &self.screen {
             Screen::Leaders { class, .. } => *class,
-            _ => self.run.as_ref().map(|r| r.class).unwrap_or(Class::Foundry),
+            _ => self.the_run().map(|r| r.class).unwrap_or(Class::Foundry),
         }
+    }
+
+    /// The run the screens speak of: a run's, or the defense's own.
+    pub fn the_run(&self) -> Option<&Run> {
+        self.run.as_ref().or(self.live.as_ref().map(|l| &l.d.run))
     }
 
     pub fn in_battle(&self) -> bool {
         matches!(self.screen, Screen::Battle { .. })
+    }
+
+    /// A battle's field is shown: a run's battle or the defense.
+    pub fn on_field(&self) -> bool {
+        matches!(self.screen, Screen::Battle { .. } | Screen::Defense)
     }
 
     /// Off to another screen, through black.
@@ -445,6 +466,17 @@ impl Game {
         }
         if matches!(s, Screen::Menu | Screen::Class | Screen::Leaders { .. }) {
             self.money_seen = None;
+            self.live = None;
+        }
+        if matches!(s, Screen::Defense) {
+            if let Some((c, l, seed)) = self.pending_def.take() {
+                let heat = self.profile.heat[c as usize].min(self.profile.heat_open[c as usize]);
+                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked()));
+                live.begin(&mut self.demo);
+                self.demo.view.speed = self.settings.speed.max(1);
+                self.battle_bodies = vec![];
+                self.live = Some(live);
+            }
         }
         if matches!(s, Screen::Shop(_)) {
             self.shop_sell = false;
@@ -483,6 +515,25 @@ impl Game {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7);
         self.pending_run = Some((class, leader, seed));
         self.go(Screen::Fork);
+    }
+
+    /// A defense begun for a class's leader (the run of old is gone: docs/DEFENSE.md).
+    pub fn new_defense(&mut self, class: Class, leader: usize) {
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7);
+        self.pending_def = Some((class, leader, seed));
+        self.run = None;
+        self.go(Screen::Defense);
+    }
+
+    /// The defense over (the core fallen, or given up): what it brought to the profile, its end's screen.
+    pub fn finish_defense(&mut self) {
+        let Some(l) = &self.live else { return };
+        let d = &l.d;
+        let victory = d.broken >= crate::defense::HOLD;
+        let (class, heat, broken) = (d.run.class, d.run.heat, d.broken);
+        self.overlays.clear();
+        self.finish(class, heat, broken, victory);
+        self.go(Screen::End { victory });
     }
 
     pub fn continue_run(&mut self) {
@@ -596,6 +647,10 @@ impl Game {
     }
 
     pub fn surrender(&mut self) {
+        if matches!(self.screen, Screen::Defense) {
+            self.finish_defense();
+            return;
+        }
         if let Some(run) = &mut self.run {
             run.over = Some(false);
         }
@@ -608,20 +663,27 @@ impl Game {
     /// A run over: its experience to the profile, what that opens, the next level of Heat if it was won at the highest.
     fn finish_run(&mut self, victory: bool) {
         let Some(run) = &self.run else { return };
+        let (class, heat, fight) = (run.class, run.heat, run.fight);
+        self.finish(class, heat, fight, victory);
+    }
+
+    /// A run or a defense over: its experience (its battles or waves, its bosses, a win and its Heat) to the
+    /// profile, what that opens, the next level of Heat if it was won at the highest.
+    fn finish(&mut self, class: Class, heat: u8, fights: u32, victory: bool) {
         let u = sim::data::unlocks();
-        let bosses = run.fight / run::BOSS_EVERY;
-        let xp = u.xp.battle * run.fight + u.xp.boss * bosses + if victory { u.xp.win + u.xp.heat * run.heat as u32 } else { 0 };
+        let bosses = fights / run::BOSS_EVERY;
+        let xp = u.xp.battle * fights + u.xp.boss * bosses + if victory { u.xp.win + u.xp.heat * heat as u32 } else { 0 };
         let before = self.profile.locked();
         let p = &mut self.profile;
         p.xp += xp;
         p.runs += 1;
-        let c = run.class as usize;
+        let c = class as usize;
         let mut heat_up = None;
         if victory {
             p.wins += 1;
-            if run.heat >= p.heat_open[c] && (run.heat as usize) < run::HEAT.len() {
-                p.heat_open[c] = run.heat + 1;
-                heat_up = Some(run.heat + 1);
+            if heat >= p.heat_open[c] && (heat as usize) < run::HEAT.len() {
+                p.heat_open[c] = heat + 1;
+                heat_up = Some(heat + 1);
             }
         }
         let after = self.profile.locked();
@@ -656,7 +718,9 @@ impl Game {
         self.targeting = None;
         self.pending_run = None;
         self.fork_due = false;
+        self.pending_def = None;
         self.run = None;
+        self.live = None;
         self.go(Screen::Menu);
     }
 
@@ -664,7 +728,21 @@ impl Game {
 
     /// The battle's ticks (24 a second; only while a battle is on and not paused under an overlay).
     pub fn tick(&mut self) {
-        if self.in_battle() && self.overlays.is_empty() && self.next.is_none() {
+        let free = self.overlays.is_empty() && self.next.is_none();
+        if free && matches!(self.screen, Screen::Defense) {
+            // the defense: the record kept ahead of the picture, stopped under the trader's stall and the growth
+            let mut over = false;
+            if let Some(l) = self.live.as_deref_mut() {
+                if l.panel == crate::defense::Panel::None {
+                    l.feed(&mut self.demo);
+                    self.demo.tick();
+                }
+                over = matches!(l.after(&mut self.demo, self.ui.t), Some(crate::defense::Do::Over));
+            }
+            if over {
+                self.finish_defense();
+            }
+        } else if self.in_battle() && free {
             self.demo.tick();
         } else {
             #[cfg(feature = "audio")]
@@ -708,6 +786,18 @@ impl Game {
             self.cancel_target();
             self.demo.ui_sound("toggle");
             return;
+        }
+        // the defense: what is being placed, picked, bought let go; the trader's stall closed
+        if let (Screen::Defense, Some(l)) = (&self.screen, self.live.as_deref_mut()) {
+            if l.buying.take().is_some() || l.placing.take().is_some() || l.picked.take().is_some() {
+                self.demo.ui_sound("toggle");
+                return;
+            }
+            if l.panel == crate::defense::Panel::Trader {
+                l.panel = crate::defense::Panel::None;
+                self.demo.ui_sound("toggle");
+                return;
+            }
         }
         if let Screen::Rewards { pick: pick @ Some(_), .. } = &mut self.screen {
             *pick = None;
@@ -755,6 +845,7 @@ impl Game {
             Screen::Rewards { pick: None, .. } => Some(3),
             Screen::Shop(_) => Some(4),
             Screen::Camp { .. } => Some(5),
+            Screen::Defense => Some(6),
             _ => None,
         }
     }
@@ -852,7 +943,32 @@ impl Game {
             self.demo.view.frame = (self.demo.rec.frames() - 1) as f32;
             self.demo.ui_sound("click");
         }
-        // the camera: C on and off, the wheel and + / − nearer and farther (down to the whole field)
+        // a click on a fighter (not on a button): its sheet, and every fighter of the battle beside it
+        let on_field = b.is_none() && my > 34;
+        let left = self.ui.released && on_field;
+        let right = self.ui.rreleased_at() && on_field;
+        if left || right {
+            if let Some(id) = self.fighter_at() {
+                let (items, sel) = self.battle_items(id);
+                self.demo.ui_sound("toggle");
+                self.open_inspect(crate::text::t("inspect.battle"), items, sel);
+                return;
+            }
+        }
+        self.camera_keys();
+        if ended && (clicked == Some(render::Button::NewBattle) || key(self, Key::Enter) || key(self, Key::R)) {
+            self.demo.ui_sound("click");
+            self.battle_done();
+        }
+        self.ui.keys.clear();
+    }
+
+    /// The camera: C on and off, the wheel and + / − nearer and farther (down to the whole field).
+    pub fn camera_keys(&mut self) {
+        if !self.overlays.is_empty() || self.next.is_some() {
+            return;
+        }
+        let key = |g: &mut Game, k: Key| g.ui.keys.contains(&k);
         let now = self.settings.cam_level();
         let mut want = now;
         if key(self, Key::C) {
@@ -870,23 +986,6 @@ impl Game {
                 self.demo.ui_sound("toggle");
             }
         }
-        // a click on a fighter (not on a button): its sheet, and every fighter of the battle beside it
-        let on_field = b.is_none() && my > 34;
-        let left = self.ui.released && on_field;
-        let right = self.ui.rreleased_at() && on_field;
-        if left || right {
-            if let Some(id) = self.fighter_at() {
-                let (items, sel) = self.battle_items(id);
-                self.demo.ui_sound("toggle");
-                self.open_inspect(crate::text::t("inspect.battle"), items, sel);
-                return;
-            }
-        }
-        if ended && (clicked == Some(render::Button::NewBattle) || key(self, Key::Enter) || key(self, Key::R)) {
-            self.demo.ui_sound("click");
-            self.battle_done();
-        }
-        self.ui.keys.clear();
     }
 
     /// The interface sounds the frame asked for.

@@ -1262,12 +1262,473 @@ def b_forge(G, A, t, g="m"):
 
 
 # the run's key -> (builder, the frames it goes on in the art); the Gun's gatling is on its cannon
+# ---------------------------------------------------------------- the rare modules (CONCEPT.md, «Редкие модули»)
+def nozzles(G, A, t, g="m"):
+    """Сопла: rocket bells behind the waist, raked down and back, on a bracket off the back: I — one on each side;
+    II — fins round them, a fuel pipe; III — they are firing, jets of flame under them."""
+    gg = G[g]
+    K = A["at"].get("k", 1.0)
+    y = A["line"] - 6.0 * K
+    x = A["rear"] - 1.6 * K
+    d = unit(arr((-0.7, -1.0, 0.15)))
+    gg.box(arr((x + 1.4 * K, y + 0.6 * K, 0.0)), (3.2 * K, 2.6 * K, 9.6 * K), M_DIRON)                   # the bracket
+    for z in (-4.2 * K, 4.2 * K):
+        top = arr((x - 0.6 * K, y, z))
+        gg.cyl(top - d * 0.6 * K, top + d * 2.6 * K, 1.3 * K, M_DIRON, seg=10)                          # the throat
+        gg.cyl(top + d * 2.6 * K, top + d * 5.8 * K, 1.3 * K, M_IRON, r1=2.4 * K, seg=12)               # the bell
+        gg.cyl(top + d * 5.7 * K, top + d * 5.9 * K, 2.3 * K, M_HOLE, seg=12)
+        gg.cyl(top + d * 1.0 * K, top + d * 1.4 * K, 1.35 * K, BRASS, seg=10)                          # its collar
+        if t >= 2:
+            side = arr((0, 0, 1.0))
+            for v in (side, -side, unit(np.cross(d, side))):
+                gg.box(top + d * 3.6 * K + v * 1.6 * K, (0.25 * K, 2.4 * K, 0.25 * K) if abs(v[2]) < 0.5 else (0.25 * K, 2.4 * K, 0.25 * K),
+                       M_IRON, frame_of(d, v if abs(v[2]) < 0.5 else unit(np.cross(d, v))))
+            gg.cyl(top + arr((1.4, 0.6, 0)) * K, arr((A["rear"] + 0.4 * K, y + 3.0 * K, z * 0.6)), 0.35 * K, COPPER, seg=6)
+        if t >= 3:
+            for i in range(4):
+                p = top + d * (6.8 + i * 1.6) * K
+                G["fx"].ell(p, ((1.5 - 0.25 * i) * K, (1.5 - 0.2 * i) * K, (1.5 - 0.25 * i) * K), FM.FLAME)
+    return list(BODY) + ["arm_n", "arm_f", "leg_n", "leg_f", "hose", "stacks", "item_f", "hand_f"]
+
+
+def fan(G, A, t, g="m"):
+    """Огненный смерч: a ducted fan on the back over the near shoulder, blowing up and back: I — four blades in a
+    ring; II — bigger, six blades, a brass hub; III — a spiral of fire spun off it."""
+    gg = G[g]
+    K = A["at"].get("k", 1.0)
+    c = arr((A["rear"] - 2.0 * K, A["line"] + 6.4 * K, 2.2 * K))
+    r = (3.2 if t == 1 else 4.0) * K
+    ax = unit(arr((-0.45, 0.45, 0.77)))                                     # turned to the half-turned view
+    gg.cyl(c - ax * 0.9 * K, c + ax * 0.9 * K, r + 0.45 * K, M_IRON, seg=18)                              # the duct
+    gg.cyl(c - ax * 0.95 * K, c + ax * 0.95 * K, r - 0.05 * K, M_HOLE, seg=18)
+    sd = unit(np.cross(ax, UP))
+    fw = unit(np.cross(sd, ax))
+    nb = 4 if t == 1 else 6
+    for i in range(nb):
+        a_ = 2 * np.pi * i / nb + 0.3
+        dd = np.cos(a_) * sd + np.sin(a_) * fw
+        gg.box(c + dd * r * 0.48 + ax * 0.4 * K, (0.3 * K, r * 0.9, 0.9 * K), M_STEEL, frame_of(ax, dd))
+    gg.ell(c + ax * 0.6 * K, (0.9 * K, 0.9 * K, 0.9 * K), BRASS if t >= 2 else M_DIRON)
+    root = arr((A["rear"] + 0.6 * K, A["line"] - 2.0 * K, 1.0 * K))
+    gg.cyl(c + ax * 0.9 * K, root, 0.55 * K, M_DIRON, seg=6)                                              # the strut
+    if t >= 3:
+        for i in range(11):
+            a_ = i * 0.95
+            p = c - ax * (1.4 + i * 0.7) * K + (np.cos(a_) * sd + np.sin(a_) * fw) * (0.8 + i * 0.28) * K
+            G["fx"].ell(p, (0.7 * K, 0.7 * K, 0.7 * K), FM.FLAME)
+    return list(BODY) + ["arm_n", "arm_n.ball", "stacks", "hose", "item_n"]
+
+
+def dome(G, A, t, g="m"):
+    """Щит-купол: a dome of plates over the head on a mast from the back: I — iron and brass plates; II — wider,
+    rivets on it; III — a spiked rim and a hot rune on the brow."""
+    gg = G[g]
+    K = A["at"].get("k", 1.0)
+    hlo, hhi = A["head"]
+    top = max(hhi[1], A["line"]) + 4.2 * K
+    c = arr(((hlo[0] + hhi[0]) / 2 - 0.8 * K, top, 0.0))
+    mast = arr((A["rear"] + 0.8 * K, A["line"] - 4.0 * K, 0.0))
+    gg.cyl(mast, c - arr((0, 1.0, 0)) * K, 0.5 * K, M_DIRON, seg=6)
+    gg.box(mast, (1.6 * K, 2.4 * K, 2.0 * K), M_DIRON)
+    r = (6.0 if t == 1 else 7.2) * K
+    n = 10
+    for i in range(n):
+        a0, a1 = 2 * np.pi * i / n, 2 * np.pi * (i + 1) / n
+        p0 = c + arr((np.cos(a0) * r, -1.6 * K, np.sin(a0) * r))
+        p1 = c + arr((np.cos(a1) * r, -1.6 * K, np.sin(a1) * r))
+        gg.solid([c + arr((0, 1.7, 0)) * K, p0, p1, c + arr((0, 1.2, 0)) * K], [[0, 1, 2], [1, 2, 3], [0, 1, 3], [0, 2, 3]],
+                 BRASS if i % 2 else M_IRON)
+    gg.ell(c + arr((0, 1.8, 0)) * K, (0.9 * K, 0.6 * K, 0.9 * K), BRASS)
+    if t >= 2:
+        rivets(gg, [c + arr((np.cos(a_) * r * 0.7, -0.5 * K, np.sin(a_) * r * 0.7)) for a_ in np.linspace(0, 2 * np.pi, n, endpoint=False) + np.pi / n], r=0.3 * K)
+    if t >= 3:
+        for a_ in np.linspace(0, 2 * np.pi, n, endpoint=False):
+            p = c + arr((np.cos(a_) * r, -1.6 * K, np.sin(a_) * r))
+            spike(gg, p, p + arr((np.cos(a_) * 1.6, -0.6, np.sin(a_) * 1.6)) * K, 0.35 * K, M_STEEL)
+        gg.box(c + arr((r * 0.55, -0.2 * K, 0)), (0.2 * K, 0.5 * K, 2.0 * K), GLOW)
+    return list(BODY) + ["arm_n", "arm_f", "arm_n.ball", "stacks", "hose", "item_n", "item_f", "manip"]
+
+
+def millstones(G, A, t, g="m"):
+    """Колёса-жернова: a millstone on an axle at each foot's outer side, as tall as the shin: I — the stone with its
+    grooves; II — an iron band round it; III — spikes off the band."""
+    gg = G[g]
+    K = A["at"].get("k", 1.0)
+    for (h, kn, a, s), (lo, hi) in zip(legs_of(A), A["feet"]):
+        R = (3.6 + 0.2 * (t >= 2)) * K
+        zc = (hi[2] if s > 0 else lo[2]) + s * 1.2 * K
+        c = arr(((lo[0] + hi[0]) / 2, R + 0.1, zc))
+        ax = arr((0, 0, s * 1.0))
+        gg.cyl(c - ax * 0.9 * K, c + ax * 0.9 * K, R, FM.STONE, seg=20)
+        for a_ in np.linspace(0, np.pi, 4)[:-1]:                                                         # grooves
+            gg.box(c + ax * 0.92 * K, (2 * R * 0.86, 0.28 * K, 0.1), M_DIRON, rot_z(a_))
+        gg.cyl(c + ax * 0.9 * K, c + ax * 1.4 * K, 1.0 * K, M_IRON, seg=10)                             # the hub
+        sh = lerp(kn, a, 0.45)                                                                             # the fork
+        gg.cyl(sh, c - ax * 0.9 * K + arr((0, 0.6, 0)) * K, 0.6 * K, M_DIRON, seg=6)
+        if t >= 2:
+            gg.cyl(c - ax * 0.95 * K, c + ax * 0.95 * K, R + 0.3 * K, M_DIRON, r1=R + 0.3 * K, seg=20)
+            gg.cyl(c - ax * 1.0 * K, c + ax * 1.0 * K, R - 0.3 * K, FM.STONE, seg=20)
+        if t >= 3:
+            for i in range(10):
+                a_ = 2 * np.pi * i / 10
+                v = arr((np.cos(a_), np.sin(a_), 0))
+                spike(gg, c + v * (R + 0.2 * K), c + v * (R + 1.5 * K), 0.42 * K, M_STEEL)
+    return ["leg_n", "leg_f", "leg_n.ram", "leg_f.ram", "robe", "pelvis", "hammer", "item_n", "item_f", "hand_n", "arm_n"]
+
+
+def poker(G, A, t, g="m"):
+    """Кочерга: a long iron poker held in the near fist along the forearm, its hooked tip forward and down: I — cold
+    iron; II — longer, the tip red-hot; III — a flame on the hook."""
+    gg = G[g]
+    d, u, e = forearm(A)
+    w = A["w"]
+    rad = max(0.9, np.linalg.norm(surface(G, w, e, ("arm_n", "hand_n", "arm_n.ram"), r=0.8) - w))
+    L = 13.0 if t == 1 else 15.5
+    a = w + e * (rad + 0.6) - d * 1.6
+    b = a + d * L
+    gg.cyl(a, a + d * 2.4, 0.85, WOOD, seg=6)                                                            # the grip
+    gg.cyl(a + d * 2.4, b, 0.55, M_IRON, seg=6)
+    hk = unit(d - u * 0.9)
+    tip = b + hk * 2.6
+    gg.cyl(b, tip, 0.55, GLOW if t >= 2 else M_IRON, seg=6)
+    if t >= 2:
+        gg.cyl(b - d * 2.4, b, 0.6, GLOW, seg=6)
+    if t >= 3:
+        flames(G["fx"], tip, 0.8, seed=3)
+    return ["arm_n", "hand_n", "item_n", "arm_n.ram", "chest", "pelvis", "robe", "hammer", "leg_n", "leg_f"]
+
+
+# ---------------------------------------------------------------- Ядра: the window in the breast
+CORE_SKIN = ("chest", "spine", "pelvis", "boiler", "robe")
+
+
+def core(kind):
+    """Ядро: a porthole on the upper breast toward the near side, showing what burns inside — Огненное: embers behind
+    a grate, a lick of flame off its top; Грозовое: a blue glow, arcs crawling over the glass; Котёл-бомба: a big
+    pressure gauge, its needle in the red, a safety valve hissing over it. A core has no levels: I–III drawn alike."""
+    def fn(G, A, t, g="m"):
+        gg = G[g]
+        K = A["at"].get("k", 1.0)
+        y = A["front"][1] + 4.6 * K
+        z = 2.0 * K
+        p = surface(G, arr((-4.0, y, z)), arr((1.0, 0, 0)), CORE_SKIN, r=1.0)
+        n = unit(arr((1.0, 0.0, 0.3)))
+        side = unit(np.cross(n, UP))
+        up = unit(np.cross(side, n))
+        R = 1.9 * K
+        ring = [p + n * 0.62 * K + (up * np.cos(a_) + side * np.sin(a_)) * (R + 0.3 * K) for a_ in np.linspace(0, 2 * np.pi, 8, endpoint=False)]
+        gg.cyl(p - n * 0.3 * K, p + n * 0.6 * K, R + 0.55 * K, M_DIRON, seg=16)                           # the bezel
+        rivets(gg, ring, r=0.24 * K)
+        if kind == "fire":
+            gg.cyl(p + n * 0.5 * K, p + n * 0.7 * K, R, FM.COAL, seg=16)
+            for k in (-1, 0, 1):
+                gg.box(p + n * 0.8 * K + side * k * 0.75 * K, (0.22 * K, 2 * R * 0.95, 0.24 * K), M_DIRON, frame_of(n, up))
+            G["fx"].ell(p + n * 1.2 * K + up * (R + 0.6 * K), (0.5 * K, 0.9 * K, 0.5 * K), FM.FLAME)
+        elif kind == "volt":
+            gg.cyl(p + n * 0.5 * K, p + n * 0.7 * K, R, GH.ENERGY, seg=16)
+            from leaders_h import zigzag
+            for i, v in enumerate((up + side * 0.6, -up + side * 0.9, side * -1.0 + up * 0.2)):
+                zigzag(G["fx"], p + n * 0.8 * K, p + n * 0.9 * K + unit(v) * (R + 0.9 * K), n=3, amp=0.35, seed=i, r=0.14)
+        else:                                                                                             # the boiler-bomb
+            gg.cyl(p + n * 0.5 * K, p + n * 0.75 * K, R, PORC, seg=16)
+            gg.box(p + n * 0.85 * K + (up * 0.5 + side * 0.5) * K, (0.1, 0.3 * K, 0.3 * K), RED)
+            gg.box(p + n * 0.88 * K + up * 0.55 * K + side * 0.3 * K, (0.1, 1.3 * K, 0.16 * K), M_DIRON, frame_of(n, unit(up + side * 0.7)))
+            v = p + up * (R + 1.0 * K) - n * 0.4 * K
+            gg.cyl(v, v + up * 1.4 * K, 0.45 * K, BRASS, seg=8)
+            gg.cyl(v + up * 1.4 * K, v + up * 1.8 * K, 0.8 * K, BRASS, seg=8)
+            G["fx"].ell(v + up * 3.0 * K, (0.9 * K, 1.4 * K, 0.9 * K), FM.STEAM)
+            for k in range(4):
+                gg.box(p - up * (R + 0.8 * K) + side * (k - 1.5) * 0.9 * K + n * 0.2 * K, (0.3 * K, 0.7 * K, 0.6 * K),
+                       RED if k % 2 else Mat(ramp("#2a2406", "#6a5a10", "#b09a1a", "#e8d03a", "#fff090")))
+        return list(CORE_SKIN) + ["item_n", "item_f", "hand_n", "hand_f", "arm_n", "arm_f", "head", "hose", "manip", "pauldron_n"]
+    return fn
+
+
+def bounce(G, info, t, g="m"):
+    """Скачущее ядро (the Gun's): frame_modules' rack of ribbed red-hot balls on the back."""
+    return [k for _, k in FM.r_bounce(G, info, t)]
+
+
+# ---------------------------------------------------------------- the Architect's buildings, deployed (pose "deploy")
+# A construction golem that has deployed (sim: `Unit::deployed`, `Cast::Deploy`) is a building: what it carried folded
+# on its back stands unfolded on the ground in its own cells, the golem in it. The level shows in what it is built of,
+# as in the folded ones: I — logs and planks, II — dressed stone and bronze, III — iron, riveted and spiked.
+def _mat(t):
+    return WOOD if t == 1 else FM.STONE if t == 2 else M_IRON
+
+
+def footing(g, t, x0, x1, z0, z1, front=True):
+    """The golem dug in: a low course round its feet — I a crib of logs and stakes; II a course of stones; III
+    iron plates, spiked along the top. The back is left open (the golem's own body hides it)."""
+    if t == 1:
+        r = 0.9
+        if front:
+            g.cyl(arr((x1, r, z0 - 1.0)), arr((x1, r, z1 + 1.0)), r, WOOD, seg=7)
+        for z in (z0, z1):
+            g.cyl(arr((x0 - 1.0, r * 2.6, z)), arr((x1 + 1.0, r * 2.6, z)), r, WOOD, seg=7)
+            g.cyl(arr((x0 - 1.0, r, z)), arr((x1 + 1.0, r, z)), r, WOOD, seg=7)
+        for x, z in ((x1 + 1.4, z1 + 0.6), (x1 + 1.4, z0 - 0.6), (x0, z1 + 1.3)):
+            g.cyl(arr((x, 0.0, z)), arr((x + 0.4, 5.2, z)), 0.42, WOOD, r1=0.12, seg=5)
+            g.box(arr((x + 0.2, 3.4, z)), (0.9, 0.35, 0.9), ROPE)
+    else:
+        h = 2.6 if t == 2 else 2.4
+        if front:
+            slab(g, arr((x1, h / 2, (z0 + z1) / 2)), (1.6, h, z1 - z0 + 1.6), t)
+        for z in (z0, z1):
+            slab(g, arr(((x0 + x1) / 2, h / 2, z)), (1.6, h, x1 - x0), t, R=rot_y(-np.pi / 2))
+        if t == 2:
+            for x, z in ((x1, z1), (x1, z0)):
+                g.box(arr((x, h + 0.25, z)), (2.0, 0.5, 2.0), BRASS)
+
+
+def d_loopholes(G, A, t, g="m"):
+    """Бойницы, deployed: the tower stands round the Gun to its hips — four faces with slits, merlons on the corners;
+    the Gun fires over it (its reach grows, shots at it do half)."""
+    g = G[g]
+    x0, x1, z0, z1 = A["rear"] - 2.0, 13.0, -11.5, 11.5
+    H = 17.0
+    for c, size, R in ((arr((x1, H / 2, 0)), (1.4, H, z1 - z0), I3), (arr((x0, H / 2, 0)), (1.4, H, z1 - z0), I3),
+                       (arr(((x0 + x1) / 2, H / 2, z1)), (1.4, H, x1 - x0), rot_y(-np.pi / 2)),
+                       (arr(((x0 + x1) / 2, H / 2, z0)), (1.4, H, x1 - x0), rot_y(-np.pi / 2))):
+        slab(g, c, size, t, R=R, spikes=False)
+    for p, R in ((arr((x1 + 0.75, H * 0.62, -4.0)), I3), (arr((x1 + 0.75, H * 0.62, 4.0)), I3),
+                 (arr((x1 - 7.0, H * 0.62, z1 + 0.75)), rot_y(-np.pi / 2)), (arr((x1 - 15.0, H * 0.62, z1 + 0.75)), rot_y(-np.pi / 2))):
+        g.box(p, (0.2, 4.2, 0.8), M_HOLE, R)                                                       # the slits
+        g.box(p - arr((0, 1.6, 0)), (0.25, 0.3, 2.0), M_HOLE, R)
+    mat = _mat(t)
+    for x in (x0, (x0 + x1) / 2, x1):
+        for z in (z0, 0.0, z1):
+            if x == (x0 + x1) / 2 and z == 0.0:
+                continue
+            m = arr((x, H + 1.0, z))
+            g.box(m, (2.0, 2.0, 2.0), mat)
+            if t >= 3:
+                spike(g, m + arr((0, 1.0, 0)), m + arr((0, 2.6, 0)), 0.45, M_STEEL)
+    if t >= 2:
+        g.box(arr((x1 + 0.1, H - 0.6, 0)), (1.6, 0.8, z1 - z0 + 1.6), BRASS if t == 2 else M_DIRON)      # a band
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "aug", "legs", "leg_n", "leg_f"]
+
+
+def d_shieldwall(G, A, t, g="m"):
+    """Щит-стена, deployed: its two slabs planted before the Guard in a shallow V, propped from behind; the wall
+    segments it lays on either side are units of their own."""
+    g = G[g]
+    footing(g, t, -8.0, 9.0, -9.5, 9.5, front=False)
+    for sg in (1, -1):
+        c = arr((24.0, 11.0, sg * 7.5))
+        R = rot_y(sg * 0.38)
+        slab(g, c, (1.6, 22.0, 12.0), t, R=R)
+        g.cyl(c + R @ arr((-0.8, 4.0, 0)), c + arr((-8.0, -11.0, 0)), 0.55, WOOD if t == 1 else M_DIRON, seg=6)   # the prop
+        g.box(c + arr((-8.0, -10.5, 0)), (1.8, 1.0, 1.8), M_IRON)
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "hammer", "legs", "leg_n", "leg_f"]
+
+
+def d_gates(G, A, t, g="m"):
+    """Створки, deployed: a gateway over the Guard — two posts and a lintel above its head — the leaves swung open
+    forward from the posts; its own walk through it, the enemy does not."""
+    g = G[g]
+    hhi = A["head"][1]
+    top = max(hhi[1], A["line"]) + 6.0
+    xp = 1.0
+    mat = _mat(t)
+    for sg in (1, -1):
+        z = sg * 12.0
+        g.box(arr((xp, top / 2, z)), (2.4, top, 2.4), mat if t != 2 else FM.STONE)                    # the posts
+        lf = arr((xp + 6.0, 9.0, z + sg * 2.2))
+        slab(g, lf, (1.0, 16.0, 9.6), 1 if t <= 2 else 3, R=rot_y(-np.pi / 2 - sg * 0.5), spikes=t >= 3)   # a leaf
+        for yy in (3.0, 14.0):                                                                     # its hinges
+            g.cyl(arr((xp + 1.0, yy - 0.8, z + sg * 0.6)), arr((xp + 1.0, yy + 0.8, z + sg * 0.6)), 0.5, M_DIRON, seg=8)
+    g.box(arr((xp, top + 1.0, 0)), (2.8, 2.4, 28.0), mat if t != 2 else FM.STONE)                    # the lintel
+    if t >= 2:
+        g.box(arr((xp + 1.5, top + 1.0, 0)), (0.3, 1.0, 6.0), BRASS)
+    if t >= 3:
+        for z in np.linspace(-12.0, 12.0, 7):
+            spike(g, arr((xp, top + 2.2, z)), arr((xp, top + 4.0, z)), 0.5, M_STEEL)
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "hammer", "legs", "leg_n", "leg_f"]
+
+
+def d_press(G, A, t, g="m"):
+    """Пресс, deployed: the frame on four legs in the ground round the Guard, the weight wound up high over its
+    head; the first enemy beside it is crushed."""
+    g = G[g]
+    hhi = A["head"][1]
+    top = max(hhi[1], A["line"]) + 10.0
+    fm = WOOD if t == 1 else M_DIRON
+    footing(g, t, -8.0, 10.0, -9.5, 9.5)
+    xs, zs = (-9.0, 12.0), (-11.0, 11.0)
+    for x in xs:
+        for z in zs:
+            g.cyl(arr((x, 0.0, z)), arr((x * 0.8, top, z * 0.85)), 0.7, fm, seg=6)
+    for x in xs:
+        g.cyl(arr((x * 0.8, top, -9.6)), arr((x * 0.8, top, 9.6)), 0.8, fm, seg=6)
+    xc = sum(xs) * 0.4
+    g.cyl(arr((xs[0] * 0.8, top, 0)), arr((xs[1] * 0.8, top, 0)), 0.8, fm, seg=6)
+    g.cyl(arr((xc, top + 1.0, 0)), arr((xc, top - 3.0, 0)), 0.45, BRASS if t >= 2 else WOOD, seg=6)     # the screw
+    wy = top - 4.6
+    if t == 1:
+        g.ell(arr((xc, wy, 0)), (3.4, 2.0, 3.4), FM.STONE)
+    elif t == 2:
+        slab(g, arr((xc, wy, 0)), (6.0, 3.0, 7.0), 2)
+    else:
+        g.box(arr((xc, wy, 0)), (6.4, 3.0, 7.4), M_DIRON)
+        g.box(arr((xc + 0.1, wy + 1.1, 0)), (6.5, 0.6, 7.5), M_IRON)
+        for xx in (-2.0, 2.0):
+            for zz in (-2.6, 0.0, 2.6):
+                spike(g, arr((xc + xx, wy - 1.5, zz)), arr((xc + xx, wy - 3.0, zz)), 0.5, M_STEEL)
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "hammer", "aug", "legs", "leg_n", "leg_f"]
+
+
+def d_cauldron(G, A, t, g="m"):
+    """Смоляной котёл, deployed: the pot hung from a tripod before the Gorn over a fire, its spout to the enemy:
+    I — the pot over a few logs; II — bigger, a tipping crank; III — the tar boiling over, the fire high."""
+    g = G[g]
+    s = 1.6 if t == 1 else 1.9
+    c = arr((21.0, 9.5, 6.0))
+    top = c + arr((0, 6.5 * s, 0))
+    for i in range(3):                                                                            # the tripod
+        a_ = 2 * np.pi * i / 3 + 0.9
+        g.cyl(arr((c[0] + np.cos(a_) * 6.5, 0.0, c[2] + np.sin(a_) * 6.5)), top + arr((np.cos(a_), 0, np.sin(a_))) * 0.5,
+              0.6, WOOD if t == 1 else M_DIRON, seg=5)
+    g.cyl(top, c + arr((0, 2.0 * s, 0)), 0.15, CHAIN, seg=4)
+    g.ell(c, (3.0 * s, 2.5 * s, 3.0 * s), WEDGE)                                                  # the pot
+    g.cyl(c + arr((0, 1.7 * s, 0)), c + arr((0, 2.3 * s, 0)), 2.75 * s, M_STEEL, seg=16)
+    g.cyl(c + arr((0, 2.25 * s, 0)), c + arr((0, 2.35 * s, 0)), 2.25 * s, GLOW if t >= 3 else TAR, seg=16)
+    g.cyl(c + arr((2.4, 1.4, 0)) * arr((s, s, 1)), c + arr((4.6, 2.4, 0)) * arr((s, s, 1)), 0.55 * s, M_IRON, r1=0.35 * s, seg=6)
+    for i in range(4):                                                                            # the fire under it
+        a_ = i * np.pi / 4
+        g.cyl(arr((c[0] - np.cos(a_) * 2.6, 0.5, c[2] - np.sin(a_) * 2.6)), arr((c[0] + np.cos(a_) * 2.6, 0.5, c[2] + np.sin(a_) * 2.6)),
+              0.45, WOOD, seg=5)
+    for i, (dx, dz) in enumerate(((0.0, 0.0), (1.2, 0.8), (-1.0, -0.6))):
+        flames(G["fx"], arr((c[0] + dx, 1.4, c[2] + dz)), 1.1 + 0.3 * (t - 1) - 0.3 * i, seed=5 + i)
+    if t >= 2:
+        piv = c + arr((0, 0.4, 3.2 * s))
+        g.cyl(piv - arr((0, 0, 0.4)), piv + arr((0, 0, 0.6)), 0.6, BRASS, seg=8)
+        g.cyl(piv + arr((0, 0, 0.4)), piv + arr((-2.0, 3.5, 0.4)), 0.35, M_DIRON, seg=6)
+    if t >= 3:
+        for i, o in enumerate(((-0.8, 0.4), (0.9, -0.6), (0.2, 1.2))):
+            G["fx"].ell(c + arr((o[0], 2.5 * s + 0.3 + i * 0.25, o[1])), (0.5, 0.35, 0.5), GLOW)
+        for i, o in enumerate(((0.5, 7.0, -0.5), (-1.0, 9.5, 0.6))):
+            G["fx"].ell(c + arr(o), (1.3, 1.7, 1.3), Mat(ramp("#1a1614", "#2e2622", "#4a3e36", "#6a5a4e", "#8c7a6c"), dither=True))
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "hammer", "aug", "legs", "leg_n", "leg_f"]
+
+
+def d_tower(G, A, t, g="m"):
+    """Громовая вышка, deployed: the lattice mast stood up behind the Sage, high over its head, on guy ropes to
+    stakes; the ball on top strikes the nearest enemy. I — timber; II — iron on a stone foot; III — the ball alive."""
+    g = G[g]
+    base = arr((A["rear"] - 3.0, 0.0, -2.0))
+    H = max(A["head"][1][1], A["line"]) + 16.0
+    top = base + arr((0, H, 0))
+    mat = WOOD if t == 1 else M_IRON
+    legs = []
+    for i in range(3):
+        a_ = 2 * np.pi * i / 3 + 0.5
+        o = arr((np.cos(a_), 0, np.sin(a_)))
+        legs.append((base + o * 3.0, top + o * 0.6))
+    for a, b in legs:
+        g.cyl(a, b, 0.4, mat, seg=5)
+    for k in np.linspace(0.08, 0.92, 9):
+        ring = [lerp(a, b, k) for a, b in legs]
+        ring2 = [lerp(a, b, k + 0.09) for a, b in legs]
+        for i in range(3):
+            g.cyl(ring[i], ring[(i + 1) % 3], 0.22, mat, seg=4)
+            if k < 0.85:
+                g.cyl(ring[i], ring2[(i + 1) % 3], 0.18, mat, seg=4)
+    if t >= 2:
+        slab(g, base + arr((0, 1.2, 0)), (6.0, 2.4, 6.0), 2)
+    for p in (arr((base[0] - 6.0, 0, base[2] + 9.0)), arr((base[0] + 4.0, 0, base[2] + 11.0)), arr((base[0] - 7.0, 0, base[2] - 8.0))):
+        g.cyl(lerp(base, top, 0.72), p + arr((0, 1.0, 0)), 0.14, ROPE, seg=4)                      # the guys
+        g.cyl(p, p + arr((0.2, 1.6, 0)), 0.4, WOOD if t == 1 else M_DIRON, seg=5)
+    g.ell(top + arr((0, 1.8, 0)), (2.2, 2.2, 2.2), COPPER)
+    g.cyl(top, top + arr((0, 0.5, 0)), 1.3, PORC, seg=8)
+    if t >= 2:
+        g.cyl(top + arr((0, 3.6, 0)), top + arr((0, 6.0, 0)), 0.2, COPPER, r1=0.05, seg=5)          # the rod
+    if t >= 3:
+        G["fx"].ell(top + arr((0, 1.8, 0)), (1.3, 1.3, 1.3), GH.ENERGY)
+        from leaders_h import zigzag
+        for i, o in enumerate(((3.0, 1.6, 1.0), (-2.6, 2.6, -0.8), (0.8, 3.4, 2.0))):
+            zigzag(G["fx"], top + arr((0, 1.8, 0)), top + arr((0, 1.8, 0)) + arr(o), n=3, amp=0.4, seed=50 + i, r=0.16)
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "aug", "manip", "legs", "leg_n", "leg_f"]
+
+
+def d_crane(G, A, t, g="m"):
+    """Подъёмная стрела, deployed: the post planted behind the Mechanic, the jib raised out over its head to the
+    front, the hook hanging before it, an outrigger dug in behind; it sets a golem beside it down elsewhere."""
+    g = G[g]
+    mat = WOOD if t == 1 else M_IRON
+    post0 = arr((A["rear"] - 2.5, 0.0, 3.0))
+    post1 = arr((A["rear"] - 2.5, max(A["line"], A["head"][1][1]) + 8.0, 3.0))
+    g.cyl(post0, post1, 0.85, mat, seg=6)
+    tip = arr((17.0, post1[1] + 5.0, 4.0))
+    if t == 1:
+        g.cyl(post1, tip, 0.6, WOOD, seg=6)
+    else:
+        nrm = unit(np.cross(tip - post1, arr((0, 0, 1.0)))) * 0.9
+        a0, a1, b0, b1 = post1 + nrm, tip + nrm * 0.4, post1 - nrm, tip - nrm * 0.4
+        g.cyl(a0, a1, 0.3, M_IRON, seg=5)
+        g.cyl(b0, b1, 0.3, M_IRON, seg=5)
+        for k in np.linspace(0, 1, 9)[:-1]:
+            g.cyl(lerp(a0, a1, k), lerp(b0, b1, k + 1 / 8), 0.18, M_IRON, seg=4)
+        g.cyl(tip - arr((0, 0, 0.3)), tip + arr((0, 0, 0.3)), 1.0, BRASS, seg=12)
+        g.cyl(post0 + arr((0.3, 6.0, 0)) - arr((0, 0, 1.2)), post0 + arr((0.3, 6.0, 0)) + arr((0, 0, 1.2)), 1.1, M_DIRON, seg=10)
+    out = arr((post0[0] - 8.0, 0.0, post0[2]))
+    g.cyl(lerp(post0, post1, 0.45), out + arr((0, 0.6, 0)), 0.5, mat, seg=6)                      # the outrigger
+    g.box(out + arr((0, 0.6, 0)), (2.4, 1.2, 2.4), M_DIRON if t >= 2 else WOOD)
+    g.cyl(post1, out + arr((0, 1.2, 0)), 0.2, ROPE, seg=4)                                       # the back stay
+    hook = tip - arr((0, 16.0, 0))
+    g.cyl(tip, hook, 0.16, ROPE if t == 1 else CHAIN, seg=4)
+    if t < 3:
+        g.cyl(hook, hook - arr((0, 1.3, 0)), 0.4, M_DIRON, seg=6)
+        for a_ in np.linspace(np.pi, 2.2 * np.pi, 6):
+            g.ell(hook - arr((0, 2.4, 0)) + arr((np.cos(a_), np.sin(a_), 0)) * 1.1, (0.38, 0.38, 0.38), M_IRON)
+    else:
+        g.box(hook - arr((0, 0.6, 0)), (1.8, 1.3, 1.3), M_DIRON)
+        for sg in (1, -1):
+            spike(g, hook - arr((0, 1.0, 0)) + arr((sg * 0.7, 0, 0)), hook - arr((0, 3.6, 0)) + arr((sg * 1.8, 0, 0)), 0.5, M_STEEL)
+        g.box(out + arr((0, 2.4, 0)), (3.0, 2.4, 3.0), FM.STONE)                                  # the counterweight
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "aug", "manip", "legs", "leg_n", "leg_f"]
+
+
+def d_forge(G, A, t, g="m"):
+    """Полевая кузня, deployed: the brick hearth set down before the Mechanic, its mouth glowing, the stovepipe up;
+    an anvil on a stump beside it. II — bellows; III — white-hot, sparks off the anvil."""
+    g = G[g]
+    c = arr((14.0, 3.0, 5.0))
+    slab(g, c, (6.0, 6.0, 6.0), 2)
+    g.box(c + arr((3.05, -0.6, 0)), (0.2, 2.4, 3.0), M_HOLE)                                      # the mouth, to the front
+    g.box(c + arr((3.0, -0.8, 0)), (0.25, 1.8, 2.4), GLOW)
+    G["fx"].ell(c + arr((3.4, -0.6, 0)), (0.3, 1.0, 1.3), GLOW)
+    g.cyl(c + arr((-1.6, 3.0, -1.6)), c + arr((-1.8, 13.0, -1.6)), 0.7, M_DIRON, seg=8)            # the stovepipe
+    g.cyl(c + arr((-1.8, 13.0, -1.6)), c + arr((-1.8, 13.6, -1.6)), 1.15, M_IRON, seg=8)
+    G["fx"].ell(c + arr((-1.6, 15.8, -1.6)), (1.2, 1.6, 1.2), Mat(ramp("#1a1614", "#2e2622", "#4a3e36", "#6a5a4e", "#8c7a6c"), dither=True))
+    st = arr((14.0, 0.0, -6.0))
+    g.cyl(st, st + arr((0, 3.2, 0)), 1.6, WOOD, seg=10)                                            # the stump
+    an = st + arr((0, 4.0, 0))
+    g.box(an, (3.0, 1.0, 1.6), M_DIRON)
+    g.cyl(an + arr((1.5, 0.1, 0)), an + arr((3.2, 0.2, 0)), 0.5, M_DIRON, r1=0.12, seg=6)
+    g.box(an + arr((0, 0.52, 0)), (3.0, 0.06, 1.6), GLOW if t >= 3 else EDGE)
+    if t >= 2:
+        b = c + arr((-1.0, -1.4, 4.2))
+        g.solid([b + arr((-1.6, 0.9, -0.6)), b + arr((-1.6, -0.9, -0.6)), b + arr((-1.6, 0.9, 0.6)), b + arr((-1.6, -0.9, 0.6)),
+                 b + arr((1.4, 0.2, 0)), b + arr((1.4, -0.2, 0))], [[0, 1, 3, 2], [0, 2, 4], [1, 3, 5], [0, 1, 5, 4], [2, 3, 5, 4]], LEATHER)
+        g.box(b + arr((-1.7, 0, 0)), (0.3, 2.0, 1.4), WOOD)
+    if t >= 3:
+        GH.sparks(G["fx"], an + arr((0.4, 1.2, 0.0)), n=7, spread=2.0, seed=14, big=False)
+    return list(BODY) + ["stacks", "hose", "arm_f", "arm_n", "item_f", "item_n", "aug", "manip", "legs", "leg_n", "leg_f"]
+
+
+DEPLOYED = {"w_tower": d_loopholes, "w_wall": d_shieldwall, "w_gate": d_gates, "w_press": d_press,
+            "w_pitch": d_cauldron, "w_thunder": d_tower, "w_boom": d_crane, "w_forge": d_forge}
+
+
 WEAPONS = {"turret": turret, "claw": claw, "rockets": rockets, "harpoon": harpoon, "chainsaw": chainsaw,
            "piledriver": piledriver, "scythe": scythe, "flail": flail, "ram": ram_nose, "spark": spark_hammer,
            "torch": torch, "rod": rod, "hot": hot, "tracks": tracks, "c_saw": sawlegs, "a_spring": spring,
            "a_mirror": reflector, "anchor": anchor, "magnet": magnet, "w_tower": b_loopholes,
            "w_wall": b_shieldwall, "w_gate": b_gates, "w_press": b_press, "w_pitch": b_cauldron,
-           "w_thunder": b_tower, "w_boom": b_crane, "w_forge": b_forge}
+           "w_thunder": b_tower, "w_boom": b_crane, "w_forge": b_forge,
+           "nozzles": nozzles, "whirl": fan, "dome": dome, "mill": millstones, "poker": poker,
+           "fire": core("fire"), "volt": core("volt"), "bombcore": core("bombcore")}
 # the run puts a module of `for: []` on golems only (run.rs, `fits`): the leaders who are men — the Inventor, the
 # Maniac, the Architect — carry only what names them (the coil, the catapult)
 ANY = ("Страж", "Мудрец", "Горн", "Орудие", "Механик", "Каменщик", "Отец колосса")
@@ -1282,16 +1743,22 @@ ON = {"turret": ANY, "claw": ANY, "rockets": ANY, "gatling": ("Орудие",), 
       "tracks": ANY, "c_saw": ANY, "a_spring": ANY, "a_mirror": ANY, "anchor": ("Страж",), "magnet": ("Горн",),
       "buffer": ("Орудие",), "w_tower": ("Орудие",), "w_wall": ("Страж",), "w_gate": ("Страж",),
       "w_press": ("Страж",), "w_pitch": ("Горн",), "w_thunder": ("Мудрец",), "w_boom": ("Механик",),
-      "w_forge": ("Механик",)}
+      "w_forge": ("Механик",),
+      # the rare modules on any golem (the bouncing ball on the Gun) and the cores in any golem's breast
+      "nozzles": ANY, "whirl": ANY, "dome": ANY, "mill": ANY, "poker": ANY, "bounce": ("Орудие",),
+      "fire": ANY, "volt": ANY, "bombcore": ANY}
 # drawn off the frame's own build (frame_modules.golem's info), not off the anchors
-ON_INFO = {"gatling": gatling, "a_coil": coil, "c_catapult": catapult, "buffer": breaker}
+ON_INFO = {"gatling": gatling, "a_coil": coil, "c_catapult": catapult, "buffer": breaker, "bounce": bounce}
 
 
-def put(G, info, key, t, guard=False, g="m", frame=None):
-    """Bolt the weapon `key` at level t on a body built by frame_modules.golem (or the Guard's guard_idle)."""
+def put(G, info, key, t, guard=False, g="m", frame=None, deployed=False):
+    """Bolt the weapon `key` at level t on a body built by frame_modules.golem (or the Guard's guard_idle); a building
+    deployed stands unfolded on the ground instead (DEPLOYED)."""
     if key in ON_INFO:
         return [(g, p) for p in ON_INFO[key](G, info, t, g)]
     A = anchors(G, info, guard, frame)
+    if deployed and key in DEPLOYED:
+        return [(g, p) for p in DEPLOYED[key](G, A, t, g)]
     k = A["at"].get("k", 1.0) if key in PIVOT else 1.0                  # what lies on the body's skin keeps its size
     if k == 1.0:
         allow = WEAPONS[key](G, A, t, g)
@@ -1308,15 +1775,15 @@ def put(G, info, key, t, guard=False, g="m", frame=None):
     return [(g, p) for p in allow]
 
 
-def parts(frame, key, t=1, A=None):
+def parts(frame, key, t=1, A=None, deployed=False):
     """The frame wearing the weapon: (G, allow)."""
     if frame == "Страж":
         import guard_modules as GM
         import humanoid as HM
         G, info = HM.guard_idle(GM.P)
-        return G, list(HM.ALLOWED) + put(G, info, key, t, guard=True, g="m_w", frame=frame)
+        return G, list(HM.ALLOWED) + put(G, info, key, t, guard=True, g="m_w", frame=frame, deployed=deployed)
     G, info, allow = FM.golem(frame, A=A)
-    return G, allow + put(G, info, key, t, frame=frame)
+    return G, allow + put(G, info, key, t, frame=frame, deployed=deployed)
 
 
 def render_of(frame, G, k):
@@ -1334,8 +1801,11 @@ if __name__ == "__main__":
     import sys
     from PIL import Image
     from paths import out
-    frames = [sys.argv[1]] if len(sys.argv) > 1 else ["Страж", "Орудие"]
-    keys = sys.argv[2:]
+    # python3 weapon_modules.py [frame [keys…]] [--deploy]: --deploy shows the buildings unfolded (pose "deploy")
+    dep = "--deploy" in sys.argv
+    argv = [a for a in sys.argv[1:] if not a.startswith("--")]
+    frames = argv[:1] or ["Страж", "Орудие"]
+    keys = argv[1:]
     rows = []
     for frame in frames:
         for key in (keys or [k for k, fr in ON.items() if frame in fr]):
@@ -1343,7 +1813,7 @@ if __name__ == "__main__":
                 continue
             row = []
             for t in (1, 2, 3):
-                G, allow = parts(frame, key, t)
+                G, allow = parts(frame, key, t, deployed=dep)
                 im = render_of(frame, G, 2.4).image(1)
                 bb = im.getbbox()
                 row.append(im.crop((bb[0] - 4, bb[1] - 4, bb[2] + 4, bb[3] + 4)))

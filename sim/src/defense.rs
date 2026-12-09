@@ -345,6 +345,14 @@ impl Defense {
         Self::with(run, bt)
     }
 
+    /// The game's: at a level of Heat, what the player has not opened yet kept out of the trader's goods and the
+    /// leader's growth, the battle's log on (its picture; the game empties it as it reads each round).
+    pub fn for_game(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Defense {
+        let run = Run::start(class, leader, seed, heat, locked);
+        let bt = Battle::new(seed).endless().with_log();
+        Self::with(run, bt)
+    }
+
     fn with(mut run: Run, bt: Battle) -> Defense {
         run.path.clear();
         let r = data::defense();
@@ -862,7 +870,7 @@ impl Defense {
     /// The swarm's body as it hatches now.
     fn swarm_body(&mut self) -> Template {
         if self.body.is_none() {
-            let m = Member { id: u32::MAX, t: data::osob(), broken: false, mods: vec![], levels: vec![] };
+            let m = Member { id: u32::MAX, t: data::osob(), broken: false, mods: vec![], levels: vec![], core: String::new() };
             self.body = Some(self.run.body(&m));
         }
         self.body.clone().unwrap()

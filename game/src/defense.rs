@@ -1,0 +1,1043 @@
+//! The defense on the screen (docs/DEFENSE.md, stage 2): one endless battle at the player's base, fought as it is
+//! shown. The simulation (sim::defense) steps a round whenever the picture is about to run out of rounds, so an
+//! order given now — a building put down, a golem cast, a good bought — is in the very next round. The record keeps
+//! only a window of the last rounds (`KEEP`): the battle has no end but the core's fall.
+//!
+//! On the screen: the field with the base on it; the top — the wave, what holds the army, the money; the bottom —
+//! what can be built (a card each, the building in it), the Foundry's casting, «В атаку!», Зов, the trader; a building
+//! picked — its panel (its level up, a ruin built again). A wave broken stops the picture for the player to build,
+//! its account told; after a boss the leader grows; the trader's stall opens over the field.
+
+use crate::assets::{Align, Assets};
+use crate::gfx::Image;
+use crate::playback::{self, Record, State, FR};
+use crate::render::{self, Place};
+use crate::text::{t, tf};
+use crate::ui::{self, At, Key, Rect, Ui, EDGE, GOLD, INK, MUTED, PALE, RED};
+use crate::Demo;
+use sim::data;
+use sim::defense::{Defense, Order, CASTABLE, MAX_LEVEL};
+use sim::model::Trait;
+use sim::run::{Class, Find, Kind, Target, BOSS_EVERY};
+
+/// Rounds the record keeps: the one shown, the one before it (what still plays out of it), the next.
+const KEEP: usize = 3;
+/// How long a corpse lies in the picture (rounds): the dead of many waves would cover the field.
+const CORPSE: u32 = 16;
+/// The waves to hold for the line to count as held (DEFENSE.md: the third boss).
+pub const HOLD: u32 = 15;
+/// The bottom bar's height and the top bar's (the field between them answers the mouse).
+pub const BAR: i32 = 104;
+const TOP: i32 = 44;
+
+/// What opens over the field (the battle waits under it).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Panel {
+    None,
+    Trader,
+    Growth,
+}
+
+/// What the screen asks of the game.
+pub enum Do {
+    /// The core has fallen and its fall has played out.
+    Over,
+}
+
+pub struct Live {
+    pub d: Defense,
+    /// Rounds let go from the front of the record's window, and every round pushed.
+    pub first: u32,
+    pushed: u32,
+    /// The pushed round each body was first seen dead in.
+    died: Vec<Option<u32>>,
+    /// The pushed rounds after which the picture stops for the player (a wave broken).
+    stops: Vec<u32>,
+    /// A building being placed (its key); the building picked (its index in `Defense::buildings`).
+    pub placing: Option<String>,
+    pub picked: Option<usize>,
+    pub panel: Panel,
+    /// The trader's good being given a place (its index).
+    pub buying: Option<usize>,
+    /// The last wave's account while it shows: when it came up, which summary; the trader came with it.
+    pub told: Option<(f32, usize, bool)>,
+    /// Buildings ordered and not yet in the picture: drawn as they will stand.
+    pub fresh: Vec<Place>,
+    /// The waves broken as the picture has them (the sim is a round ahead).
+    pub shown_broken: u32,
+    pub seed: u64,
+}
+
+impl Live {
+    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Live {
+        let mut d = Defense::for_game(class, leader, seed, heat, locked);
+        d.strategy = sim::defense::Strategy::Mixed;
+        Live {
+            d,
+            first: 0,
+            pushed: 0,
+            died: vec![],
+            stops: vec![],
+            placing: None,
+            picked: None,
+            panel: Panel::None,
+            buying: None,
+            told: None,
+            fresh: vec![],
+            shown_broken: 0,
+            seed,
+        }
+    }
+
+    pub fn class(&self) -> Class {
+        self.d.run.class
+    }
+
+    /// The picture begun: an empty record, the first round fought.
+    pub fn begin(&mut self, demo: &mut Demo) {
+        let mut rec = Record::live(&self.d.bt, self.seed);
+        rec.veins = self.d.veins.iter().map(|&(x, y, _)| (x, y)).collect();
+        demo.rec = rec;
+        demo.sparks = (vec![], vec![]);
+        demo.cues = vec![];
+        demo.view.frame = 0.0;
+        demo.view.paused = false;
+        demo.view.end = None;
+        demo.view.place = None;
+        demo.view.picked = None;
+        demo.view.fresh.clear();
+        self.step(demo);
+    }
+
+    /// The states as the picture shows them: a building's level, a ruin built again gone (it stands in a new body),
+    /// the long dead let go.
+    fn patch(&self, sts: &mut [State]) {
+        for b in &self.d.buildings {
+            if let Some(s) = sts.get_mut(b.unit) {
+                s.level = b.level;
+            }
+        }
+        for (u, s) in sts.iter_mut().enumerate() {
+            let Some(unit) = self.d.bt.units.get(u) else { continue };
+            if unit.t.has(Trait::Building) {
+                if !s.alive && !self.d.buildings.iter().any(|b| b.unit == u) {
+                    s.present = false;
+                }
+                continue;
+            }
+            if self.died.get(u).copied().flatten().is_some_and(|r| self.pushed > r + CORPSE) {
+                s.present = false;
+            }
+        }
+    }
+
+    /// One round of the defense fought and put in the picture.
+    fn step(&mut self, demo: &mut Demo) {
+        let mut before = playback::states(&self.d.bt);
+        self.patch(&mut before);
+        let going = self.d.step();
+        self.pushed += 1;
+        self.died.resize(self.d.bt.units.len(), None);
+        for (u, unit) in self.d.bt.units.iter().enumerate() {
+            if !unit.alive && self.died[u].is_none() {
+                self.died[u] = Some(self.pushed);
+            }
+        }
+        let mut after = playback::states(&self.d.bt);
+        self.patch(&mut after);
+        let rec = &mut demo.rec;
+        let r = rec.push(&self.d.bt, before, after, 0) / FR;
+        if let Some(l) = self.d.bt.log.as_mut() {
+            l.clear();
+        }
+        if !going {
+            rec.outcome = sim::Outcome { winner: Some(1), rounds: self.pushed, hp_left: [0.0, 1.0] };
+        }
+        let (nums, fx) = rec.sparks_in(r as usize..r as usize + 1);
+        demo.sparks.0.extend(nums);
+        demo.sparks.1.extend(fx);
+        demo.cues.extend(rec.cues_in(r as usize..r as usize + 1));
+        // a wave broken: the picture stops at the end of this round for the player to build
+        if std::mem::take(&mut self.d.pause) {
+            self.stops.push(self.pushed);
+        }
+        self.fresh.clear();
+    }
+
+    /// Before a tick: the record runs ahead of the picture by at least a round (none past the core's fall).
+    pub fn feed(&mut self, demo: &mut Demo) {
+        while !self.d.over && demo.view.frame as i32 + demo.view.speed as i32 + 2 >= demo.rec.frames() {
+            self.step(demo);
+        }
+    }
+
+    /// After a tick: the oldest round let go once the picture is past it; the picture stopped where a wave was broken;
+    /// the end once the core's fall has played out.
+    pub fn after(&mut self, demo: &mut Demo, now: f32) -> Option<Do> {
+        while demo.rec.rounds.len() > KEEP && demo.view.frame as i32 >= 2 * FR {
+            demo.rec.drop_first();
+            self.first += 1;
+            demo.view.frame -= FR as f32;
+            for n in &mut demo.sparks.0 {
+                n.start -= FR;
+                n.end -= FR;
+            }
+            demo.sparks.0.retain(|n| n.end > -FR);
+            for e in &mut demo.sparks.1 {
+                e.start -= FR;
+            }
+            demo.sparks.1.retain(|e| e.start > -2 * FR);
+            for c in &mut demo.cues {
+                c.frame -= FR;
+            }
+            demo.cues.retain(|c| c.frame > -FR);
+        }
+        // the round a stop is after: pushed round k is the record's k - first - 1
+        if let Some(&s) = self.stops.first() {
+            let end = (s as i32 - self.first as i32) * FR - 1;
+            if demo.view.frame as i32 >= end {
+                self.stops.remove(0);
+                demo.view.frame = end as f32;
+                demo.view.paused = true;
+                self.shown_broken = self.d.broken;
+                if let Some(i) = self.d.summaries.len().checked_sub(1) {
+                    self.told = Some((now, i, self.d.shop.is_some() && self.d.trader_until > self.d.bt.round));
+                }
+                if !self.d.growth.is_empty() {
+                    self.panel = Panel::Growth;
+                }
+            }
+        }
+        if self.d.over && demo.view.frame as i32 >= demo.rec.frames() + 20 {
+            return Some(Do::Over);
+        }
+        None
+    }
+
+    /// The cell under a point of the field (its art pixels), and a building of footprint `f` centred on it.
+    pub fn cell_at(fx: f32, fy: f32, f: i32) -> (i32, i32) {
+        let cx = (fx - playback::X0) / playback::CW;
+        let cy = (fy - playback::Y0) / playback::CH;
+        ((cx - f as f32 / 2.0 + 0.5).floor() as i32, (cy - f as f32 / 2.0 + 0.5).floor() as i32)
+    }
+
+    /// The building standing (or fallen) under a point of the field.
+    pub fn building_at(&self, fx: f32, fy: f32) -> Option<usize> {
+        let (cx, cy) = (((fx - playback::X0) / playback::CW).floor() as i32, ((fy - playback::Y0) / playback::CH).floor() as i32);
+        self.d.buildings.iter().enumerate().rev().find_map(|(b, bl)| {
+            let u = &self.d.bt.units[bl.unit];
+            (cx >= u.x && cx < u.x + u.fp() && cy >= u.y && cy < u.y + u.fp()).then_some(b)
+        })
+    }
+
+    /// The ghost of the building being placed at a point of the field.
+    pub fn ghost(&self, fx: f32, fy: f32) -> Option<Place> {
+        let key = self.placing.as_ref()?;
+        let f = sim::battle::footprint(data::building(key).body.size);
+        let (x, y) = Self::cell_at(fx, fy, f);
+        Some(Place { key: key.clone(), x, y, fp: f, ok: self.d.can_build(key, x, y), zone: sim::battle::ZONE })
+    }
+
+    /// An order given: true if it was taken.
+    pub fn order(&mut self, o: Order) -> bool {
+        let place = match &o {
+            Order::Build { key, x, y } => Some(Place { key: key.clone(), x: *x, y: *y, fp: sim::battle::footprint(data::building(key).body.size), ok: true, zone: 0 }),
+            _ => None,
+        };
+        let ok = self.d.order(o);
+        if let (true, Some(p)) = (ok, place) {
+            self.fresh.push(p);
+        }
+        ok
+    }
+
+    /// The wave the screen speaks of: the one on the field (or last sent), and the one to come.
+    pub fn wave_line(&mut self) -> (String, String) {
+        let c = self.d.coming();
+        let kind = |k: Kind| t(match k {
+            Kind::Boss => "def.kind.boss",
+            Kind::Elite => "def.kind.elite",
+            _ => "def.kind.fight",
+        });
+        let n = self.d.wave;
+        if n == 0 {
+            let sub = tf("def.first", &[("f", &t(&format!("faction.{}", c.faction))), ("r", &self.d.next_wave.saturating_sub(self.d.bt.round))]);
+            return (t("def.calm"), sub);
+        }
+        let k = match n % BOSS_EVERY {
+            0 => Kind::Boss,
+            sim::defense::ELITE_AT => Kind::Elite,
+            _ => Kind::Fight,
+        };
+        let act = ((n - 1) / BOSS_EVERY) as usize;
+        let f = self.d.run.acts.get(act).cloned().unwrap_or_default();
+        let mut sub = format!("{} · {}", t(&format!("faction.{f}")), kind(k));
+        if let Some(dk) = &self.d.design {
+            sub.push_str(&format!(" · {}", t(&format!("design.{f}.{dk}"))));
+        }
+        let _ = c;
+        (tf("def.wave", &[("n", &n)]), sub)
+    }
+}
+
+// ---------------------------------------------------------------- the screen
+
+/// What the defense screen asks for (the game does it).
+pub enum Act {
+    Place(String),
+    Build(String, i32, i32),
+    Pick(Option<usize>),
+    Upgrade(usize),
+    Restore(usize),
+    Cast(String),
+    Charge,
+    Call,
+    Panel(Panel),
+    Buy(usize, Option<Target>),
+    Choose(usize),
+    BuyArtifact(usize),
+    Reroll,
+    Grow(String),
+    Pause,
+    Speed,
+}
+
+fn ci(c: Class) -> usize {
+    match c {
+        Class::Foundry => 0,
+        Class::Swarm => 1,
+    }
+}
+
+fn currency_icon(c: Class) -> &'static str {
+    match c {
+        Class::Foundry => "glyph/металл",
+        Class::Swarm => "glyph/биомасса",
+    }
+}
+
+fn accent(c: Class) -> [u8; 3] {
+    match c {
+        Class::Foundry => [255, 190, 110],
+        Class::Swarm => ui::ACID2,
+    }
+}
+
+/// A building's picture at half its size, for its card (made once a key).
+fn thumb(a: &Assets, key: &str) -> Option<Image> {
+    let s = a.sprites.get(&render::building_sprite(key, 1, false))?;
+    Some(s.img.halved())
+}
+
+/// The top of the screen: the wave on the left; the money, what holds the army and the speed to the right.
+fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, speed: u32) -> Option<Act> {
+    let cls = l.class();
+    ui.at(cv, At::TopLeft);
+    match cls {
+        Class::Foundry => ui.piece(cv, a, "foundry/wing", Rect::new(0, 0, cv.w, TOP), 1.0),
+        Class::Swarm => render::across(cv, a, "swarm/wing", 0),
+    }
+    let (title, sub) = l.wave_line();
+    let w = a.fonts["title24"].width(&title);
+    let c = match cls {
+        Class::Foundry => ui::TITLE_F,
+        Class::Swarm => ui::TITLE_S,
+    };
+    ui::heading(cv, a, &title, 16, 8, 24, c, Align::Left);
+    ui::text(cv, a, &sub, 16 + w + 16, 14, accent(cls), Align::Left);
+    let mut act = None;
+    ui.at(cv, At::TopRight);
+    // the speed: the pause and ×1/×2/×4
+    let pr = Rect::new(904, 8, 46, 28);
+    let (po, _) = ui.hot("d_pause", pr);
+    cv.fill(pr.x, pr.y, pr.w, pr.h, if paused { [120, 60, 30, 230] } else { [20, 16, 20, if po { 240 } else { 190 }] });
+    if paused {
+        // a play triangle, drawn (the fonts have no ▶)
+        let c = if po { GOLD } else { INK };
+        let (x0, mid) = (pr.cx() - 4, pr.y + pr.h / 2);
+        for col in 0..9 {
+            let half = 7 - col * 7 / 9;
+            cv.fill(x0 + col - 1, mid - half - 1, 1, 2 * half + 3, [EDGE[0], EDGE[1], EDGE[2], 255]);
+        }
+        for col in 0..8 {
+            let half = 6 - col * 6 / 8;
+            cv.fill(x0 + col, mid - half, 1, 2 * half + 1, [c[0], c[1], c[2], 255]);
+        }
+    } else {
+        a.fonts["title16"].draw(cv, "II", pr.cx(), pr.y + 5, if po { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+    }
+    if ui.clicked(pr) {
+        act = Some(Act::Pause);
+    }
+    if po {
+        ui.tooltip(vec![(t("def.pause.tip"), INK)]);
+    }
+    let sr = Rect::new(852, 8, 46, 28);
+    let (so, _) = ui.hot("d_speed", sr);
+    cv.fill(sr.x, sr.y, sr.w, sr.h, [20, 16, 20, if so { 240 } else { 190 }]);
+    a.fonts["title16"].draw(cv, &format!("×{speed}"), sr.cx(), sr.y + 5, if so { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+    if ui.clicked(sr) {
+        act = Some(Act::Speed);
+    }
+    if so {
+        ui.tooltip(vec![(t("def.speed.tip"), INK)]);
+    }
+    let mut x = 838;
+    // the line: the waves broken of fifteen, then the record
+    let held = if l.shown_broken >= HOLD { tf("def.record", &[("n", &l.shown_broken)]) } else { tf("def.held", &[("n", &l.shown_broken), ("all", &HOLD)]) };
+    ui::text(cv, a, &held, x, 14, if l.shown_broken >= HOLD { GOLD } else { MUTED }, Align::Right);
+    let hw = a.fonts["text16"].width(&held);
+    if ui.hot("d_held", Rect::new(x - hw, 8, hw, 28)).0 {
+        ui.tooltip(vec![(t("def.held.tip"), INK)]);
+    }
+    x -= hw + 20;
+    // what holds the army: the Foundry's power and leadership, the swarm's limit
+    let d = &l.d;
+    let mut holds: Vec<(String, String, bool)> = vec![];
+    match cls {
+        Class::Foundry => {
+            let all = data::defense().power - if d.run.burdened(sim::run::Burden::Lean) { 2 } else { 0 };
+            let gen: i32 = d.buildings.iter().filter(|b| !b.ruined && data::building(&b.key).power < 0).map(|b| -data::building(&b.key).power).sum();
+            holds.push((tf("def.power", &[("n", &d.power_free()), ("all", &(all + gen))]), t("def.power.tip"), d.power_free() <= 0));
+            holds.push((tf("bar.lead", &[("n", &d.run.lead_used()), ("all", &d.run.lead_cap())]), t("bar.lead.tip"), d.run.lead_used() >= d.run.lead_cap()));
+        }
+        Class::Swarm => {
+            let n = d.bt.points_of(0);
+            holds.push((tf("bar.limit", &[("n", &n), ("all", &d.run.limit())]), t("def.limit.tip"), n >= d.run.limit()));
+        }
+    }
+    for (i, (s, tip, full)) in holds.iter().enumerate() {
+        ui::text(cv, a, s, x, 14, if *full { GOLD } else { MUTED }, Align::Right);
+        let w = a.fonts["text16"].width(s);
+        if ui.hot(&format!("d_hold{i}"), Rect::new(x - w, 8, w, 28)).0 {
+            ui.tooltip(vec![(tip.clone(), INK)]);
+        }
+        x -= w + 20;
+    }
+    let m = d.run.money.to_string();
+    a.fonts["title16"].draw(cv, &m, x, 13, GOLD, Some(EDGE), Align::Right, 1.0);
+    ui.money_at = (x - a.fonts["title16"].width(&m) / 2 + ui.ox, 30 + ui.oy);
+    x -= a.fonts["title16"].width(&m) + 26;
+    ui.icon(cv, a, currency_icon(cls), x, 12, 2, 1.0);
+    if ui.hot("d_money", Rect::new(x, 8, 26 + a.fonts["title16"].width(&m), 28)).0 {
+        ui.tooltip(vec![(t(&format!("cur.{}", ci(cls))), GOLD), (t(&format!("def.money.tip.{}", ci(cls))), INK)]);
+    }
+    act
+}
+
+/// The words of a building: its name, what it does, what it costs and eats, where it may go.
+fn building_tip(l: &Live, key: &str) -> Vec<(String, [u8; 3])> {
+    let def = data::building(key);
+    let cls = l.class();
+    let mut v = vec![(t(&format!("bld.{key}")), GOLD), (t(&format!("bld.{key}.l")), INK)];
+    let cur = t(&format!("cur.gen.{}", ci(cls)));
+    let mut line = tf("def.price", &[("n", &l.d.price(key)), ("cur", &cur)]);
+    if cls == Class::Foundry && def.power != 0 {
+        line.push_str(" · ");
+        line.push_str(&if def.power > 0 { tf("def.eats", &[("n", &def.power)]) } else { tf("def.gives", &[("n", &-def.power)]) });
+    }
+    v.push((line, MUTED));
+    if def.mine {
+        v.push((t("def.on_vein"), [230, 190, 110]));
+    }
+    if def.leader.is_some() {
+        v.push((t("def.own"), [196, 160, 240]));
+    }
+    if cls == Class::Swarm {
+        v.push((t("def.grown"), MUTED));
+    }
+    v
+}
+
+/// The bottom: a card for each building that can be built, the Foundry's casting, the orders.
+fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(String, Image)>) -> Option<Act> {
+    let cls = l.class();
+    ui.at(cv, At::BottomLeft);
+    let y0 = crate::render::H - BAR;
+    let bar = Rect::new(0, y0, cv.w, BAR);
+    cv.fill(bar.x, bar.y, bar.w, bar.h, [14, 10, 16, 232]);
+    cv.fill(bar.x, bar.y, bar.w, 2, match cls {
+        Class::Foundry => [150, 104, 54, 255],
+        Class::Swarm => [96, 150, 52, 255],
+    });
+    let mut act = None;
+    let d = &l.d;
+    let mut x = 10;
+    for def in d.buildable() {
+        let key = def.key.as_str();
+        let r = Rect::new(x, y0 + 10, 56, 86);
+        let price = d.price(key);
+        let money = d.run.money >= price;
+        let power = cls != Class::Foundry || d.power_free() >= def.power;
+        let own_up = def.leader.is_some() && d.buildings.iter().any(|b| !b.ruined && b.key == key);
+        let on = money && power && !own_up && !d.over;
+        let chosen = l.placing.as_deref() == Some(key);
+        let (over, _, hit) = ui.card(cv, a, cls, &format!("b_{key}"), r, if chosen { "hi" } else if on { "normal" } else { "locked" }, on);
+        if !thumbs.iter().any(|(k, _)| k == key) {
+            if let Some(img) = thumb(a, key) {
+                thumbs.push((key.to_string(), img));
+            }
+        }
+        if let Some((_, img)) = thumbs.iter().find(|(k, _)| k == key) {
+            // the building in the card, its foot on the card's floor, a big one cut at the top
+            let (iw, ih) = (img.w.min(r.w - 6), img.h.min(r.h - 24));
+            let sx = (img.w - iw) / 2;
+            let sy = img.h - ih;
+            cv.blit_region(img, sx, sy, iw, ih, r.cx() - iw / 2, r.y + r.h - 22 - ih, false, if on { 1.0 } else { 0.45 });
+        }
+        let ps = price.to_string();
+        let pw = a.fonts["text16"].width(&ps) + 20;
+        ui.icon(cv, a, currency_icon(cls), r.cx() - pw / 2, r.y + r.h - 19, 1, if on { 1.0 } else { 0.5 });
+        a.fonts["text16"].draw(cv, &ps, r.cx() - pw / 2 + 14, r.y + r.h - 21, if money { GOLD } else { RED }, Some(EDGE), Align::Left, 1.0);
+        if cls == Class::Foundry && def.power != 0 {
+            let pw = if def.power > 0 { format!("−{}", def.power) } else { format!("+{}", -def.power) };
+            a.fonts["text16"].draw(cv, &pw, r.x + r.w - 5, r.y + 3, if power { [150, 200, 255] } else { RED }, Some(EDGE), Align::Right, 1.0);
+        }
+        if over {
+            let mut tip = building_tip(l, key);
+            if !money {
+                tip.push((tf("def.no_money", &[("cur", &t(&format!("cur.gen.{}", ci(cls))))]), RED));
+            } else if !power {
+                tip.push((t("def.no_power"), RED));
+            } else if own_up {
+                tip.push((t("def.own_up"), RED));
+            }
+            ui.tooltip(tip);
+        }
+        if hit {
+            act = Some(Act::Place(key.to_string()));
+        }
+        x += 60;
+    }
+    // the Foundry's casting: a golem each, its price, the queue
+    if cls == Class::Foundry && !data::defense().no_cast.iter().any(|k| k == d.leader()) {
+        x += 10;
+        let font = &a.fonts["text16"];
+        font.draw(cv, &t("def.cast"), x, y0 + 6, MUTED, Some(EDGE), Align::Left, 1.0);
+        if !d.queue.is_empty() || d.buildings.iter().any(|b| b.casting.is_some()) {
+            let n = d.queue.len() + d.buildings.iter().filter(|b| b.casting.is_some()).count();
+            font.draw(cv, &tf("def.queue", &[("n", &n)]), x + CASTABLE.len() as i32 * 44 - 4, y0 + 6, GOLD, Some(EDGE), Align::Right, 1.0);
+        }
+        for (i, key) in CASTABLE.iter().enumerate() {
+            let r = Rect::new(x + i as i32 * 44, y0 + 26, 40, 70);
+            let on = d.can_cast(key);
+            let body = data::unit(key);
+            let (over, _, hit) = ui.card(cv, a, cls, &format!("c_{key}"), r, if on { "normal" } else { "locked" }, on);
+            let mut pic = Image::clear(r.w - 6, r.h - 22);
+            let (pw, ph) = (pic.w, pic.h);
+            crate::screens::small(&mut pic, a, &body, pw / 2, ph - 2, false, !on);
+            cv.blit(&pic, r.x + 3, r.y + 3, false, 1.0);
+            let p = d.cast_price(key);
+            a.fonts["text16"].draw(cv, &p.to_string(), r.cx(), r.y + r.h - 20, if d.run.money >= p { GOLD } else { RED }, Some(EDGE), Align::Center, 1.0);
+            if over {
+                let lead = sim::run::Run::lead_cost(&body);
+                ui.tooltip(vec![
+                    (body.name.to_string(), GOLD),
+                    (tf("def.cast.tip", &[("n", &p), ("cur", &t("cur.gen.0")), ("lead", &lead)]), INK),
+                ]);
+            }
+            if hit {
+                act = Some(Act::Cast(key.to_string()));
+            }
+        }
+    }
+    // the orders, a column pressed to the right
+    ui.at(cv, At::BottomRight);
+    let font = &a.fonts["text16"];
+    let mut by = y0 + 8;
+    let mut button = |ui: &mut Ui, cv: &mut Image, id: &str, label: &str, on: bool, lit: bool, tip: Vec<(String, [u8; 3])>| -> bool {
+        let r = Rect::new(784, by, 166, 28);
+        by += 32;
+        let (over, k) = ui.hot(id, r);
+        let base: [u8; 4] = if !on {
+            [30, 26, 30, 200]
+        } else if lit {
+            [120, 52, 26, 240]
+        } else {
+            [44, 32, 30, (220.0 + 30.0 * k) as u8]
+        };
+        cv.fill(r.x, r.y, r.w, r.h, base);
+        cv.fill(r.x, r.y + r.h - 2, r.w, 2, if on { [200, 140, 70, 255] } else { [60, 54, 56, 255] });
+        font.draw(cv, label, r.cx(), r.y + 5, if !on { PALE } else if over { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+        if over {
+            ui.tooltip(tip);
+        }
+        on && ui.clicked(r)
+    };
+    let cr = d.charge_ready.saturating_sub(d.bt.round);
+    let charge_tip = vec![(t("def.charge.tip"), INK)];
+    let label = if d.charging() || cr == 0 { t("def.charge") } else { tf("def.charge.wait", &[("n", &cr)]) };
+    if button(ui, cv, "d_charge", &label, d.can_charge(), d.charging(), charge_tip) {
+        act = Some(Act::Charge);
+    }
+    let gain = d.call_gain();
+    let pay = (gain as f32 * data::defense().call_pay).round() as i32;
+    if button(ui, cv, "d_call", &tf("def.call", &[("n", &pay)]), gain > 0, false, vec![(t("def.call.tip"), INK)]) {
+        act = Some(Act::Call);
+    }
+    if d.shop.is_some() {
+        let left = d.trader_until.saturating_sub(d.bt.round);
+        let label = tf(&format!("def.trader.{}", ci(cls)), &[("n", &left)]);
+        if button(ui, cv, "d_trader", &label, true, l.panel == Panel::Trader, vec![(t(&format!("def.trader.tip.{}", ci(cls))), INK)]) {
+            act = Some(Act::Panel(if l.panel == Panel::Trader { Panel::None } else { Panel::Trader }));
+        }
+    }
+    // the placing's words over the bar
+    if let Some(key) = &l.placing {
+        ui.at(cv, At::BottomLeft);
+        let s = tf("def.placing", &[("name", &t(&format!("bld.{key}")))]);
+        let w = a.fonts["text16"].width(&s) + 24;
+        cv.fill(10, y0 - 30, w, 24, [14, 10, 16, 220]);
+        a.fonts["text16"].draw(cv, &s, 22, y0 - 27, INK, Some(EDGE), Align::Left, 1.0);
+    }
+    ui.at(cv, At::Middle);
+    act
+}
+
+/// The building picked: its name, level, health, its words; its level up, or the ruin built again.
+fn picked_panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, b: usize) -> Option<Act> {
+    let d = &l.d;
+    let bl = d.buildings.get(b)?;
+    let cls = l.class();
+    let def = data::building(&bl.key);
+    ui.at(cv, At::BottomRight);
+    let r = Rect::new(960 - 300, crate::render::H - BAR - 178, 290, 170);
+    ui::plate(ui, cv, a, cls, r);
+    let font = &a.fonts["text16"];
+    let title = format!("{} {}", t(&format!("bld.{}", bl.key)), crate::screens::roman(bl.level));
+    let tf_ = if a.fonts["title16"].width(&title) <= r.w - 32 { &a.fonts["title16"] } else { font };
+    tf_.draw(cv, &title, r.x + 16, r.y + 12, accent(cls), Some(EDGE), Align::Left, 1.0);
+    let u = &d.bt.units[bl.unit];
+    let state = if bl.ruined { t("def.ruin") } else { tf("def.hp", &[("n", &u.hp.max(0)), ("all", &u.t.hp)]) };
+    font.draw(cv, &state, r.x + 16, r.y + 34, if bl.ruined { RED } else { MUTED }, Some(EDGE), Align::Left, 1.0);
+    let mut y = r.y + 56;
+    for line in font.wrap(&t(&format!("bld.{}.l", bl.key)), r.w - 32).into_iter().take(3) {
+        font.draw(cv, &line, r.x + 16, y, INK, Some(EDGE), Align::Left, 1.0);
+        y += 18;
+    }
+    let mut act = None;
+    let cur = t(&format!("cur.gen.{}", ci(cls)));
+    let by = r.y + r.h - 44;
+    let br = Rect::new(r.x + 16, by, r.w - 32, 30);
+    let (label, on, a2, why) = if bl.ruined {
+        let p = d.restore_price(b);
+        let can = d.restorable(b) && d.run.money >= p;
+        let why = if !d.restorable(b) { t("def.no_restore") } else if d.run.money < p { tf("def.no_money", &[("cur", &cur)]) } else { String::new() };
+        (tf("def.restore", &[("n", &p)]), can, Act::Restore(b), why)
+    } else if bl.level < MAX_LEVEL && !def.core {
+        let p = d.upgrade_price(b);
+        let can = d.run.money >= p && !d.over;
+        (tf("def.upgrade", &[("n", &p), ("lv", &crate::screens::roman(bl.level + 1))]), can, Act::Upgrade(b), if can { String::new() } else { tf("def.no_money", &[("cur", &cur)]) })
+    } else {
+        (t(if def.core { "def.core" } else { "def.max" }), false, Act::Pick(None), String::new())
+    };
+    let (over, k) = ui.hot("d_up", br);
+    cv.fill(br.x, br.y, br.w, br.h, if on { [60, 40, 28, (220.0 + 30.0 * k) as u8] } else { [30, 26, 30, 200] });
+    cv.fill(br.x, br.y + br.h - 2, br.w, 2, if on { [200, 140, 70, 255] } else { [60, 54, 56, 255] });
+    font.draw(cv, &label, br.cx(), br.y + 6, if !on { PALE } else if over { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+    if over && !why.is_empty() {
+        ui.tooltip(vec![(why, RED)]);
+    }
+    if on && ui.clicked(br) {
+        act = Some(a2);
+    }
+    ui.at(cv, At::Middle);
+    act
+}
+
+/// The last wave's account, for a few seconds under the top: broken, what it cost and paid; the trader, if he came.
+fn told(cv: &mut Image, a: &Assets, l: &Live, now: f32) {
+    let Some((t0, i, trader)) = l.told else { return };
+    let age = now - t0;
+    if age > 7.0 {
+        return;
+    }
+    let Some(s) = l.d.summaries.get(i) else { return };
+    let alpha = (7.0 - age).clamp(0.0, 1.0);
+    let cls = l.class();
+    let head = tf("def.broken", &[("n", &s.wave)]);
+    let mut line = tf("def.sum", &[("k", &s.kills), ("l", &s.lost), ("e", &s.earned), ("cur", &t(&format!("cur.gen.{}", ci(cls))))]);
+    if s.lost_buildings > 0 {
+        line.push_str(&tf("def.sum.b", &[("n", &s.lost_buildings)]));
+    }
+    let font = &a.fonts["text16"];
+    let w = font.width(&line).max(a.fonts["title16"].width(&head)) + 40;
+    let (x, y) = (480 - w / 2, TOP + 10);
+    let h = if trader { 70 } else { 50 };
+    cv.fill(x, y, w, h, [12, 8, 14, (220.0 * alpha) as u8]);
+    cv.fill(x, y + h - 2, w, 2, [200, 150, 70, (255.0 * alpha) as u8]);
+    a.fonts["title16"].draw(cv, &head, 480, y + 6, GOLD, Some(EDGE), Align::Center, alpha);
+    font.draw(cv, &line, 480, y + 27, INK, Some(EDGE), Align::Center, alpha);
+    if trader {
+        font.draw(cv, &t(&format!("def.trader.came.{}", ci(cls))), 480, y + 47, accent(cls), Some(EDGE), Align::Center, alpha);
+    }
+}
+
+/// The trader's stall over the field: the goods (a module or a mutation asks where it goes), the artifacts.
+fn trader(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
+    let d = &l.d;
+    let shop = d.shop.as_ref()?;
+    let run = &d.run;
+    let cls = l.class();
+    ui.at(cv, At::Middle);
+    let r = Rect::new(40, 52, 880, 372);
+    ui::plate(ui, cv, a, cls, r);
+    let c = match cls {
+        Class::Foundry => ui::TITLE_F,
+        Class::Swarm => ui::TITLE_S,
+    };
+    ui::heading(cv, a, &t("shop.title"), r.x + 20, r.y + 14, 24, c, Align::Left);
+    let left = d.trader_until.saturating_sub(d.bt.round);
+    ui::text(cv, a, &tf("def.trader.left", &[("n", &left)]), r.x + r.w - 52, r.y + 20, MUTED, Align::Right);
+    let mut act = None;
+    let (cw, gap) = (196, 14);
+    for (i, (o, sold)) in shop.offers.iter().enumerate() {
+        let cr = Rect::new(r.x + 20 + i as i32 * (cw + gap), r.y + 54, cw, 226);
+        let can = !sold && run.money >= o.price;
+        let (_, hit) = crate::screens::offer_card(ui, cv, a, run, &format!("d_off{i}"), cr, o, "normal", !sold);
+        if *sold {
+            crate::screens::sold_stamp(ui, cv, a, cr);
+        } else {
+            crate::screens::price_tag(ui, cv, a, cls, cr.cx(), cr.y + cr.h + 6, o.price, can);
+        }
+        if hit && can {
+            let targets = run.targets(o);
+            act = Some(match (&o.find, targets.len()) {
+                (Find::Module(_) | Find::Mutation(_), n) if n > 1 => Act::Choose(i),
+                _ => Act::Buy(i, targets.first().cloned()),
+            });
+        }
+    }
+    // the artifacts and the new goods along the bottom
+    let y2 = r.y + r.h - 56;
+    let mut x = r.x + 20;
+    for (i, (art, price, sold)) in shop.artifacts.iter().enumerate() {
+        let ar = Rect::new(x, y2, 220, 42);
+        let can = !sold && run.money >= *price;
+        let (over, k) = ui.hot(&format!("d_art{i}"), ar);
+        cv.fill(ar.x, ar.y, ar.w, ar.h, [24, 18, 22, (200.0 + 40.0 * k) as u8]);
+        crate::screens::artifact_icon(ui, cv, a, *art, ar.x + 6, ar.y + 5, 2);
+        let name = t(&format!("art.{}", art.key()));
+        a.fonts["text16"].draw(cv, &name, ar.x + 46, ar.y + 4, if *sold { PALE } else { INK }, Some(EDGE), Align::Left, 1.0);
+        let ps = if *sold { t("shop.sold") } else { price.to_string() };
+        a.fonts["text16"].draw(cv, &ps, ar.x + 46, ar.y + 22, if *sold { PALE } else if can { GOLD } else { RED }, Some(EDGE), Align::Left, 1.0);
+        if over {
+            ui.tooltip(crate::screens::artifact_tip(run, *art));
+        }
+        if can && ui.clicked(ar) {
+            act = Some(Act::BuyArtifact(i));
+        }
+        x += 230;
+    }
+    let rr = Rect::new(r.x + r.w - 190, y2 + 4, 170, 34);
+    let p = run.reroll_price(shop);
+    let can = run.money >= p;
+    let (over, k) = ui.hot("d_reroll", rr);
+    cv.fill(rr.x, rr.y, rr.w, rr.h, if can { [44, 32, 30, (220.0 + 30.0 * k) as u8] } else { [30, 26, 30, 200] });
+    a.fonts["text16"].draw(cv, &format!("{} · {p}", t("shop.reroll")), rr.cx(), rr.y + 8, if !can { PALE } else if over { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+    if can && ui.clicked(rr) {
+        act = Some(Act::Reroll);
+    }
+    // a good with several places to go: where
+    if let Some(i) = l.buying {
+        if let Some((o, _)) = shop.offers.get(i) {
+            let targets = run.targets(o);
+            let tr = Rect::new(300, 120, 360, 40 + targets.len() as i32 * 30);
+            cv.fill(tr.x, tr.y, tr.w, tr.h, [10, 8, 12, 240]);
+            cv.fill(tr.x, tr.y, tr.w, 2, [200, 150, 70, 255]);
+            let head = t(if matches!(o.find, Find::Module(_)) { "target.module" } else { "target.mutation" });
+            a.fonts["title16"].draw(cv, &head, tr.cx(), tr.y + 8, GOLD, Some(EDGE), Align::Center, 1.0);
+            for (j, tg) in targets.iter().enumerate() {
+                let row = Rect::new(tr.x + 10, tr.y + 34 + j as i32 * 30, tr.w - 20, 26);
+                let name = match tg {
+                    Target::Member(m) => {
+                        let mb = &run.army[*m];
+                        let n = run.army[..*m].iter().filter(|x| x.t.name == mb.t.name).count() + 1;
+                        format!("{} {n} · {}", mb.t.name, tf("def.mods", &[("n", &mb.mods.len())]))
+                    }
+                    Target::Form(f) => f.clone(),
+                };
+                let (ov, _) = ui.hot(&format!("d_tg{j}"), row);
+                cv.fill(row.x, row.y, row.w, row.h, if ov { [60, 40, 28, 240] } else { [26, 20, 24, 220] });
+                a.fonts["text16"].draw(cv, &name, row.x + 10, row.y + 4, if ov { GOLD } else { INK }, Some(EDGE), Align::Left, 1.0);
+                if ui.clicked(row) {
+                    act = Some(Act::Buy(i, Some(tg.clone())));
+                }
+            }
+        }
+    }
+    let close = Rect::new(r.x + r.w - 40, r.y + 10, 28, 28);
+    let (co, _) = ui.hot("d_close", close);
+    a.fonts["title16"].draw(cv, "×", close.cx(), close.y + 4, if co { GOLD } else { MUTED }, Some(EDGE), Align::Center, 1.0);
+    if ui.clicked(close) {
+        act = Some(Act::Panel(Panel::None));
+    }
+    act
+}
+
+/// After a boss: the leader grows — one of two (or three), for good.
+fn growth(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
+    let d = &l.d;
+    if d.growth.is_empty() {
+        return None;
+    }
+    let cls = l.class();
+    ui.at(cv, At::Middle);
+    let c = match cls {
+        Class::Foundry => ui::TITLE_F,
+        Class::Swarm => ui::TITLE_S,
+    };
+    ui::heading(cv, a, &t("growth.title"), 480, 70, 24, c, Align::Center);
+    ui::text(cv, a, &t("growth.sub"), 480, 102, accent(cls), Align::Center);
+    let n = d.growth.len() as i32;
+    let (cw, gap) = (230, 24);
+    let x0 = 480 - (n * cw + (n - 1) * gap) / 2;
+    let mut act = None;
+    for (i, key) in d.growth.iter().enumerate() {
+        let r = Rect::new(x0 + i as i32 * (cw + gap), 130, cw, 300);
+        if crate::screens::growth_card(ui, cv, a, &d.run, &format!("d_gr{i}"), r, key) {
+            act = Some(Act::Grow(key.clone()));
+        }
+    }
+    act
+}
+
+impl crate::game::Game {
+    /// The defense's screen: the bars, the panels; the field's own clicks (placing, picking).
+    pub fn defense_screen(&mut self, cv: &mut Image) {
+        let Some(l) = self.live.as_deref_mut() else { return };
+        let a = &self.demo.assets;
+        let ui = &mut self.ui;
+        let (paused, speed) = (self.demo.view.paused, self.demo.view.speed);
+        let mut act = top(ui, cv, a, l, paused, speed);
+        let now = ui.t;
+        ui.at(cv, At::Top);
+        told(cv, a, l, now);
+        let mut thumbs = std::mem::take(&mut self.thumbs);
+        if let Some(x) = bottom(ui, cv, a, l, &mut thumbs) {
+            act = Some(x);
+        }
+        self.thumbs = thumbs;
+        let Some(l) = self.live.as_deref_mut() else { return };
+        let a = &self.demo.assets;
+        let ui = &mut self.ui;
+        if let Some(b) = l.picked {
+            if let Some(x) = picked_panel(ui, cv, a, l, b) {
+                act = Some(x);
+            }
+        }
+        let over_panel = l.panel != Panel::None;
+        match l.panel {
+            Panel::Trader => {
+                let (x, y, w, h) = cv.all();
+                cv.fill(x, y + TOP, w, h - TOP - BAR, [6, 4, 8, 120]);
+                if let Some(x) = trader(ui, cv, a, l) {
+                    act = Some(x);
+                }
+                if l.d.shop.is_none() {
+                    l.panel = Panel::None;
+                }
+            }
+            Panel::Growth => {
+                let (x, y, w, h) = cv.all();
+                cv.fill(x, y + TOP, w, h - TOP - BAR, [6, 4, 8, 150]);
+                if let Some(x) = growth(ui, cv, a, l) {
+                    act = Some(x);
+                }
+                if l.d.growth.is_empty() {
+                    l.panel = Panel::None;
+                }
+            }
+            Panel::None => {}
+        }
+        // the field: the ghost of the building being placed; a click puts it down or picks a building
+        ui.at(cv, At::TopLeft);
+        let (gx, gy) = (ui.gx, ui.gy);
+        let on_field = !over_panel && !ui.blocked && gy > TOP && gy < ui.ch - BAR && !(l.picked.is_some() && gx > ui.cw - 310 && gy > ui.ch - BAR - 190);
+        let ghost = self.field_mouse.filter(|_| on_field).and_then(|(fx, fy)| l.ghost(fx, fy));
+        if on_field && ui.released {
+            if let Some(g) = &ghost {
+                if g.ok {
+                    act = Some(Act::Build(g.key.clone(), g.x, g.y));
+                } else {
+                    ui.sound("toggle");
+                }
+            } else if let Some((fx, fy)) = self.field_mouse {
+                act = Some(Act::Pick(l.building_at(fx, fy)));
+            }
+        }
+        if on_field && ui.rreleased_at() && (l.placing.is_some() || l.picked.is_some()) {
+            l.placing = None;
+            l.picked = None;
+            ui.sound("toggle");
+        }
+        self.demo.view.place = ghost;
+        self.demo.view.fresh.clone_from(&l.fresh);
+        self.demo.view.picked = l.picked.and_then(|b| l.d.buildings.get(b)).map(|b| b.unit);
+        // the keys: the pause, the speed, the camera
+        if !ui.blocked {
+            if ui.keys.contains(&Key::Space) {
+                act = Some(Act::Pause);
+            }
+            if ui.keys.contains(&Key::Tab) {
+                act = Some(Act::Speed);
+            }
+        }
+        ui.at(cv, At::Middle);
+        if let Some(x) = act {
+            self.defense_act(x);
+        }
+        self.camera_keys();
+        self.ui.keys.clear();
+    }
+
+    fn defense_act(&mut self, x: Act) {
+        let Some(l) = self.live.as_deref_mut() else { return };
+        let view = &mut self.demo.view;
+        let mut snd = "click";
+        match x {
+            Act::Place(k) => {
+                l.placing = if l.placing.as_deref() == Some(k.as_str()) { None } else { Some(k) };
+                l.picked = None;
+                snd = "toggle";
+            }
+            Act::Build(k, x, y) => {
+                if l.order(Order::Build { key: k.clone(), x, y }) {
+                    // still enough for another: the placing goes on
+                    let def = data::building(&k);
+                    let more = l.d.run.money >= l.d.price(&k) && (l.class() != Class::Foundry || l.d.power_free() >= def.power) && def.leader.is_none();
+                    if !more {
+                        l.placing = None;
+                    }
+                    snd = "click";
+                } else {
+                    snd = "toggle";
+                }
+            }
+            Act::Pick(b) => {
+                l.picked = if b == l.picked { None } else { b };
+                snd = "toggle";
+            }
+            Act::Upgrade(b) => {
+                if !l.order(Order::Upgrade { b }) {
+                    snd = "toggle";
+                }
+            }
+            Act::Restore(b) => {
+                if !l.order(Order::Restore { b }) {
+                    snd = "toggle";
+                }
+            }
+            Act::Cast(k) => {
+                if !l.order(Order::Cast { key: k }) {
+                    snd = "toggle";
+                }
+            }
+            Act::Charge => {
+                l.order(Order::Charge);
+            }
+            Act::Call => {
+                l.order(Order::Call);
+            }
+            Act::Panel(p) => {
+                l.panel = p;
+                l.buying = None;
+                snd = "toggle";
+            }
+            Act::Choose(i) => {
+                l.buying = Some(i);
+                snd = "toggle";
+            }
+            Act::Buy(i, to) => {
+                l.buying = None;
+                if !l.order(Order::Buy { i, to }) {
+                    snd = "toggle";
+                }
+            }
+            Act::BuyArtifact(i) => {
+                l.order(Order::BuyArtifact { i });
+            }
+            Act::Reroll => {
+                l.order(Order::Reroll);
+            }
+            Act::Grow(k) => {
+                l.order(Order::Grow { key: k });
+                l.panel = Panel::None;
+            }
+            Act::Pause => {
+                view.paused = !view.paused;
+                snd = "toggle";
+            }
+            Act::Speed => {
+                view.speed = match view.speed {
+                    1 => 2,
+                    2 => 4,
+                    _ => 1,
+                };
+                view.paused = false;
+                snd = "toggle";
+            }
+        }
+        self.demo.ui_sound(snd);
+    }
+}
+
+/// The defense's end: the line held or not, the waves broken, what was built and lost, what it brought.
+pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&crate::game::Ending>) -> Option<crate::screens::Act> {
+    let cls = l.class();
+    let d = &l.d;
+    let held = d.broken >= HOLD;
+    if !held {
+        cv.fill(0, 0, 960, 540, [20, 30, 50, 70]);
+    }
+    ui::motes(cv, ui.t, Rect::new(0, 100, 960, 400), if held { 40 } else { 12 }, cls, if held { 1.0 } else { 0.4 });
+    let plate_name = match (cls, held) {
+        (Class::Foundry, true) => "foundry/end_plate_win",
+        (Class::Foundry, false) => "foundry/end_plate_lose",
+        (Class::Swarm, true) => "swarm/end_plate_win",
+        (Class::Swarm, false) => "swarm/end_plate_lose",
+    };
+    if let Some(p) = a.ui.get(plate_name) {
+        cv.blit(&p.img, 480 - p.img.w / 2, 70, false, 1.0);
+        let title = t(if held { "def.end.held" } else { "def.end.fell" });
+        let c = if held { (GOLD, [140, 90, 40]) } else { ([190, 192, 200], [70, 72, 84]) };
+        ui::heading(cv, a, &title, 480, 70 + p.img.h / 2 - 14, 24, c, Align::Center);
+    }
+    let panel = Rect::new(250, 184, 460, 200);
+    ui::plate(ui, cv, a, cls, panel);
+    let c = ci(cls);
+    let rows = [
+        (t("def.end.waves"), d.broken.to_string()),
+        (t("end.kills"), d.stats.kills.to_string()),
+        (format!("{} ({})", t("end.earned"), t(&format!("cur.{c}"))), d.stats.earned.to_string()),
+        (t("def.end.built"), d.stats.built.to_string()),
+        (t("def.end.lost"), (d.stats.lost + d.stats.lost_buildings).to_string()),
+    ];
+    for (i, (k, v)) in rows.iter().enumerate() {
+        let y = panel.y + 24 + i as i32 * 26;
+        ui::text(cv, a, k, panel.x + 30, y, MUTED, Align::Left);
+        a.fonts["title16"].draw(cv, v, panel.x + panel.w - 30, y, GOLD, Some(EDGE), Align::Right, 1.0);
+    }
+    if let Some(e) = ending {
+        let line = tf("end.xp", &[("n", &e.xp)]);
+        a.fonts["title16"].draw(cv, &line, 480, panel.y + panel.h + 10, GOLD, Some(EDGE), Align::Center, 1.0);
+        let mut said: Vec<String> = e.opened.iter().map(|k| crate::screens::unlock_name(k)).collect();
+        if let Some(h) = e.heat_up {
+            said.push(tf("heat.name", &[("n", &crate::screens::roman(h))]));
+        }
+        if !said.is_empty() {
+            let all = tf("end.opened", &[("what", &said.join(", "))]);
+            let line = if a.fonts["text16"].width(&all) <= 700 { all } else { tf("end.opened.n", &[("n", &said.len())]) };
+            ui::text(cv, a, &line, 480, panel.y + panel.h + 32, ui::ACID2, Align::Center);
+        }
+    }
+    crate::screens::bottom(ui, cv, a, cls);
+    let mut act = None;
+    if crate::screens::on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "menu", 20, 482, &t("end.menu"), true)) {
+        act = Some(crate::screens::Act::ToMenu);
+    }
+    if crate::screens::on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "again", 652, 478, &t("def.end.again"), true)) || ui.key(Key::Enter) {
+        act = Some(crate::screens::Act::NewRun);
+    }
+    act
+}

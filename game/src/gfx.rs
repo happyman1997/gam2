@@ -284,6 +284,35 @@ impl Image {
     }
 
     /// A copy `k` times larger, each pixel a k×k block (an icon at a card's size).
+    /// Half the size each way: each pixel the mean of four, the see-through ones not counted in the colour.
+    pub fn halved(&self) -> Image {
+        let (w, h) = ((self.w + 1) / 2, (self.h + 1) / 2);
+        let mut out = Image::clear(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                let (mut c, mut n, mut al) = ([0u32; 3], 0u32, 0u32);
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let (sx, sy) = (2 * x + dx, 2 * y + dy);
+                    if sx >= self.w || sy >= self.h {
+                        continue;
+                    }
+                    let p = self.px[(sy * self.w + sx) as usize];
+                    al += p[3] as u32;
+                    if p[3] > 0 {
+                        for k in 0..3 {
+                            c[k] += p[k] as u32;
+                        }
+                        n += 1;
+                    }
+                }
+                if let (Some(r), Some(g), Some(b)) = (c[0].checked_div(n), c[1].checked_div(n), c[2].checked_div(n)) {
+                    out.px[(y * w + x) as usize] = [r as u8, g as u8, b as u8, if al >= 255 * 2 { 255 } else { 0 }];
+                }
+            }
+        }
+        out
+    }
+
     pub fn scaled(&self, k: i32) -> Image {
         let mut out = Image::clear(self.w * k, self.h * k);
         for y in 0..out.h {

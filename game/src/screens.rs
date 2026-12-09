@@ -28,7 +28,11 @@ pub enum Act {
     ToClass,
     ToLeaders(Class),
     ToMenu,
+    /// A run of old begun (the tests walk its screens; stage 4 takes them up again for the lull and the sorties).
+    #[cfg_attr(not(test), allow(dead_code))]
     StartRun(Class, usize),
+    /// The defense begun for a class's leader (what the leaders' screen starts now).
+    StartDefense(Class, usize),
     Road(usize),
     Take(usize),
     OpenFind(usize),
@@ -116,7 +120,7 @@ fn currency_icon(c: Class) -> &'static str {
 }
 
 /// An artifact's icon (the kit's atlas, 16 px a cell) at k×.
-fn artifact_icon(ui: &mut Ui, cv: &mut Image, a: &Assets, art: Artifact, x: i32, y: i32, k: i32) {
+pub(crate) fn artifact_icon(ui: &mut Ui, cv: &mut Image, a: &Assets, art: Artifact, x: i32, y: i32, k: i32) {
     let idx = Artifact::ALL.iter().position(|&x| x == art).unwrap_or(0) as i32;
     if ui.alt {
         ui.named.push((x + 8 * k, y + 16 * k, 16 * k, format!("art:{}", art.key())));
@@ -140,7 +144,7 @@ fn art_line(art: Artifact) -> String {
 
 /// An artifact's tip: what it does; its awakening — what it must do in the run's battles and how much of it is done,
 /// or, awoken, what it does now; its pair — made, known (its other half named) or hidden.
-fn artifact_tip(run: &Run, art: Artifact) -> Vec<(String, [u8; 3])> {
+pub(crate) fn artifact_tip(run: &Run, art: Artifact) -> Vec<(String, [u8; 3])> {
     let k = art.key();
     let name = t(&format!("art.{k}"));
     let woke = run.awake(art);
@@ -300,7 +304,7 @@ fn scene_spot(j: i32, n: i32, w: i32, h: i32, tall: i32) -> (i32, i32) {
 }
 
 /// A small battle sprite of a body (for a strip of the army, an enemy line-up).
-fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool, dark: bool) {
+pub(crate) fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool, dark: bool) {
     let n = &crate::render::look(&t.name, &t.mods);
     let tries = [format!("{n}_{}_idle", t.size), format!("{n}_1_idle"), format!("{n}_idle"), "Пожиратель_0_idle".to_string()];
     for k in tries {
@@ -438,7 +442,7 @@ fn module_for(key: &str) -> String {
 /// A find's card: bodies as a body's card, a module or a mutation as its icon large on a glowing disc, its name,
 /// what kind of find it is, what it does — dimmed if the army has nowhere to put it.
 #[allow(clippy::too_many_arguments)]
-fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: Rect, o: &Offer, state: &str, on: bool) -> (bool, bool) {
+pub(crate) fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: Rect, o: &Offer, state: &str, on: bool) -> (bool, bool) {
     let cls = run.class;
     let Some((icon, key)) = part_icon(o) else {
         // bodies: the Foundry's leadership must hold them (the swarm takes all and eats the extra)
@@ -520,7 +524,7 @@ fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: R
 }
 
 /// A way for the leader to grow: the leader, what it becomes, the words of it. True when clicked.
-fn growth_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: Rect, key: &str) -> bool {
+pub(crate) fn growth_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: &str, r: Rect, key: &str) -> bool {
     let cls = run.class;
     let (_, k, hit) = ui.card(cv, a, cls, id, r, "rare", true);
     let r = r.shift(0, -(k * 4.0).round() as i32);
@@ -636,7 +640,19 @@ fn marks(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, r: Rect, m: &sim::r
         cv.fill(x, y, 16, 16, [12, 9, 14, 255]);
         cv.fill(x + 6, y + 6, 4, 4, [44, 38, 46, 255]);
     }
+    // a core other than the cast one: last, in a blue rim
+    if run.class == Class::Foundry && m.t.golem && !m.core.is_empty() {
+        let x = x0 + n * 19 + 4;
+        cv.fill(x - 1, y - 1, 18, 18, CORE_RIM);
+        cv.fill(x, y, 16, 16, [12, 9, 14, 255]);
+        ui.icon(cv, a, &format!("module/{}", m.core), x, y, 1, 1.0);
+    }
 }
+
+/// A core's socket rim: steel blue, apart from the cells' brass.
+const CORE_RIM: [u8; 4] = [96, 130, 170, 255];
+/// The workshop's held «cell» that is a golem's core.
+pub const CORE: usize = usize::MAX;
 
 /// Where a module or a mutation goes: the golems it fits (with their cells) or the breeds (a body of each, how
 /// many), over the dimmed screen; Esc or «Назад» gives it up.
@@ -707,7 +723,7 @@ fn target_overlay(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, tg: &Targe
 /// A price under a good: the brass tag (the Foundry) or an amber chip (the swarm), the currency's glyph, the
 /// number — red when it can't be paid.
 #[allow(clippy::too_many_arguments)]
-fn price_tag(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, cx: i32, y: i32, price: i32, can: bool) {
+pub(crate) fn price_tag(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, cx: i32, y: i32, price: i32, can: bool) {
     let font = &a.fonts["title16"];
     let w = font.width(&price.to_string()) + 46;
     let r = Rect::new(cx - w / 2, y, w, 26);
@@ -720,7 +736,7 @@ fn price_tag(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, cx: i32, y: i3
 }
 
 /// The «sold» stamp across a good.
-fn sold_stamp(ui: &mut Ui, cv: &mut Image, a: &Assets, r: Rect) {
+pub(crate) fn sold_stamp(ui: &mut Ui, cv: &mut Image, a: &Assets, r: Rect) {
     cv.fill(r.x + 4, r.y + 4, r.w - 8, r.h - 8, [10, 8, 12, 150]);
     let w = a.fonts["title16"].width(&t("shop.sold")) + 24;
     let sr = Rect::new(r.cx() - w / 2, r.cy() - 12, w, 24);
@@ -836,7 +852,7 @@ pub fn burden_tip(heat: u8, curses: &[Burden]) -> Vec<(String, [u8; 3])> {
 
 /// The bottom: the forge's sill / the hive's foot, across the whole canvas. What stands on it goes to its ends
 /// (`At::BottomLeft`, `At::BottomRight`); the layout is left in the middle.
-fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class) {
+pub(crate) fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class) {
     ui.at(cv, At::BottomLeft);
     match cls {
         Class::Foundry => ui.piece(cv, a, "foundry/sill", Rect::new(0, 468, cv.w, 72), 1.0),
@@ -847,7 +863,7 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class) {
 
 /// Something standing on the sill at one of its ends (`At::BottomLeft`, `At::BottomRight`); the layout back in the
 /// middle after.
-fn on_sill<R>(ui: &mut Ui, cv: &mut Image, at: At, f: impl FnOnce(&mut Ui, &mut Image) -> R) -> R {
+pub(crate) fn on_sill<R>(ui: &mut Ui, cv: &mut Image, at: At, f: impl FnOnce(&mut Ui, &mut Image) -> R) -> R {
     ui.at(cv, at);
     let r = f(ui, cv);
     ui.at(cv, At::Middle);
@@ -1006,12 +1022,16 @@ impl Game {
         // the screen's layout in the middle of the canvas; what belongs to an edge moves itself there
         self.ui.at(cv, At::Middle);
         let mut act = None;
+        if matches!(self.screen, Screen::Defense) {
+            self.defense_screen(cv);
+        }
         {
             let a = &self.demo.assets;
             let ui = &mut self.ui;
             let run = self.run.as_ref();
             act = match &mut self.screen {
-                Screen::Menu => menu(ui, cv, a, self.saved, &self.profile),
+                // a run of old saved is not offered: the game is the defense now, its own saves come with stage 4
+                Screen::Menu => menu(ui, cv, a, None, &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
                 Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
                 Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
@@ -1025,6 +1045,8 @@ impl Game {
                 Screen::Shop(shop) => run.and_then(|r| shop_screen(ui, cv, a, r, shop, self.shop_sell)),
                 Screen::Event { id, done } => run.and_then(|r| event(ui, cv, a, r, *id, done)),
                 Screen::Camp { stage, said } => run.and_then(|r| camp(ui, cv, a, r, *stage, said, &self.hive)),
+                Screen::Defense => None,
+                Screen::End { .. } if self.live.is_some() => self.live.as_deref().and_then(|l| crate::defense::end(ui, cv, a, l, self.ending.as_ref())),
                 Screen::End { victory } => run.and_then(|r| end(ui, cv, a, r, *victory, self.ending.as_ref())),
             }
             .or(act);
@@ -1076,9 +1098,16 @@ impl Game {
             let a = &self.demo.assets;
             let ui = &mut self.ui;
             let r = match ov {
-                Overlay::Pause => pause(ui, cv, a, cls, self.run.as_ref(), battle),
+                Overlay::Pause => {
+                    // the defense's line: its waves and money
+                    let line = self.live.as_deref().map(|l| {
+                        let c = ci(l.class());
+                        tf("def.pause.line", &[("n", &l.shown_broken), ("cur", &t(&format!("cur.{c}"))), ("m", &l.d.run.money)])
+                    });
+                    pause(ui, cv, a, cls, self.run.as_ref().or(self.live.as_ref().map(|l| &l.d.run)), line, battle)
+                }
                 Overlay::Settings => settings(ui, cv, a, cls, &self.settings),
-                Overlay::Army => self.run.as_ref().and_then(|r| roster(ui, cv, a, cls, &t("army.title"), &army_items(r), army_at.0, army_at.1, army_at.2, Some(r))),
+                Overlay::Army => self.run.as_ref().or(self.live.as_ref().map(|l| &l.d.run)).and_then(|r| roster(ui, cv, a, cls, &t("army.title"), &army_items(r), army_at.0, army_at.1, army_at.2, Some(r))),
                 Overlay::Inspect => inspect.as_ref().and_then(|(title, items)| roster(ui, cv, a, cls, title, items, army_at.0, army_at.1, army_at.2, None)),
                 Overlay::Confirm(q) => confirm(ui, cv, a, cls, q),
                 Overlay::Help => help(ui, cv, a, cls, help_tab),
@@ -1228,6 +1257,7 @@ impl Game {
             Act::ToLeaders(c) => self.go(Screen::Leaders { class: c, chosen: 0 }),
             Act::ToMenu => self.back_to_menu(),
             Act::StartRun(c, l) => self.new_run(c, l),
+            Act::StartDefense(c, l) => self.new_defense(c, l),
             Act::Road(i) => self.take_road(i),
             Act::Take(i) => {
                 if let (Some(run), Screen::Rewards { list, .. }) = (&mut self.run, &mut self.screen) {
@@ -1428,6 +1458,22 @@ impl Game {
             Act::Socket(m, j) => {
                 if let (Some(run), Screen::Camp { stage: CampStage::Workshop { held }, .. }) = (&mut self.run, &mut self.screen) {
                     let Some(member) = run.army.get(m) else { return };
+                    // a core: picked up, put back, or swapped with the one held
+                    if j == CORE {
+                        match *held {
+                            Some(h) if h == (m, j) => *held = None,
+                            Some((hm, CORE)) => {
+                                if !run.swap_cores(hm, m) {
+                                    return;
+                                }
+                                *held = None;
+                            }
+                            _ if member.t.golem => *held = Some((m, CORE)),
+                            _ => return,
+                        }
+                        self.demo.ui_sound("toggle");
+                        return;
+                    }
                     let filled = j < member.mods.len();
                     match *held {
                         None if filled => *held = Some((m, j)),
@@ -1736,7 +1782,7 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
                 act = Some(Act::ToClass);
             }
             if ui.lever(cv, a, "go", 652, 478, (244, 52), &t("leaders.go"), true) || ui.key(Key::Enter) {
-                act = Some(Act::StartRun(cls, *chosen));
+                act = Some(Act::StartDefense(cls, *chosen));
             }
         }
         Class::Swarm => {
@@ -1747,7 +1793,7 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
                 act = Some(Act::ToClass);
             }
             if ui.chitin(cv, a, "go", Rect::new(660, 470, 288, 58), &t("leaders.go"), "acid", true, true) || ui.key(Key::Enter) {
-                act = Some(Act::StartRun(cls, *chosen));
+                act = Some(Act::StartDefense(cls, *chosen));
             }
         }
     }
@@ -3122,7 +3168,7 @@ fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(us
     if golems.len() > 10 {
         text(cv, a, &tf("army.more", &[("n", &(golems.len() - 10))]), 36, 442, MUTED, Align::Left);
     }
-    let held_key = held.and_then(|(m, j)| run.army.get(m).and_then(|x| x.mods.get(j)).cloned());
+    let held_key = held.and_then(|(m, j)| run.army.get(m).and_then(|x| if j == CORE { Some(run.core_of(x).to_string()) } else { x.mods.get(j).cloned() }));
     let mut tip = None;
     for (n, &mi) in golems.iter().enumerate().take(10) {
         let m = &run.army[mi];
@@ -3172,6 +3218,33 @@ fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(us
                 act = Some(Act::Socket(mi, j));
             }
         }
+        // its core: at the tile's right end; a core held from another golem swaps with it
+        if m.t.golem {
+            let s = Rect::new(r.x + tw - 42, r.y + cell_y, 36, 36);
+            let (over, _) = ui.hot(&format!("ws{mi}_core"), s);
+            let is_held = held == Some((mi, CORE));
+            let swaps = held.is_some_and(|(hm, hj)| hj == CORE && hm != mi && run.army[hm].core != m.core);
+            let pulse = 0.5 + 0.5 * (ui.t * 6.0).sin();
+            let rim: [u8; 4] = if is_held {
+                [255, 214, 120, 255]
+            } else if swaps {
+                [120, 170, 230, (150.0 + 100.0 * pulse) as u8]
+            } else if over {
+                [230, 220, 200, 255]
+            } else {
+                CORE_RIM
+            };
+            cv.fill(s.x - 1, s.y - 1, s.w + 2, s.h + 2, rim);
+            cv.fill(s.x, s.y, s.w, s.h, [10, 12, 18, 255]);
+            let key = run.core_of(m);
+            ui.icon(cv, a, &format!("module/{key}"), s.x + 2, s.y + 2, 2, if is_held { 0.35 } else { 1.0 });
+            if over {
+                tip = Some(vec![(t(&format!("find.{key}")), GOLD), (t(&format!("find.{key}.l")), BLUE)]);
+            }
+            if ui.clicked(s) {
+                act = Some(Act::Socket(mi, CORE));
+            }
+        }
     }
     // the crucible: what is held and what can be done with it
     let side = Rect::new(660, 116, 270, 300);
@@ -3182,6 +3255,11 @@ fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(us
     let font = &a.fonts["text16"];
     let mut y = side.y + 56;
     let lines: Vec<(String, [u8; 3])> = match (&held_key, held) {
+        (Some(k), Some((_, CORE))) => {
+            ui.icon(cv, a, &format!("module/{k}"), side.cx() - 32, y, 4, 1.0);
+            y += 76;
+            vec![(t(&format!("find.{k}")), GOLD), (t("ws.core"), [150, 190, 230])]
+        }
         (Some(k), Some((hm, hj))) => {
             ui.icon(cv, a, &format!("module/{k}"), side.cx() - 32, y, 4, 1.0);
             y += 76;
@@ -3286,12 +3364,14 @@ fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, victory: bool, ending
 
 // ---------------------------------------------------------------- the overlays
 
-fn pause(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, run: Option<&Run>, battle: bool) -> Option<Act> {
+fn pause(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, run: Option<&Run>, line: Option<String>, battle: bool) -> Option<Act> {
     let r = Rect::new(330, 44, 300, 458);
     plate(ui, cv, a, cls, r);
     heading(cv, a, &t("pause.title"), 480, r.y + 18, 24, cols(cls), Align::Center);
     cv.fill(r.x + 16, r.y + 50, r.w - 32, 1, [180, 140, 70, 255]);
-    if let Some(run) = run {
+    if let Some(line) = line {
+        text(cv, a, &line, 480, r.y + 62, INK, Align::Center);
+    } else if let Some(run) = run {
         let c = ci(cls);
         let line = tf("pause.line", &[("n", &run.next_fight().min(FIGHTS)), ("all", &FIGHTS), ("cur", &t(&format!("cur.{c}"))), ("m", &run.money)]);
         text(cv, a, &line, 480, r.y + 62, INK, Align::Center);
@@ -3823,6 +3903,16 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Greedy => n("tr.greedy", "tr.greedy.l"),
         T::Hotshot => n("tr.hotshot", "tr.hotshot.l"),
         T::Spares => n("tr.spares", "tr.spares.l"),
+        // the rare modules and the cores
+        T::Nozzles => n("tr.nozzles", "tr.nozzles.l"),
+        T::Bounce => n("tr.bounce", "tr.bounce.l"),
+        T::Firestorm => n("tr.firestorm", "tr.firestorm.l"),
+        T::Mill => n("tr.mill", "tr.mill.l"),
+        T::Dome => n("tr.dome", "tr.dome.l"),
+        T::Poker => n("tr.poker", "tr.poker.l"),
+        T::FireCore => n("tr.firecore", "tr.firecore.l"),
+        T::VoltCore => n("tr.voltcore", "tr.voltcore.l"),
+        T::BombCore => n("tr.bombcore", "tr.bombcore.l"),
         T::Build { b } => (
             tf("tr.build", &[("name", &t(&format!("find.{}", b.key())))]),
             tf("tr.build.l", &[("what", &t(&format!("find.{}.l", b.key())))]),

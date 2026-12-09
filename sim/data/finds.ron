@@ -65,11 +65,11 @@
         // Масляный бак: раз в 3 хода обливает маслом ближнего врага в 4 клетках — тот горит вдвое сильнее до конца
         // боя, и масло под ним занимается от огня
         (key: "oiltank", for: ["mekhanik"], give: (abilities: [OilTank(every: 3)]), tag: Fire),
-        // любой корпус
-        (key: "flail", for: [], give: (abilities: [Flail]), tag: Impact),
-        (key: "ram", for: [], give: (traits: [Charge]), tag: Impact),
-        (key: "spark", for: [], give: (dmg: Shock, traits: [Sparks]), tag: Volt),
-        (key: "torch", for: [], give: (dmg: Fire, traits: [Torch]), tag: Fire),
+        // любой корпус; rare — редкий (CONCEPT.md, «Редкие модули»): предлагается втрое реже прочих
+        (key: "flail", for: [], give: (abilities: [Flail]), tag: Impact, rare: true),
+        (key: "ram", for: [], give: (traits: [Charge]), tag: Impact, rare: true),
+        (key: "spark", for: [], give: (dmg: Shock, traits: [Sparks]), tag: Volt, rare: true),
+        (key: "torch", for: [], give: (dmg: Fire, traits: [Torch]), tag: Fire, rare: true),
         // Громоотвод: молния с неба бьёт в него втрое охотнее и уходит в землю, разряд по слизи его не берёт
         (key: "rod", for: [], give: (traits: [Grounded]), tag: Volt),
         // Раскалённая броня: первый за ход, кто бьёт его вплотную, загорается (каждый — было +55–90 %)
@@ -113,7 +113,7 @@
         (key: "buffer", for: ["orudie"], give: (traits: [Breaker]), tag: Impact),
         // Гусеницы (любой корпус): едет сквозь врагов на 2 размера меньше и давит их (1–6 +2 дробящий, выжившие
         // отлетают в сторону); крупный враг его останавливает
-        (key: "tracks", for: [], give: (traits: [Tracks]), tag: Impact),
+        (key: "tracks", for: [], give: (traits: [Tracks]), tag: Impact, rare: true),
         // Аугменты Изобретателя (Мастерская аугментов): Отражатель — первый удар врага в бою уходит обратно в
         // ударившего тем же типом; Пружинный рывок — в начале боя прыжок к ближнему врагу в 6 клетках
         (key: "a_mirror", for: [], give: (traits: [Reflector]), tag: Volt, leader: "izobretatel"),
@@ -132,6 +132,34 @@
         (key: "w_thunder", for: ["mudrets"], give: (traits: [Build(b: Tower)]), tag: Volt, leader: "zodchiy"),
         (key: "w_boom", for: ["mekhanik"], give: (traits: [Build(b: Crane)]), tag: Iron, leader: "zodchiy"),
         (key: "w_forge", for: ["mekhanik"], give: (traits: [Build(b: Forge)]), tag: Iron, leader: "zodchiy"),
+        // ---- Редкие модули (CONCEPT.md, «Редкие модули»): меняют поведение, а не цифры; втрое реже прочих
+        // Сопла: раз за бой огненный рывок до 4 клеток к врагу в 3 клетках и дальше (до соседней с ним); клетки
+        // позади горят, удары в этот ход поджигают, следующий ход голем стоит
+        (key: "nozzles", for: [], give: (traits: [Nozzles]), tag: Fire, rare: true),
+        // Скачущее ядро (Орудие): ядро поджигает цель и отскакивает от врага к врагу (в 2 клетках) ещё 3 раза —
+        // каждому половина дробящим, и он загорается
+        (key: "bounce", for: ["orudie"], give: (traits: [Bounce]), tag: Fire, rare: true),
+        // Огненный смерч: раз за бой, когда в 3 клетках от голема 2 огня и больше — горящие клетки и горящие тела,
+        // свои тоже, — огонь сливается в смерч: 3 хода он идёт к врагу по 2 клетки и жжёт соседей — 1–6 +2 огнём
+        (key: "whirl", for: [], give: (traits: [Firestorm]), tag: Fire, rare: true),
+        // Колёса-жернова (редкие ноги): катится по прямой и давит врагов на 2 размера меньше (1–6 +2 дробящим,
+        // выживших — в сторону), остановиться не может, пока не упрётся — край, стена, свой, крупный враг
+        (key: "mill", for: [], give: (traits: [Mill]), tag: Impact, rare: true),
+        // Щит-купол: вражеский выстрел (не заклинание) по нему и своим рядом с ним разбивается о купол — если
+        // стреляют не из-под купола
+        (key: "dome", for: [], give: (traits: [Dome]), tag: Iron, rare: true),
+        // Кочерга (редкая рука): удар швыряет врага в ближнюю горящую клетку (в 2 клетках), он вспыхивает; рядом
+        // не горит — ворошит угли: занимается клетка под врагом
+        (key: "poker", for: [], give: (traits: [Poker]), tag: Fire, rare: true),
+        // ---- Ядра (CONCEPT.md, «Ядро»): у каждого голема одно, с завода — литое; новое встаёт на место старого
+        // (старое пропадает), ячейку не занимает; любое, кроме литого, — минус четверть прочности. Уровней нет.
+        // Огненное: удары поджигают. Грозовое: удар молнией перескакивает на 2 соседей цели (половина), закованного
+        // в металл и механизм через раз из трёх оглушает. Котёл-бомба (редкое): сломанный голем взрывается — 1–8 +2
+        // огнём соседям, поджигает и отбрасывает. Литое: вернуть прочность
+        (key: "fire", for: [], give: (traits: [FireCore]), tag: Fire, core: true),
+        (key: "volt", for: [], give: (traits: [VoltCore]), tag: Volt, core: true),
+        (key: "bombcore", for: [], give: (traits: [BombCore]), tag: Fire, core: true, rare: true),
+        (key: "cast", for: [], give: (), tag: Iron, core: true),
     ],
     // Мутации роя (CONCEPT.md, «Рой — масса и мутации»): рой — одинаковые жуки; после каждой победы — выбор одной
     // мутации из трёх, она ложится на всю особь, сейчас и в будущем выводке. Общего пула нет: у каждого лидера свой

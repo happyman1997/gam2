@@ -158,15 +158,18 @@ impl App {
             self.frame = frame_for(self.size.0, self.size.1, scale);
         }
         self.game.step_fade(dt);
-        let battle = self.game.in_battle();
+        let battle = self.game.on_field();
         let mut hud = gfx::Image::clear(self.frame.cw, self.frame.ch);
         let mut ff = 0.0;
         if battle {
+            let hud_too = self.game.in_battle();
+            // the defense's picture waits under the trader's stall and the growth
+            let held = self.game.live.as_ref().is_some_and(|l| l.panel != crate::defense::Panel::None);
             // between two ticks: the picture runs ahead by the part of a tick already gone, so a walk is smooth
             let d = &mut self.game.demo;
             let tick = d.view.frame;
             let end = (d.rec.frames() + 24) as f32;
-            if !d.view.paused && tick < end && self.game.overlays.is_empty() {
+            if !d.view.paused && !held && tick < end && self.game.overlays.is_empty() {
                 let part = 1.0 - (self.next.saturating_duration_since(now).as_secs_f32() / TICK.as_secs_f32()).clamp(0.0, 1.0);
                 d.view.frame = (tick + part * d.view.speed as f32).min(end);
             }
@@ -175,7 +178,9 @@ impl App {
                 self.field = gfx::Image::new(over.fw, over.fh);
             }
             render::draw_field(&mut self.field, &d.assets, &d.rec, &d.sparks, &d.view);
-            render::draw_hud(&mut hud, &d.assets, &d.rec, &d.view);
+            if hud_too {
+                render::draw_hud(&mut hud, &d.assets, &d.rec, &d.view);
+            }
             ff = d.view.frame;
             d.view.frame = tick;
         } else {

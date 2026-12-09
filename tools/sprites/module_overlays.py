@@ -50,19 +50,21 @@ _BARE = {}
 
 def render_pair(name, key, t, A, k, pose=None):
     """The frame in pose A with the module and without, rendered alike: (with, without) kit Sprites. With the pose
-    named, the bare frame is rendered once for all the weapons in it."""
+    named, the bare frame is rendered once for all the weapons in it. The pose "deploy" is the body at rest with its
+    building unfolded on the ground (weapon_modules.DEPLOYED)."""
     import weapon_modules as WM
     if key in WM.ON:
         import frame_modules as FM
+        dep = pose == "deploy"
         if name == "Страж":
             import humanoid as HM
             import guard_modules as GM
-            G, _ = WM.parts(name, key, t)
+            G, _ = WM.parts(name, key, t, deployed=dep)
             bare = lambda: WM.render_of(name, HM.guard_idle(GM.P)[0], k)
             w = WM.render_of(name, G, k)
         else:
             G, info, _ = FM.golem(name, A=dict(A, fx=None))
-            WM.put(G, info, key, t, frame=name)
+            WM.put(G, info, key, t, frame=name, deployed=dep)
             bare = lambda: FM.render_parts(FM.golem(name, A=dict(A, fx=None))[0], name, k)
             w = FM.render_parts(G, name, k)
         if pose is None:
@@ -109,8 +111,9 @@ def overlay(with_, without):
     return rgba, int(with_.ox - x0), int(with_.oy - y0)
 
 
-def bake(manifest, only=None, keys=None):
+def bake(manifest, only=None, keys=None, poses=None):
     import demo_bake as DB
+    import weapon_modules as WM
     sprites = manifest.setdefault("sprites", {})
     os.makedirs(os.path.join(DST, "sprites", "mod"), exist_ok=True)
     n = 0
@@ -119,9 +122,13 @@ def bake(manifest, only=None, keys=None):
             continue
         k = DB.OWN_K.get(name, DB.GOLEM_K.get(size))
         S = DB.foundry_spec(name)
-        for pose, A in poses_of(name, S):
+        # a construction golem deployed stands at rest, its building unfolded round it: that building's own layer
+        deploy = [("deploy", poses_of(name, S)[0][1])] if any(key in WM.DEPLOYED for key in mods_of(name)) else []
+        for pose, A in poses_of(name, S) + deploy:
+            if poses and pose not in poses:
+                continue
             for key in mods_of(name):
-                if keys and key not in keys:
+                if keys and key not in keys or pose == "deploy" and key not in WM.DEPLOYED:
                     continue
                 for t in (1, 2, 3):
                     got = overlay(*render_pair(name, key, t, A, k, pose=pose))

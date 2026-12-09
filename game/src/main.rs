@@ -17,6 +17,7 @@
 
 mod assets;
 mod camera;
+mod defense;
 mod game;
 #[cfg(feature = "audio")]
 mod audio;
@@ -54,7 +55,7 @@ impl Demo {
             rec,
             sparks,
             cues,
-            view: render::View { frame: 0.0, speed: 1, paused: false, hover: None, end: None },
+            view: render::View { frame: 0.0, speed: 1, paused: false, hover: None, end: None, place: None, picked: None, fresh: vec![] },
             #[cfg(feature = "audio")]
             audio: None,
         })
@@ -202,6 +203,12 @@ fn main() {
         shots::leaders(demo, &dir);
         return;
     }
+    if let Some(i) = args.iter().position(|a| a == "--defense") {
+        // the defense's screen, each class, to PNGs (shots.rs)
+        let dir = args.get(i + 1).cloned().unwrap_or_else(|| "screens".into());
+        shots::defense(demo, &dir);
+        return;
+    }
     if let Some(i) = args.iter().position(|a| a == "--screens") {
         // every screen of the game to a PNG (shots.rs)
         let dir = args.get(i + 1).cloned().unwrap_or_else(|| "screens".into());
@@ -260,7 +267,7 @@ mod tests {
                     let _ = rec.cues();
                     let total = rec.frames() + 24;
                     let mut cv = gfx::Image::new(render::W, render::H);
-                    let mut view = render::View { frame: 0.0, speed: 1, paused: false, hover: None, end: None };
+                    let mut view = render::View { frame: 0.0, speed: 1, paused: false, hover: None, end: None, place: None, picked: None, fresh: vec![] };
                     let n = if deep > 0 { total / 3 } else { 16 };
                     for k in 0..n {
                         let f = k as f32 * total as f32 / n as f32 + 0.37;
@@ -753,7 +760,8 @@ mod flow {
                                     for _ in 0..12 {
                                         let r = g.run.as_ref().unwrap();
                                         let m = rnd(r.army.len());
-                                        let j = rnd(r.cells(&r.army[m]) + 1);
+                                        // a cell (one past the last: an empty one, or none), now and then the core
+                                        let j = if rnd(5) == 0 { crate::screens::CORE } else { rnd(r.cells(&r.army[m]) + 1) };
                                         g.apply(Act::Socket(m, j));
                                         frame(&mut g);
                                         check(&g, &format!("{what} workshop"));
@@ -959,6 +967,80 @@ mod flow {
         settle(&mut g);
         assert_eq!(g.ending.as_ref().unwrap().heat_up, Some(3));
         assert_eq!(g.profile.heat_open, [3, 0]);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// The defense on the screen, from the leaders' screen to its end: the field drawn with its bars, a building put
+    /// down and standing in the picture the next round, a wave broken stopping the picture, the record's window kept
+    /// short however long the battle, the core's fall ending it on its own screen with the profile's experience.
+    #[test]
+    fn a_defense_on_the_screen() {
+        use crate::defense::Panel;
+        use sim::defense::Order;
+        let tmp = std::env::temp_dir().join(format!("gam2-defense-{}", std::process::id()));
+        std::env::set_var("APPDATA", &tmp);
+        for (cls, leader) in [(Class::Foundry, 0), (Class::Swarm, 0)] {
+            let mut g = Game::new(crate::Demo::new(184).unwrap());
+            g.settings.hints = false;
+            frame(&mut g);
+            g.apply(Act::StartDefense(cls, leader));
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::Defense), "{cls:?}: no defense screen");
+            assert!(g.on_field() && g.run.is_none());
+            frame(&mut g);
+            // a building put down beside the core: in the sim at once, in the picture from the next round
+            let l = g.live.as_deref_mut().expect("no defense");
+            let key = l.d.buildable().into_iter().find(|b| !b.core && !b.mine && b.leader.is_none()).expect("nothing to build").key.clone();
+            l.d.run.money += 100;
+            let core = l.d.bt.units[l.d.core()].clone();
+            let spot = (-2..8).flat_map(|dx| (-3..6).map(move |dy| (dx, dy))).map(|(dx, dy)| (core.x + dx, core.y + dy)).find(|&(x, y)| l.d.can_build(&key, x, y));
+            let (x, y) = spot.unwrap_or_else(|| panic!("{cls:?}: no room for {key} by the core"));
+            assert!(l.order(Order::Build { key: key.clone(), x, y }), "{cls:?}: {key} not built");
+            let unit = l.d.buildings.last().unwrap().unit;
+            g.demo.view.speed = 4;
+            let (mut stops, mut most, mut drawn_with) = (0, 0, false);
+            for step in 0..40_000 {
+                g.tick();
+                if step % 40 == 0 {
+                    frame(&mut g);
+                }
+                if matches!(g.screen, Screen::End { .. }) || g.next.is_some() {
+                    break;
+                }
+                most = most.max(g.demo.rec.rounds.len());
+                if !drawn_with && unit < g.demo.rec.units.len() && g.demo.rec.state_at(unit, g.demo.view.frame as i32).present {
+                    drawn_with = g.demo.rec.units[unit].building.as_deref() == Some(key.as_str());
+                }
+                let l = g.live.as_deref_mut().unwrap();
+                if g.demo.view.paused {
+                    // a wave broken: the picture waits, its account up; the growth chosen, then on
+                    stops += 1;
+                    assert!(l.told.is_some(), "{cls:?}: a stop with no account");
+                    frame(&mut g);
+                    let l = g.live.as_deref_mut().unwrap();
+                    if l.panel == Panel::Growth {
+                        let k = l.d.growth[0].clone();
+                        assert!(l.order(Order::Grow { key: k }));
+                        l.panel = Panel::None;
+                    }
+                    if l.panel == Panel::Trader {
+                        l.panel = Panel::None;
+                    }
+                    g.demo.view.paused = false;
+                }
+            }
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::End { .. }), "{cls:?}: the core never fell");
+            assert!(drawn_with, "{cls:?}: {key} never in the picture as a building");
+            assert!(most <= 5, "{cls:?}: the record's window grew to {most} rounds");
+            let l = g.live.as_deref().unwrap();
+            assert_eq!(stops as u32, l.d.broken, "{cls:?}: a stop for each wave broken");
+            assert!(g.ending.as_ref().is_some_and(|e| e.xp > 0), "{cls:?}: no experience");
+            frame(&mut g);
+            g.apply(Act::ToMenu);
+            settle(&mut g);
+            assert!(g.live.is_none(), "{cls:?}: the defense outlived the menu");
+        }
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -1196,7 +1278,8 @@ mod flow {
             Trait::Gatling, Trait::Saw, Trait::Sweep, Trait::VenomSilk, Trait::Avenge, Trait::Hush, Trait::Pop, Trait::Gluttony,
             Trait::SporeWind, Trait::PlagueMarrow, Trait::Anchor, Trait::Breaker, Trait::Reflector, Trait::Spring, Trait::SawLegs,
             Trait::Tracks, Trait::Gasnet, Trait::Signal, Trait::Keystone, Trait::Smokestack, Trait::Greedy, Trait::Hotshot,
-            Trait::Spares,
+            Trait::Spares, Trait::Nozzles, Trait::Bounce, Trait::Firestorm, Trait::Mill, Trait::Dome, Trait::Poker,
+            Trait::FireCore, Trait::VoltCore, Trait::BombCore,
         ];
         let traits: Vec<Trait> = traits.into_iter().chain(sim::model::Build::ALL.map(|b| Trait::Build { b })).collect();
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
@@ -1564,13 +1647,23 @@ mod finds {
                 assert!(a.sprites.contains_key(&format!("Стена_{k}_{pose}")), "no wall {k} {pose}");
             }
         }
+        // the defense's buildings: every level of every one, and its ruin (a core's own, any other its class's)
+        for b in &sim::data::defense().buildings {
+            for lv in 1..=sim::defense::MAX_LEVEL {
+                let nm = crate::render::building_sprite(&b.key, lv, false);
+                assert!(a.sprites.contains_key(&nm), "no building {nm}");
+            }
+            let nm = crate::render::building_sprite(&b.key, 1, true);
+            assert!(a.sprites.contains_key(&nm), "no ruin {nm}");
+        }
         for c in 0..2 {
             for k in ["rest", "up"] {
                 assert!(a.ui.contains_key(&format!("camp_{k}_{c}")), "no camp scene {k} {c}");
             }
         }
         // the modules drawn on frames: every module the run can put on a body (finds.ron, as `Run::fits` reads it — the
-        // frames named, or any golem), seen at rest, at each level, on each size of the body
+        // frames named, or any golem; the cast core is the bare breast and has none), seen at rest, at each level, on each size
+        // of the body
         let bodies = ["strazh", "mudrets", "gorn", "orudie", "mekhanik", "kamenshchik", "otets_kolossa", "izobretatel", "manyak", "zodchiy"];
         let mut frames: Vec<(String, Vec<String>)> = vec![];
         for key in bodies {
@@ -1578,7 +1671,7 @@ mod finds {
             let keys: Vec<String> = sim::data::finds()
                 .modules
                 .iter()
-                .filter(|f| if f.frames.is_empty() { t.golem } else { f.frames.iter().any(|x| x == key) })
+                .filter(|f| f.key != sim::data::CAST_CORE && if f.frames.is_empty() { t.golem } else { f.frames.iter().any(|x| x == key) })
                 .map(|f| f.key.clone())
                 .collect();
             if !keys.is_empty() {
@@ -1591,9 +1684,13 @@ mod finds {
             assert!(!sizes.is_empty(), "no {frame} at all");
             for size in &sizes {
                 for key in keys {
+                    // a building module has its building unfolded too, for when the golem has deployed
+                    let build = sim::data::finds().modules.iter().any(|f| &f.key == key && f.give.traits.iter().any(|t| matches!(t, sim::model::Trait::Build { .. })));
                     for lvl in 1..=3 {
                         let n = format!("mod/{frame}_{size}_{key}_{lvl}_idle");
                         assert!(a.sprites.contains_key(&n), "no layer {n}");
+                        let d = format!("mod/{frame}_{size}_{key}_{lvl}_deploy");
+                        assert!(!build || a.sprites.contains_key(&d), "no deployed building {d}");
                     }
                 }
             }
@@ -1626,7 +1723,7 @@ mod bench {
         let mut field = gfx::Image::new(render::FW, render::FH);
         let (mut tf, mut th) = (0.0, 0.0);
         for k in 0..30 {
-            let v = render::View { frame: 300.0 + k as f32, speed: 1, paused: false, hover: None, end: None };
+            let v = render::View { frame: 300.0 + k as f32, speed: 1, paused: false, hover: None, end: None, place: None, picked: None, fresh: vec![] };
             let t = Instant::now();
             render::draw_field(&mut field, &demo.assets, &demo.rec, &demo.sparks, &v);
             tf += t.elapsed().as_secs_f64();
@@ -1650,7 +1747,7 @@ mod bench {
         // the composed pictures, to compare a rewrite of compose against (COMPOSE_DUMP=dir)
         if let Some(dir) = std::env::var_os("COMPOSE_DUMP") {
             let mut hud = gfx::Image::clear(render::W, render::H);
-            let v = render::View { frame: 300.0, speed: 1, paused: false, hover: None, end: None };
+            let v = render::View { frame: 300.0, speed: 1, paused: false, hover: None, end: None, place: None, picked: None, fresh: vec![] };
             render::draw_hud(&mut hud, &demo.assets, &demo.rec, &v);
             let mut n = 0;
             for (w, h) in [(1920, 1080), (2560, 1440), (1366, 768), (1000, 700)] {

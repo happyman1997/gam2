@@ -146,6 +146,9 @@ pub struct Member {
     /// The level of each module (I–III), by its place in `mods`; missing — I.
     #[serde(default)]
     pub levels: Vec<u8>,
+    /// Its core (a finds.ron key with `core`); empty — the cast one it was made with.
+    #[serde(default)]
+    pub core: String,
 }
 
 /// The highest level of a module.
@@ -635,7 +638,7 @@ impl Run {
     }
 
     pub(crate) fn add(&mut self, t: Template) {
-        self.army.push(Member { id: self.next_id, t, broken: false, mods: vec![], levels: vec![] });
+        self.army.push(Member { id: self.next_id, t, broken: false, mods: vec![], levels: vec![], core: String::new() });
         self.next_id += 1;
     }
 
@@ -704,6 +707,13 @@ impl Run {
                     }
                 }
             }
+        }
+        // its core: any but the cast one gives its element and costs a quarter of the health (drawn as a layer, the
+        // window in its breast)
+        if let Some(f) = finds.modules.iter().find(|f| f.core && f.key == m.core && f.key != data::CAST_CORE) {
+            f.give.apply(&mut t);
+            t.hp -= t.hp / 4;
+            t.mods.push((f.key.clone(), 1));
         }
         // the swarm's mutations onto every body of it (not the leader); in the picture they reshape it: the first its
         // body, every next one its organ on it (drawn as a layer, like a golem's module). The leader takes its own
@@ -922,10 +932,23 @@ impl Run {
         }
     }
 
+    /// A member's core: its finds.ron key (the cast one if none other was put in).
+    pub fn core_of<'a>(&self, m: &'a Member) -> &'a str {
+        if m.core.is_empty() {
+            data::CAST_CORE
+        } else {
+            &m.core
+        }
+    }
+
     /// Whether a module can go on a member: the module made for its frame (or for any), a cell free, not on it yet.
+    /// A core: on any golem with another core.
     pub fn fits(&self, i: usize, key: &str) -> bool {
         let m = &self.army[i];
         let Some(f) = data::finds().modules.iter().find(|f| f.key == key) else { return false };
+        if f.core {
+            return m.t.golem && self.core_of(m) != key && f.leader.as_ref().is_none_or(|l| l == self.leader_key());
+        }
         let frame = data::unit_key(&m.t.name).unwrap_or("");
         (f.frames.is_empty() || f.frames.iter().any(|x| x == frame))
             && f.leader.as_ref().is_none_or(|l| l == self.leader_key())
@@ -991,13 +1014,33 @@ impl Run {
                 true
             }
             (Find::Module(k), Some(Target::Member(i))) if *i < self.army.len() && self.fits(*i, k) => {
-                self.army[*i].put(k.clone(), 1);
+                self.put_find(*i, k, 1);
                 true
             }
             (Find::Mutation(k), Some(to @ Target::Form(_))) if self.targets(o).contains(to) => self.mutate(k),
             (Find::Raise, Some(Target::Member(i))) => self.whet(*i),
             _ => false,
         }
+    }
+
+    /// A module put on member `i` at level `lv` (it fits — `fits`): into a cell; a core, in the old one's place (which
+    /// is lost).
+    pub fn put_find(&mut self, i: usize, key: &str, lv: u8) {
+        if data::finds().modules.iter().any(|f| f.key == key && f.core) {
+            self.army[i].core = if key == data::CAST_CORE { String::new() } else { key.to_string() };
+        } else {
+            self.army[i].put(key.to_string(), lv);
+        }
+    }
+
+    /// The workshop at the camp: two golems' cores swapped (free).
+    pub fn swap_cores(&mut self, a: usize, b: usize) -> bool {
+        if a == b || a >= self.army.len() || b >= self.army.len() || !self.army[a].t.golem || !self.army[b].t.golem || self.army[a].core == self.army[b].core {
+            return false;
+        }
+        let ca = std::mem::take(&mut self.army[a].core);
+        self.army[a].core = std::mem::replace(&mut self.army[b].core, ca);
+        true
     }
 
     /// The workshop at the camp: a module moved from one golem to another (free) — where it fits, a cell free.
@@ -1767,7 +1810,8 @@ impl Run {
         out
     }
 
-    /// A module (the Foundry) or a mutation (the swarm) the army can take now, if there is one.
+    /// A module (the Foundry) or a mutation (the swarm) the army can take now, if there is one. A rare module comes a
+    /// third as often as the others.
     fn part(&mut self) -> Option<Offer> {
         let finds = data::finds();
         match self.class {
@@ -1776,7 +1820,7 @@ impl Run {
                     .modules
                     .iter()
                     .filter(|f| !self.is_locked(&f.key) && (0..self.army.len()).any(|i| self.fits(i, &f.key) || self.raises(i, &f.key)))
-                    .map(|f| f.key.as_str())
+                    .flat_map(|f| std::iter::repeat_n(f.key.as_str(), if f.rare { 1 } else { 3 }))
                     .collect();
                 if fit.is_empty() {
                     return None;

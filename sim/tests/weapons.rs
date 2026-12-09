@@ -213,7 +213,7 @@ fn the_scythe_sweeps_an_arc() {
 fn the_weapons_go_on_their_frames() {
     let mut run = Run::new(Class::Foundry, 0, 1);
     for (id, t) in [(900, orudie()), (901, strazh())] {
-        run.army.push(Member { id, t, broken: false, mods: vec![], levels: vec![] });
+        run.army.push(Member { id, t, broken: false, mods: vec![], levels: vec![], core: String::new() });
     }
     let gun = run.army.iter().position(|m| &*m.t.name == "Орудие").unwrap();
     let guard = run.army.iter().position(|m| &*m.t.name == "Страж").unwrap();

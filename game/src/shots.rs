@@ -532,3 +532,124 @@ fn field(g: &mut Game, dir: &str) {
         }
     }
 }
+
+/// The defense on the screen (`--defense dir`): a base of each class raised by the sim's bot over a few waves, then
+/// seen in battle with a building's card under the mouse, a building being placed, one picked, a wave's account, the
+/// trader's stall, the growth, the end.
+pub fn defense(demo: Demo, dir: &str) {
+    use crate::defense::Panel;
+    std::fs::create_dir_all(dir).expect("dir");
+    let mut g = Game::new(demo);
+    g.settings.hints = false;
+    for (cls, leader, tag) in [(Class::Foundry, 0, "foundry"), (Class::Swarm, 0, "swarm")] {
+        g.new_defense(cls, leader);
+        g.pending_def = Some((cls, leader, 11));
+        for _ in 0..12 {
+            g.step_fade(0.05);
+        }
+        g.demo.view.speed = 4;
+        let (mut told, mut trader, mut growth) = (false, false, false);
+        let mut ticks = 0;
+        while ticks < 30_000 {
+            ticks += 1;
+            g.tick();
+            if !matches!(g.screen, Screen::Defense) {
+                break;
+            }
+            let l = g.live.as_deref_mut().unwrap();
+            if !g.demo.view.paused {
+                continue;
+            }
+            // a wave broken: the bot builds; the first account, trader and growth seen
+            if !told && l.d.broken >= 2 {
+                told = true;
+                g.ui.t += 0.5;
+                def_snap(&mut g, dir, &format!("81_def_{tag}_told"), (480, 300), None);
+            }
+            let l = g.live.as_deref_mut().unwrap();
+            if !growth && l.panel == Panel::Growth {
+                growth = true;
+                def_snap(&mut g, dir, &format!("85_def_{tag}_growth"), (480, 250), None);
+            }
+            let l = g.live.as_deref_mut().unwrap();
+            if !trader && l.d.shop.is_some() {
+                trader = true;
+                l.panel = Panel::Trader;
+                def_snap(&mut g, dir, &format!("84_def_{tag}_trader"), (300, 200), None);
+            }
+            let l = g.live.as_deref_mut().unwrap();
+            if !l.d.growth.is_empty() {
+                let k = l.d.growth[0].clone();
+                l.d.order(sim::defense::Order::Grow { key: k });
+            }
+            l.panel = Panel::None;
+            l.told = None;
+            l.d.bot();
+            g.demo.view.paused = false;
+            if l.d.broken >= 4 {
+                break;
+            }
+        }
+        // a moment of battle: a wave on the field, the first building's card under the mouse
+        for _ in 0..150 {
+            g.tick();
+            if g.demo.view.paused {
+                break;
+            }
+        }
+        g.demo.view.paused = true;
+        def_snap(&mut g, dir, &format!("80_def_{tag}_battle"), (48, 490), None);
+        // a building being placed by the core
+        let l = g.live.as_deref_mut().unwrap();
+        let key = l.d.buildable().into_iter().find(|b| !b.core && !b.mine && b.leader.is_none()).map(|b| b.key.clone()).unwrap();
+        l.d.run.money += 200;
+        let core = l.d.bt.units[l.d.core()].clone();
+        let f = sim::battle::footprint(sim::data::building(&key).body.size);
+        let (cx, cy) = (core.x + core.fp(), core.y);
+        let (x, y) = (0..12).flat_map(|dx| (-4..6).map(move |dy| (cx + dx, cy + dy))).find(|&(x, y)| l.d.can_build(&key, x, y)).unwrap_or((cx + 1, cy));
+        let spot = crate::playback::Record::spot(x, y, f);
+        l.placing = Some(key);
+        def_snap(&mut g, dir, &format!("82_def_{tag}_place"), (300, 250), Some(spot));
+        // a building picked: its panel, the mouse on its button
+        let l = g.live.as_deref_mut().unwrap();
+        l.placing = None;
+        l.picked = Some(l.d.buildings.len().saturating_sub(1).max(1).min(l.d.buildings.len() - 1));
+        def_snap(&mut g, dir, &format!("83_def_{tag}_picked"), (800, 400), None);
+        // the end: given up
+        let l = g.live.as_deref_mut().unwrap();
+        l.picked = None;
+        g.surrender();
+        for _ in 0..12 {
+            g.step_fade(0.05);
+        }
+        snap(&mut g, dir, &format!("86_def_{tag}_end"), (700, 490));
+        set(&mut g, Screen::Menu);
+        g.live = None;
+    }
+}
+
+/// The defense's screen as the window puts it together: the field under the whole-field camera, the bars and panels
+/// over it; the mouse at `mouse` on the 960×540 layout, and over the field's point `field` if given.
+fn def_snap(g: &mut Game, dir: &str, name: &str, mouse: (i32, i32), field: Option<(f32, f32)>) {
+    use crate::render::{self, FH, FW};
+    let (ow, oh) = out();
+    let fr = Frame::fit(ow, oh).over(FW, FH);
+    g.ui.mouse_at(mouse.0 + (fr.cw - W) / 2, mouse.1 + (fr.ch - H) / 2);
+    let cam = camera::at_level(&g.demo.rec, g.demo.view.frame, &fr, 0, &crate::game::ZOOMS);
+    g.field_mouse = field.or_else(|| {
+        let (w, h) = (fr.w as f32, fr.h as f32);
+        let (px, py) = ((mouse.0 + (fr.cw - W) / 2) as f32 * fr.hud_scale as f32 + fr.hud_x0 as f32, (mouse.1 + (fr.ch - H) / 2) as f32 * fr.hud_scale as f32 + fr.hud_y0 as f32);
+        Some((cam.cx - fr.fx0 as f32 + (px - w / 2.0) / cam.z, cam.cy - fr.fy0 as f32 + (py - h / 2.0) / cam.z))
+    });
+    let mut field = Image::new(fr.fw, fr.fh);
+    let mut hud = Image::clear(fr.cw, fr.ch);
+    for _ in 0..12 {
+        hud = Image::clear(fr.cw, fr.ch);
+        g.step_fade(0.05);
+        g.draw_ui(&mut hud);
+        g.ui.end(0.05);
+    }
+    render::draw_field(&mut field, &g.demo.assets, &g.demo.rec, &g.demo.sparks, &g.demo.view);
+    picture(&field, &hud, cam, 1.0, &fr).save(&Path::new(dir).join(format!("{name}.png"))).expect("save");
+    println!("{dir}/{name}.png");
+}

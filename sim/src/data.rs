@@ -209,7 +209,17 @@ pub struct ModuleFind {
     /// modules, the Architect's construction modules.
     #[serde(default)]
     pub leader: Option<String>,
+    /// A rare module (CONCEPT.md, «Редкие модули»): offered a third as often as the others.
+    #[serde(default)]
+    pub rare: bool,
+    /// A core (CONCEPT.md, «Ядро»): not in a cell — a golem has one, and a new one takes the old one's place
+    /// (`run::Member::core`); any but the cast one costs a quarter of its health.
+    #[serde(default)]
+    pub core: bool,
 }
+
+/// The cast core: every golem's from the start (no find on it).
+pub const CAST_CORE: &str = "cast";
 
 /// A mutation of the swarm (CONCEPT.md, «Рой — масса и мутации»): every body of the swarm takes it, now and in the
 /// brood to come; it comes only with its leader (`leader`, the key in units.ron). Taken again, it goes a level up:

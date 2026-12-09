@@ -468,6 +468,35 @@ pub enum Trait {
     /// Запасные части (a Mechanic's): a golem broken beside him (the defense) is hauled back and out again twice as
     /// soon — the parts are at hand.
     Spares,
+    // ---- the rare modules (CONCEPT.md, «Редкие модули») and the cores (a golem's one core, `run::Member::core`)
+    /// Сопла: once a battle, a dash on a jet of fire straight at an enemy 3 cells off or more, up to 4 cells (to beside
+    /// it at most); the cells left behind burn, its blows that round set alight, and it stands the next round.
+    Nozzles,
+    /// Скачущее ядро (a Gun's): from the one it hit the ball bounces on to the nearest enemy within 2 cells not hit yet,
+    /// 3 times; it sets the first alight, and each it bounces to takes half and catches fire.
+    Bounce,
+    /// Огненный смерч: once a battle, with 2 fires or more within 3 cells of it — burning cells, burning bodies — they
+    /// merge into a firestorm that roams at the enemy 3 rounds, 2 cells a round: 1–6 +2 fire to every enemy beside it,
+    /// set alight.
+    Firestorm,
+    /// Колёса-жернова (rare legs): it rolls straight on, over the enemies smaller by 2 sizes (1–6 +2 blunt, thrown
+    /// aside), and cannot stop till something stops it — the edge, a wall, its own, a big enemy; then it turns at its
+    /// goal.
+    Mill,
+    /// Щит-купол: an enemy's shot (not a spell) at it or at one of its own beside it breaks on the dome — unless shot
+    /// from under the dome.
+    Dome,
+    /// Кочерга (a rare arm): its blow throws the enemy into the nearest burning cell within 2 of it, and it flares up;
+    /// nothing burning near, it rakes the coals — the enemy's own cell catches.
+    Poker,
+    /// Огненное ядро: its own blows set alight. Any core but the cast one: a quarter less health.
+    FireCore,
+    /// Грозовое ядро: its blows leap to two enemies beside the struck one, half, as lightning; one in metal (or a
+    /// machine) struck stunned one time in three.
+    VoltCore,
+    /// Котёл-бомба (a core): broken, it blows up — 1–8 +2 fire to every enemy beside it, set alight and thrown a cell
+    /// back.
+    BombCore,
     // ---- the swarm's grafts (finds.ron, `on`): each grows on one mutation and gives it a new trick
     /// Ядовитый шёлк (on the web): an enemy caught in the swarm's web takes 1–3 poison every round it stays there.
     VenomSilk,

@@ -214,6 +214,30 @@ fn ground_layers(cv: &mut Image, rec: &Record, r: usize) {
     }
 }
 
+/// A vein of ore (the defense: a mine goes over it): a crack in the ground glinting with ore, the cell's own.
+fn vein(cv: &mut Image, x: i32, y: i32) {
+    let h = cell_hash((y * sim::battle::W + x) as usize);
+    let (x0, y0) = ((X0 + x as f32 * CW) as i32, (Y0 + y as f32 * CH) as i32);
+    let mut out = vec![];
+    let (mut px, mut py) = (x0 + 8 + (h % 9) as i32, y0 + 10 + ((h >> 4) % 8) as i32);
+    for k in 0..5u32 {
+        let nx = px + 6 + ((h >> (k * 3)) % 5) as i32;
+        let ny = py + ((h >> (k * 2 + 1)) % 7) as i32 - 3;
+        px_line(&mut out, px, py, nx, ny);
+        (px, py) = (nx, ny);
+    }
+    for (i, &(qx, qy)) in out.iter().enumerate() {
+        cv.blend_px(qx, qy + 1, [26, 18, 12, 255], 0.7);
+        let c = if (h >> (i % 16)) & 3 == 0 { [255, 214, 120, 255] } else { [168, 120, 60, 255] };
+        cv.blend_px(qx, qy, c, 0.9);
+    }
+    for k in 0..4u32 {
+        let (gx, gy) = (x0 + 6 + ((h >> (k * 5)) % 36) as i32, y0 + 6 + ((h >> (k * 4 + 2)) % 22) as i32);
+        cv.blend_px(gx, gy, [255, 232, 160, 255], 0.8);
+        cv.blend_px(gx + 1, gy, [190, 140, 70, 255], 0.6);
+    }
+}
+
 /// Spilt oil burning: three tongues of fire on each burning cell, its light round it.
 fn burning_ground(cv: &mut Image, a: &Assets, rec: &Record, r: usize, ff: f32) {
     let round = &rec.rounds[r];
@@ -335,6 +359,7 @@ pub const H: i32 = 540;
 pub const FW: i32 = 1920;
 pub const FH: i32 = 1080;
 
+#[derive(Default)]
 pub struct View {
     pub frame: f32,
     pub speed: u32,
@@ -343,6 +368,24 @@ pub struct View {
     pub hover: Option<Button>,
     /// The end plate's button in a run: its words and its key (None: «новый бой», R — the demo's).
     pub end: Option<(String, String)>,
+    /// The defense: a building being placed (its ghost at the cell under the cursor), the building picked (its
+    /// ground outlined).
+    pub place: Option<Place>,
+    pub picked: Option<usize>,
+    /// Buildings ordered and not yet in the picture (the sim fights them from the next round): drawn as they will stand.
+    pub fresh: Vec<Place>,
+}
+
+/// A building's ghost where it would go: its key, its top left cell, its footprint, whether it may go there; the
+/// player's zone (columns) lit under it.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub key: String,
+    pub x: i32,
+    pub y: i32,
+    pub fp: i32,
+    pub ok: bool,
+    pub zone: i32,
 }
 
 /// The clickable things of the battle screen.
@@ -392,9 +435,23 @@ const ACID: [u8; 3] = [176, 244, 70];
 const ACID_EDGE: [u8; 3] = [70, 150, 50];
 const DARK: [u8; 3] = [40, 22, 8];
 
+/// A building's sprite (tools/sprites/base.py): its level's, or its ruin — a core's own, any other its class's.
+pub fn building_sprite(key: &str, level: u8, ruined: bool) -> String {
+    let def = sim::data::building(key);
+    match (ruined, def.core) {
+        (false, _) => format!("base/{key}_{}", level.clamp(1, 3)),
+        (true, true) => format!("base/{key}_ruin"),
+        (true, false) => format!("base/{}_ruin", def.class),
+    }
+}
+
 fn sprite_name(rec: &Record, id: usize, pose: Pose, f: i32) -> String {
     let info = &rec.units[id];
     let n = info.name.as_str();
+    if let Some(key) = &info.building {
+        let st = rec.state_at(id, f);
+        return building_sprite(key, st.level, pose == Pose::Dead || !st.alive);
+    }
     if info.machine {
         // the Foundry's bodies by name and size (a «smaller» frame is a size less): four frames of a walk
         let p = match pose {
@@ -952,7 +1009,35 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
     }
     cv.set_origin(ox, oy);
     ground_layers(cv, rec, (f / FR) as usize);
+    for &(x, y) in &rec.veins {
+        vein(cv, x, y);
+    }
     burning_ground(cv, a, rec, (f / FR) as usize, view.frame);
+    // a building being placed: the player's zone lit faintly, the cells it would take green or red under it
+    if let Some(p) = &view.place {
+        cv.fill(X0 as i32, Y0 as i32, (p.zone as f32 * CW) as i32, (sim::battle::H as f32 * CH) as i32, [255, 236, 180, 18]);
+        let c: [u8; 4] = if p.ok { [120, 230, 110, 70] } else { [240, 80, 60, 80] };
+        let (x0, y0) = ((X0 + p.x as f32 * CW) as i32, (Y0 + p.y as f32 * CH) as i32);
+        let (w, h) = ((p.fp as f32 * CW) as i32, (p.fp as f32 * CH) as i32);
+        cv.fill(x0, y0, w, h, c);
+        let e: [u8; 4] = [c[0], c[1], c[2], 220];
+        cv.fill(x0, y0, w, 2, e);
+        cv.fill(x0, y0 + h - 2, w, 2, e);
+        cv.fill(x0, y0, 2, h, e);
+        cv.fill(x0 + w - 2, y0, 2, h, e);
+    }
+    // the building picked: its ground outlined, breathing
+    if let Some(id) = view.picked.filter(|&id| id < rec.units.len()) {
+        let st = rec.state_at(id, f);
+        let k = 0.6 + 0.4 * (view.frame * 0.15).sin().abs();
+        let (x0, y0) = ((X0 + st.x as f32 * CW) as i32, (Y0 + st.y as f32 * CH) as i32);
+        let (w, h) = ((st.fp as f32 * CW) as i32, (st.fp as f32 * CH) as i32);
+        let e: [u8; 4] = [255, 220, 130, (230.0 * k) as u8];
+        cv.fill(x0, y0, w, 2, e);
+        cv.fill(x0, y0 + h - 2, w, 2, e);
+        cv.fill(x0, y0, 2, h, e);
+        cv.fill(x0 + w - 2, y0, 2, h, e);
+    }
     // the units, in depth order. The small ones of a cell stand as one pack: no more than three bodies show — one in
     // front, two peeking out from behind it — with one shadow, and a row of dots under the pack when there are more
     // (a dot a body, no number to translate); a hidden one's swing or hit is shown by the body standing for it. The
@@ -1030,6 +1115,11 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         let info = &rec.units[s.id];
         // the body's own life, and the swing or the hit of any it stands for
         let mut anim = animate(rec, &ms, s, ff, &at);
+        if info.building.is_some() {
+            // a building does not lunge or reel: it only flashes when struck
+            anim.dx = 0.0;
+            anim.dy = 0.0;
+        }
         for &id in p.stands_for.iter().filter(|&&i| i != s.id) {
             let Some(o) = shown.iter().find(|o| o.id == id) else { continue };
             let other = animate(rec, &ms, o, ff, &at);
@@ -1055,7 +1145,9 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         let Some((spr, name)) = sprite(a, rec, s.id, anim.pose, f) else { continue };
         // a body that has no broken pose lies as it stood, dark (the drawing below darkens the dead)
         let big = info.fp >= 2 || info.machine;
-        if info.wall && !lying && anim.pose != Pose::Dead {
+        if info.building.is_some() {
+            // a building stands on its own ground
+        } else if info.wall && !lying && anim.pose != Pose::Dead {
             cv.shadow(x + 2.0, y, 26.0, 4.0);
         } else if !lying && anim.pose != Pose::Dead {
             let pack = small(s.id) && packs.get(&key(s.id, s.cell)).map(|v| v.len() > 1).unwrap_or(false);
@@ -1070,11 +1162,16 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
         let ox = if flip { spr.img.w - 1 - spr.ox } else { spr.ox };
         let (sx, sy) = ((x + anim.dx).round() as i32 - ox, (y + anim.dy).round() as i32 - spr.oy);
         // the modules on a golem, the organs of a swarm's later mutations on its body: each a layer over the body in the
-        // same pose (sprites/mod/…), drawn as the body is
+        // same pose (sprites/mod/…), drawn as the body is; a construction golem deployed (and standing) has its
+        // building unfolded on the ground round it (the layer "deploy")
+        let deployed = rec.deployed_at[s.id].is_some_and(|k| k <= f) && anim.pose != Pose::Dead;
         let mods: Vec<(&crate::assets::Sprite, i32, i32)> = match name.rsplit_once('_') {
             Some((prefix, pose)) if !info.mods.is_empty() => layered(&info.mods)
                 .into_iter()
-                .filter_map(|(key, lvl)| a.sprites.get(&format!("mod/{prefix}_{key}_{lvl}_{pose}")))
+                .filter_map(|(key, lvl)| {
+                    let up = if deployed { a.sprites.get(&format!("mod/{prefix}_{key}_{lvl}_deploy")) } else { None };
+                    up.or_else(|| a.sprites.get(&format!("mod/{prefix}_{key}_{lvl}_{pose}")))
+                })
                 .map(|o| {
                     let oox = if flip { o.img.w - 1 - o.ox } else { o.ox };
                     (o, (x + anim.dx).round() as i32 - oox, (y + anim.dy).round() as i32 - o.oy)
@@ -1082,7 +1179,9 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
                 .collect(),
             _ => vec![],
         };
-        if anim.pose == Pose::Dead {
+        if anim.pose == Pose::Dead && info.building.is_some() {
+            cv.blit(&spr.img, sx, sy, flip, 1.0); // a ruin is drawn as it is
+        } else if anim.pose == Pose::Dead {
             // the dead lie darker and greyer than the living, so a heap of them does not read as a living swarm; the
             // longer dead, the deeper they sink into the ground's colour — in steps, opaque, no see-through
             let age = rec.died_at[s.id].map(|k| (f - k) / FR).unwrap_or(0);
@@ -1194,11 +1293,16 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
     // the leaders' health, the crown by it
     let mut bars = vec![];
     for (id, info) in rec.units.iter().enumerate() {
-        if !info.leader {
+        if !info.leader && info.building.is_none() {
             continue;
         }
         let st = rec.state_at(id, f);
         if !st.alive {
+            continue;
+        }
+        // a building's only once it is struck (the core's always)
+        let core = info.building.as_deref().is_some_and(|k| sim::data::building(k).core);
+        if info.building.is_some() && !core && st.hp >= info.max_hp {
             continue;
         }
         if let Some(s) = shown.iter().find(|s| s.id == id) {
@@ -1206,8 +1310,20 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
             let lit = ((st.hp.max(0) * 10 + info.max_hp - 1) / info.max_hp.max(1)).clamp(0, 10);
             // over his head; at the very edge it slides just enough to stay on the screen
             let (cx, cy) = ((s.x as i32).clamp(32, FW - 22), (s.y as i32 - top - 8).max(44));
-            meter(cv, cx, cy, lit, !info.machine);
+            meter(cv, cx, cy, lit, !info.machine && !info.building.as_deref().is_some_and(|k| sim::data::building(k).class == "foundry"));
             bars.push((cx - 32, cy - 5, cx + 22, cy + 5));
+        }
+    }
+    for p in &view.fresh {
+        if let Some(spr) = a.sprites.get(&building_sprite(&p.key, 1, false)) {
+            let (gx, gy) = Record::spot(p.x, p.y, p.fp);
+            cv.blit(&spr.img, gx as i32 - spr.ox, gy as i32 - spr.oy, false, 0.85);
+        }
+    }
+    if let Some(p) = &view.place {
+        if let Some(spr) = a.sprites.get(&building_sprite(&p.key, 1, false)) {
+            let (gx, gy) = Record::spot(p.x, p.y, p.fp);
+            cv.blit(&spr.img, gx as i32 - spr.ox, gy as i32 - spr.oy, false, if p.ok { 0.7 } else { 0.4 });
         }
     }
     for e in &sparks.1 {

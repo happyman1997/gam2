@@ -223,7 +223,7 @@ fn the_leaders_modules_go_to_their_armies() {
     for (leader, key, other) in [(1, "a_mirror", 2), (1, "a_spring", 3), (2, "c_saw", 1), (3, "w_wall", 0)] {
         // a fresh Guard (the Architect's own carries his wall from the start: it is not offered twice)
         let mut run = Run::new(Class::Foundry, leader, 1);
-        run.army.push(Member { id: 900, t: strazh(), broken: false, mods: vec![], levels: vec![] });
+        run.army.push(Member { id: 900, t: strazh(), broken: false, mods: vec![], levels: vec![], core: String::new() });
         let g = run.army.iter().position(|m| m.id == 900).unwrap();
         assert!(run.fits(g, key), "{key} not offered to its own leader");
         if key == "w_wall" {
@@ -231,7 +231,7 @@ fn the_leaders_modules_go_to_their_armies() {
             assert!(!run.fits(own, key), "the wall offered again to the Guard that carries it from the start");
         }
         let mut alien = Run::new(Class::Foundry, other, 1);
-        alien.army.push(Member { id: 901, t: strazh(), broken: false, mods: vec![], levels: vec![] });
+        alien.army.push(Member { id: 901, t: strazh(), broken: false, mods: vec![], levels: vec![], core: String::new() });
         let g = alien.army.iter().position(|m| &*m.t.name == "Страж").unwrap();
         assert!(!alien.fits(g, key), "{key} offered to another leader's army");
     }

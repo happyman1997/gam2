@@ -213,6 +213,8 @@ def bake(manifest):
     module_overlays.bake(manifest)
     import walls
     walls.bake(manifest, DST)
+    import base                                     # the defense's buildings, a sprite a level, and the ruins
+    base.bake(manifest)
 
 
 if __name__ == "__main__":

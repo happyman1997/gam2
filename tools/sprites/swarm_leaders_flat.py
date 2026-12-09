@@ -29,7 +29,8 @@ THROAT = ramp("#1a0206", "#3c060e", "#6e1018", "#a8242a", "#e05848")
 
 # the canvas each is drawn on and its ground point; the Devourer's grows with his stage
 SIZES = {"Матка": (180, 100, 112, 86), "Разум улья": (100, 88, 48, 74), "Чума": (120, 76, 62, 64)}
-GROW = (1.0, 1.13, 1.28, 1.43)
+# from his second stage he stands on 3×3 cells, not 2×2 (sim: `swell`, `DEVOURER_BIG`): drawn half as big again
+GROW = (1.0, 1.13, 1.5, 1.7)
 
 
 def thick_leg(r, hip, knee, foot, near=True, w=(3, 2), rmp=None, lift=False, claw=True):

@@ -6,8 +6,9 @@
 //! With `--level=N` the module goes on at level N (I–III); with `--lead=N` the army is that leader's start army
 //! (0 — Отец колосса, 1 — Изобретатель, 2 — Маньяк, 3 — Зодчий), the module on the first golem it fits. With
 //! `--with=k1,k2` those frames (units.ron keys) join the army, the plain line too — for a module whose frame it lacks
-//! (the Gorn's magnet and tar pot: no start has a Gorn).
-//! `cargo run --release --bin modules -- [--level=N] [--lead=N] [--with=keys] [keys…]`
+//! (the Gorn's magnet and tar pot: no start has a Gorn). With `--on=key` the module goes on the first golem of that frame
+//! it fits (a core fits any golem: the Guard first otherwise).
+//! `cargo run --release --bin modules -- [--level=N] [--lead=N] [--with=keys] [--on=key] [keys…]`
 
 use rayon::prelude::*;
 use sim::model::Template;
@@ -47,11 +48,11 @@ fn plain(lead: Option<usize>, with: &[String]) -> Run {
     if lead.is_none() {
         r.army.clear();
         for (id, k) in FRAMES.iter().enumerate() {
-            r.army.push(Member { id: 800 + id as u32, t: sim::data::unit(k), broken: false, mods: vec![], levels: vec![] });
+            r.army.push(Member { id: 800 + id as u32, t: sim::data::unit(k), broken: false, mods: vec![], levels: vec![], core: String::new() });
         }
     }
     for (id, k) in with.iter().enumerate() {
-        r.army.push(Member { id: 900 + id as u32, t: sim::data::unit(k), broken: false, mods: vec![], levels: vec![] });
+        r.army.push(Member { id: 900 + id as u32, t: sim::data::unit(k), broken: false, mods: vec![], levels: vec![], core: String::new() });
     }
     r
 }
@@ -61,6 +62,7 @@ fn main() {
     let level: u8 = args.iter().find_map(|a| a.strip_prefix("--level=")).and_then(|s| s.parse().ok()).unwrap_or(1);
     let lead: Option<usize> = args.iter().find_map(|a| a.strip_prefix("--lead=")).and_then(|s| s.parse().ok());
     let with: Vec<String> = args.iter().find_map(|a| a.strip_prefix("--with=")).map(|s| s.split(',').map(String::from).collect()).unwrap_or_default();
+    let on: Option<String> = args.iter().find_map(|a| a.strip_prefix("--on=")).map(String::from);
     let wanted: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--")).collect();
     let (steps, from, step, armies, seeds) = (14, 2.0, 1.12f32, 8u64, 16);
     let budgets: Vec<f32> = (0..steps).map(|k| from * step.powi(k)).collect();
@@ -90,12 +92,12 @@ fn main() {
     let keys: Vec<String> = sim::data::finds().modules.iter().filter(|m| wanted.is_empty() || wanted.iter().any(|a| **a == m.key)).map(|m| m.key.clone()).collect();
     for k in keys {
         let mut r = plain(lead, &with);
-        let Some(i) = (0..r.army.len()).find(|&i| r.fits(i, &k)) else {
+        let frame_ok = |r: &Run, i: usize| on.as_ref().is_none_or(|f| sim::data::unit_key(&r.army[i].t.name) == Some(f.as_str()));
+        let Some(i) = (0..r.army.len()).find(|&i| r.fits(i, &k) && frame_ok(&r, i)) else {
             println!("{k}: не встаёт ни на кого");
             continue;
         };
-        r.army[i].mods.push(k.clone());
-        r.army[i].levels.push(level);
+        r.put_find(i, &k, level);
         let army = r.fighters().0;
         let hs: Vec<(f32, f32)> = enemies.iter().map(|e| half(&army, e, seeds)).collect();
         let per: Vec<String> = hs.iter().zip(&h0).map(|((h, m), (a, b))| format!("{:+}% / {:+}%", round5(100.0 * (h / a - 1.0)), round5(100.0 * (m / b - 1.0)))).collect();
