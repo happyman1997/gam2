@@ -354,8 +354,10 @@ pub enum Effect {
     /// The Devourer fed now (its hunger over).
     Feed,
     /// An ambush to fight: an enemy as strong as an elite; won — an elite's spoils, lost — the fallen stay fallen and
-    /// the run goes on.
+    /// the run goes on. In the defense's sortie the squad fights it (`Defense::sortie_options`).
     Fight,
+    /// The defense's sortie: the squad does not come back (golems gone for good, the swarm's brood dead).
+    Lost,
     /// Remembered for a chain (`data::Event::needs`).
     Flag(String),
     /// A chance in a hundred of the first, else the second.
@@ -423,6 +425,10 @@ pub struct EventOut {
     pub rewards: Vec<Reward>,
     /// An ambush to fight.
     pub fight: Option<Node>,
+    /// The defense's sortie: the bodies of the squad lost for good, and those the option broke (golems hauled back,
+    /// the swarm's dead).
+    pub lost: u32,
+    pub hurt: u32,
 }
 
 /// What a battle did to the player's army: who of `fighters()` was killed, how many of the enemy fell.
@@ -642,7 +648,7 @@ impl Run {
         self.next_id += 1;
     }
 
-    fn roll(&mut self, n: usize) -> usize {
+    pub(crate) fn roll(&mut self, n: usize) -> usize {
         (self.rng.next_u64() % n.max(1) as u64) as usize
     }
 
@@ -1880,6 +1886,50 @@ impl Run {
         Shop { offers, artifacts, service, service_used: false, rerolls: 0, raised: false }
     }
 
+    /// The defense's night trader (the lull, «Ночлег торговца»): his cart full — four goods, the rare ones (the
+    /// Foundry's rare modules first, golems with modules on; the swarm's mutations), and `arts` artifacts.
+    pub fn night_shop(&mut self, arts: usize) -> Shop {
+        let mut finds = self.find(4, true);
+        if self.class == Class::Foundry {
+            let rare: Vec<String> = data::finds()
+                .modules
+                .iter()
+                .filter(|f| f.rare && !self.is_locked(&f.key) && (0..self.army.len()).any(|i| self.fits(i, &f.key)))
+                .map(|f| f.key.clone())
+                .collect();
+            let mut rare: Vec<String> = rare.into_iter().filter(|k| finds.iter().all(|o| &o.key != k)).collect();
+            for slot in finds.iter_mut().filter(|o| matches!(o.find, Find::Module(_))).take(2) {
+                if rare.is_empty() {
+                    break;
+                }
+                let k = rare.remove(self.roll(rare.len()));
+                *slot = Offer { key: k.clone(), units: vec![], price: 14 + self.roll(5) as i32, find: Find::Module(k) };
+            }
+        }
+        let offers: Vec<(Offer, bool)> = finds
+            .into_iter()
+            .map(|mut o| {
+                o.price = self.price(o.price);
+                (o, false)
+            })
+            .collect();
+        let mut artifacts = vec![];
+        for _ in 0..arts * 3 {
+            if artifacts.len() >= arts {
+                break;
+            }
+            let a = self.new_artifact();
+            if !artifacts.iter().any(|(x, _, _)| *x == a) {
+                let r = self.roll(8) as i32;
+                let price = self.price(16 + r);
+                self.meet(a);
+                artifacts.push((a, price, false));
+            }
+        }
+        let service = self.price(6);
+        Shop { offers, artifacts, service, service_used: true, rerolls: 0, raised: false }
+    }
+
     /// The trader's recruits and finds: the Foundry's modules in the last two places; the swarm's trader sells
     /// mutations, and a clutch last.
     fn shop_offers(&mut self) -> Vec<(Offer, bool)> {
@@ -2079,7 +2129,7 @@ impl Run {
         out
     }
 
-    fn effect(&mut self, e: &Effect, out: &mut EventOut) {
+    pub(crate) fn effect(&mut self, e: &Effect, out: &mut EventOut) {
         match e {
             Effect::Money(n) => self.earn(*n),
             Effect::Artifact => {
@@ -2213,6 +2263,7 @@ impl Run {
                 let reward = 10 + self.next_fight() as i32 / 2;
                 out.fight = Some(Node { kind: Kind::Ambush, enemy, enemy_key: key, reward, event: 0, danger: 2, weather, affix, affix2: Affix::None });
             }
+            Effect::Lost => {}
             Effect::Flag(f) => {
                 if !self.flags.iter().any(|(x, _)| x == f) {
                     self.flags.push((f.clone(), self.next_fight()));
@@ -2245,6 +2296,7 @@ impl Run {
                 Effect::Feast(n) => *n as f32,
                 Effect::Repair => 1.0,
                 Effect::Fight => 2.0,
+                Effect::Lost => -5.0,
                 Effect::Flag(_) => 1.0,
                 Effect::Chance(p, a, b) => {
                     let p = *p as f32 / 100.0;
@@ -2286,7 +2338,7 @@ impl Run {
     }
 
     /// The most currency a list of effects can take (its chances' worse branch).
-    fn cost(fx: &[Effect]) -> i32 {
+    pub(crate) fn cost(fx: &[Effect]) -> i32 {
         fx.iter()
             .map(|e| match e {
                 Effect::Money(n) if *n < 0 => -n,
@@ -2296,7 +2348,7 @@ impl Run {
             .sum()
     }
 
-    fn effect_can(&self, e: &Effect) -> bool {
+    pub(crate) fn effect_can(&self, e: &Effect) -> bool {
         let bodies = self.army.iter().filter(|m| !self.is_leader(m)).count();
         match e {
             Effect::Give => match self.class {

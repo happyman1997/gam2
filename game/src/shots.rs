@@ -98,7 +98,7 @@ pub fn run(demo: Demo, dir: &str) {
     snap(&mut g, dir, "04_leaders_swarm", (300, 300));
     // a profile partway: two leaders still shut, the first level of Heat open for the Foundry, what is open and shut
     let all = g.profile.clone();
-    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1 };
+    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1, best: [crate::game::Best { score: 21, waves: 19, heat: 1 }, Default::default()] };
     set(&mut g, Screen::Leaders { class: Class::Foundry, chosen: 0 });
     snap(&mut g, dir, "04b_leaders_locked", (480, 498));
     set(&mut g, Screen::Menu);
@@ -264,7 +264,7 @@ pub fn run(demo: Demo, dir: &str) {
         r4.stats.earned = 188;
         r4.stats.lost = 9;
         g.run = Some(r4);
-        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None } });
+        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None }, record: None });
         set(&mut g, Screen::End { victory: tag == "f" });
         snap(&mut g, dir, &format!("18_{tag}_end"), (700, 500));
         g.ending = None;
@@ -535,7 +535,8 @@ fn field(g: &mut Game, dir: &str) {
 
 /// The defense on the screen (`--defense dir`): a base of each class raised by the sim's bot over a few waves, then
 /// seen in battle with a building's card under the mouse, a building being placed, one picked, a wave's account, the
-/// trader's stall, the growth, the end.
+/// trader's stall, the growth, the lull after the boss (its deeds, the sortie, the scouting, the workshop or the molt,
+/// the building shift on the field), the end.
 pub fn defense(demo: Demo, dir: &str) {
     use crate::defense::Panel;
     std::fs::create_dir_all(dir).expect("dir");
@@ -548,7 +549,7 @@ pub fn defense(demo: Demo, dir: &str) {
             g.step_fade(0.05);
         }
         g.demo.view.speed = 4;
-        let (mut told, mut trader, mut growth) = (false, false, false);
+        let (mut told, mut trader, mut growth, mut lulled) = (false, false, false, false);
         let mut ticks = 0;
         while ticks < 30_000 {
             ticks += 1;
@@ -582,11 +583,17 @@ pub fn defense(demo: Demo, dir: &str) {
                 let k = l.d.growth[0].clone();
                 l.d_mut().order(sim::defense::Order::Grow { key: k });
             }
+            if !lulled && l.d.lull.is_some() {
+                lulled = true;
+                lull_snaps(&mut g, dir, tag);
+            }
+            let l = g.live.as_deref_mut().unwrap();
             l.panel = Panel::None;
             l.told = None;
             l.d_mut().bot();
+            l.field = false;
             g.demo.view.paused = false;
-            if l.d.broken >= 4 {
+            if lulled && l.d.lull.is_none() && l.d.wave > l.d.broken {
                 break;
             }
         }
@@ -646,6 +653,45 @@ pub fn defense(demo: Demo, dir: &str) {
         snap(&mut g, dir, &format!("88_def_{tag}_menu"), (400, 470));
         g.def_save = None;
     }
+}
+
+/// The lull's pages: the deeds (the mouse on the sortie), the sortie and what came of it, the scouting, the workshop
+/// (the molt), the building shift on the field with a building picked — each from the lull as it began.
+fn lull_snaps(g: &mut Game, dir: &str, tag: &str) {
+    use crate::defense::{Act, Page};
+    use sim::defense::Shift;
+    let keep = g.live.as_deref().unwrap().d.clone();
+    let l = g.live.as_deref_mut().unwrap();
+    l.told = None;
+    l.open_lull();
+    def_snap(g, dir, &format!("89_def_{tag}_lull"), (480, 220), None);
+    g.defense_act(Act::Shift(Shift::Sortie));
+    def_snap(g, dir, &format!("90_def_{tag}_sortie"), (640, 420), None);
+    let n = {
+        let l = g.live.as_deref().unwrap();
+        l.d.sortie_options(&l.squad, l.brood).len()
+    };
+    g.defense_act(Act::Sortie(n.saturating_sub(1)));
+    def_snap(g, dir, &format!("91_def_{tag}_sortie_done"), (480, 400), None);
+    g.defense_act(Act::Page(Page::Deeds));
+    g.defense_act(Act::Shift(Shift::Scout));
+    def_snap(g, dir, &format!("92_def_{tag}_scout"), (300, 300), None);
+    g.defense_act(Act::Page(Page::Deeds));
+    g.defense_act(Act::Shift(Shift::Workshop));
+    def_snap(g, dir, &format!("93_def_{tag}_workshop"), (200, 200), None);
+    // again from the lull's beginning: the building shift, a building picked on the field
+    let l = g.live.as_deref_mut().unwrap();
+    *l.d_mut() = keep.clone();
+    l.open_lull();
+    g.defense_act(Act::Shift(Shift::Build));
+    let l = g.live.as_deref_mut().unwrap();
+    l.picked = (1..l.d.buildings.len()).rev().find(|&b| l.d.can_demolish(b) && !l.d.buildings[b].ruined).or_else(|| (1..l.d.buildings.len()).find(|&b| l.d.can_demolish(b)));
+    def_snap(g, dir, &format!("94_def_{tag}_lull_build"), (820, 300), None);
+    let l = g.live.as_deref_mut().unwrap();
+    *l.d_mut() = keep;
+    l.picked = None;
+    l.field = false;
+    l.open_lull();
 }
 
 /// The defense's screen as the window puts it together: the field under the whole-field camera, the bars and panels

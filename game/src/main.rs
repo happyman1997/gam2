@@ -19,6 +19,7 @@ mod assets;
 mod camera;
 mod defense;
 mod game;
+mod lull;
 #[cfg(feature = "audio")]
 mod audio;
 mod gfx;
@@ -1052,7 +1053,7 @@ mod flow {
     /// short however long the battle, the core's fall ending it on its own screen with the profile's experience.
     #[test]
     fn a_defense_on_the_screen() {
-        use crate::defense::Panel;
+        use crate::defense::{Act as DAct, Panel};
         use sim::defense::Order;
         let tmp = std::env::temp_dir().join(format!("gam2-defense-{}", std::process::id()));
         std::env::set_var("APPDATA", &tmp);
@@ -1061,6 +1062,8 @@ mod flow {
             g.settings.hints = false;
             frame(&mut g);
             g.apply(Act::StartDefense(cls, leader));
+            // (one seed: the same defense every time, its core falling within the test's ticks)
+            g.pending_def = Some((cls, leader, 7));
             settle(&mut g);
             assert!(matches!(g.screen, Screen::Defense), "{cls:?}: no defense screen");
             assert!(g.on_field() && g.run.is_none());
@@ -1075,7 +1078,7 @@ mod flow {
             assert!(l.order(Order::Build { key: key.clone(), x, y }), "{cls:?}: {key} not built");
             let unit = l.d.buildings.last().unwrap().unit;
             g.demo.view.speed = 4;
-            let (mut stops, mut most, mut drawn_with) = (0, 0, false);
+            let (mut stops, mut most, mut drawn_with, mut shown) = (0, 0, false, 0);
             for step in 0..40_000 {
                 g.tick();
                 if step % 40 == 0 {
@@ -1090,18 +1093,28 @@ mod flow {
                 }
                 let l = g.live.as_deref_mut().unwrap();
                 if g.demo.view.paused {
-                    // a wave broken: the picture waits, its account up; the growth chosen, then on
-                    stops += 1;
+                    // a wave broken: the picture waits, its account up; the growth chosen, the lull's dawn, then on
+                    // (the lull begun after its boss, on a field clear later, stops with no wave of its own)
+                    if l.shown_broken > shown {
+                        stops += 1;
+                        shown = l.shown_broken;
+                    } else {
+                        assert!(l.d.lull.is_some(), "{cls:?}: a stop with no wave broken and no lull");
+                    }
                     assert!(l.told.is_some(), "{cls:?}: a stop with no account");
                     frame(&mut g);
                     let l = g.live.as_deref_mut().unwrap();
                     if l.panel == Panel::Growth {
                         let k = l.d.growth[0].clone();
-                        assert!(l.order(Order::Grow { key: k }));
-                        l.panel = Panel::None;
+                        g.defense_act(DAct::Grow(k));
                     }
+                    let l = g.live.as_deref_mut().unwrap();
                     if l.panel == Panel::Trader {
                         l.panel = Panel::None;
+                    }
+                    if l.d.lull.is_some() {
+                        assert_eq!(l.panel, Panel::Lull, "{cls:?}: the lull came with its panel shut");
+                        g.defense_act(DAct::Dawn);
                     }
                     g.demo.view.paused = false;
                 }
@@ -1119,6 +1132,142 @@ mod flow {
             assert!(g.live.is_none(), "{cls:?}: the defense outlived the menu");
         }
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// The lull after a boss on the screen: the picture stops with the lull's panel up and stays stopped (the pause
+    /// and the speed do not start it); put away in the lull and taken up, it opens again where it was; the deeds by
+    /// their acts — the sortie with its squad and what came of it, the rest, the field and back — each once, three
+    /// shifts; the dawn shuts it and the waves come again.
+    #[test]
+    fn the_lull_on_the_screen() {
+        use crate::defense::{Act as DAct, Live, Page, Panel};
+        use sim::defense::{Defense, Order, Shift};
+        let print = |d: &Defense| {
+            format!("{} {} {} {} {} {:?} {:?}", d.bt.round, d.broken, d.wave, d.run.money, d.buildings.len(), d.lull.as_ref().map(|l| (l.left, l.taken.clone())), d.bt.units.iter().map(|u| (u.x, u.y, u.hp, u.alive)).collect::<Vec<_>>())
+        };
+        for cls in [Class::Foundry, Class::Swarm] {
+            let mut g = Game::new(crate::Demo::new(184).unwrap());
+            g.settings.hints = false;
+            frame(&mut g);
+            g.apply(Act::StartDefense(cls, 0));
+            g.pending_def = Some((cls, 0, 5));
+            settle(&mut g);
+            g.demo.view.speed = 4;
+            // the bot every round (as the sim's tests have it) until the boss is broken and the lull begins
+            let (mut lulled, mut last) = (false, 0);
+            for _ in 0..200_000 {
+                g.tick();
+                let l = g.live.as_deref_mut().expect("no defense");
+                if l.d.over {
+                    break;
+                }
+                if !g.demo.view.paused {
+                    if l.d.bt.round != last && l.d.lull.is_none() {
+                        last = l.d.bt.round;
+                        l.d_mut().bot();
+                    }
+                    continue;
+                }
+                if let Some(k) = l.d.growth.first().cloned() {
+                    l.order(Order::Grow { key: k });
+                }
+                if l.d.lull.is_some() {
+                    lulled = true;
+                    break;
+                }
+                l.panel = Panel::None;
+                l.d_mut().bot();
+                g.demo.view.paused = false;
+            }
+            let l = g.live.as_deref().unwrap();
+            assert!(lulled, "{cls:?}: no lull before the core fell (round {}, waves broken {}, over {})", l.d.bt.round, l.d.broken, l.d.over);
+            frame(&mut g);
+            let l = g.live.as_deref().unwrap();
+            assert_eq!(l.panel, Panel::Lull, "{cls:?}: the lull's panel not up");
+            assert!(l.d.broken >= 5 && l.d.broken.is_multiple_of(5), "{cls:?}: a lull after {} waves", l.d.broken);
+            let round = l.d.bt.round;
+            // stopped for good: the pause and the speed do not start it, the rounds do not pass
+            g.defense_act(DAct::Pause);
+            g.defense_act(DAct::Speed);
+            for _ in 0..200 {
+                g.tick();
+            }
+            frame(&mut g);
+            let l = g.live.as_deref().unwrap();
+            assert!(g.demo.view.paused && l.d.bt.round == round, "{cls:?}: the lull went on by itself");
+            // the sortie: its page, a squad, an option, what came of it
+            if l.d.can_shift(Shift::Sortie) {
+                g.defense_act(DAct::Shift(Shift::Sortie));
+                let l = g.live.as_deref().unwrap();
+                assert!(l.panel == Panel::Lull && l.page == Page::Sortie, "{cls:?}: the sortie's page not open");
+                frame(&mut g);
+                let l = g.live.as_deref().unwrap();
+                let n = l.d.sortie_options(&l.squad, l.brood).len();
+                let o = (0..n).rev().find(|&o| l.d.sortie_can(o, &l.squad, l.brood)).expect("no option to take");
+                g.defense_act(DAct::Sortie(o));
+                let l = g.live.as_deref().unwrap();
+                assert!(l.d.lull.as_ref().unwrap().sortie_done.is_some(), "{cls:?}: the sortie never went");
+                frame(&mut g);
+                g.defense_act(DAct::TakeFind(usize::MAX, None));
+                g.defense_act(DAct::Page(Page::Deeds));
+            }
+            // put away in the lull and taken up: the lull again, its panel up
+            let l = g.live.as_deref().unwrap();
+            let s = l.saved();
+            let again = Live::resume(&s, &std::sync::atomic::AtomicU32::new(0));
+            assert_eq!(print(&again.d), print(&l.d), "{cls:?}: fought over, the lull came elsewhere");
+            assert_eq!(again.panel, Panel::Lull, "{cls:?}: taken up in the lull with its panel shut");
+            // the same through the menu: put away, «Продолжить», the lull where it was, the picture stopped
+            g.apply(Act::ToMenu);
+            settle(&mut g);
+            frame(&mut g);
+            g.apply(Act::ContinueDefense);
+            settle(&mut g);
+            let t = std::time::Instant::now();
+            while g.live.is_none() {
+                frame(&mut g);
+                g.tick();
+                assert!(t.elapsed().as_secs() < 60, "{cls:?}: never taken up");
+            }
+            for _ in 0..30 {
+                g.tick();
+            }
+            frame(&mut g);
+            let l = g.live.as_deref().unwrap();
+            assert!(l.d.lull.is_some() && l.panel == Panel::Lull && g.demo.view.paused, "{cls:?}: taken up out of the lull");
+            assert_eq!(print(&l.d), print(&again.d), "{cls:?}: taken up, the lull went on");
+            // the rest, the field and back
+            let left = l.d.lull.as_ref().unwrap().left;
+            g.defense_act(DAct::Shift(Shift::Rest));
+            let l = g.live.as_deref().unwrap();
+            assert_eq!(l.d.lull.as_ref().unwrap().left, left - 1, "{cls:?}: the rest took no shift");
+            assert!(!l.d.can_shift(Shift::Rest), "{cls:?}: the rest twice");
+            g.defense_act(DAct::Field);
+            frame(&mut g);
+            let l = g.live.as_deref().unwrap();
+            assert!(l.panel == Panel::None && l.field, "{cls:?}: the field not shown");
+            g.defense_act(DAct::Page(Page::Deeds));
+            let l = g.live.as_deref().unwrap();
+            assert_eq!(l.panel, Panel::Lull);
+            // the dawn: the lull over, the picture on, the next wave coming
+            g.defense_act(DAct::Dawn);
+            let l = g.live.as_deref().unwrap();
+            assert!(l.d.lull.is_none() && l.panel == Panel::None && !g.demo.view.paused, "{cls:?}: the dawn did not end the lull");
+            let wave = l.d.wave;
+            for _ in 0..100_000 {
+                g.tick();
+                let l = g.live.as_deref_mut().unwrap();
+                if l.d.wave > wave || l.d.over {
+                    break;
+                }
+                if g.demo.view.paused {
+                    l.panel = Panel::None;
+                    g.demo.view.paused = false;
+                }
+            }
+            let l = g.live.as_deref().unwrap();
+            assert!(l.d.wave > wave, "{cls:?}: no wave after the dawn");
+        }
     }
 
     /// First-time hints: one comes up over a screen it has, Enter (or Esc) puts it away for good, and with the hints

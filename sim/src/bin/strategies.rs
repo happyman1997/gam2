@@ -58,7 +58,7 @@ fn main() {
             }
             let sums: Vec<f32> = (0..Src::ALL.len()).map(|i| outs.iter().filter(|o| o.0 == s && o.1 == 3).map(|o| o.4[i]).sum::<f32>()).collect();
             let all = sums.iter().sum::<f32>().max(1.0);
-            let names = ["kills", "trophies", "mines", "interest", "calls", "waves"];
+            let names = ["kills", "trophies", "mines", "interest", "calls", "waves", "lull"];
             let shares: Vec<String> = sums.iter().zip(names).filter(|(v, _)| **v > 0.0).map(|(v, k)| format!("{k} {:.0}", v * 100.0 / all)).collect();
             row += &format!("  {:.0}: {}", all / cells, shares.join(", "));
             println!("{row}");

@@ -10,7 +10,7 @@ use crate::battle::{footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE
 use crate::data::{self, BuildingDef};
 use crate::model::{Affix, Dmg, Template, Trait, Weather};
 use crate::rng::Rng;
-use crate::run::{BattleResult, Burden, Class, Find, Kind, Member, Run, Shop, Target, BOSS_EVERY};
+use crate::run::{BattleResult, Burden, Class, Effect, EventOut, Find, Kind, Member, Offer, Reward, Run, Shop, Target, BOSS_EVERY, DIGEST};
 
 /// Golems the foundry can cast (units.ron keys), plain — their modules come from the trader.
 pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhanik"];
@@ -18,6 +18,8 @@ pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhani
 pub const MAX_LEVEL: u8 = 3;
 /// The elite of a faction's five waves (the third): the whole wave with a face — an affix (Heat: two).
 pub const ELITE_AT: u32 = 3;
+/// The next wave's round while a boss's wave stands: none — it comes after the lull that follows the boss.
+pub const BOSS_HOLD: u32 = u32::MAX;
 /// The Inventor's tesla tower: the gun towers this near it throw bolts as if beside a generator (Разрядник).
 pub const TESLA_HUB: i32 = 2;
 
@@ -44,6 +46,94 @@ pub enum Order {
     Call,
     /// Ruin `b` built again where it stood, at its level, for part of its worth.
     Restore { b: usize },
+    /// The lull: a shift spent on a deed (each once, `Lull::left` of them till dawn).
+    Shift { s: Shift },
+    /// The lull's scouting: road `i` of `Lull::roads` taken (the first — the one planned).
+    Road { i: usize },
+    /// The lull's sortie: its option `option` of `Defense::sortie_options`, with the squad — the Foundry's golems
+    /// (members), the swarm's brood (1–3: a tenth, a fifth, a third of its bodies).
+    Sortie { option: usize, golems: Vec<usize>, brood: u8 },
+    /// A find of `Defense::finds` taken, put to `to`; an index past them lets them all go.
+    Take { i: usize, to: Option<Target> },
+    /// The lull's building shift: building `b` pulled down for all it is worth (a ruin for nothing).
+    Demolish { b: usize },
+    /// The lull's workshop (the Foundry): module `j` of golem `from` moved to golem `to`.
+    MoveModule { from: usize, j: usize, to: usize },
+    /// The workshop: module `j` of golem `from` melted into module `k` of golem `to` (a level up, for its metal).
+    Melt { from: usize, j: usize, to: usize, k: usize },
+    /// The workshop: two golems' cores swapped.
+    SwapCores { a: usize, b: usize },
+    /// The lull's molt (the swarm): a mutation digested — given back whole, its biomass back.
+    Digest { key: String },
+    /// The lull over: dawn, the next wave on its way.
+    Dawn,
+}
+
+/// A deed of the lull after a boss (DEFENSE.md, «Затишье»): each takes one of its shifts till dawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Shift {
+    /// Стройка: a building pulled down for all it is worth (put elsewhere), the levels up for half, ruins built again
+    /// for nothing.
+    Build,
+    /// Вылазка: a squad into an event (`Defense::sortie_options`) — back with what it found, or not back by dawn.
+    Sortie,
+    /// Разведка: the next five waves' faction — one of two roads, each with its sky and its pay (`Lull::roads`).
+    Scout,
+    /// Мастерская (the Foundry: modules moved and melted, cores swapped) / Линька (the swarm: a mutation digested, one
+    /// of three of the leader's pool taken).
+    Workshop,
+    /// Ночлег торговца: the trader for the night, his cart full — rare goods, more artifacts.
+    Night,
+    /// Отдых: the base mended whole, the wounded whole, the broken golems out, the swarm hatched to its limit.
+    Rest,
+}
+
+impl Shift {
+    pub const ALL: [Shift; 6] = [Shift::Build, Shift::Sortie, Shift::Scout, Shift::Workshop, Shift::Night, Shift::Rest];
+
+    /// The game's word for it (`lull.<key>`).
+    pub fn key(self) -> &'static str {
+        match self {
+            Shift::Build => "build",
+            Shift::Sortie => "sortie",
+            Shift::Scout => "scout",
+            Shift::Workshop => "workshop",
+            Shift::Night => "night",
+            Shift::Rest => "rest",
+        }
+    }
+}
+
+/// A road the scouting found: the next five waves' faction, the sky they come under, whether they pay `lull.rich`
+/// times as they are broken.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Road {
+    pub faction: String,
+    pub weather: Weather,
+    pub rich: bool,
+}
+
+/// The lull going on: the field quiet, the next wave waiting for its dawn.
+#[derive(Clone, Debug, Default)]
+pub struct Lull {
+    /// The shifts left till dawn; the deeds taken, in order.
+    pub left: u8,
+    pub taken: Vec<Shift>,
+    /// The scouting's roads (once scouted), and the one taken.
+    pub roads: Vec<Road>,
+    pub road: usize,
+    /// The sortie's event (an index into `data::events`, once the squad is sent out), and what came of it: its option
+    /// and what it did.
+    pub sortie: Option<usize>,
+    pub sortie_done: Option<(usize, EventOut)>,
+    /// The molt has digested a mutation already (one a lull).
+    pub digested: bool,
+}
+
+impl Lull {
+    pub fn has(&self, s: Shift) -> bool {
+        self.taken.contains(&s)
+    }
 }
 
 /// A building standing (or fallen) on the field.
@@ -60,6 +150,8 @@ pub struct Building {
     pub ruined: bool,
     /// Корни: the tenths of its health a rampart on a vein has grown, a wave each.
     pub grown: u32,
+    /// What was paid for it: built, its levels, built again (the lull's building shift gives it back pulled down).
+    pub paid: i32,
 }
 
 /// What the defense has done, for the tools and the end screen.
@@ -101,10 +193,12 @@ pub enum Src {
     Call,
     /// What every wave pays as it comes and as it is broken.
     Waves,
+    /// The lull's: what a sortie brought back.
+    Lull,
 }
 
 impl Src {
-    pub const ALL: [Src; 6] = [Src::Kills, Src::Loot, Src::Mines, Src::Interest, Src::Call, Src::Waves];
+    pub const ALL: [Src; 7] = [Src::Kills, Src::Loot, Src::Mines, Src::Interest, Src::Call, Src::Waves, Src::Lull];
 }
 
 /// The bot's way to hold the line (DEFENSE.md, «Шаг 4»): what it builds and beside what, what it raises a level first,
@@ -317,6 +411,21 @@ pub struct Defense {
     pub orders: Vec<(u32, Order)>,
     pub over: bool,
     pub stats: DefStats,
+    /// The lull after a boss while it goes on (DEFENSE.md, «Затишье»): the rounds wait for its dawn. A boss broken
+    /// with an older wave still on the field: due as the field is clear.
+    pub lull: Option<Lull>,
+    lull_due: bool,
+    /// Finds to choose one of (the molt's mutations, a sortie's find).
+    pub finds: Vec<Offer>,
+    /// The next act's sky, drawn as the lull begins (the scouting shows it ahead).
+    act_weather: Option<Weather>,
+    /// The acts (five waves each) whose waves pay `lull.rich` times as they are broken: a road scouted away from the
+    /// one planned.
+    pub rich: Vec<usize>,
+    /// Every body of the swarm this much more health, for good (a sortie's feast).
+    feast: i32,
+    /// The leader's growths still to offer after the one offered now (a sortie's, on top of a boss's).
+    grow_more: u32,
 }
 
 fn class_key(c: Class) -> &'static str {
@@ -413,11 +522,18 @@ impl Defense {
             orders: vec![],
             over: false,
             stats: DefStats::default(),
+            lull: None,
+            lull_due: false,
+            finds: vec![],
+            act_weather: None,
+            rich: vec![],
+            feast: 0,
+            grow_more: 0,
         };
         let core = r.buildings.iter().find(|b| b.core && b.class == class_key(d.run.class)).expect("defense.ron: no core for the class");
         let f = footprint(core.body.size);
         let u = d.bt.arrive(0, core.body.clone(), 0, (H - f) / 2, 0).expect("room for the core");
-        d.buildings.push(Building { key: core.key.clone(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0 });
+        d.buildings.push(Building { key: core.key.clone(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid: 0 });
         // the veins: each in its columns, a row of its own (three apart)
         let mut vr = Rng::new(seed ^ 0x0FE1_A5ED);
         for v in &r.veins {
@@ -554,8 +670,11 @@ impl Defense {
         self.building_price(c + c.max(10) * lv * (lv - 1) / 2)
     }
 
-    /// What ruin `b` costs to build again: `restore` of its worth.
+    /// What ruin `b` costs to build again: `restore` of its worth (in the lull's building shift — nothing).
     pub fn restore_price(&self, b: usize) -> i32 {
+        if self.building_works() {
+            return 0;
+        }
         (self.worth_of(b) as f32 * data::defense().restore).round() as i32
     }
 
@@ -589,7 +708,8 @@ impl Defense {
     /// Зов: the rounds the next wave would come sooner if called now, at most a wave's rounds (0 — it cannot be: a
     /// wave still coming on, or the next due anyway).
     pub fn call_gain(&self) -> u32 {
-        if self.over || !self.pending.is_empty() {
+        // (a boss standing holds the next wave back: it comes after the lull)
+        if self.over || !self.pending.is_empty() || self.lull.is_some() || self.lull_due || self.next_wave == BOSS_HOLD {
             return 0;
         }
         self.next_wave.saturating_sub(self.bt.round + 1).min(data::defense().wave_rounds)
@@ -600,10 +720,16 @@ impl Defense {
         self.building_price(data::building(key).cost)
     }
 
-    /// What a building a level up costs (its price again for II, twice for III).
+    /// What a building a level up costs (its price again for II, twice for III; in the lull's building shift — half,
+    /// rounded up).
     pub fn upgrade_price(&self, b: usize) -> i32 {
         let bl = &self.buildings[b];
-        self.building_price(data::building(&bl.key).cost.max(10) * bl.level as i32)
+        let p = self.building_price(data::building(&bl.key).cost.max(10) * bl.level as i32);
+        if self.building_works() {
+            (p + 1) / 2
+        } else {
+            p
+        }
     }
 
     /// A building's price as the leader and the burdens make it: the Architect builds a quarter cheaper; Heat: dear —
@@ -657,12 +783,589 @@ impl Defense {
 
     /// Whether «В атаку!» can be ordered now.
     pub fn can_charge(&self) -> bool {
-        !self.over && self.bt.round >= self.charge_ready
+        !self.over && self.lull.is_none() && self.bt.round >= self.charge_ready
     }
 
     /// Whether the army is charging this coming round.
     pub fn charging(&self) -> bool {
         self.bt.round < self.charge_until
+    }
+
+    // ---------------------------------------------------------------- the lull
+
+    /// The lull begins (a boss broken, the field clear): its shifts till dawn, the next act's sky drawn (the scouting
+    /// shows it), the next wave a long breather after its dawn — the rounds wait for it.
+    fn begin_lull(&mut self) {
+        let r = data::defense();
+        self.lull_due = false;
+        self.pause = true;
+        self.next_wave = self.bt.round + 1 + 3 * r.breather;
+        let w = self.draw_weather();
+        self.act_weather = Some(w);
+        self.lull = Some(Lull { left: r.lull.shifts, ..Default::default() });
+    }
+
+    /// Dawn: the lull over, its finds not taken let go.
+    fn dawn(&mut self) {
+        self.lull = None;
+        self.finds.clear();
+        self.pause = false;
+    }
+
+    /// A faction's sky: Heat's storms — a thunderstorm, an earthquake or the night; else clear.
+    fn draw_weather(&mut self) -> Weather {
+        if self.run.burdened(Burden::Storms) {
+            [Weather::Storm, Weather::Quake, Weather::Night][self.rng.die(3) as usize - 1]
+        } else {
+            Weather::Clear
+        }
+    }
+
+    /// Whether the lull's building shift is on: buildings pulled down for what they cost, levels up for half, ruins
+    /// for nothing.
+    pub fn building_works(&self) -> bool {
+        self.lull.as_ref().is_some_and(|l| l.has(Shift::Build))
+    }
+
+    /// Whether the lull's workshop is open (the Foundry's: modules moved and melted, cores swapped).
+    pub fn workshop_open(&self) -> bool {
+        self.run.class == Class::Foundry && self.lull.as_ref().is_some_and(|l| l.has(Shift::Workshop))
+    }
+
+    /// Whether shift `s` can be taken now: the lull, a shift left, the deed not done yet — and something to do it with
+    /// (a squad and an event for a sortie, a second road for the scouting, golems with modules or mutations for the
+    /// workshop).
+    pub fn can_shift(&self, s: Shift) -> bool {
+        let Some(l) = &self.lull else { return false };
+        if l.left == 0 || l.has(s) {
+            return false;
+        }
+        match s {
+            Shift::Sortie => self.squad_free() && !self.run.events_fit().is_empty(),
+            Shift::Scout => self.second_road().is_some(),
+            Shift::Workshop => match self.run.class {
+                Class::Foundry => self.run.army.iter().any(|m| !m.mods.is_empty()) || self.run.army.iter().filter(|m| m.t.golem).count() >= 2,
+                Class::Swarm => !self.run.mutations.is_empty() || !self.run.mutations_open().is_empty(),
+            },
+            _ => true,
+        }
+    }
+
+    fn take_shift(&mut self, s: Shift) -> bool {
+        if !self.can_shift(s) {
+            return false;
+        }
+        let r = data::defense();
+        match s {
+            Shift::Sortie => {
+                // the event the squad goes into: one of those that fit, a chain's next link weighing three
+                let fit = self.run.events_fit();
+                let total: usize = fit.iter().map(|&(_, w)| w).sum();
+                let mut k = self.run.roll(total);
+                let mut id = fit[0].0;
+                for (i, w) in fit {
+                    if k < w {
+                        id = i;
+                        break;
+                    }
+                    k -= w;
+                }
+                if let Some(l) = &mut self.lull {
+                    l.sortie = Some(id);
+                }
+            }
+            Shift::Scout => {
+                let k = self.next_act();
+                let planned = self.act_at(k);
+                let alt = self.second_road().expect("can_shift: a second road");
+                let near = self.act_weather.unwrap_or(Weather::Clear);
+                let skies: Vec<Weather> = [Weather::Storm, Weather::Quake, Weather::Night].into_iter().filter(|w| *w != near).collect();
+                let far = skies[self.rng.die(skies.len() as u32) as usize - 1];
+                if let Some(l) = &mut self.lull {
+                    l.roads = vec![Road { faction: planned, weather: near, rich: false }, Road { faction: alt, weather: far, rich: true }];
+                    l.road = 0;
+                }
+            }
+            Shift::Workshop => {
+                // the molt: three of the leader's pool to take one of
+                if self.run.class == Class::Swarm {
+                    self.finds = self.run.find(3, false);
+                }
+            }
+            Shift::Night => {
+                let mut shop = self.run.night_shop(r.lull.night_arts);
+                if self.run.burdened(Burden::Scarce) {
+                    shop.offers.pop();
+                }
+                self.shop = Some(shop);
+                self.trader_until = self.bt.round + r.trader_rounds;
+            }
+            Shift::Rest => self.rest(),
+            Shift::Build => {}
+        }
+        if let Some(l) = &mut self.lull {
+            l.left -= 1;
+            l.taken.push(s);
+        }
+        true
+    }
+
+    /// The act (five waves each) the next wave opens.
+    fn next_act(&self) -> usize {
+        self.wave as usize / BOSS_EVERY as usize
+    }
+
+    /// Act `k`'s faction: the run's order, round and round (as `faction_of` makes it).
+    fn act_at(&self, k: usize) -> String {
+        let a = &self.run.acts;
+        if k < a.len() {
+            a[k].clone()
+        } else if a.len() >= 3 {
+            a[a.len() - 3 + (k - a.len()) % 3].clone()
+        } else {
+            a[k % a.len()].clone()
+        }
+    }
+
+    /// The road the scouting finds besides the one planned: a faction neither planned nor just fought (the next in the
+    /// run's order first) — none if every act is one faction (the tools).
+    fn second_road(&self) -> Option<String> {
+        let k = self.next_act();
+        let planned = self.act_at(k);
+        let last = k.checked_sub(1).map(|j| self.act_at(j));
+        let ok = |f: &String| *f != planned && Some(f) != last.as_ref();
+        (k + 1..k + 3).map(|j| self.act_at(j)).find(ok).or_else(|| data::rules().factions.iter().map(|f| f.key.clone()).find(ok))
+    }
+
+    /// The scouting's road `i` taken: the next act its faction (swapped with its place in the run's order), its sky,
+    /// its pay; the next wave's plan drawn again for it.
+    fn take_road(&mut self, i: usize) -> bool {
+        let Some(road) = self.lull.as_ref().and_then(|l| l.roads.get(i)).cloned() else { return false };
+        let k = self.next_act();
+        self.faction_of((k as u32 + 3) * BOSS_EVERY);
+        if self.run.acts[k] != road.faction {
+            match (k + 1..self.run.acts.len()).find(|&j| self.run.acts[j] == road.faction) {
+                Some(j) => self.run.acts.swap(k, j),
+                None => self.run.acts[k] = road.faction.clone(),
+            }
+        }
+        self.act_weather = Some(road.weather);
+        self.rich.retain(|&a| a != k);
+        if road.rich {
+            self.rich.push(k);
+        }
+        self.next_design = self.draw_design(self.wave + 1);
+        if let Some(l) = &mut self.lull {
+            l.road = i;
+        }
+        true
+    }
+
+    /// Отдых: the base mended whole, the army's wounded whole; the broken out, the swarm hatched to its limit.
+    fn rest(&mut self) {
+        for u in 0..self.bt.units.len() {
+            let v = &self.bt.units[u];
+            if v.side == 0 && v.present() {
+                let hp = v.t.hp;
+                self.bt.mend(u, u, hp);
+            }
+        }
+        self.rest_army();
+    }
+
+    /// The broken golems and a fallen leader out now; the swarm hatched to its limit.
+    fn rest_army(&mut self) {
+        let due: Vec<usize> = std::mem::take(&mut self.returning).into_iter().map(|r| r.0).collect();
+        let round = self.bt.round;
+        for m in due {
+            if self.come_out(m).is_none() {
+                self.returning.push((m, round + 1));
+            }
+        }
+        if self.run.class == Class::Swarm {
+            let limit = self.run.limit();
+            for _ in 0..limit {
+                if self.swarm_points() >= limit || self.hatch_one().is_none() {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Whether building `b` can be pulled down now: the lull's building shift, not the core.
+    pub fn can_demolish(&self, b: usize) -> bool {
+        self.building_works() && b > 0 && b < self.buildings.len()
+    }
+
+    /// What pulling building `b` down gives back: all that was paid for it (a ruin — nothing).
+    pub fn demolish_back(&self, b: usize) -> i32 {
+        self.buildings.get(b).map_or(0, |bl| if bl.ruined { 0 } else { bl.paid })
+    }
+
+    fn demolish(&mut self, b: usize) -> bool {
+        if !self.can_demolish(b) {
+            return false;
+        }
+        let back = self.demolish_back(b);
+        let bl = self.buildings.remove(b);
+        self.bt.withdraw(bl.unit);
+        self.seen[bl.unit] = false;
+        // the golem being cast goes back to the head of the queue
+        if let Some((k, _)) = bl.casting {
+            self.queue.insert(0, k);
+        }
+        self.run.money += back;
+        if bl.key == "dok" {
+            self.refit_all();
+        }
+        true
+    }
+
+    /// The molt (the swarm's workshop): a mutation digested — given back whole, a graft on it too, its biomass back;
+    /// one a lull.
+    fn digest(&mut self, key: &str) -> bool {
+        let Some(l) = &self.lull else { return false };
+        if self.run.class != Class::Swarm || !l.has(Shift::Workshop) || l.digested {
+            return false;
+        }
+        let lv = self.run.mutation_level(key);
+        if lv == 0 {
+            return false;
+        }
+        let graft = self.run.graft_on(key).map(|g| g.key.clone());
+        let back = lv as i32 + i32::from(graft.is_some());
+        self.run.mutations.retain(|(k, _)| k != key && Some(k) != graft.as_ref());
+        self.pay((DIGEST * back) as f32, Src::Lull);
+        if let Some(l) = &mut self.lull {
+            l.digested = true;
+        }
+        self.refit_all();
+        true
+    }
+
+    /// A find of `finds` taken (a golem of it out of the core); an index past them lets them go.
+    fn take(&mut self, i: usize, to: Option<&Target>) -> bool {
+        if self.finds.is_empty() {
+            return false;
+        }
+        let Some(o) = self.finds.get(i).cloned() else {
+            self.finds.clear();
+            return true;
+        };
+        let before = self.run.army.len();
+        if !self.run.take_find(&o, to) {
+            return false;
+        }
+        self.finds.clear();
+        let core = self.core();
+        for m in before..self.run.army.len() {
+            self.come_out_or_wait(m, core);
+        }
+        self.refit_all();
+        true
+    }
+
+    // ---------------------------------------------------------------- the sortie
+
+    /// The golems a sortie can send (members): on the field, the leader never.
+    pub fn squad_golems(&self) -> Vec<usize> {
+        let mut v: Vec<usize> = (0..self.bt.units.len())
+            .filter(|&u| self.bt.units[u].present())
+            .filter_map(|u| self.member_of.get(u).copied().flatten())
+            .filter(|&m| !self.run.is_leader(&self.run.army[m]) && self.run.army[m].t.golem)
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
+
+    /// The swarm's hatched bodies on the field.
+    fn swarm_bodies(&self) -> Vec<usize> {
+        let osob = data::osob().name;
+        (0..self.bt.units.len())
+            .filter(|&u| {
+                let v = &self.bt.units[u];
+                v.side == 0 && v.present() && self.member_of[u].is_none() && !v.t.has(Trait::Building) && v.t.name == osob
+            })
+            .collect()
+    }
+
+    /// Whether there is anyone to send out at all.
+    fn squad_free(&self) -> bool {
+        match self.run.class {
+            Class::Foundry => !self.squad_golems().is_empty(),
+            Class::Swarm => !self.swarm_bodies().is_empty(),
+        }
+    }
+
+    /// Whether a squad can go: the Foundry's — one to three golems that can (`squad_golems`), each once; the swarm's —
+    /// a brood of 1–3 steps, bodies on the field to make it.
+    pub fn squad_ok(&self, golems: &[usize], brood: u8) -> bool {
+        match self.run.class {
+            Class::Foundry => {
+                let can = self.squad_golems();
+                (1..=3).contains(&golems.len()) && golems.iter().enumerate().all(|(i, g)| can.contains(g) && !golems[..i].contains(g))
+            }
+            Class::Swarm => (1..=3).contains(&brood) && !self.swarm_bodies().is_empty(),
+        }
+    }
+
+    /// The odds (percent) of a sortie's own way and of its fight with this squad: `sortie_base` and `sortie_per` a
+    /// golem (three at most; the swarm — a step of its brood).
+    pub fn sortie_odds(&self, golems: &[usize], brood: u8) -> u8 {
+        let l = data::defense().lull;
+        let steps = match self.run.class {
+            Class::Foundry => golems.len().min(3) as u32,
+            Class::Swarm => brood.clamp(1, 3) as u32,
+        };
+        (l.sortie_base + l.sortie_per * steps).min(95) as u8
+    }
+
+    /// The bodies of the field a squad is: the Foundry's golems, the swarm's brood (a tenth, a fifth, a third of its
+    /// bodies, at least one).
+    fn squad_units(&self, golems: &[usize], brood: u8) -> Vec<usize> {
+        match self.run.class {
+            Class::Foundry => (0..self.bt.units.len()).filter(|&u| self.bt.units[u].present() && self.member_of[u].is_some_and(|m| golems.contains(&m))).collect(),
+            Class::Swarm => {
+                let all = self.swarm_bodies();
+                let n = (all.len() / [10, 5, 3][brood.clamp(1, 3) as usize - 1]).max(1);
+                all.into_iter().take(n).collect()
+            }
+        }
+    }
+
+    /// How many bodies a brood of `brood` steps is now (the swarm).
+    pub fn brood_size(&self, brood: u8) -> usize {
+        self.squad_units(&[], brood).len()
+    }
+
+    /// The squad's own way (`sortie.way.<key>` in the game): the Foundry's — the kind most of its golems are (a guard
+    /// breaks the gate, a forge burns through, a gun shoots from afar, a sage finds the path, a mechanic picks the
+    /// lock); the swarm's — what its body is (wings over the rubble, a leap, acid, or numbers).
+    pub fn sortie_way(&self, golems: &[usize]) -> String {
+        match self.run.class {
+            Class::Foundry => {
+                let kinds: Vec<&str> = golems.iter().filter_map(|&m| self.run.army.get(m)).map(|m| data::unit_key(&m.t.name).unwrap_or("golem")).collect();
+                CASTABLE
+                    .iter()
+                    .copied()
+                    .filter(|k| kinds.contains(k))
+                    .max_by_key(|k| (kinds.iter().filter(|x| *x == k).count(), std::cmp::Reverse(CASTABLE.iter().position(|c| c == k))))
+                    .unwrap_or("golem")
+                    .to_string()
+            }
+            Class::Swarm => {
+                let m = Member { id: u32::MAX, t: data::osob(), broken: false, mods: vec![], levels: vec![], core: String::new() };
+                let b = self.run.body(&m);
+                let way = if b.has(Trait::Flyer) {
+                    "wing"
+                } else if b.has(Trait::Leap) {
+                    "leap"
+                } else if b.has(Trait::AcidBlood) || b.has(Trait::Spitter) || b.traits.iter().any(|t| matches!(t, Trait::Venom { .. } | Trait::BurstAcid { .. })) {
+                    "acid"
+                } else {
+                    "mass"
+                };
+                way.to_string()
+            }
+        }
+    }
+
+    /// A sortie's options with this squad: its event's own (the ambush — the squad's fight: at the odds the currency
+    /// and a find, or the squad lost) and, last, the squad's own way — an artifact at the odds, or the squad lost.
+    pub fn sortie_options(&self, golems: &[usize], brood: u8) -> Vec<Vec<Effect>> {
+        let Some(ev) = self.lull.as_ref().and_then(|l| l.sortie).and_then(|id| data::events().get(id)) else { return vec![] };
+        let p = self.sortie_odds(golems, brood);
+        let fight = Effect::Chance(p, vec![Effect::Money(10 + self.broken as i32 / 2), Effect::Find], vec![Effect::Lost]);
+        let mut v: Vec<Vec<Effect>> = ev.options.iter().map(|fx| fx.iter().map(|e| if *e == Effect::Fight { fight.clone() } else { e.clone() }).collect()).collect();
+        v.push(vec![Effect::Chance(p, vec![Effect::Artifact], vec![Effect::Lost])]);
+        v
+    }
+
+    /// Whether a sortie's option can be taken with this squad: it can go, the currency there (the worst its chance can
+    /// ask), what it raises, wakes or lifts there.
+    pub fn sortie_can(&self, option: usize, golems: &[usize], brood: u8) -> bool {
+        if !self.squad_ok(golems, brood) || self.lull.as_ref().is_none_or(|l| l.sortie_done.is_some()) {
+            return false;
+        }
+        let opts = self.sortie_options(golems, brood);
+        let Some(fx) = opts.get(option) else { return false };
+        self.run.money >= Run::cost(fx) && fx.iter().all(|e| matches!(e, Effect::Give | Effect::Hurt(_) | Effect::Lost | Effect::Repair | Effect::Feast(_)) || self.run.effect_can(e))
+    }
+
+    fn sortie(&mut self, option: usize, golems: &[usize], brood: u8) -> bool {
+        let Some(id) = self.lull.as_ref().and_then(|l| l.sortie) else { return false };
+        if !self.sortie_can(option, golems, brood) {
+            return false;
+        }
+        let fx = self.sortie_options(golems, brood).swap_remove(option);
+        let key = data::events()[id].key.clone();
+        if !self.run.seen.contains(&key) {
+            self.run.seen.push(key);
+        }
+        let mut squad = self.squad_units(golems, brood);
+        let mut out = EventOut::default();
+        for e in &fx {
+            self.effect(e, &mut out, &mut squad);
+        }
+        self.refit_all();
+        if let Some(l) = &mut self.lull {
+            l.sortie_done = Some((option, out));
+        }
+        true
+    }
+
+    /// A sortie's effect in the defense: the army's (the squad hurt, given, lost; bodies joining; a feast; the growth,
+    /// a find to choose) on the field, the rest by the run.
+    fn effect(&mut self, e: &Effect, out: &mut EventOut, squad: &mut Vec<usize>) {
+        match e {
+            Effect::Money(n) if *n > 0 => self.pay(*n as f32, Src::Lull),
+            Effect::Money(n) => self.run.money = (self.run.money + n).max(0),
+            // a golem broken is hauled back as any broken one; the swarm's are dead
+            Effect::Hurt(n) => match self.run.class {
+                Class::Foundry => {
+                    for _ in 0..*n {
+                        let Some(u) = self.pick_golem(squad) else { break };
+                        squad.retain(|&x| x != u);
+                        self.bt.withdraw(u);
+                        out.hurt += 1;
+                    }
+                }
+                Class::Swarm => {
+                    let k = (self.swarm_bodies().len() / 10).max(3) * *n as usize;
+                    out.hurt += self.lose_bodies(k, squad);
+                }
+            },
+            Effect::Give => match self.run.class {
+                Class::Foundry => {
+                    if let Some(u) = self.pick_golem(squad) {
+                        squad.retain(|&x| x != u);
+                        self.lose_golem(u);
+                        out.lost += 1;
+                    }
+                }
+                Class::Swarm => {
+                    let k = (self.swarm_bodies().len() / 5).max(5);
+                    out.lost += self.lose_bodies(k, squad);
+                }
+            },
+            Effect::Lost => match self.run.class {
+                Class::Foundry => {
+                    for u in std::mem::take(squad) {
+                        if self.bt.units[u].present() && self.member_of[u].is_some() {
+                            self.lose_golem(u);
+                            out.lost += 1;
+                        }
+                    }
+                }
+                Class::Swarm => {
+                    let k = squad.len();
+                    out.lost += self.lose_bodies(k, squad);
+                }
+            },
+            Effect::Feast(n) => {
+                self.run.effect(e, out);
+                if self.run.class == Class::Swarm {
+                    self.feast += n;
+                }
+            }
+            Effect::Repair => self.rest_army(),
+            Effect::Grow => {
+                if !self.growth.is_empty() {
+                    self.grow_more += 1;
+                    out.rewards.push(Reward::Growth(vec![]));
+                } else {
+                    self.growth = self.run.growth_offer();
+                    if self.growth.is_empty() {
+                        self.pay(10.0, Src::Lull);
+                    } else {
+                        out.rewards.push(Reward::Growth(self.growth.clone()));
+                    }
+                }
+            }
+            Effect::Find => {
+                let f = self.run.find(3, true);
+                if f.is_empty() {
+                    self.pay(10.0, Src::Lull);
+                } else {
+                    self.finds = f.clone();
+                    out.rewards.push(Reward::Find(f));
+                }
+            }
+            // (the squad's fight: `sortie_options` makes it a chance)
+            Effect::Fight => {}
+            Effect::Chance(p, good, bad) => {
+                let lucky = self.run.roll(100) < *p as usize;
+                out.lucky = Some(lucky);
+                for e in if lucky { good } else { bad } {
+                    self.effect(e, out, squad);
+                }
+            }
+            Effect::Recruit | Effect::Ally(_) => {
+                let before = self.run.army.len();
+                self.run.effect(e, out);
+                let core = self.core();
+                for m in before..self.run.army.len() {
+                    self.come_out_or_wait(m, core);
+                }
+            }
+            _ => self.run.effect(e, out),
+        }
+    }
+
+    /// A golem for a sortie's loss: of the squad first, else another (the leader never).
+    fn pick_golem(&self, squad: &[usize]) -> Option<usize> {
+        let golem = |u: usize| self.bt.units[u].present() && self.member_of[u].is_some_and(|m| !self.run.is_leader(&self.run.army[m]));
+        squad.iter().copied().find(|&u| golem(u)).or_else(|| (0..self.bt.units.len()).find(|&u| golem(u)))
+    }
+
+    /// `k` bodies of the swarm gone off the field (of the squad first): how many.
+    fn lose_bodies(&mut self, k: usize, squad: &mut Vec<usize>) -> u32 {
+        let mut pick: Vec<usize> = vec![];
+        squad.retain(|&u| {
+            if pick.len() < k && self.bt.units[u].present() {
+                pick.push(u);
+                false
+            } else {
+                true
+            }
+        });
+        for u in self.swarm_bodies() {
+            if pick.len() >= k {
+                break;
+            }
+            if !pick.contains(&u) {
+                pick.push(u);
+            }
+        }
+        for &u in &pick {
+            self.bt.withdraw(u);
+            self.seen[u] = false;
+        }
+        self.stats.lost += pick.len() as u32;
+        pick.len() as u32
+    }
+
+    /// A golem of the field gone for good (a sortie's): off the field, out of the army.
+    fn lose_golem(&mut self, u: usize) {
+        let Some(m) = self.member_of[u] else { return };
+        self.bt.withdraw(u);
+        self.seen[u] = false;
+        self.member_of[u] = None;
+        self.run.army.remove(m);
+        for x in self.member_of.iter_mut().flatten() {
+            if *x > m {
+                *x -= 1;
+            }
+        }
+        self.returning.retain(|r| r.0 != m);
+        for r in &mut self.returning {
+            if r.0 > m {
+                r.0 -= 1;
+            }
+        }
+        self.kept = self.kept.filter(|k| k.0 != m).map(|(a, g, e)| (if a > m { a - 1 } else { a }, g, e));
+        self.stats.lost += 1;
     }
 
     // ---------------------------------------------------------------- orders
@@ -704,6 +1407,11 @@ impl Defense {
                 let before = self.run.army.len();
                 self.run.grow(key);
                 self.growth.clear();
+                // a sortie's growth on top of the boss's: offered next
+                if self.grow_more > 0 {
+                    self.grow_more -= 1;
+                    self.growth = self.run.growth_offer();
+                }
                 self.refit_all();
                 let core = self.core();
                 for m in before..self.run.army.len() {
@@ -734,6 +1442,40 @@ impl Defense {
                 }
             }
             Order::Restore { b } => self.restore(*b),
+            Order::Shift { s } => self.take_shift(*s),
+            Order::Road { i } => self.take_road(*i),
+            Order::Sortie { option, golems, brood } => self.sortie(*option, golems, *brood),
+            Order::Take { i, to } => self.take(*i, to.as_ref()),
+            Order::Demolish { b } => self.demolish(*b),
+            Order::MoveModule { from, j, to } => {
+                let ok = self.workshop_open() && self.run.move_module(*from, *j, *to);
+                if ok {
+                    self.refit_all();
+                }
+                ok
+            }
+            Order::Melt { from, j, to, k } => {
+                let ok = self.workshop_open() && self.run.melt(*from, *j, *to, *k);
+                if ok {
+                    self.refit_all();
+                }
+                ok
+            }
+            Order::SwapCores { a, b } => {
+                let ok = self.workshop_open() && self.run.swap_cores(*a, *b);
+                if ok {
+                    self.refit_all();
+                }
+                ok
+            }
+            Order::Digest { key } => self.digest(key),
+            Order::Dawn => {
+                let ok = self.lull.is_some();
+                if ok {
+                    self.dawn();
+                }
+                ok
+            }
         };
         if ok {
             self.orders.push((self.bt.round, o));
@@ -747,8 +1489,9 @@ impl Defense {
         }
         let def = data::building(key);
         let Some(u) = self.bt.arrive(0, def.body.clone(), x, y, 0) else { return false };
-        self.run.money -= self.price(key);
-        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0 });
+        let price = self.price(key);
+        self.run.money -= price;
+        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid: price });
         self.stats.built += 1;
         self.track();
         if key == "dok" {
@@ -766,6 +1509,7 @@ impl Defense {
             return false;
         }
         self.run.money -= price;
+        self.buildings[b].paid += price;
         self.buildings[b].level += 1;
         let body = self.building_body(b);
         let u = self.buildings[b].unit;
@@ -790,6 +1534,7 @@ impl Defense {
         let Some(u) = self.bt.arrive(0, body, x, y, 0) else { return false };
         self.run.money -= price;
         let bl = &mut self.buildings[b];
+        bl.paid += price;
         bl.unit = u;
         bl.ruined = false;
         bl.fired = false;
@@ -872,7 +1617,9 @@ impl Defense {
     fn swarm_body(&mut self) -> Template {
         if self.body.is_none() {
             let m = Member { id: u32::MAX, t: data::osob(), broken: false, mods: vec![], levels: vec![], core: String::new() };
-            self.body = Some(self.run.body(&m));
+            let mut body = self.run.body(&m);
+            body.hp += self.feast;
+            self.body = Some(body);
         }
         self.body.clone().unwrap()
     }
@@ -968,6 +1715,10 @@ impl Defense {
         if self.over {
             return false;
         }
+        // the lull is over as the rounds go on again (its shifts not taken are lost)
+        if self.lull.is_some() {
+            self.dawn();
+        }
         let round = self.bt.round + 1;
         // a wave still waiting to come on holds the next back
         if round >= self.next_wave && self.pending.is_empty() {
@@ -1014,11 +1765,11 @@ impl Defense {
         }
         let budget = self.budget(n, kind) * r.wave_scale.get(class_key(self.run.class)).and_then(|m| m.get(&self.run.acts[act])).copied().unwrap_or(1.0);
         // Heat: storms — every faction comes under a sky: a thunderstorm, an earthquake or the night
+        // (the scouted road's, drawn as the lull began)
         if (n - 1).is_multiple_of(BOSS_EVERY) {
-            let w = if self.run.burdened(Burden::Storms) {
-                [Weather::Storm, Weather::Quake, Weather::Night][self.rng.die(3) as usize - 1]
-            } else {
-                Weather::Clear
+            let w = match self.act_weather.take() {
+                Some(w) => w,
+                None => self.draw_weather(),
             };
             self.bt.set_weather(w);
         }
@@ -1169,7 +1920,8 @@ impl Defense {
         self.bt.wave_begins();
         self.feed();
         self.wave_at = self.bt.round + 1;
-        self.next_wave = self.wave_at + r.wave_rounds;
+        // a boss's wave holds the next back: it comes after the lull that follows the boss
+        self.next_wave = if kind == Kind::Boss { BOSS_HOLD } else { self.wave_at + r.wave_rounds };
     }
 
     /// How strong wave `n` is, in the class's reference army: the defense's curve (defense.ron), a boss's and an
@@ -1821,17 +2573,14 @@ impl Defense {
             // Запас: the metal unspent pays a little
             let interest = (self.run.money / r.interest_per.max(1)).clamp(0, r.interest_cap);
             self.pay(interest as f32, Src::Interest);
-            self.pay((r.wave_bonus + if boss { r.boss_bonus } else if elite { r.boss_bonus / 2 } else { 0 }) as f32, Src::Waves);
+            // a road scouted away from the one planned: its waves pay `rich` times
+            let act = ((n - 1) / BOSS_EVERY) as usize;
+            let rich = if self.rich.contains(&act) { r.lull.rich } else { 1 };
+            self.pay(((r.wave_bonus + if boss { r.boss_bonus } else if elite { r.boss_bonus / 2 } else { 0 }) * rich) as f32, Src::Waves);
             if boss {
-                // the lull after a boss (its full rest is to come): the leader grows, the base is mended
+                // the lull after a boss (as the field is clear): the leader grows on top of its shifts
                 self.growth = self.run.growth_offer();
-                for b in 0..self.buildings.len() {
-                    let u = self.buildings[b].unit;
-                    if !self.buildings[b].ruined {
-                        let hp = self.bt.units[u].t.hp;
-                        self.bt.mend(u, u, hp);
-                    }
-                }
+                self.lull_due = true;
             }
             if self.broken.is_multiple_of(r.trader_every) {
                 let mut shop = self.run.shop();
@@ -1847,6 +2596,9 @@ impl Defense {
                 self.next_wave = self.next_wave.min(round + 1 + if boss { 3 * r.breather } else { r.breather });
             }
             self.battle_over(n);
+        }
+        if self.lull_due && self.waves.is_empty() && self.pending.is_empty() {
+            self.begin_lull();
         }
     }
 
@@ -2090,10 +2842,26 @@ impl Defense {
     /// A simple player for the tools: grows its leader, buys at the trader, casts golems, builds a ruin again first,
     /// then after its strategy's plan (`strategy`) — economy near the core, towers and walls toward the line, a pair
     /// beside its partner; raises a level what its strategy wants first.
+    /// In the lull it rests, keeps the trader for the night and takes the building shift (its levels for half), shops
+    /// and builds as ever, then orders the dawn.
     pub fn bot(&mut self) {
         if self.over {
             return;
         }
+        if self.lull.is_some() {
+            for s in [Shift::Rest, Shift::Night, Shift::Build] {
+                if self.can_shift(s) {
+                    self.order(Order::Shift { s });
+                }
+            }
+        }
+        self.bot_round();
+        if self.lull.is_some() {
+            self.order(Order::Dawn);
+        }
+    }
+
+    fn bot_round(&mut self) {
         let strat = match self.strategy {
             Strategy::Counter => {
                 let f = self.coming().faction;

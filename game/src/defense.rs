@@ -5,8 +5,9 @@
 //!
 //! On the screen: the field with the base on it; the top — the wave, what holds the army, the money; the bottom —
 //! what can be built (a card each, the building in it), the Foundry's casting, «В атаку!», Зов, the trader; a building
-//! picked — its panel (its level up, a ruin built again). A wave broken stops the picture for the player to build,
-//! its account told; after a boss the leader grows; the trader's stall opens over the field.
+//! picked — its panel (its level up, a ruin built again; in the lull's building shift, pulled down). A wave broken
+//! stops the picture for the player to build, its account told; after a boss the leader grows and the lull comes
+//! (lull.rs): the field dark, the picture waiting for its dawn; the trader's stall opens over the field.
 
 use crate::assets::{Align, Assets};
 use crate::gfx::Image;
@@ -17,7 +18,7 @@ use crate::ui::{self, At, Key, Rect, Ui, EDGE, GOLD, INK, MUTED, PALE, RED};
 use crate::Demo;
 use std::sync::mpsc;
 use sim::data;
-use sim::defense::{Defense, Order, CASTABLE, MAX_LEVEL};
+use sim::defense::{Defense, Order, Shift, CASTABLE, MAX_LEVEL};
 use sim::model::Trait;
 use sim::run::{Class, Find, Kind, Target, BOSS_EVERY};
 
@@ -37,6 +38,17 @@ pub enum Panel {
     None,
     Trader,
     Growth,
+    /// The lull after a boss (lull.rs): its deeds, or a deed's page.
+    Lull,
+}
+
+/// The lull's panel: its deeds, or a deed's own page.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Page {
+    Deeds,
+    Sortie,
+    Scout,
+    Workshop,
 }
 
 /// What the screen asks of the game.
@@ -49,6 +61,9 @@ pub enum Do {
 /// given in. The defense is deterministic: taken up again, it is fought over without a picture up to `round`.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Saved {
+    /// The save's make: one of another (the rules changed under it) is not taken up.
+    #[serde(default)]
+    pub v: u32,
     pub class: Class,
     pub leader: usize,
     pub seed: u64,
@@ -90,11 +105,29 @@ pub struct Live {
     /// The waves broken as the picture has them (the sim is a round ahead).
     pub shown_broken: u32,
     pub seed: u64,
+    /// The lull's page; the sortie's squad as it is chosen (the Foundry's golems, the swarm's brood); the workshop's
+    /// module held (a golem, its cell); the find being given a place.
+    pub page: Page,
+    pub squad: Vec<usize>,
+    pub brood: u8,
+    pub held: Option<(usize, usize)>,
+    pub taking: Option<usize>,
+    /// The lull's field open under it (its building shift, a look): no panel back over it until asked.
+    pub field: bool,
 }
+
+/// A defense's score: the waves broken, each level of Heat adding a tenth (Heat V — ×1.5).
+pub fn score(broken: u32, heat: u8) -> u32 {
+    broken * (10 + heat as u32) / 10
+}
+
+/// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
+/// another defense.
+pub const SAVE_V: u32 = 2;
 
 impl Live {
     pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Live {
-        let kept = Saved { class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0 };
+        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0 };
         let mut d = Defense::for_game(class, leader, seed, heat, locked);
         d.strategy = sim::defense::Strategy::Mixed;
         Live {
@@ -114,7 +147,23 @@ impl Live {
             fresh: vec![],
             shown_broken: 0,
             seed,
+            page: Page::Deeds,
+            squad: vec![],
+            brood: 2,
+            held: None,
+            taking: None,
+            field: false,
         }
+    }
+
+    /// The lull's panel opened on its deeds.
+    pub fn open_lull(&mut self) {
+        self.panel = Panel::Lull;
+        self.page = Page::Deeds;
+        self.held = None;
+        self.taking = None;
+        self.field = false;
+        self.placing = None;
     }
 
     pub fn class(&self) -> Class {
@@ -145,7 +194,11 @@ impl Live {
             if l.d.bt.round >= s.round || l.d.over {
                 break;
             }
+            let round = l.d.bt.round;
             l.d.step();
+            if l.d.bt.round == round {
+                break;
+            }
             if let Some(g) = l.d.bt.log.as_mut() {
                 g.clear();
             }
@@ -159,6 +212,8 @@ impl Live {
         l.shown_broken = l.d.broken;
         if !l.d.growth.is_empty() {
             l.panel = Panel::Growth;
+        } else if l.d.lull.is_some() {
+            l.open_lull();
         }
         l
     }
@@ -205,11 +260,13 @@ impl Live {
     fn step(&mut self, demo: &mut Demo) {
         let mut before = playback::states(&self.d.bt);
         self.patch(&mut before);
+        // (the lull — a defense taken up in it: the field as it stands, the round not fought till the dawn)
         let (going, laid) = match self.ahead.take().and_then(|rx| rx.recv().ok()) {
             Some((d, going)) => {
                 self.d = d;
                 (going, true)
             }
+            None if self.d.lull.is_some() => (true, false),
             None => (self.d.step(), false),
         };
         self.pushed += 1;
@@ -247,7 +304,7 @@ impl Live {
     /// The next round started on a copy in another thread; the ground it leaves laid there too, for the picture (the
     /// record runs only a few frames ahead of it).
     fn think_ahead(&mut self, demo: &Demo) {
-        if self.ahead.is_some() || self.d.over {
+        if self.ahead.is_some() || self.d.over || self.d.lull.is_some() {
             return;
         }
         let mut d = self.d.clone();
@@ -273,7 +330,8 @@ impl Live {
     /// Before a tick: the record runs ahead of the picture by at least a round (none past the core's fall).
     pub fn feed(&mut self, demo: &mut Demo) {
         self.think_ahead(demo);
-        while !self.d.over && demo.view.frame as i32 + demo.view.speed as i32 + 2 >= demo.rec.frames() {
+        // (the lull waits for its dawn: no rounds)
+        while !self.d.over && self.d.lull.is_none() && demo.view.frame as i32 + demo.view.speed as i32 + 2 >= demo.rec.frames() {
             self.step(demo);
         }
     }
@@ -312,8 +370,14 @@ impl Live {
                 }
                 if !self.d.growth.is_empty() {
                     self.panel = Panel::Growth;
+                } else if self.d.lull.is_some() {
+                    self.open_lull();
                 }
             }
+        }
+        // the lull: the picture waits at its stop for the dawn
+        if self.d.lull.is_some() && self.stops.is_empty() {
+            demo.view.paused = true;
         }
         if self.d.over && demo.view.frame as i32 >= demo.rec.frames() + 20 {
             return Some(Do::Over);
@@ -367,6 +431,10 @@ impl Live {
             _ => "def.kind.fight",
         });
         let n = self.d.wave;
+        if let Some(lull) = &self.d.lull {
+            let sub = tf("lull.line", &[("n", &lull.left), ("f", &t(&format!("faction.{}", c.faction)))]);
+            return (t("lull.title"), sub);
+        }
         if n == 0 {
             let sub = tf("def.first", &[("f", &t(&format!("faction.{}", c.faction))), ("r", &self.d.next_wave.saturating_sub(self.d.bt.round))]);
             return (t("def.calm"), sub);
@@ -407,6 +475,25 @@ pub enum Act {
     Grow(String),
     Pause,
     Speed,
+    /// The lull: a deed taken, a deed done opened again, a page, the field under it, the dawn.
+    Shift(Shift),
+    Open(Shift),
+    Page(Page),
+    Field,
+    Dawn,
+    /// The scouting's road; the sortie's squad (a golem in or out, the brood), its option.
+    Road(usize),
+    Squad(usize),
+    Brood(u8),
+    Sortie(usize),
+    /// A find: asked where it goes, taken (an index past them — left).
+    ChooseFind(usize),
+    TakeFind(usize, Option<Target>),
+    /// The workshop's cell clicked (a golem, its cell); the molt's mutation digested.
+    Socket(usize, usize),
+    Digest(String),
+    /// The lull's building shift: a building pulled down.
+    Demolish(usize),
 }
 
 fn ci(c: Class) -> usize {
@@ -736,6 +823,19 @@ fn picked_panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, b: usize) -> 
     }
     let mut act = None;
     let cur = t(&format!("cur.gen.{}", ci(cls)));
+    // the lull's building shift: pulled down for what was paid
+    if d.can_demolish(b) {
+        let dr = Rect::new(r.x + r.w - 120, r.y + 30, 104, 22);
+        let (over, k) = ui.hot("d_demolish", dr);
+        cv.fill(dr.x, dr.y, dr.w, dr.h, [70, 30, 26, (210.0 + 40.0 * k) as u8]);
+        font.draw(cv, &tf("def.demolish", &[("n", &d.demolish_back(b))]), dr.cx(), dr.y + 2, if over { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+        if over {
+            ui.tooltip(vec![(t("def.demolish.tip"), INK)]);
+        }
+        if ui.clicked(dr) {
+            act = Some(Act::Demolish(b));
+        }
+    }
     let by = r.y + r.h - 44;
     let br = Rect::new(r.x + 16, by, r.w - 32, 30);
     let (label, on, a2, why) = if bl.ruined {
@@ -938,8 +1038,10 @@ impl crate::game::Game {
         ui.at(cv, At::Top);
         told(cv, a, l, now);
         let mut thumbs = std::mem::take(&mut self.thumbs);
-        if let Some(x) = bottom(ui, cv, a, l, &mut thumbs) {
-            act = Some(x);
+        if l.panel != Panel::Lull {
+            if let Some(x) = bottom(ui, cv, a, l, &mut thumbs) {
+                act = Some(x);
+            }
         }
         self.thumbs = thumbs;
         let Some(l) = self.live.as_deref_mut() else { return };
@@ -972,7 +1074,38 @@ impl crate::game::Game {
                     l.panel = Panel::None;
                 }
             }
+            Panel::Lull => {
+                crate::lull::dusk(cv, TOP);
+                if let Some(x) = crate::lull::panel(ui, cv, a, l) {
+                    act = Some(x);
+                }
+            }
             Panel::None => {}
+        }
+        // a panel closed in the lull: back to it (the field under it only when asked)
+        if l.d.lull.is_some() && l.panel == Panel::None && !l.field {
+            l.open_lull();
+        }
+        if l.d.lull.is_none() && l.panel == Panel::Lull {
+            l.panel = Panel::None;
+        }
+        // the field in the lull: the evening over it, its words and the way back to the lull
+        if l.d.lull.is_some() && l.panel == Panel::None {
+            ui.at(cv, At::Top);
+            let s = t(if l.d.building_works() { "lull.build.bar" } else { "lull.field.bar" });
+            let font = &a.fonts["text16"];
+            let w = font.width(&s) + 190;
+            let r = Rect::new(480 - w / 2, TOP + 6, w, 30);
+            cv.fill(r.x, r.y, r.w, r.h, [10, 14, 34, 226]);
+            cv.fill(r.x, r.y + r.h - 2, r.w, 2, [120, 140, 220, 255]);
+            font.draw(cv, &s, r.x + 12, r.y + 6, [190, 200, 240], Some(EDGE), Align::Left, 1.0);
+            let br = Rect::new(r.x + r.w - 168, r.y + 3, 160, 24);
+            let (over, k) = ui.hot("lull_to", br);
+            cv.fill(br.x, br.y, br.w, br.h, [40, 44, 80, (200.0 + 50.0 * k) as u8]);
+            font.draw(cv, &t("lull.to"), br.cx(), br.y + 3, if over { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+            if ui.clicked(br) {
+                act = Some(Act::Page(Page::Deeds));
+            }
         }
         // the field: the ghost of the building being placed; a click puts it down or picks a building
         ui.at(cv, At::TopLeft);
@@ -1015,7 +1148,7 @@ impl crate::game::Game {
         self.ui.keys.clear();
     }
 
-    fn defense_act(&mut self, x: Act) {
+    pub(crate) fn defense_act(&mut self, x: Act) {
         let Some(l) = self.live.as_deref_mut() else { return };
         let view = &mut self.demo.view;
         let mut snd = "click";
@@ -1087,9 +1220,17 @@ impl crate::game::Game {
             Act::Grow(k) => {
                 l.order(Order::Grow { key: k });
                 l.panel = Panel::None;
+                if !l.d.growth.is_empty() {
+                    l.panel = Panel::Growth;
+                } else if l.d.lull.is_some() {
+                    l.open_lull();
+                }
             }
             Act::Pause => {
-                view.paused = !view.paused;
+                // (the lull waits for its dawn)
+                if l.d.lull.is_none() {
+                    view.paused = !view.paused;
+                }
                 snd = "toggle";
             }
             Act::Speed => {
@@ -1098,11 +1239,168 @@ impl crate::game::Game {
                     2 => 4,
                     _ => 1,
                 };
-                view.paused = false;
+                view.paused = l.d.lull.is_some();
                 snd = "toggle";
+            }
+            Act::Shift(sh) => {
+                if l.order(Order::Shift { s: sh }) {
+                    Self::open_deed(l, sh);
+                    snd = if sh == Shift::Rest { "heal" } else { "click" };
+                } else {
+                    snd = "toggle";
+                }
+            }
+            Act::Open(sh) => {
+                Self::open_deed(l, sh);
+                snd = "toggle";
+            }
+            Act::Page(p) => {
+                l.open_lull();
+                l.page = p;
+                snd = "toggle";
+            }
+            Act::Field => {
+                l.panel = Panel::None;
+                l.field = true;
+                snd = "toggle";
+            }
+            Act::Dawn => {
+                if l.order(Order::Dawn) {
+                    l.panel = Panel::None;
+                    l.page = Page::Deeds;
+                    l.squad.clear();
+                    l.field = false;
+                    l.picked = None;
+                    view.paused = false;
+                }
+            }
+            Act::Road(i) => {
+                l.order(Order::Road { i });
+                snd = "toggle";
+            }
+            Act::Squad(m) => {
+                if let Some(k) = l.squad.iter().position(|&x| x == m) {
+                    l.squad.remove(k);
+                } else if l.squad.len() < 3 {
+                    l.squad.push(m);
+                }
+                snd = "toggle";
+            }
+            Act::Brood(b) => {
+                l.brood = b;
+                snd = "toggle";
+            }
+            Act::Sortie(o) => {
+                let (golems, brood) = (l.squad.clone(), l.brood);
+                if l.order(Order::Sortie { option: o, golems, brood }) {
+                    l.squad.clear();
+                    let lucky = l.d.lull.as_ref().and_then(|x| x.sortie_done.as_ref()).and_then(|x| x.1.lucky);
+                    snd = if lucky == Some(false) { "die" } else { "heal" };
+                } else {
+                    snd = "toggle";
+                }
+            }
+            Act::ChooseFind(i) => {
+                l.taking = Some(i);
+                snd = "toggle";
+            }
+            Act::TakeFind(i, to) => {
+                l.taking = None;
+                if !l.order(Order::Take { i, to }) {
+                    snd = "toggle";
+                }
+            }
+            Act::Socket(m, j) => {
+                snd = Self::socket(l, m, j);
+            }
+            Act::Digest(k) => {
+                if !l.order(Order::Digest { key: k }) {
+                    snd = "toggle";
+                }
+            }
+            Act::Demolish(b) => {
+                if l.order(Order::Demolish { b }) {
+                    l.picked = None;
+                    snd = "die";
+                } else {
+                    snd = "toggle";
+                }
             }
         }
         self.demo.ui_sound(snd);
+    }
+}
+
+impl crate::game::Game {
+    /// A deed of the lull opened: its page, the field (the building shift), the trader's stall (the night).
+    fn open_deed(l: &mut Live, sh: Shift) {
+        match sh {
+            Shift::Build => {
+                l.panel = Panel::None;
+                l.field = true;
+            }
+            Shift::Night => {
+                if l.d.shop.is_some() {
+                    l.panel = Panel::Trader;
+                }
+            }
+            Shift::Sortie => {
+                l.open_lull();
+                l.page = Page::Sortie;
+                // a squad to begin with: the first two who can go (the swarm: a fifth)
+                l.squad = l.d.squad_golems().into_iter().take(2).collect();
+                l.brood = 2;
+            }
+            Shift::Scout => {
+                l.open_lull();
+                l.page = Page::Scout;
+            }
+            Shift::Workshop => {
+                l.open_lull();
+                l.page = Page::Workshop;
+            }
+            Shift::Rest => {}
+        }
+    }
+
+    /// The workshop's cell clicked: a module picked up, put in a free cell, melted into another of the frame; a core
+    /// picked up or swapped (each an order). The sound it makes.
+    fn socket(l: &mut Live, m: usize, j: usize) -> &'static str {
+        use crate::screens::CORE;
+        let Some(member) = l.d.run.army.get(m) else { return "toggle" };
+        if j == CORE {
+            match l.held {
+                Some(h) if h == (m, j) => l.held = None,
+                Some((hm, CORE)) => {
+                    if !l.order(Order::SwapCores { a: hm, b: m }) {
+                        return "toggle";
+                    }
+                    l.held = None;
+                }
+                _ if member.t.golem => l.held = Some((m, CORE)),
+                _ => return "toggle",
+            }
+            return "toggle";
+        }
+        let filled = j < member.mods.len();
+        match l.held {
+            None if filled => l.held = Some((m, j)),
+            None => return "toggle",
+            Some(h) if h == (m, j) => l.held = None,
+            Some((hm, hj)) if !filled && hj != CORE => {
+                if !l.order(Order::MoveModule { from: hm, j: hj, to: m }) {
+                    return "toggle";
+                }
+                l.held = None;
+            }
+            Some((hm, hj)) if hj != CORE && l.d.run.can_melt(hm, hj, m, j) => {
+                l.order(Order::Melt { from: hm, j: hj, to: m, k: j });
+                l.held = None;
+                return "heal";
+            }
+            Some(_) => l.held = filled.then_some((m, j)),
+        }
+        "toggle"
     }
 }
 
@@ -1127,19 +1425,29 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
         let c = if held { (GOLD, [140, 90, 40]) } else { ([190, 192, 200], [70, 72, 84]) };
         ui::heading(cv, a, &title, 480, 70 + p.img.h / 2 - 14, 24, c, Align::Center);
     }
-    let panel = Rect::new(250, 184, 460, 200);
+    let record = ending.and_then(|e| e.record);
+    let panel = Rect::new(250, 176, 460, if record.is_some() { 224 } else { 186 });
     ui::plate(ui, cv, a, cls, panel);
     let c = ci(cls);
-    let rows = [
-        (t("def.end.waves"), d.broken.to_string()),
-        (t("end.kills"), d.stats.kills.to_string()),
-        (format!("{} ({})", t("end.earned"), t(&format!("cur.{c}"))), d.stats.earned.to_string()),
-        (t("def.end.built"), d.stats.built.to_string()),
-        (t("def.end.lost"), (d.stats.lost + d.stats.lost_buildings).to_string()),
+    let mut rows = vec![
+        (t("def.end.waves"), d.broken.to_string(), MUTED),
+        (t("end.kills"), d.stats.kills.to_string(), MUTED),
+        (format!("{} ({})", t("end.earned"), t(&format!("cur.{c}"))), d.stats.earned.to_string(), MUTED),
+        (t("def.end.built"), d.stats.built.to_string(), MUTED),
+        (t("def.end.lost"), (d.stats.lost + d.stats.lost_buildings).to_string(), MUTED),
     ];
-    for (i, (k, v)) in rows.iter().enumerate() {
-        let y = panel.y + 24 + i as i32 * 26;
-        ui::text(cv, a, k, panel.x + 30, y, MUTED, Align::Left);
+    if let Some((score, best, new)) = record {
+        let heat = d.run.heat;
+        let label = if heat > 0 { tf("def.end.score.heat", &[("m", &format!("{},{}", 1 + heat / 10, heat % 10))]) } else { t("def.end.score") };
+        rows.push((label, score.to_string(), MUTED));
+        rows.push(if new { (t("def.end.best.new"), best.to_string(), ui::ACID2) } else { (t("def.end.best"), best.to_string(), MUTED) });
+    }
+    for (i, (k, v, kc)) in rows.iter().enumerate() {
+        let y = panel.y + 22 + i as i32 * 26 + if i >= 5 { 8 } else { 0 };
+        if i == 5 {
+            cv.fill(panel.x + 26, y - 8, panel.w - 52, 1, [180, 140, 70, 255]);
+        }
+        ui::text(cv, a, k, panel.x + 30, y, *kc, Align::Left);
         a.fonts["title16"].draw(cv, v, panel.x + panel.w - 30, y, GOLD, Some(EDGE), Align::Right, 1.0);
     }
     if let Some(e) = ending {

@@ -156,6 +156,11 @@
     // waves (it falls early or holds to the end): a quarter. A boss a quarter stronger with an affix still cost the
     // Foundry 2,4 waves, the most of all (twin, an elite a little stronger with two affixes, 0,7): a tenth
     heat: (dear: 11, greed: 0.9, twin_elite: 1.25, tyrant: 1.1),
+    // the lull after a boss (DEFENSE.md, «Затишье»): `shifts` till dawn, a deed each. A sortie's own way (and its
+    // fight) comes off at `sortie_base` percent and `sortie_per` more a golem of the squad, three at most (the swarm:
+    // its brood a tenth, a fifth, a third of it); the road scouted away from the one planned comes under a sky and pays
+    // `rich` times a wave broken; the night's trader brings rare goods and `night_arts` artifacts
+    lull: (shifts: 3, sortie_base: 35, sortie_per: 15, rich: 2, night_arts: 4),
     // a building's level II and III cost its price again and twice again; each level half its health again
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code

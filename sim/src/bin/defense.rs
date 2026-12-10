@@ -141,7 +141,7 @@ fn main() {
             let total: i32 = dealt.iter().map(|e| e.1).sum::<i32>().max(1);
             let top: Vec<String> = dealt.iter().take(3).map(|(k, v)| format!("{k} {:.0} %", *v as f32 * 100.0 / total as f32)).collect();
             // where the money came from: each source's share
-            let names_src = ["kills", "trophies", "mines", "interest", "calls", "waves"];
+            let names_src = ["kills", "trophies", "mines", "interest", "calls", "waves", "lull"];
             let sums: Vec<f32> = (0..Src::ALL.len()).map(|i| outs.iter().map(|o| o.income[i]).sum::<f32>()).collect();
             let all: f32 = sums.iter().sum::<f32>().max(1.0);
             let income: Vec<String> = sums.iter().zip(names_src).filter(|(v, _)| **v > 0.0).map(|(v, k)| format!("{k} {:.0} %", v * 100.0 / all)).collect();

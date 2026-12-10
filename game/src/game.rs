@@ -146,6 +146,17 @@ pub struct Profile {
     pub runs: u32,
     #[serde(default)]
     pub wins: u32,
+    /// The best defense of each class (docs/DEFENSE.md, «Жар»: Heat multiplies the record).
+    #[serde(default)]
+    pub best: [Best; 2],
+}
+
+/// A class's best defense: its score (`defense::score`), the waves broken, the Heat it was held on.
+#[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Debug)]
+pub struct Best {
+    pub score: u32,
+    pub waves: u32,
+    pub heat: u8,
 }
 
 impl Profile {
@@ -169,7 +180,7 @@ impl Profile {
     pub fn all_open() -> Profile {
         let max = sim::data::unlocks().tiers.iter().map(|t| t.xp).max().unwrap_or(0);
         let h = sim::run::HEAT.len() as u8;
-        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0 }
+        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default() }
     }
 
     /// The keys still shut.
@@ -184,6 +195,8 @@ pub struct Ending {
     pub xp: u32,
     pub opened: Vec<String>,
     pub heat_up: Option<u8>,
+    /// A defense's score, the class's record after it, whether it is the new one.
+    pub record: Option<(u32, u32, bool)>,
 }
 
 /// What an event's option came to: the lines said (each good or bad), then what is left — the spoils to choose, an
@@ -355,7 +368,7 @@ fn load_defense() -> Option<crate::defense::Saved> {
     if cfg!(test) {
         return None;
     }
-    std::fs::read_to_string(def_save_path()).ok().and_then(|s| serde_json::from_str(&s).ok())
+    std::fs::read_to_string(def_save_path()).ok().and_then(|s| serde_json::from_str::<crate::defense::Saved>(&s).ok()).filter(|s| s.v == crate::defense::SAVE_V)
 }
 
 /// Where the spoils on the spoils' screen came from.
@@ -599,6 +612,18 @@ impl Game {
         let (class, heat, broken) = (d.run.class, d.run.heat, d.broken);
         self.overlays.clear();
         self.finish(class, heat, broken, victory);
+        // the record: the waves broken, Heat multiplying them
+        let score = crate::defense::score(broken, heat);
+        let c = class as usize;
+        let new = score > self.profile.best[c].score;
+        if new {
+            self.profile.best[c] = Best { score, waves: broken, heat };
+            self.profile.save();
+        }
+        let record = Some((score, self.profile.best[c].score, new));
+        if let Some(e) = &mut self.ending {
+            e.record = record;
+        }
         self.go(Screen::End { victory });
     }
 
@@ -754,7 +779,7 @@ impl Game {
         }
         let after = self.profile.locked();
         let opened = before.into_iter().filter(|k| !after.contains(k)).collect();
-        self.ending = Some(Ending { xp, opened, heat_up });
+        self.ending = Some(Ending { xp, opened, heat_up, record: None });
         self.profile.save();
     }
 
@@ -879,6 +904,19 @@ impl Game {
                 l.panel = crate::defense::Panel::None;
                 self.demo.ui_sound("toggle");
                 return;
+            }
+            // the lull: a module held put back, a finds' place let go, a deed's page or the field — back to the deeds
+            if l.d.lull.is_some() {
+                use crate::defense::{Page, Panel};
+                if l.held.take().is_some() || l.taking.take().is_some() {
+                    self.demo.ui_sound("toggle");
+                    return;
+                }
+                if (l.panel == Panel::Lull && l.page != Page::Deeds) || l.panel == Panel::None {
+                    l.open_lull();
+                    self.demo.ui_sound("toggle");
+                    return;
+                }
             }
         }
         if let Screen::Rewards { pick: pick @ Some(_), .. } = &mut self.screen {

@@ -492,7 +492,21 @@ pub struct DefenseRules {
     /// The leaders whose foundry casts nothing (their metal goes into their own building).
     pub no_cast: Vec<String>,
     pub heat: DefenseHeat,
+    pub lull: LullRules,
     pub buildings: Vec<BuildingDef>,
+}
+
+/// The lull after a boss (DEFENSE.md, «Затишье»): `shifts` till dawn, a deed each. A sortie's own way (and its fight)
+/// comes off at `sortie_base` percent and `sortie_per` more a golem of the squad (the swarm: a step of its brood);
+/// the road scouted away from the one planned pays `rich` times a wave broken under a sky of its own; the night's
+/// trader brings `night_arts` artifacts, his goods rare.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct LullRules {
+    pub shifts: u8,
+    pub sortie_base: u32,
+    pub sortie_per: u32,
+    pub rich: i32,
+    pub night_arts: usize,
 }
 
 /// What Heat's burdens are in the defense where the run's would not do (DEFENSE.md, «Жар в обороне»): prices `dear`

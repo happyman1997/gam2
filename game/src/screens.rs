@@ -2470,6 +2470,7 @@ pub fn fx_line(cls: Class, fx: &[Effect]) -> String {
                 Effect::Repair => t(&format!("fx.repair.{c}")),
                 Effect::Feed => t("fx.feed"),
                 Effect::Fight => t("fx.fight"),
+                Effect::Lost => t(&format!("fx.lost.{c}")),
                 Effect::Flag(_) => return None,
                 Effect::Chance(p, good, bad) => tf("fx.chance", &[("p", p), ("a", &fx_line(cls, good)), ("b", &fx_line(cls, bad))]),
             })
@@ -2581,7 +2582,7 @@ fn ring(sc: &mut Image, cx: i32, cy: i32, r: f32, c: [u8; 3], k: f32) {
 
 /// The event's picture: a scene of the game's own bodies and props, drawn at 1× and shown twice as large (as the
 /// battle's camera would show them up close), on the class's own wall or out in the land of the act.
-fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cls: Class, r: Rect) {
+pub(crate) fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cls: Class, r: Rect) {
     let t = ui.t;
     let wall = if cls == Class::Foundry { "forge" } else { "hive" };
     let mut sc = Image::new(r.w / 2, r.h / 2);
@@ -3163,7 +3164,7 @@ fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, sa
 
 /// The workshop at the Foundry's camp: every golem with its cells; a module picked up goes into a free cell where it
 /// fits (free) or melts into another module of the same frame (+1 level for its metal).
-fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(usize, usize)>) -> Option<Act> {
+pub(crate) fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(usize, usize)>) -> Option<Act> {
     let cls = run.class;
     let mut act = None;
     heading(cv, a, &t("ws.title"), 480, 58, 24, cols(cls), Align::Center);
@@ -4410,6 +4411,13 @@ fn unlocks(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, profile: &crate:
     text(cv, a, &hl, 480, r.y + 76, [255, 140, 70], Align::Center);
     if ui.hot("unl:heat", Rect::new(r.x + 100, r.y + 74, r.w - 200, 20)).0 {
         ui.tooltip(vec![(t("unlocks.heat.how"), INK)]);
+    }
+    if profile.best.iter().any(|b| b.score > 0) {
+        let bl = tf("unlocks.best", &[("a", &profile.best[0].score), ("b", &profile.best[1].score)]);
+        text(cv, a, &bl, r.x + r.w - 24, r.y + 20, GOLD, Align::Right);
+        if ui.hot("unl:best", Rect::new(r.x + r.w - 24 - a.fonts["text16"].width(&bl), r.y + 18, a.fonts["text16"].width(&bl), 20)).0 {
+            ui.tooltip(vec![(t("unlocks.best.how"), INK)]);
+        }
     }
     cv.fill(r.x + 20, r.y + 100, r.w - 40, 1, [180, 140, 70, 255]);
     let (x0, x1) = (r.x + 110, r.x + r.w - 24);
