@@ -17,7 +17,11 @@ use sim::run::{form_of, Artifact, Burden, Class, Effect, Find, Kind, Offer, Pair
 
 pub enum Act {
     NewRun,
+    /// A run of old saved taken up again (the tests walk its screens).
+    #[cfg_attr(not(test), allow(dead_code))]
     Continue,
+    /// The defense put away taken up again.
+    ContinueDefense,
     Settings,
     /// What is open and what is shut (from the menu, the end of a run).
     Unlocks,
@@ -1030,8 +1034,8 @@ impl Game {
             let ui = &mut self.ui;
             let run = self.run.as_ref();
             act = match &mut self.screen {
-                // a run of old saved is not offered: the game is the defense now, its own saves come with stage 4
-                Screen::Menu => menu(ui, cv, a, None, &self.profile),
+                // a run of old saved is not offered: the game is the defense now
+                Screen::Menu => menu(ui, cv, a, self.def_save.as_ref().map(|s| s.wave), &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
                 Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
                 Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
@@ -1184,6 +1188,7 @@ impl Game {
         match act {
             Act::NewRun | Act::ToClass => self.go(Screen::Class),
             Act::Continue => self.continue_run(),
+            Act::ContinueDefense => self.continue_defense(),
             Act::Settings => {
                 self.overlays.push(Overlay::Settings);
                 self.ui.opened = self.ui.t;
@@ -1250,10 +1255,16 @@ impl Game {
                 match q {
                     Ask::Surrender => self.surrender(),
                     Ask::ToMenu => self.back_to_menu(),
-                    Ask::Quit => self.quit = true,
+                    Ask::Quit => {
+                        self.save_defense();
+                        self.quit = true;
+                    }
                 }
             }
-            Act::Quit => self.quit = true,
+            Act::Quit => {
+                self.save_defense();
+                self.quit = true;
+            }
             Act::ToLeaders(c) => self.go(Screen::Leaders { class: c, chosen: 0 }),
             Act::ToMenu => self.back_to_menu(),
             Act::StartRun(c, l) => self.new_run(c, l),
@@ -1586,7 +1597,7 @@ pub fn build() -> String {
     option_env!("GAM2_BUILD").map(|s| s.chars().take(7).collect()).filter(|s: &String| !s.is_empty()).unwrap_or_else(|| "dev".to_string())
 }
 
-fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<(u32, Class)>, profile: &crate::game::Profile) -> Option<Act> {
+fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<u32>, profile: &crate::game::Profile) -> Option<Act> {
     ui::motes(cv, ui.t, Rect::new(250, 120, 300, 300), 26, Class::Foundry, 1.0);
     ui::motes(cv, ui.t, Rect::new(680, 160, 240, 260), 14, Class::Swarm, 0.8);
     a.fonts["text16"].draw(cv, &t("menu.title"), 480, 48, [176, 150, 112], Some(EDGE), Align::Center, 1.0);
@@ -1594,9 +1605,9 @@ fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<(u32, Class)>, pr
     if ui.lever(cv, a, "new", 24, 452, (272, 64), &t("menu.new"), true) || ui.key(Key::Enter) {
         act = Some(Act::NewRun);
     }
-    if let Some((n, _)) = saved {
+    if let Some(n) = saved {
         if ui.tag(cv, a, "cont", 360, 452, &tf("menu.continue", &[("n", &n)]), "brass", true) {
-            act = Some(Act::Continue);
+            act = Some(Act::ContinueDefense);
         }
     } else {
         ui.tag(cv, a, "cont", 360, 452, &tf("menu.continue", &[("n", &"–")]), "dull", false);
@@ -3487,8 +3498,8 @@ pub fn icon_label(key: &str) -> Option<String> {
     Some(t(k))
 }
 
-/// The help's pages: the keys, the battle, the run, the icons.
-pub const HELP_TABS: [&str; 4] = ["help.keys", "help.battle", "help.run", "help.icons"];
+/// The help's pages: the keys, the battle, the defense, the icons.
+pub const HELP_TABS: [&str; 4] = ["help.keys", "help.battle", "help.defense", "help.icons"];
 
 /// The help: its pages as tabs along the top, the page under them (F1 or Esc closes it).
 fn help(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, tab: usize) -> Option<Act> {

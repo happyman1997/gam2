@@ -978,6 +978,75 @@ mod flow {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    /// A defense put away and taken up again: fought over without a picture, it comes to the same place (the same
+    /// round, waves, money, buildings, every body where it was and as hurt); from the menu, «Продолжить» goes through
+    /// the waiting screen to the picture, stopped; given up, the defense is forgotten.
+    #[test]
+    fn a_defense_is_put_away_and_taken_up() {
+        use crate::defense::{Live, Panel};
+        use sim::defense::Defense;
+        let print = |d: &Defense| {
+            format!("{} {} {} {} {} {:?}", d.bt.round, d.broken, d.wave, d.run.money, d.buildings.len(), d.bt.units.iter().map(|u| (u.x, u.y, u.hp, u.alive)).collect::<Vec<_>>())
+        };
+        for cls in [Class::Swarm, Class::Foundry] {
+            let mut g = Game::new(crate::Demo::new(184).unwrap());
+            g.settings.hints = false;
+            frame(&mut g);
+            g.apply(Act::StartDefense(cls, 0));
+            g.pending_def = Some((cls, 0, 5));
+            settle(&mut g);
+            g.demo.view.speed = 4;
+            // the bot's orders at every stop (the defense's own record keeps them) until two waves are broken
+            for _ in 0..40_000 {
+                g.tick();
+                let l = g.live.as_deref_mut().expect("no defense");
+                if g.demo.view.paused {
+                    if let Some(k) = l.d.growth.first().cloned() {
+                        l.order(sim::defense::Order::Grow { key: k });
+                    }
+                    l.panel = Panel::None;
+                    l.d_mut().bot();
+                    g.demo.view.paused = false;
+                }
+                if l.d.broken >= 2 || l.d.over {
+                    break;
+                }
+            }
+            let l = g.live.as_deref().unwrap();
+            assert!(l.d.broken >= 2 && !l.d.over, "{cls:?}: the defense did not get to its second wave");
+            let s = l.saved();
+            assert!(!s.orders.is_empty(), "{cls:?}: no orders kept");
+            let again = Live::resume(&s, &std::sync::atomic::AtomicU32::new(0));
+            assert_eq!(print(&again.d), print(&l.d), "{cls:?}: fought over, the defense came elsewhere");
+            // to the menu (put away on the way) and back
+            g.apply(Act::ToMenu);
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::Menu) && g.live.is_none());
+            let wave = g.def_save.as_ref().expect("not put away").wave;
+            assert_eq!(wave, s.wave);
+            frame(&mut g);
+            g.apply(Act::ContinueDefense);
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::Defense));
+            let t = std::time::Instant::now();
+            while g.live.is_none() {
+                frame(&mut g);
+                g.tick();
+                assert!(t.elapsed().as_secs() < 60, "{cls:?}: never taken up");
+            }
+            frame(&mut g);
+            let l = g.live.as_deref().unwrap();
+            assert!(g.demo.view.paused, "{cls:?}: taken up running");
+            assert!(l.shown_broken == again.d.broken && l.d.broken >= again.d.broken, "{cls:?}: taken up with other waves broken");
+            assert_eq!(l.d.bt.round, s.round + 1, "{cls:?}: the picture begins a round on from the save");
+            // given up: forgotten
+            g.apply(Act::Ask(crate::game::Ask::Surrender));
+            g.apply(Act::Confirmed(crate::game::Ask::Surrender));
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::End { .. }) && g.def_save.is_none(), "{cls:?}: given up, not forgotten");
+        }
+    }
+
     /// The defense on the screen, from the leaders' screen to its end: the field drawn with its bars, a building put
     /// down and standing in the picture the next round, a wave broken stopping the picture, the record's window kept
     /// short however long the battle, the core's fall ending it on its own screen with the profile's experience.

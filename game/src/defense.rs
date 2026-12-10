@@ -45,9 +45,28 @@ pub enum Do {
     Over,
 }
 
+/// A defense put away (defense.json beside the settings): how it began and every order given, with the round it was
+/// given in. The defense is deterministic: taken up again, it is fought over without a picture up to `round`.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct Saved {
+    pub class: Class,
+    pub leader: usize,
+    pub seed: u64,
+    pub heat: u8,
+    pub locked: Vec<String>,
+    pub orders: Vec<(u32, Order)>,
+    /// The round the defense had come to, and its wave (the menu's «Продолжить» names it).
+    pub round: u32,
+    pub wave: u32,
+}
+
 pub struct Live {
     /// The defense. Changed by hand only through `order` and `d_mut` (they let go the round fought ahead).
     pub d: Defense,
+    /// How it began (the orders are the defense's own record of them, `Defense::orders`): what a save keeps.
+    kept: Saved,
+    /// The orders and the waves broken as last saved (a save is due when either moves on).
+    saved_mark: (usize, u32),
     /// The next round fought ahead on a copy in another thread while the picture plays this one (a late wave's round
     /// takes up to a tenth of a second); let go if the defense is changed meanwhile.
     ahead: Option<mpsc::Receiver<(Defense, bool)>>,
@@ -75,10 +94,13 @@ pub struct Live {
 
 impl Live {
     pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Live {
+        let kept = Saved { class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0 };
         let mut d = Defense::for_game(class, leader, seed, heat, locked);
         d.strategy = sim::defense::Strategy::Mixed;
         Live {
             d,
+            kept,
+            saved_mark: (0, 0),
             ahead: None,
             first: 0,
             pushed: 0,
@@ -97,6 +119,48 @@ impl Live {
 
     pub fn class(&self) -> Class {
         self.d.run.class
+    }
+
+    /// The defense as it is now, to be put away.
+    pub fn saved(&self) -> Saved {
+        Saved { orders: self.d.orders.clone(), round: self.d.bt.round, wave: self.d.wave, ..self.kept.clone() }
+    }
+
+    /// A save is due: an order given, or a wave broken, since the last.
+    pub fn save_due(&mut self) -> bool {
+        let m = (self.d.orders.len(), self.d.broken);
+        m != std::mem::replace(&mut self.saved_mark, m)
+    }
+
+    /// A defense put away, fought over again without a picture up to where it was (`done`: the round it has come
+    /// to, for the screen that waits). The long dead stay out of the picture; a growth chosen after a boss and not
+    /// yet taken is offered again. `begin` puts it in the picture.
+    pub fn resume(s: &Saved, done: &std::sync::atomic::AtomicU32) -> Live {
+        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone());
+        let mut orders = s.orders.iter().peekable();
+        loop {
+            while let Some((_, o)) = orders.next_if(|(r, _)| *r <= l.d.bt.round) {
+                l.d.order(o.clone());
+            }
+            if l.d.bt.round >= s.round || l.d.over {
+                break;
+            }
+            l.d.step();
+            if let Some(g) = l.d.bt.log.as_mut() {
+                g.clear();
+            }
+            done.store(l.d.bt.round, std::sync::atomic::Ordering::Relaxed);
+        }
+        l.d.pause = false;
+        l.saved_mark = (l.d.orders.len(), l.d.broken);
+        l.died = l.d.bt.units.iter().map(|u| (!u.alive).then_some(0)).collect();
+        l.pushed = CORPSE + 1;
+        l.first = CORPSE + 1;
+        l.shown_broken = l.d.broken;
+        if !l.d.growth.is_empty() {
+            l.panel = Panel::Growth;
+        }
+        l
     }
 
     /// The picture begun: an empty record, the first round fought.
@@ -373,6 +437,18 @@ fn thumb(a: &Assets, key: &str) -> Option<Image> {
 }
 
 /// The top of the screen: the wave on the left; the money, what holds the army and the speed to the right.
+/// The defense put away being fought over again: the field dark, how far it has come.
+fn resuming(cv: &mut Image, a: &Assets, r: &crate::game::Resuming) {
+    let (x, y, w, h) = cv.all();
+    cv.fill(x, y, w, h, [8, 6, 10, 255]);
+    let done = r.done.load(std::sync::atomic::Ordering::Relaxed).min(r.to);
+    let p = (done as u64 * 100 / r.to.max(1) as u64) as u32;
+    a.fonts["text16"].draw(cv, &tf("def.loading", &[("p", &p)]), 480, 236, PALE, Some(EDGE), Align::Center, 1.0);
+    let bar = Rect::new(330, 266, 300, 8);
+    cv.fill(bar.x, bar.y, bar.w, bar.h, [40, 30, 34, 255]);
+    cv.fill(bar.x, bar.y, bar.w * p as i32 / 100, bar.h, [196, 150, 82, 255]);
+}
+
 fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, speed: u32) -> Option<Act> {
     let cls = l.class();
     ui.at(cv, At::TopLeft);
@@ -848,7 +924,12 @@ fn growth(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
 impl crate::game::Game {
     /// The defense's screen: the bars, the panels; the field's own clicks (placing, picking).
     pub fn defense_screen(&mut self, cv: &mut Image) {
-        let Some(l) = self.live.as_deref_mut() else { return };
+        let Some(l) = self.live.as_deref_mut() else {
+            if let Some(r) = &self.resuming {
+                resuming(cv, &self.demo.assets, r);
+            }
+            return;
+        };
         let a = &self.demo.assets;
         let ui = &mut self.ui;
         let (paused, speed) = (self.demo.view.paused, self.demo.view.speed);

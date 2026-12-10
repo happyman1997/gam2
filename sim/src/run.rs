@@ -200,7 +200,7 @@ pub enum Find {
 }
 
 /// Where a module or a mutation goes: a golem of the army (its index), a breed (its form's name).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Target {
     Member(usize),
     Form(String),

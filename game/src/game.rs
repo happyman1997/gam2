@@ -332,6 +332,30 @@ pub struct Game {
     pub thumbs: Vec<(String, crate::gfx::Image)>,
     /// A defense to begin when the shutters are shut: its class, leader, seed.
     pub(crate) pending_def: Option<(Class, usize, u64)>,
+    /// The defense put away (defense.json; the tests keep it here only): «Продолжить» in the menu takes it up.
+    pub def_save: Option<crate::defense::Saved>,
+    /// The defense being taken up again in another thread: what it will hand over, the round it has come to, the
+    /// round it goes to.
+    pub resuming: Option<Resuming>,
+}
+
+/// A defense being fought over again to where it was put away.
+pub struct Resuming {
+    pub got: std::sync::mpsc::Receiver<Box<crate::defense::Live>>,
+    pub done: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    pub to: u32,
+}
+
+fn def_save_path() -> PathBuf {
+    data_dir().join("defense.json")
+}
+
+/// The defense put away, if there is one (never in the tests: theirs is kept in the game).
+fn load_defense() -> Option<crate::defense::Saved> {
+    if cfg!(test) {
+        return None;
+    }
+    std::fs::read_to_string(def_save_path()).ok().and_then(|s| serde_json::from_str(&s).ok())
 }
 
 /// Where the spoils on the spoils' screen came from.
@@ -388,6 +412,8 @@ impl Game {
             live: None,
             thumbs: vec![],
             pending_def: None,
+            def_save: load_defense(),
+            resuming: None,
         };
         g.apply_volume();
         g
@@ -517,16 +543,56 @@ impl Game {
         self.go(Screen::Fork);
     }
 
-    /// A defense begun for a class's leader (the run of old is gone: docs/DEFENSE.md).
+    /// A defense begun for a class's leader (the run of old is gone: docs/DEFENSE.md); the one put away is
+    /// forgotten.
     pub fn new_defense(&mut self, class: Class, leader: usize) {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7);
         self.pending_def = Some((class, leader, seed));
         self.run = None;
+        self.forget_defense();
+        self.go(Screen::Defense);
+    }
+
+    /// The defense going on put away (after every order and every wave broken, on the way to the menu, on quitting).
+    pub fn save_defense(&mut self) {
+        let Some(l) = self.live.as_deref() else { return };
+        if l.d.over || !matches!(self.screen, Screen::Defense) {
+            return;
+        }
+        let s = l.saved();
+        if !cfg!(test) {
+            let _ = std::fs::create_dir_all(data_dir());
+            let _ = std::fs::write(def_save_path(), serde_json::to_string(&s).unwrap_or_default());
+        }
+        self.def_save = Some(s);
+    }
+
+    fn forget_defense(&mut self) {
+        if !cfg!(test) {
+            let _ = std::fs::remove_file(def_save_path());
+        }
+        self.def_save = None;
+    }
+
+    /// The defense put away taken up again: fought over in another thread while the screen waits (`tick` puts it
+    /// in the picture when it is there).
+    pub fn continue_defense(&mut self) {
+        let Some(s) = self.def_save.clone() else { return };
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let (tx, got) = std::sync::mpsc::channel();
+        let (d, to) = (done.clone(), s.round);
+        std::thread::spawn(move || {
+            let _ = tx.send(Box::new(crate::defense::Live::resume(&s, &d)));
+        });
+        self.resuming = Some(Resuming { got, done, to });
+        self.run = None;
+        self.live = None;
         self.go(Screen::Defense);
     }
 
     /// The defense over (the core fallen, or given up): what it brought to the profile, its end's screen.
     pub fn finish_defense(&mut self) {
+        self.forget_defense();
         let Some(l) = &self.live else { return };
         let d = &l.d;
         let victory = d.broken >= crate::defense::HOLD;
@@ -714,6 +780,8 @@ impl Game {
     /// an event's choice, at the trader's) would bring that same fork back, its event or trader to take again; a
     /// step left halfway is replayed from the fork — the same, the run is deterministic.
     pub fn back_to_menu(&mut self) {
+        self.save_defense();
+        self.resuming = None;
         self.overlays.clear();
         self.targeting = None;
         self.pending_run = None;
@@ -728,6 +796,17 @@ impl Game {
 
     /// The battle's ticks (24 a second; only while a battle is on and not paused under an overlay).
     pub fn tick(&mut self) {
+        // a defense taken up again: in the picture once it has been fought over, stopped for the player to look
+        if let Some(r) = &self.resuming {
+            if let Ok(mut l) = r.got.try_recv() {
+                self.resuming = None;
+                l.begin(&mut self.demo);
+                self.demo.view.speed = self.settings.speed.max(1);
+                self.demo.view.paused = true;
+                self.battle_bodies = vec![];
+                self.live = Some(l);
+            }
+        }
         let free = self.overlays.is_empty() && self.next.is_none();
         if free && matches!(self.screen, Screen::Defense) {
             // the defense: the record kept ahead of the picture, stopped under the trader's stall and the growth
@@ -738,6 +817,9 @@ impl Game {
                     self.demo.tick();
                 }
                 over = matches!(l.after(&mut self.demo, self.ui.t), Some(crate::defense::Do::Over));
+                if !over && l.save_due() {
+                    self.save_defense();
+                }
             }
             if over {
                 self.finish_defense();

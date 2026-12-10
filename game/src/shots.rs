@@ -615,9 +615,25 @@ pub fn defense(demo: Demo, dir: &str) {
         l.placing = None;
         l.picked = Some(l.d.buildings.len().saturating_sub(1).max(1).min(l.d.buildings.len() - 1));
         def_snap(&mut g, dir, &format!("83_def_{tag}_picked"), (800, 400), None);
+        // the help's pages over the defense: the keys, the battle, the defense
+        for k in 0..3 {
+            g.overlays.push(Overlay::Help);
+            g.help_tab = k;
+            def_snap(&mut g, dir, &format!("85_def_{tag}_help_{k}"), (0, 0), None);
+            g.overlays.clear();
+        }
+        // put away and being taken up again: the screen that waits
+        let (tx, got) = std::sync::mpsc::channel();
+        g.resuming = Some(crate::game::Resuming { got, done: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(40)), to: 100 });
+        let live = g.live.take();
+        def_snap(&mut g, dir, &format!("87_def_{tag}_resuming"), (480, 400), None);
+        g.resuming = None;
+        drop(tx);
+        g.live = live;
         // the end: given up
         let l = g.live.as_deref_mut().unwrap();
         l.picked = None;
+        let saved = l.saved();
         g.surrender();
         for _ in 0..12 {
             g.step_fade(0.05);
@@ -625,6 +641,10 @@ pub fn defense(demo: Demo, dir: &str) {
         snap(&mut g, dir, &format!("86_def_{tag}_end"), (700, 490));
         set(&mut g, Screen::Menu);
         g.live = None;
+        // the menu with a defense put away
+        g.def_save = Some(saved);
+        snap(&mut g, dir, &format!("88_def_{tag}_menu"), (400, 470));
+        g.def_save = None;
     }
 }
 

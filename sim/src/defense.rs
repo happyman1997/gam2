@@ -21,8 +21,8 @@ pub const ELITE_AT: u32 = 3;
 /// The Inventor's tesla tower: the gun towers this near it throw bolts as if beside a generator (Разрядник).
 pub const TESLA_HUB: i32 = 2;
 
-/// What the player orders between two rounds.
-#[derive(Clone, Debug, PartialEq)]
+/// What the player orders between two rounds (kept in the game's save with the round it was given in).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Order {
     /// A building of `key` (defense.ron) with its top left corner at `(x, y)`.
     Build { key: String, x: i32, y: i32 },
