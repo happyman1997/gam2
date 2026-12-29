@@ -1506,6 +1506,8 @@ mod flow {
             Trait::Tracks, Trait::Gasnet, Trait::Signal, Trait::Keystone, Trait::Smokestack, Trait::Greedy, Trait::Hotshot,
             Trait::Spares, Trait::Nozzles, Trait::Bounce, Trait::Firestorm, Trait::Mill, Trait::Dome, Trait::Poker,
             Trait::FireCore, Trait::VoltCore, Trait::BombCore,
+            Trait::Fury, Trait::SecondHeart, Trait::Grid, Trait::Prototype, Trait::Frenzy, Trait::Junk, Trait::Loopholes, Trait::Guild,
+            Trait::CarrionBrood, Trait::Reborn, Trait::Abyss, Trait::BellyBrood, Trait::Pestilence, Trait::Rebirth, Trait::Thrall,
         ];
         let traits: Vec<Trait> = traits.into_iter().chain(sim::model::Build::ALL.map(|b| Trait::Build { b })).collect();
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words
@@ -1528,6 +1530,7 @@ mod flow {
             Ability::Mark { every: 2 }, Ability::Overload { every: 2 }, Ability::Fireball { every: 3, die: 4, bonus: 0, range: 5 },
             Ability::Quake { every: 3, die: 8, bonus: 2, radius: 1 }, Ability::Augment, Ability::Tinker { every: 3 },
             Ability::Hurl { every: 4, range: 6 }, Ability::Blueprint { n: 8 }, Ability::Lay { every: 2 }, Ability::Swap { every: 4 },
+            Ability::Capture { every: 6 },
             Ability::Swallow { every: 3 }, Ability::Pandemic { n: 2 }, Ability::Raise { every: 3, n: 3 }, Ability::Call { every: 4, n: 2 },
             Ability::Turret { die: 4, range: 4 }, Ability::Claw { every: 3 }, Ability::Rockets { every: 4, die: 6, bonus: 0, range: 6 },
             Ability::Harpoon { every: 3, range: 5 }, Ability::Piledriver { every: 4 }, Ability::Magnet { every: 3, repel: false },

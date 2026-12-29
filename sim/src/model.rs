@@ -538,6 +538,41 @@ pub enum Trait {
     Awake { a: Artifact },
     /// Two artifacts of a hidden pair together: their third effect (battle.rs).
     Bond { p: Pair },
+    // ---- the leaders' paths (growth.ron: two paths of three steps each; the third — the path's summit)
+    /// Ярость машины (the Colossus): below half his health his quake comes every 2 rounds and a cell wider.
+    Fury,
+    /// Второе сердце (the Colossus): once a battle the blow that would break him leaves him half his health, and his
+    /// quake goes off the next round whatever its time.
+    SecondHeart,
+    /// Сеть на всю базу (the Inventor): the Foundry's buildings are nodes of his tesla net too.
+    Grid,
+    /// Прототип (the Inventor): his augment raises the modules of every golem of his on the field, not only beside him.
+    Prototype,
+    /// Мясорубка (the Maniac): a kill of his and the next round he acts first and strikes twice.
+    Frenzy,
+    /// Это должно работать! (the Maniac): a building of his base that falls bursts into parts on the enemies round it.
+    Junk,
+    /// Бойницы (the Architect): his walls (the blueprint's, the masons') shoot at the nearest enemy within 4 cells.
+    Loopholes,
+    /// Артель мастеров (the Architect): as a wave is broken, his masons build the ruins of his base again, a ruin a
+    /// mason standing, for nothing.
+    Guild,
+    /// Кладка в падали (the Mother): an enemy falling within 2 cells of her lets out a larva of hers.
+    CarrionBrood,
+    /// Матка не умирает (the Mother): once a wave, fallen, she comes out again at once from a chamber of the hive with
+    /// half her health.
+    Reborn,
+    /// Бездна (the Devourer): he swallows anyone but a boss, however big.
+    Abyss,
+    /// Выводок из брюха (the Devourer): a meal digested, he spits out two larvae of his swarm.
+    BellyBrood,
+    /// Мор (the Plague): an enemy her swarm has infected bursts as it falls — the enemies beside it are infected.
+    Pestilence,
+    /// Перерождение (the Plague): pupating, she lets out three larvae round her cocoon.
+    Rebirth,
+    /// Захваченный (the Hive Mind's capture): an enemy's body fighting for the swarm till the battle is over; it does
+    /// not count toward the swarm's limit.
+    Thrall,
 }
 
 /// What a construction module makes of a deployed golem (CONCEPT.md, «Зодчий»).
@@ -1013,6 +1048,9 @@ pub enum Ability {
     /// Кран (a Mechanic's): `n` times a battle a golem of his side falling beside him is caught — back on its feet at
     /// once with a quarter of its health (a level: one catch more).
     Hoist { n: u32 },
+    /// Захват (the Hive Mind's summit): every `every` rounds the strongest enemy within 4 cells of him (not a boss, not
+    /// the dead, not a building) is his — it fights for the swarm till its wave is broken.
+    Capture { every: u32 },
 }
 
 impl Ability {
@@ -1112,7 +1150,8 @@ impl Ability {
             | Ability::Bomb { every, .. }
             | Ability::Grease { every }
             | Ability::Weld { every, .. }
-            | Ability::OilTank { every } => Some(every),
+            | Ability::OilTank { every }
+            | Ability::Capture { every } => Some(every),
             _ => None,
         }
     }

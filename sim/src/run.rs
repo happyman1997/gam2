@@ -915,15 +915,14 @@ impl Run {
         self.army.iter().find(|m| self.is_leader(m)).and_then(|m| data::unit_key(&m.t.name)).unwrap_or("")
     }
 
-    /// Two ways for the leader to grow, of those not taken yet (fewer when fewer are left).
+    /// Two ways for the leader to grow: the next step of each of its two paths (one when one path is walked to its end).
     pub fn growth_offer(&mut self) -> Vec<String> {
-        let mut left: Vec<String> = data::growth(self.leader_key()).iter().map(|g| g.key.clone()).filter(|k| !self.growth.contains(k)).collect();
-        let mut out = vec![];
-        while out.len() < 2 && !left.is_empty() {
-            let i = self.roll(left.len());
-            out.push(left.remove(i));
-        }
-        out
+        // the next step of each of the leader's two paths: the first not taken (a path walked to its summit offers
+        // nothing more)
+        let list = data::growth(self.leader_key());
+        (1..=2u8)
+            .filter_map(|p| list.iter().filter(|g| g.path == p && !self.growth.contains(&g.key)).min_by_key(|g| g.step).map(|g| g.key.clone()))
+            .collect()
     }
 
     /// The leader grows: for good, and the bodies it brings join the army.

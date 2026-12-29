@@ -225,6 +225,7 @@ pub fn ability_name(ab: &Ability) -> String {
         Ability::Blueprint { .. } => "ab.blueprint",
         Ability::Lay { .. } => "ab.lay",
         Ability::Swap { .. } => "ab.swap",
+        Ability::Capture { .. } => "ab.capture",
         Ability::Swallow { .. } => "ab.swallow",
         Ability::Pandemic { .. } => "ab.pandemic",
         Ability::Raise { .. } => "ab.raise",
@@ -556,6 +557,14 @@ pub(crate) fn growth_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id
         }
     }
     let font = &a.fonts["text16"];
+    // the path and its step, at the card's top left (the icon stands at the right): the summit marked
+    if let Some(g) = sim::data::growth_by_key(key) {
+        let path = t(&format!("path.{}.{}", run.leader_key(), g.path));
+        let step = if g.step >= 3 { t("path.summit") } else { tf("path.step", &[("n", &g.step)]) };
+        let col = if g.step >= 3 { GOLD } else { MUTED };
+        font.draw(cv, &path, r.x + 14, r.y + 14, col, Some(EDGE), Align::Left, 1.0);
+        font.draw(cv, &step, r.x + 14, r.y + 32, col, Some(EDGE), Align::Left, 1.0);
+    }
     let title_col = if cls == Class::Foundry { [255, 214, 150] } else { ACID2 };
     let mut y = pedestal + 14;
     for l in font.wrap(&t(&format!("growth.{key}")), r.w - 20) {
@@ -592,7 +601,20 @@ fn growth_icon(key: &str) -> Option<&'static str> {
         "mind_mark" => "glyph/цель",
         "mind_will" => "glyph/пси",
         "mind_shell" | "plague_shell" => "glyph/броня",
-        "devourer_jaws" => "glyph/урон",
+        "devourer_jaws" | "colossus_fury" | "maniac_frenzy" => "glyph/урон",
+        "colossus_heart" | "matka_reborn" => "glyph/здоровье",
+        "inventor_grid" => "glyph/dmg:молния",
+        "inventor_overload" | "inventor_prototype" => "glyph/модуль",
+        "maniac_lone" => "glyph/дух",
+        "maniac_junk" => "glyph/dmg:кол",
+        "builder_loopholes" => "glyph/дальность",
+        "builder_guild" => "glyph/ремонт",
+        "matka_carrion" | "devourer_spawn" | "plague_rebirth" => "glyph/личинка",
+        "matka_martyr" => "glyph/гибель",
+        "mind_capture" => "glyph/выбор",
+        "mind_dome" => "glyph/пси",
+        "devourer_abyss" => "glyph/убийство",
+        "plague_pestilence" | "plague_spores" => "glyph/заражение",
         "devourer_hide" => "glyph/тяжхитин",
         "plague_venom" => "glyph/яд",
         "plague_blood" => "glyph/заражение",
@@ -3948,6 +3970,22 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Trap => n("tr.trap", "tr.trap.l"),
         T::Awake { a } => (tf("tr.awake", &[("name", &t(&format!("art.{}", a.key())))]), t(&format!("art.{}.w", a.key()))),
         T::Bond { p } => (tf("tr.bond", &[("name", &t(&format!("pair.{}", p.key())))]), t(&format!("pair.{}.l", p.key()))),
+        // the leaders' paths' summits
+        T::Fury => n("tr.fury", "tr.fury.l"),
+        T::SecondHeart => n("tr.secondheart", "tr.secondheart.l"),
+        T::Grid => n("tr.grid", "tr.grid.l"),
+        T::Prototype => n("tr.prototype", "tr.prototype.l"),
+        T::Frenzy => n("tr.frenzy", "tr.frenzy.l"),
+        T::Junk => n("tr.junk", "tr.junk.l"),
+        T::Loopholes => n("tr.loopholes", "tr.loopholes.l"),
+        T::Guild => n("tr.guild", "tr.guild.l"),
+        T::CarrionBrood => n("tr.carrionbrood", "tr.carrionbrood.l"),
+        T::Reborn => n("tr.reborn", "tr.reborn.l"),
+        T::Abyss => n("tr.abyss", "tr.abyss.l"),
+        T::BellyBrood => n("tr.bellybrood", "tr.bellybrood.l"),
+        T::Pestilence => n("tr.pestilence", "tr.pestilence.l"),
+        T::Rebirth => n("tr.rebirth", "tr.rebirth.l"),
+        T::Thrall => n("tr.thrall", "tr.thrall.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))
@@ -3979,6 +4017,7 @@ pub fn ability_line(ab: &Ability) -> String {
         Ability::Blueprint { n } => tf("ab.blueprint.l", &[("n", &n)]),
         Ability::Lay { every } => tf("ab.lay.l", &[("e", &every)]),
         Ability::Swap { every } => tf("ab.swap.l", &[("e", &every)]),
+        Ability::Capture { every } => tf("ab.capture.l", &[("e", &every), ("r", &sim::battle::CAPTURE_REACH)]),
         Ability::Swallow { every } => tf("ab.swallow.l", &[("e", &every)]),
         Ability::Pandemic { n } => tf("ab.pandemic.l", &[("n", &n)]),
         Ability::Raise { every, n } => tf("ab.raise.l", &[("e", &every), ("n", &n)]),

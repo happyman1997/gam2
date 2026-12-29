@@ -6,7 +6,7 @@
 //! curve's; `HEAT=n` — at that level of Heat; `CURSE=dear` — that burden of Heat alone on; `PLAN=stena,val` — the
 //! bot builds these (round and round) instead of its class's plan and its leader's own building; `ONLY=3` — that
 //! leader of the class alone; `STRAT=miner` — the bot's strategy (`Strategy::key`); `FACTION=order` — every wave of
-//! that faction.
+//! that faction; `PATH_FIRST=2` — the bot walks its hero's second path first (growth.ron).
 
 use rayon::prelude::*;
 use sim::data;
@@ -57,6 +57,9 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     }
     if let Ok(p) = std::env::var("PLAN") {
         d.plan = Some(p.split(',').map(str::to_string).collect());
+    }
+    if let Some(p) = std::env::var("PATH_FIRST").ok().and_then(|s| s.parse::<u8>().ok()) {
+        d.path = p;
     }
     if let Ok(k) = std::env::var("STRAT") {
         d.strategy = *Strategy::ALL.iter().find(|s| s.key() == k).expect("a strategy's key");

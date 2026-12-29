@@ -20,6 +20,8 @@ pub const MAX_LEVEL: u8 = 3;
 pub const ELITE_AT: u32 = 3;
 /// The Inventor's tesla tower: the gun towers this near it throw bolts as if beside a generator (Разрядник).
 pub const TESLA_HUB: i32 = 2;
+/// Это должно работать! (the Maniac's summit): how far a fallen building's parts fly.
+pub const JUNK_REACH: i32 = 2;
 
 /// What the player orders between two rounds (kept in the game's save with the round it was given in).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -386,6 +388,8 @@ pub struct Defense {
     eaten_from: usize,
     /// The Devourer fallen in the battle going on: his member, his growth and his meals — he comes back with them.
     kept: Option<(usize, u32, u32)>,
+    /// Матка не умирает (the Mother's summit): she has come out again this battle already.
+    reborn: bool,
     /// The bodies each wave on the field came with.
     came_with: Vec<(u32, usize)>,
     /// The stats and what each had dealt as the last wave was broken; the round each wave on the field came.
@@ -397,6 +401,8 @@ pub struct Defense {
     rng: Rng,
     /// The bot's own building plan instead of the class's (the tools: what a plan of walls alone holds).
     pub plan: Option<Vec<String>>,
+    /// The hero's path the bot walks first (1 or 2; growth.ron) — the other once that one is walked to its end.
+    pub path: u8,
     /// The bot's way to hold the line.
     pub strategy: Strategy,
     /// «В атаку!»: the last round of the charge going on, and the first round a new one may be ordered.
@@ -506,6 +512,7 @@ impl Defense {
             battle_from: 0,
             eaten_from: 0,
             kept: None,
+            reborn: false,
             from_stats: DefStats::default(),
             from_dealt: vec![],
             came: vec![],
@@ -513,6 +520,7 @@ impl Defense {
             summaries: vec![],
             rng: Rng::new(seed ^ 0x0DEF_E25E),
             plan: None,
+            path: 1,
             strategy: Strategy::Mixed,
             charge_until: 0,
             charge_ready: 0,
@@ -700,6 +708,10 @@ impl Defense {
         let base = data::building(&bl.key).body.clone();
         let mut body = base.clone();
         body.hp = base.hp + base.hp * (bl.level as i32 - 1) / 2 + base.hp * bl.grown as i32 / 10;
+        // Пси-купол (the Hive Mind's summit): his spires hold the dome over the swarm beside them too
+        if bl.key == "psi" && self.grown("mind_dome") {
+            body.traits.push(Trait::Dome);
+        }
         body
     }
 
@@ -711,6 +723,11 @@ impl Defense {
             return 0;
         }
         self.next_wave.saturating_sub(self.bt.round + 1).min(data::defense().wave_rounds)
+    }
+
+    /// Whether the leader has grown `key` (a step of its paths, growth.ron).
+    pub fn grown(&self, key: &str) -> bool {
+        self.run.growth.iter().any(|g| g == key)
     }
 
     /// Whether a boss's wave is on the field (it holds the next wave back, `boss_hold` rounds at most).
@@ -1414,6 +1431,15 @@ impl Defense {
                 let before = self.run.army.len();
                 self.run.grow(key);
                 self.growth.clear();
+                // Пси-купол: the spires standing take it up at once
+                if key == "mind_dome" {
+                    for b in 0..self.buildings.len() {
+                        let u = self.buildings[b].unit;
+                        if self.buildings[b].key == "psi" && !self.buildings[b].ruined && !self.bt.units[u].t.has(Trait::Dome) {
+                            self.bt.units[u].t.traits.push(Trait::Dome);
+                        }
+                    }
+                }
                 // a sortie's growth on top of the boss's: offered next
                 if self.grow_more > 0 {
                     self.grow_more -= 1;
@@ -1529,10 +1555,15 @@ impl Defense {
 
     /// Ruin `b` built again where it stood: at its level, whole, for `restore` of its worth.
     fn restore(&mut self, b: usize) -> bool {
+        self.restore_with(b, false)
+    }
+
+    /// A ruin built again — for nothing (`free`: Артель мастеров) or for its price.
+    fn restore_with(&mut self, b: usize, free: bool) -> bool {
         if !self.restorable(b) {
             return false;
         }
-        let price = self.restore_price(b);
+        let price = if free { 0 } else { self.restore_price(b) };
         if self.run.money < price {
             return false;
         }
@@ -2487,7 +2518,8 @@ impl Defense {
                 self.ruin(b);
                 continue;
             }
-            if !alive && self.bt.units[u].t.is_army() {
+            // (one the Hive Mind took is no loss of the swarm's)
+            if !alive && self.bt.units[u].t.is_army() && !self.bt.units[u].t.has(Trait::Thrall) {
                 self.stats.lost += 1;
             }
             if let Some(m) = self.member_of[u] {
@@ -2506,8 +2538,19 @@ impl Defense {
                 if lead && self.bt.units[u].t.has(Trait::Grows) {
                     self.kept = Some((m, self.bt.units[u].growth, self.bt.units[u].meals));
                 }
-                self.run.army[m].broken = true;
                 self.member_of[u] = None;
+                // Матка не умирает: once a battle she comes out again at once — out of the chamber of the hive nearest
+                // where she fell, with half her health
+                if lead && !self.reborn && self.grown("matka_reborn") {
+                    let near = self.buildings.iter().filter(|b| !b.ruined && self.bt.units[b.unit].present()).map(|b| b.unit).min_by_key(|&k| (self.bt.dist(k, u), k));
+                    if let Some(v) = near.and_then(|at| self.come_out_at(m, at)) {
+                        self.reborn = true;
+                        let hp = self.bt.units[v].t.hp;
+                        self.bt.units[v].hp = (hp / 2).max(1);
+                        continue;
+                    }
+                }
+                self.run.army[m].broken = true;
                 self.returning.push((m, round + wait.max(1)));
             }
         }
@@ -2656,11 +2699,22 @@ impl Defense {
             u.charged = false;
             u.defied = false;
             u.rewound = false;
+            u.hearted = false;
+            u.heart_quake = false;
             u.shed = 0;
             u.zeal = 0;
             u.plates = u.t.abilities.iter().find_map(|a| if let crate::model::Ability::Plates(n) = a { Some(*n) } else { None }).unwrap_or(0);
         }
         self.kept = None;
+        self.reborn = false;
+        // Артель мастеров (the Architect's summit): his masons standing build the ruins of the base again, one each
+        if self.grown("builder_guild") {
+            let masons = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.units[k].t.name == "Каменщик").count();
+            let ruins: Vec<usize> = (1..self.buildings.len()).filter(|&b| self.buildings[b].ruined && self.restorable(b)).take(masons).collect();
+            for b in ruins {
+                self.restore_with(b, true);
+            }
+        }
         self.battle_from = self.bt.units.len();
         self.eaten_from = self.bt.eaten[0].len();
         self.tell(n);
@@ -2795,6 +2849,15 @@ impl Defense {
         if self.buildings[b].key == "dok" {
             self.refit_all();
         }
+        // Это должно работать! (the Maniac's summit): the building bursts into parts over the enemies round it
+        if self.run.class == Class::Foundry && self.grown("maniac_junk") {
+            let u = self.buildings[b].unit;
+            let near: Vec<usize> = self.bt.live().filter(|&k| self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.dist(u, k) <= JUNK_REACH).collect();
+            for k in near {
+                let raw = self.rng.damage(8, 0);
+                self.bt.hurt_by(u, k, raw, Dmg::Pierce);
+            }
+        }
         let (key, u, lv) = (self.buildings[b].key.clone(), self.buildings[b].unit, self.buildings[b].level as i32);
         let foes = |d: &Defense, r: i32| -> Vec<usize> {
             d.bt.live().filter(|&k| d.bt.units[k].side == 1 && d.bt.units[k].present() && d.bt.dist(u, k) <= r).collect()
@@ -2906,7 +2969,8 @@ impl Defense {
         if miser && ready && self.waves.is_empty() && self.call_gain() > 0 {
             self.order(Order::Call);
         }
-        if let Some(k) = self.growth.first().cloned() {
+        let pick = self.growth.iter().find(|k| data::growth_by_key(k).is_some_and(|g| g.path == self.path)).or(self.growth.first()).cloned();
+        if let Some(k) = pick {
             self.order(Order::Grow { key: k });
         }
         // the trader: the finds first (to the first place they go), then bodies, an artifact with money to spare

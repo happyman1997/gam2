@@ -123,7 +123,7 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 
 /// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
 /// another defense.
-pub const SAVE_V: u32 = 3;
+pub const SAVE_V: u32 = 4;
 
 impl Live {
     pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Live {

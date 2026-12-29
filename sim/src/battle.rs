@@ -36,6 +36,10 @@ pub const WALLS_STANDING: usize = 12;
 pub const GARRISON_ROUNDS: u32 = 10;
 /// Коса-маятник: how many enemies beside the target its swing goes on through.
 pub const SWEEP_ARC: usize = 2;
+/// Бойницы (the Architect's summit): how far his walls shoot.
+pub const LOOPHOLE_WALL: u32 = 4;
+/// Захват (the Hive Mind's summit): how far his thought reaches.
+pub const CAPTURE_REACH: i32 = 4;
 /// The ground of a cell (`Battle::ground`): bare, the slime a fallen body of the swarm leaves, the oil a broken
 /// machine spills.
 pub const GOO: u8 = 1;
@@ -303,6 +307,11 @@ pub struct Unit {
     pub augmented: bool,
     /// A sergeant's or an alpha's last close blow: whom those of his beside him strike too.
     pub focus: Option<usize>,
+    /// Второе сердце: the Colossus's heart has beaten once this battle; his quake is owed at once.
+    pub hearted: bool,
+    pub heart_quake: bool,
+    /// Мясорубка: the round the Maniac acts first and strikes twice (the one after his kill).
+    pub frenzy: u32,
     /// Многоствольник: how many barrels turn (1–3) and the round they last fired.
     pub spin: u8,
     pub spun: u32,
@@ -424,6 +433,8 @@ pub enum Event {
 /// What goes off in an `Event::Cast`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cast {
+    /// Захват (the Hive Mind): the enemy `t` is the swarm's now.
+    Capture,
     /// Перегрузка: the ally hits twice as hard this round.
     Overload,
     /// Огненный шар: on the target's cell and round it.
@@ -1132,6 +1143,9 @@ impl Battle {
             shackled: 0,
             augmented: false,
             focus: None,
+            hearted: false,
+            heart_quake: false,
+            frenzy: 0,
             spin: 0,
             spun: 0,
             bite_on: None,
@@ -1257,6 +1271,20 @@ impl Battle {
     /// The units that may still be alive, in their order (the dead among them until the next round thins them).
     pub fn live(&self) -> impl Iterator<Item = usize> + '_ {
         self.live.iter().copied()
+    }
+
+    /// A wall of `side`'s (the blueprint's, a mason's, a shield-wall's): Бойницы (the Architect's summit) — it shoots
+    /// the nearest enemy within `LOOPHOLE_WALL` cells.
+    fn side_wall(&self, side: u8) -> Template {
+        let mut wall = crate::data::unit("stena");
+        if self.live.iter().any(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Loopholes)) {
+            wall.traits.retain(|t| *t != Trait::NoAttack);
+            wall.die = 4;
+            wall.range = LOOPHOLE_WALL;
+            wall.dmg = Dmg::Pierce;
+            wall.init = 2;
+        }
+        wall
     }
 
     pub fn is_wall(&self, j: usize) -> bool {
@@ -1447,7 +1475,7 @@ impl Battle {
         self.live
             .iter()
             .map(|&k| &self.units[k])
-            .filter(|u| u.side == side && u.present() && u.t.is_army() && !u.t.has(Trait::Leader))
+            .filter(|u| u.side == side && u.present() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Thrall))
             .map(|u| body_points(&u.t))
             .sum()
     }
@@ -1470,6 +1498,14 @@ impl Battle {
         let ghosts: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].present() && self.units[k].t.has(Trait::Ghost)).collect();
         for k in ghosts {
             self.kill(k);
+        }
+        // the captured come to themselves and walk off (Захват): no corpse, nothing paid again
+        let thralls: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].present() && self.units[k].t.has(Trait::Thrall)).collect();
+        for k in thralls {
+            self.lift(k);
+            self.units[k].on_field = false;
+            self.units[k].alive = false;
+            self.ev(Event::Left { t: k });
         }
     }
 
@@ -1737,7 +1773,7 @@ impl Battle {
             // a wall segment on either side of it, in line with its front
             Build::ShieldWall => {
                 let front = if side % 2 == 0 { x + f - 1 } else { x };
-                let wall = crate::data::unit("stena");
+                let wall = self.side_wall(side);
                 for wy in [y - 1, y + f] {
                     if self.grid.can_place(side, wall.size, front, wy) {
                         let w = self.place(side, wall.clone(), front, wy);
@@ -2715,7 +2751,9 @@ impl Battle {
                 .live
                 .iter()
                 .copied()
-                .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem && !self.units[k].augmented && self.dist(i, k) <= 2)
+                .filter(|&k| k != i && self.units[k].side == side && self.units[k].present() && self.units[k].t.golem && !self.units[k].augmented)
+                // Прототип: every golem of his on the field, not only those within 2 cells
+                .filter(|&k| self.units[i].t.has(Trait::Prototype) || self.dist(i, k) <= 2)
                 .collect();
             for k in allies {
                 let up: Vec<Ability> = self.units[k].t.abilities.iter().map(|a| a.level_up()).collect();
@@ -2740,7 +2778,8 @@ impl Battle {
         self.turrets();
         let mut order: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && !self.units[i].fleeing).collect();
         // Маслёнка: the oiled one acts first of all
-        let init = |b: &Battle, i: usize| if b.units[i].greased == round { u32::MAX } else { b.units[i].t.init };
+        // Мясорубка: the Maniac after his kill too
+        let init = |b: &Battle, i: usize| if b.units[i].greased == round || b.units[i].frenzy == round { u32::MAX } else { b.units[i].t.init };
         order.sort_by_key(|&i| (Reverse(init(self, i)), i));
         let mut k = 0;
         while k < order.len() {
@@ -2800,6 +2839,10 @@ impl Battle {
                     continue;
                 }
                 self.act(i, &mut hits);
+                // Мясорубка: and again
+                if self.units[i].frenzy == round && self.units[i].present() {
+                    self.normal_attack(i, &mut hits);
+                }
             }
             for h in hits {
                 self.apply(h);
@@ -3089,10 +3132,16 @@ impl Battle {
                         return;
                     }
                 }
-                Ability::Quake { every, die, bonus, radius } if round.is_multiple_of(every) => {
+                // Ярость машины: below half his health, every 2 rounds and a cell wider; Второе сердце: owed at once
+                Ability::Quake { every, die, bonus, radius }
+                    if round.is_multiple_of(if self.furious(i) { every.min(2) } else { every }) || self.units[i].heart_quake =>
+                {
+                    let radius = radius + u32::from(self.furious(i));
                     // the ground shakes: those in the air feel nothing
                     let victims: Vec<usize> = self.enemies_of(i).filter(|&v| self.dist(i, v) <= radius as i32 && !self.units[v].t.has(Trait::Flyer)).collect();
                     if !victims.is_empty() {
+                        // the second heart's blow: spent when it shakes someone
+                        self.units[i].heart_quake = false;
                         self.ev(Event::Cast { u: i, kind: Cast::Quake, t: i });
                         for v in victims {
                             let raw = self.rng.damage(die, bonus);
@@ -3219,6 +3268,11 @@ impl Battle {
                 }
                 Ability::Hurl { every, range } if round.is_multiple_of(every) => {
                     if self.hurl(i, range, hits) {
+                        return;
+                    }
+                }
+                Ability::Capture { every } if round.is_multiple_of(every) => {
+                    if self.capture(i) {
                         return;
                     }
                 }
@@ -3448,17 +3502,98 @@ impl Battle {
 
     /// Глотает целиком: swallow the biggest enemy beside smaller than itself (its growth makes it bigger) — whole, off
     /// the field into the belly. False if the belly is full or no one fits.
+    /// Ярость машины: the Colossus with it, below half his health.
+    fn furious(&self, i: usize) -> bool {
+        self.units[i].t.has(Trait::Fury) && self.units[i].hp * 2 < self.units[i].t.hp
+    }
+
+    /// Захват: `i` takes the strongest enemy within `CAPTURE_REACH` cells — not a boss, not a leader, not the dead,
+    /// not a building, not one that cannot be moved. It leaves its side as if it fell, with no corpse (its wave counts
+    /// it gone, it pays as one eaten whole), and the same body stands where it stood, its wounds on it, for `i`'s side
+    /// till the battle is over (`melt_ghosts`).
+    fn capture(&mut self, i: usize) -> bool {
+        let side = self.units[i].side;
+        let Some(j) = self
+            .enemies_of(i)
+            .filter(|&j| {
+                let t = &self.units[j].t;
+                self.dist(i, j) <= CAPTURE_REACH
+                    && t.is_army()
+                    && !t.has(Trait::Boss)
+                    && !t.has(Trait::Leader)
+                    && !t.has(Trait::Undead)
+                    && !t.has(Trait::Unstoppable)
+                    && !t.has(Trait::Thrall)
+                    && self.units[j].inside.is_none()
+            })
+            .max_by_key(|&j| (self.units[j].t.die as i32 + 2 * self.units[j].t.bonus, self.units[j].hp, Reverse(j)))
+        else {
+            return false;
+        };
+        let mut thrall = self.units[j].t.clone();
+        thrall.traits.push(Trait::Thrall);
+        let (x, y, hp) = (self.units[j].x, self.units[j].y, self.units[j].hp);
+        self.lift(j);
+        self.units[j].on_field = false;
+        self.units[j].alive = false;
+        self.ev(Event::Left { t: j });
+        let id = self.place(side, thrall, x, y);
+        self.units[id].hp = hp;
+        self.ev(Event::Summon { u: id });
+        self.ev(Event::Cast { u: i, kind: Cast::Capture, t: id });
+        true
+    }
+
+    /// The leaders' paths at a death of `t` (of `side`, at `x`, `y`): the Maniac's kill (Мясорубка), the Mother's carrion
+    /// brood (Кладка в падали), the Plague's pestilence (Мор).
+    fn leaders_paths_on_a_death(&mut self, t: usize, side: u8, x: i32, y: i32) {
+        if let Some(k) = self.units[t].slain_by.filter(|&k| self.units[k].side != side && self.units[k].t.has(Trait::Frenzy)) {
+            self.units[k].frenzy = self.round + 1;
+        }
+        let mother = self
+            .live
+            .iter()
+            .copied()
+            .find(|&k| self.units[k].side != side && self.units[k].present() && self.units[k].t.has(Trait::CarrionBrood) && self.dist(k, t) <= 2);
+        if let Some(m) = mother {
+            let ms = self.units[m].side;
+            if self.room(ms) {
+                let larva = self.larva(ms);
+                self.spawn(ms, larva, x, y);
+            }
+        }
+        if let Some(by) = self.units[t].infected {
+            let plague = self.live.iter().copied().any(|k| self.units[k].side == by && self.units[k].present() && self.units[k].t.has(Trait::Pestilence));
+            if plague {
+                let near: Vec<usize> = self
+                    .live
+                    .iter()
+                    .copied()
+                    .filter(|&v| v != t && self.units[v].side == side && self.units[v].present() && self.units[v].t.is_army() && self.units[v].infected.is_none())
+                    .filter(|&v| rect_dist(x, y, self.units[t].fp(), self.units[v].x, self.units[v].y, self.units[v].fp()) <= 1)
+                    .collect();
+                for v in near {
+                    if self.infect(v, by) {
+                        self.ev(Event::Cast { u: t, kind: Cast::Contagion, t: v });
+                    }
+                }
+            }
+        }
+    }
+
     fn swallow(&mut self, i: usize) -> bool {
         if self.units[i].belly.is_some() {
             return false;
         }
         let me = self.units[i].t.size + self.units[i].growth;
+        // Бездна: anyone, however big, but a boss
+        let abyss = self.units[i].t.has(Trait::Abyss);
         let Some(t) = self
             .adjacent_enemies(i)
             .into_iter()
             .filter(|&j| {
                 let u = &self.units[j];
-                u.t.size < me && u.t.is_army() && !u.t.has(Trait::Unstoppable)
+                (u.t.size < me || abyss) && u.t.is_army() && !u.t.has(Trait::Unstoppable) && !u.t.has(Trait::Boss)
             })
             .max_by_key(|&j| (self.units[j].t.size, Reverse(self.units[j].hp), Reverse(j)))
         else {
@@ -3496,6 +3631,16 @@ impl Battle {
             self.ev(Event::Cast { u: i, kind: Cast::Devour, t });
             self.eaten[self.units[i].side as usize % 2].push(t);
             self.eat(i);
+            // Выводок из брюха: two larvae of his swarm come back up
+            if self.units[i].t.has(Trait::BellyBrood) {
+                let (side, x, y) = (self.units[i].side, self.units[i].x, self.units[i].y);
+                for _ in 0..2 {
+                    if self.room(side) {
+                        let larva = self.larva(side);
+                        self.spawn(side, larva, x, y);
+                    }
+                }
+            }
             // Отрыжка: what is left of it comes back up as acid over the enemies round him
             if self.units[i].t.has(Trait::Belch) {
                 self.ev(Event::Cast { u: i, kind: Cast::Spit, t: i });
@@ -3538,7 +3683,7 @@ impl Battle {
         let (side, x, y, f) = (self.units[i].side, self.units[i].x, self.units[i].y, self.units[i].fp());
         let (ex, ey, ef) = (self.units[e].x, self.units[e].y, self.units[e].fp());
         let ahead = if side == 0 { 1 } else { -1 };
-        let wall = crate::data::unit("stena");
+        let wall = self.side_wall(side);
         let mut spots = vec![];
         for dy in -1..=f {
             for dx in -1..=f {
@@ -3593,7 +3738,7 @@ impl Battle {
         };
         let (top, bottom) = (mine.iter().map(|&k| self.units[k].y).min().unwrap(), mine.iter().map(|&k| self.units[k].y + self.units[k].fp()).max().unwrap());
         let mid = (top + bottom) / 2;
-        let wall = crate::data::unit("stena");
+        let wall = self.side_wall(side);
         // rows by distance from the middle; in a pattern of four a row: walls on 0 and 1, a gap on 2 and 3
         let mut rows: Vec<i32> = (0..H).filter(|y| (y - mid).rem_euclid(4) < 2).collect();
         rows.sort_by_key(|y| ((y - mid).abs(), *y));
@@ -4744,6 +4889,23 @@ impl Battle {
             self.units[t].stunned = true;
             self.units[t].stuck_until = self.round + 2;
             self.ev(Event::Cocoon { t });
+            // Перерождение: three larvae out of the cocoon
+            if self.units[t].t.has(Trait::Rebirth) {
+                let (side, x, y) = (self.units[t].side, self.units[t].x, self.units[t].y);
+                for _ in 0..3 {
+                    if self.room(side) {
+                        let larva = self.larva(side);
+                        self.spawn(side, larva, x, y);
+                    }
+                }
+            }
+        }
+        // Второе сердце: the Colossus's second heart beats — half his health, and his quake at once
+        if self.units[t].hp <= 0 && self.units[t].t.has(Trait::SecondHeart) && !self.units[t].hearted {
+            self.units[t].hearted = true;
+            self.units[t].hp = self.units[t].t.hp / 2;
+            self.units[t].heart_quake = true;
+            self.ev(Event::Defy { t });
         }
         // Песочные часы: its time turns back to the round's start
         if self.units[t].hp <= 0 && self.units[t].t.has(Trait::Hourglass) && !self.units[t].rewound && self.units[t].hp_round > 0 {
@@ -5868,6 +6030,9 @@ impl Battle {
         if on && self.units[t].t.has(Trait::BombCore) {
             self.core_blast(t, side);
         }
+        if on && self.units[t].t.is_army() {
+            self.leaders_paths_on_a_death(t, side, x, y);
+        }
         // Жадная топка: an enemy falling burning (or burnt) within 2 cells of a greedy firebox feeds it
         if on && (self.units[t].burn > 0 || self.units[t].last_dmg == Some(Dmg::Fire)) {
             let round = self.round;
@@ -6622,11 +6787,13 @@ impl Battle {
             }) else {
                 continue;
             };
+            // Сеть на всю базу: his base's buildings are nodes too
+            let grid = self.units[inv].t.has(Trait::Grid);
             let nodes: Vec<usize> = self.live.iter().copied()
                 .filter(|&k| {
                     let u = &self.units[k];
                     // the golems and the net's own (the Inventor; the defense's tesla towers)
-                    u.side == side && u.present() && ((u.t.golem && u.t.is_army()) || k == inv || u.t.has(Trait::Tesla))
+                    u.side == side && u.present() && ((u.t.golem && u.t.is_army()) || k == inv || u.t.has(Trait::Tesla) || (grid && u.t.has(Trait::Building)))
                 })
                 .collect();
             let mut links: Vec<(usize, usize)> = vec![];

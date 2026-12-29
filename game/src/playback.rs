@@ -1013,6 +1013,8 @@ impl Record {
                             Cast::Pray => fx.push(fx_at("mana-burst", ux, uy - 10.0, m.frame, false)),
                             // the chaplain falls: a light where he lay, his own round him healed
                             Cast::Martyr => fx.push(fx_at("heal", ux, uy - 8.0, m.frame, false)),
+                            // the Hive Mind's capture: a burst of thought over the one taken
+                            Cast::Capture => fx.push(fx_at("mana-burst", tx, ty - 10.0, m.frame, false)),
                             // the roots break the ground round the Master of the Thicket
                             Cast::Roots => fx.push(fx_at("ground-slam", ux, uy, m.frame, false)),
                             // the shoulder turret's shot: a flash at the muzzle (the hit shows its own spark)

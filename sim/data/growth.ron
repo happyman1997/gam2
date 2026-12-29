@@ -1,60 +1,81 @@
 #![enable(implicit_some)]
-// Развитие лидера: после босса (кроме последнего) — выбор одного из двух, навсегда. Ключ верхнего уровня — лидер из
-// units.ron; key — ключ слов в игре (growth.<key>); leader — что получает сам лидер (как give в finds.ron, и ещё
-// better — способности, которые заменяют такую же у него); army — что получает каждый в армии, кроме лидера;
-// cells — ещё ячеек каждому голему армии, own_cells — только лидеру; units — тела в армию (ключи units.ron).
-// По концепту (CONCEPT.md, «Развитие: …»): не прибавки к числам, а повадки («Повадки вместо цифр»); числа временные.
+// Развитие лидера: после босса — выбор следующей ступени одного из двух путей лидера, навсегда (DEFENSE.md, «Пути
+// героев»). Ключ верхнего уровня — лидер из units.ron; key — ключ слов в игре (growth.<key>; имя пути —
+// path.<лидер>.<путь>); path — путь (1 или 2), step — ступень (1–3; третья — вершина пути); leader — что получает сам
+// лидер (как give в finds.ron, и ещё better — способности, которые заменяют такую же у него); army — что получает
+// каждый в армии, кроме лидера; cells — ещё ячеек каждому голему армии, own_cells — только лидеру; units — тела в армию
+// (ключи units.ron). По концепту (CONCEPT.md, «Развитие: …»): не прибавки к числам, а повадки («Повадки вместо цифр»).
 {
-    // +1 ячейка или колоссальный модуль (колоссальных модулей в симуляции пока нет); бросок чаще и дальше
+    // Молот — титан в бою; Корпус — машина, которую не сломать
     "otets_kolossa": [
-        (key: "colossus_cell", own_cells: 1),
-        (key: "colossus_hurl", leader: (better: [Hurl(every: 2, range: 8)])),
-        (key: "colossus_quake", leader: (traits: [Shockwave])),
-        (key: "colossus_hull", leader: (traits: [ShedPlates])),
+        (key: "colossus_quake", path: 1, step: 1, leader: (traits: [Shockwave])),
+        (key: "colossus_hurl", path: 1, step: 2, leader: (better: [Hurl(every: 2, range: 8)])),
+        (key: "colossus_fury", path: 1, step: 3, leader: (traits: [Fury])),
+        (key: "colossus_cell", path: 2, step: 1, own_cells: 1),
+        (key: "colossus_hull", path: 2, step: 2, leader: (traits: [ShedPlates])),
+        (key: "colossus_heart", path: 2, step: 3, leader: (traits: [SecondHeart])),
     ],
-    // новый вид аугментов или +1 аугмент на голема
+    // Сеть — молния между его големами и базой; Мастерская — аугменты
     "izobretatel": [
-        (key: "inventor_cells", cells: 1),
-        (key: "inventor_coil", leader: (module: "grozovaya_katushka")),
-        (key: "inventor_shocker", leader: (dmg: Shock, traits: [Chain])),
+        (key: "inventor_shocker", path: 1, step: 1, leader: (dmg: Shock, traits: [Chain])),
+        (key: "inventor_coil", path: 1, step: 2, leader: (module: "grozovaya_katushka")),
+        (key: "inventor_grid", path: 1, step: 3, leader: (traits: [Grid])),
+        (key: "inventor_cells", path: 2, step: 1, cells: 1),
+        (key: "inventor_overload", path: 2, step: 2, leader: (abilities: [Overload(every: 3)])),
+        (key: "inventor_prototype", path: 2, step: 3, leader: (traits: [Prototype])),
     ],
-    // новый безумный модуль или причуды чаще полезны
+    // Пила — сам Маньяк в гуще; Свалка — его безумные машины
     "manyak": [
-        (key: "maniac_tinker", leader: (better: [Tinker(every: 2)])),
-        (key: "maniac_cells", cells: 1),
-        (key: "maniac_saw", leader: (dmg: Slash, traits: [Whirl])),
+        (key: "maniac_saw", path: 1, step: 1, leader: (dmg: Slash, traits: [Whirl])),
+        (key: "maniac_lone", path: 1, step: 2, leader: (traits: [Lone])),
+        (key: "maniac_frenzy", path: 1, step: 3, leader: (traits: [Frenzy])),
+        (key: "maniac_tinker", path: 2, step: 1, leader: (better: [Tinker(every: 2)])),
+        (key: "maniac_cells", path: 2, step: 2, cells: 1),
+        (key: "maniac_junk", path: 2, step: 3, leader: (traits: [Junk])),
     ],
-    // каменщик, чертёж шире, стены крепче (броня армии), кирпичи
+    // Чертёж — стены; Артель — каменщики
     "zodchiy": [
-        (key: "builder_mason", units: ["kamenshchik"]),
-        (key: "builder_plan", leader: (better: [Blueprint(n: 14)])),
-        (key: "builder_walls", leader: (traits: [Rubble])),
-        (key: "builder_bricks", leader: (traits: [Lob])),
+        (key: "builder_plan", path: 1, step: 1, leader: (better: [Blueprint(n: 14)])),
+        (key: "builder_walls", path: 1, step: 2, leader: (traits: [Rubble])),
+        (key: "builder_loopholes", path: 1, step: 3, leader: (traits: [Loopholes])),
+        (key: "builder_mason", path: 2, step: 1, units: ["kamenshchik"]),
+        (key: "builder_bricks", path: 2, step: 2, leader: (traits: [Lob])),
+        (key: "builder_guild", path: 2, step: 3, leader: (traits: [Guild])),
     ],
-    // кладка чаще, +1 личинка или крупнее
+    // Кладка — плодовитость; Свита — Матка, за которую рой стоит насмерть
     "matka": [
-        (key: "matka_often", leader: (better: [Brood(every: 2, n: 2)])),
-        (key: "matka_more", leader: (traits: [Ambush])),
-        (key: "matka_big", leader: (traits: [Escort])),
+        (key: "matka_often", path: 1, step: 1, leader: (better: [Brood(every: 2, n: 2)])),
+        (key: "matka_more", path: 1, step: 2, leader: (traits: [Ambush])),
+        (key: "matka_carrion", path: 1, step: 3, leader: (traits: [CarrionBrood])),
+        (key: "matka_big", path: 2, step: 1, leader: (traits: [Escort])),
+        (key: "matka_martyr", path: 2, step: 2, leader: (traits: [Martyr])),
+        (key: "matka_reborn", path: 2, step: 3, leader: (traits: [Reborn])),
     ],
-    // пси-удара, Захвата и Помутнения в симуляции пока нет: метка чаще, подмена чаще, воля роя, панцирь
+    // Метка — чужие умы; Воля — свой рой
     "razum": [
-        (key: "mind_mark", leader: (better: [Mark(every: 1)])),
-        (key: "mind_swap", leader: (better: [Swap(every: 2)])),
-        (key: "mind_will", leader: (traits: [Rally])),
-        (key: "mind_shell", leader: (traits: [MindWard])),
+        (key: "mind_mark", path: 1, step: 1, leader: (better: [Mark(every: 1)])),
+        (key: "mind_swap", path: 1, step: 2, leader: (better: [Swap(every: 2)])),
+        (key: "mind_capture", path: 1, step: 3, leader: (abilities: [Capture(every: 6)])),
+        (key: "mind_will", path: 2, step: 1, leader: (traits: [Rally])),
+        (key: "mind_shell", path: 2, step: 2, leader: (traits: [MindWard])),
+        (key: "mind_dome", path: 2, step: 3, leader: (traits: [Dome])),
     ],
-    // крупнее, глотает чаще, челюсти, шкура
+    // Пасть — что он глотает; Шкура — что бывает с тем, кто его кусает
     "pozhiratel": [
-        (key: "devourer_bigger", leader: (traits: [Belch])),
-        (key: "devourer_belly", leader: (better: [Swallow(every: 2)])),
-        (key: "devourer_jaws", leader: (traits: [Crush])),
-        (key: "devourer_hide", leader: (traits: [AcidBlood])),
+        (key: "devourer_belly", path: 1, step: 1, leader: (better: [Swallow(every: 2)])),
+        (key: "devourer_bigger", path: 1, step: 2, leader: (traits: [Belch])),
+        (key: "devourer_abyss", path: 1, step: 3, leader: (traits: [Abyss])),
+        (key: "devourer_jaws", path: 2, step: 1, leader: (traits: [Crush])),
+        (key: "devourer_hide", path: 2, step: 2, leader: (traits: [AcidBlood])),
+        (key: "devourer_spawn", path: 2, step: 3, leader: (traits: [BellyBrood])),
     ],
-    // заражает и яд скорпионов; чумная кровь стае; панцирь
+    // Зараза — мор среди врагов; Кокон — сама Чума, которую не убить
     "kukushka": [
-        (key: "plague_venom", leader: (traits: [Venom(die: 6)])),
-        (key: "plague_blood", leader: (traits: [PlagueBlood])),
-        (key: "plague_shell", leader: (traits: [Cocoon])),
+        (key: "plague_venom", path: 1, step: 1, leader: (traits: [Venom(die: 6)])),
+        (key: "plague_blood", path: 1, step: 2, leader: (traits: [PlagueBlood])),
+        (key: "plague_pestilence", path: 1, step: 3, leader: (traits: [Pestilence])),
+        (key: "plague_shell", path: 2, step: 1, leader: (traits: [Cocoon])),
+        (key: "plague_spores", path: 2, step: 2, leader: (traits: [Spores])),
+        (key: "plague_rebirth", path: 2, step: 3, leader: (traits: [Rebirth])),
     ],
 }

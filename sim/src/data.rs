@@ -275,6 +275,10 @@ pub fn osob() -> Template {
 #[serde(default)]
 pub struct Growth {
     pub key: String,
+    /// Its leader's path (1 or 2) and its step on it (1–3): a step is offered once the one before it is taken; the
+    /// third is the path's summit.
+    pub path: u8,
+    pub step: u8,
     pub leader: Give,
     pub army: Give,
     /// More cells for every golem of the army.
