@@ -35,8 +35,12 @@ pub enum Act {
     /// A run of old begun (the tests walk its screens; stage 4 takes them up again for the lull and the sorties).
     #[cfg_attr(not(test), allow(dead_code))]
     StartRun(Class, usize),
-    /// The defense begun for a class's leader (what the leaders' screen starts now).
+    /// The defense begun for a class's leader on the frontier chosen (`Game::front`; the map starts it).
     StartDefense(Class, usize),
+    /// The map of the frontiers for a class's leader; a frontier on it chosen; back to the leaders.
+    ToMap(Class, usize),
+    PickFront(String),
+    BackToLeaders(Class, usize),
     Road(usize),
     Take(usize),
     OpenFind(usize),
@@ -1060,6 +1064,7 @@ impl Game {
                 Screen::Menu => menu(ui, cv, a, self.def_save.as_ref().map(|s| s.wave), &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
                 Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
+                Screen::Map { class, leader } => map(ui, cv, a, *class, *leader, &self.front, &self.profile),
                 Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
                 Screen::Battle { .. } => None,
                 Screen::Rewards { list, pick } => {
@@ -1291,6 +1296,12 @@ impl Game {
             Act::ToMenu => self.back_to_menu(),
             Act::StartRun(c, l) => self.new_run(c, l),
             Act::StartDefense(c, l) => self.new_defense(c, l),
+            Act::ToMap(c, l) => self.go(Screen::Map { class: c, leader: l }),
+            Act::PickFront(k) => {
+                self.front = k;
+                self.ui.sound("toggle");
+            }
+            Act::BackToLeaders(c, l) => self.go(Screen::Leaders { class: c, chosen: l }),
             Act::Road(i) => self.take_road(i),
             Act::Take(i) => {
                 if let (Some(run), Screen::Rewards { list, .. }) = (&mut self.run, &mut self.screen) {
@@ -1815,7 +1826,7 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
                 act = Some(Act::ToClass);
             }
             if ui.lever(cv, a, "go", 652, 478, (244, 52), &t("leaders.go"), true) || ui.key(Key::Enter) {
-                act = Some(Act::StartDefense(cls, *chosen));
+                act = Some(Act::ToMap(cls, *chosen));
             }
         }
         Class::Swarm => {
@@ -1826,11 +1837,209 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
                 act = Some(Act::ToClass);
             }
             if ui.chitin(cv, a, "go", Rect::new(660, 470, 288, 58), &t("leaders.go"), "acid", true, true) || ui.key(Key::Enter) {
-                act = Some(Act::StartDefense(cls, *chosen));
+                act = Some(Act::ToMap(cls, *chosen));
             }
         }
     }
     rmb_hint(ui, cv, a, "hint.rmb.leader", 480, if profile.heat_open[c] > 0 { 508 } else { 504 }, Align::Center);
+    act
+}
+
+// ---------------------------------------------------------------- the map of the frontiers
+
+/// Where a frontier lies on the map's picture: its column and row (frontiers.ron, `at`) in the map's panel.
+fn front_at(f: &sim::data::Frontier) -> (i32, i32) {
+    (62 + f.at.0 * 43, 92 + f.at.1 * 56)
+}
+
+/// A frontier's words for its panel: its land (each kind once), its sky, its first faction, its rule, how much harder.
+fn front_lines(f: &sim::data::Frontier) -> Vec<(String, [u8; 3])> {
+    use sim::data::{FrontRule, Land};
+    let mut out = vec![];
+    let mut kinds: Vec<Land> = vec![];
+    for p in &f.terrain {
+        if !kinds.contains(&p.kind) {
+            kinds.push(p.kind);
+        }
+    }
+    for k in kinds {
+        let key = match k {
+            Land::Rock => "land.rock",
+            Land::Water => "land.water",
+            Land::Oil => "land.oil",
+            Land::Goo => "land.goo",
+            Land::Fault => "land.fault",
+        };
+        out.push((t(key), PALE));
+    }
+    if let Some(w) = f.sky {
+        out.push((tf("map.sky", &[("w", &t(&format!("weather.{}", w.key())))]), BLUE));
+    }
+    if let Some(k) = &f.first {
+        out.push((tf("map.first", &[("f", &t(&format!("faction.{k}")))]), PALE));
+    }
+    let rule = match f.rule {
+        FrontRule::Plain => None,
+        FrontRule::Rich => Some("rule.rich"),
+        FrontRule::Ruins => Some("rule.ruins"),
+        FrontRule::Last => Some("rule.last"),
+    };
+    if let Some(r) = rule {
+        out.push((t(r), GOLD));
+    }
+    if (f.curve - 1.0).abs() > 0.01 {
+        let n = format!("{:.2}", f.curve).trim_end_matches('0').trim_end_matches('.').replace('.', ",");
+        out.push((tf("map.harder", &[("n", &n)]), RED));
+    }
+    if out.is_empty() {
+        out.push((t("land.none"), MUTED));
+    }
+    out
+}
+
+/// The map of the frontiers: the frontiers and the roads between them — held (gold), open, shut (dark, locked); the
+/// one chosen lit, its panel at the right (its words, its land and rule, its record); the defense begun on it.
+fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, chosen: &str, profile: &crate::game::Profile) -> Option<Act> {
+    let all = &sim::data::frontiers().frontiers;
+    let open = profile.fronts_open();
+    let mut act = None;
+    let foundry = cls == Class::Foundry;
+    let lit = if foundry { [255, 170, 70] } else { [150, 230, 70] };
+    heading(cv, a, &t("map.title"), 480, 8, 24, if foundry { TITLE_F } else { TITLE_S }, Align::Center);
+    let field = Rect::new(16, 46, 600, 420);
+    cv.fill(field.x, field.y, field.w, field.h, [10, 8, 12, 176]);
+    cv.fill(field.x, field.y, field.w, 1, [120, 96, 70, 200]);
+    cv.fill(field.x, field.y + field.h - 1, field.w, 1, [120, 96, 70, 200]);
+    // the roads first, under the frontiers: dotted, bright where both ends are open
+    for f in all {
+        let (ax, ay) = front_at(f);
+        for n in &f.next {
+            let Some(g) = sim::data::frontier(n) else { continue };
+            let (bx, by) = front_at(g);
+            let both = open.contains(&f.key.as_str()) && open.contains(&g.key.as_str());
+            let steps = ((bx - ax).abs().max((by - ay).abs()) / 3).max(1);
+            for k in 0..=steps {
+                if k % 2 == 1 {
+                    continue;
+                }
+                let (x, y) = (ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps);
+                let c = if both { [196, 170, 120, 255] } else { [70, 62, 64, 255] };
+                cv.blend_px(x, y, c, 0.9);
+                cv.blend_px(x + 1, y, c, 0.9);
+                cv.blend_px(x, y + 1, c, 0.6);
+            }
+        }
+    }
+    for f in all {
+        let (cx, cy) = front_at(f);
+        let is_open = open.contains(&f.key.as_str());
+        let rec = profile.fronts.get(&f.key).copied().unwrap_or_default();
+        let sel = f.key == chosen;
+        let r = Rect::new(cx - 22, cy - 18, 44, 44);
+        let (over, k) = ui.hot(&format!("front_{}", f.key), r);
+        if sel {
+            cv.glow(cx as f32, cy as f32, 34.0, lit, 0.28 + 0.06 * (ui.t * 3.0).sin());
+        } else if k > 0.01 && is_open {
+            cv.glow(cx as f32, cy as f32, 28.0, lit, 0.14 * k);
+        }
+        // the frontier: a diamond of stone; a held one gold, the last one bigger
+        let rad: i32 = if f.rule == sim::data::FrontRule::Last { 14 } else { 11 };
+        let (fill, rim): ([u8; 3], [u8; 3]) = if rec.held {
+            ([220, 170, 60], [120, 80, 30])
+        } else if is_open {
+            if foundry { ([150, 140, 132], [70, 62, 58]) } else { ([120, 170, 80], [50, 80, 36]) }
+        } else {
+            ([44, 40, 46], [24, 22, 26])
+        };
+        for dy in -rad..=rad {
+            for dx in -rad..=rad {
+                let d = dx.abs() + dy.abs();
+                if d > rad {
+                    continue;
+                }
+                let c = if d >= rad - 1 { rim } else if dy < 0 && d < rad - 4 { [fill[0].saturating_add(24), fill[1].saturating_add(24), fill[2].saturating_add(20)] } else { fill };
+                cv.blend_px(cx + dx, cy + dy, [c[0], c[1], c[2], 255], 1.0);
+            }
+        }
+        if sel {
+            for dy in -(rad + 3)..=(rad + 3) {
+                for dx in -(rad + 3)..=(rad + 3) {
+                    if dx.abs() + dy.abs() == rad + 3 && (dx + dy) % 2 == 0 {
+                        cv.blend_px(cx + dx, cy + dy, [lit[0], lit[1], lit[2], 255], 1.0);
+                    }
+                }
+            }
+        }
+        if !is_open {
+            ui.icon(cv, a, "glyph/прикован", cx - 8, cy - 8, 1, 0.8);
+        }
+        let name = t(&format!("front.{}", f.key));
+        let col = if rec.held { GOLD } else if is_open { INK } else { MUTED };
+        a.fonts["text16"].draw(cv, &name, cx, cy + rad + 6, col, Some(EDGE), Align::Center, 1.0);
+        if over {
+            if !is_open {
+                ui.tooltip(vec![(name.clone(), MUTED), (t("map.shut"), PALE)]);
+            }
+            if ui.clicked(r) {
+                if is_open {
+                    act = Some(Act::PickFront(f.key.clone()));
+                } else {
+                    ui.sound("click");
+                }
+            }
+        }
+    }
+    // the chosen one's panel
+    let panel = Rect::new(632, 46, 312, 420);
+    cv.fill(panel.x, panel.y, panel.w, panel.h, [10, 8, 12, 200]);
+    let f = sim::data::frontier(chosen).or_else(|| sim::data::frontier(&sim::data::frontiers().start));
+    let can = f.is_some_and(|f| open.contains(&f.key.as_str()));
+    if let Some(f) = f {
+        let rec = profile.fronts.get(&f.key).copied().unwrap_or_default();
+        let mut y = panel.y + 14;
+        a.fonts["title16"].draw(cv, &t(&format!("front.{}", f.key)).to_uppercase(), panel.cx(), y, if foundry { [255, 210, 140] } else { ACID2 }, Some(EDGE), Align::Center, 1.0);
+        y += 28;
+        for l in a.fonts["text16"].wrap(&t(&format!("front.{}.l", f.key)), panel.w - 28).into_iter().take(6) {
+            text(cv, a, &l, panel.x + 14, y, MUTED, Align::Left);
+            y += 18;
+        }
+        y += 10;
+        cv.fill(panel.x + 14, y - 6, panel.w - 28, 1, [120, 96, 70, 200]);
+        for (line, c) in front_lines(f) {
+            for l in a.fonts["text16"].wrap(&line, panel.w - 28) {
+                text(cv, a, &l, panel.x + 14, y, c, Align::Left);
+                y += 18;
+            }
+        }
+        let goal = if rec.held {
+            (tf("map.held", &[("n", &rec.best)]), GOLD)
+        } else if rec.best > 0 {
+            (tf("map.best", &[("n", &rec.best), ("all", &crate::defense::HOLD)]), PALE)
+        } else {
+            (tf("map.goal", &[("all", &crate::defense::HOLD)]), PALE)
+        };
+        let lines = a.fonts["text16"].wrap(&goal.0, panel.w - 28);
+        let mut y = panel.y + panel.h - 14 - 18 * lines.len() as i32;
+        for l in lines {
+            text(cv, a, &l, panel.x + 14, y, goal.1, Align::Left);
+            y += 18;
+        }
+    }
+    if foundry {
+        if ui.tag(cv, a, "back", 12, 482, &t("back"), "steel", true) {
+            act = Some(Act::BackToLeaders(cls, leader));
+        }
+        if (ui.lever(cv, a, "go", 652, 478, (244, 52), &t("map.go"), can) || ui.key(Key::Enter)) && can {
+            act = Some(Act::StartDefense(cls, leader));
+        }
+    } else {
+        if ui.chitin(cv, a, "back", Rect::new(12, 474, 288, 50), &t("back"), "chitin", true, true) {
+            act = Some(Act::BackToLeaders(cls, leader));
+        }
+        if (ui.chitin(cv, a, "go", Rect::new(660, 470, 288, 58), &t("map.go"), "acid", can, true) || ui.key(Key::Enter)) && can {
+            act = Some(Act::StartDefense(cls, leader));
+        }
+    }
     act
 }
 

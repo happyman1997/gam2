@@ -150,6 +150,8 @@ pub struct Round {
     pub ground: Vec<u8>,
     pub flames: Vec<u8>,
     pub rift: Vec<u8>,
+    /// The frontier's rock and water (`Battle::land`; empty on an open field).
+    pub land: Vec<u8>,
 }
 
 pub struct Record {
@@ -199,7 +201,7 @@ fn round_of(bt: &Battle, mut before: Vec<State>, after: Vec<State>, n0: usize) -
     let events = bt.log.as_ref().map(|l| l[n0..].to_vec()).unwrap_or_default();
     // the battle notes what any side would take up from a machine; only a side with Мимикрия does
     let mimic = |side: u8| if bt.units.iter().any(|u| u.side == side && u.t.has(Trait::Mimic)) { bt.mimicry(side) } else { 0 };
-    let Lying { web, honey, ground, rift } = Lying::of(bt);
+    let Lying { web, honey, ground, rift, land } = Lying::of(bt);
     Round {
         before,
         after,
@@ -210,6 +212,7 @@ fn round_of(bt: &Battle, mut before: Vec<State>, after: Vec<State>, n0: usize) -
         ground,
         flames: bytes(bt.flames()),
         rift,
+        land,
     }
 }
 
@@ -225,17 +228,18 @@ pub struct Lying {
     pub honey: Vec<i8>,
     pub ground: Vec<u8>,
     pub rift: Vec<u8>,
+    pub land: Vec<u8>,
 }
 
 impl Lying {
     pub fn of(bt: &Battle) -> Lying {
         let layer = |l: &[i8]| if l.iter().any(|&c| c != -1) { l.to_vec() } else { vec![] };
         let rift: Vec<u8> = bt.rift().iter().map(|&c| c as u8).collect();
-        Lying { web: layer(bt.web()), honey: layer(bt.honey()), ground: bytes(bt.ground()), rift: bytes(&rift) }
+        Lying { web: layer(bt.web()), honey: layer(bt.honey()), ground: bytes(bt.ground()), rift: bytes(&rift), land: bytes(bt.land()) }
     }
 
     pub fn of_round(r: &Round) -> Lying {
-        Lying { web: r.web.clone(), honey: r.honey.clone(), ground: r.ground.clone(), rift: r.rift.clone() }
+        Lying { web: r.web.clone(), honey: r.honey.clone(), ground: r.ground.clone(), rift: r.rift.clone(), land: r.land.clone() }
     }
 }
 

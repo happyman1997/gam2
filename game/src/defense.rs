@@ -73,6 +73,9 @@ pub struct Saved {
     /// The round the defense had come to, and its wave (the menu's «Продолжить» names it).
     pub round: u32,
     pub wave: u32,
+    /// The frontier defended (frontiers.ron; empty — the open field).
+    #[serde(default)]
+    pub front: String,
 }
 
 pub struct Live {
@@ -114,6 +117,8 @@ pub struct Live {
     pub taking: Option<usize>,
     /// The lull's field open under it (its building shift, a look): no panel back over it until asked.
     pub field: bool,
+    /// The frontier taken in this defense (its 15th wave broken in the picture): the frontiers it opened.
+    pub front_taken: Option<Vec<String>>,
 }
 
 /// A defense's score: the waves broken, each level of Heat adding a tenth (Heat V — ×1.5).
@@ -126,9 +131,9 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 pub const SAVE_V: u32 = 4;
 
 impl Live {
-    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Live {
-        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0 };
-        let mut d = Defense::for_game(class, leader, seed, heat, locked);
+    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>, front: &str) -> Live {
+        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0, front: front.to_string() };
+        let mut d = Defense::for_game(class, leader, seed, heat, locked, front);
         d.strategy = sim::defense::Strategy::Mixed;
         Live {
             d,
@@ -144,6 +149,7 @@ impl Live {
             panel: Panel::None,
             buying: None,
             told: None,
+            front_taken: None,
             fresh: vec![],
             shown_broken: 0,
             seed,
@@ -185,7 +191,7 @@ impl Live {
     /// to, for the screen that waits). The long dead stay out of the picture; a growth chosen after a boss and not
     /// yet taken is offered again. `begin` puts it in the picture.
     pub fn resume(s: &Saved, done: &std::sync::atomic::AtomicU32) -> Live {
-        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone());
+        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front);
         let mut orders = s.orders.iter().peekable();
         loop {
             while let Some((_, o)) = orders.next_if(|(r, _)| *r <= l.d.bt.round) {
@@ -890,6 +896,18 @@ fn told(cv: &mut Image, a: &Assets, l: &Live, now: f32) {
     if trader {
         font.draw(cv, &t(&format!("def.trader.came.{}", ci(cls))), 480, y + 47, accent(cls), Some(EDGE), Align::Center, alpha);
     }
+    // the frontier taken with this wave: under the account, gold
+    if let (Some(opened), true) = (&l.front_taken, s.wave == HOLD) {
+        let name = t(&format!("front.{}", l.d.front));
+        let mut line = tf("def.end.front.taken", &[("f", &name)]);
+        if !opened.is_empty() {
+            let what: Vec<String> = opened.iter().map(|k| t(&format!("front.{k}"))).collect();
+            line = format!("{line} · {}", tf("def.end.front.opened", &[("what", &what.join(", "))]));
+        }
+        let w = font.width(&line) + 40;
+        cv.fill(480 - w / 2, y + h + 4, w, 26, [12, 8, 14, (220.0 * alpha) as u8]);
+        font.draw(cv, &line, 480, y + h + 9, GOLD, Some(EDGE), Align::Center, alpha);
+    }
 }
 
 /// The trader's stall over the field: the goods (a module or a mutation asks where it goes), the artifacts.
@@ -1461,6 +1479,16 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
             let all = tf("end.opened", &[("what", &said.join(", "))]);
             let line = if a.fonts["text16"].width(&all) <= 700 { all } else { tf("end.opened.n", &[("n", &said.len())]) };
             ui::text(cv, a, &line, 480, panel.y + panel.h + 32, ui::ACID2, Align::Center);
+        }
+        // the frontier: taken now, or its record; the ones it opened
+        if let Some((k, best, taken, opened)) = &e.front {
+            let name = t(&format!("front.{k}"));
+            let mut line = if *taken { tf("def.end.front.taken", &[("f", &name)]) } else { tf("def.end.front.best", &[("f", &name), ("n", best), ("all", &HOLD)]) };
+            if !opened.is_empty() {
+                let what: Vec<String> = opened.iter().map(|k| t(&format!("front.{k}"))).collect();
+                line = format!("{line} · {}", tf("def.end.front.opened", &[("what", &what.join(", "))]));
+            }
+            ui::text(cv, a, &line, 480, panel.y + panel.h + 54, if *taken { GOLD } else { ui::PALE }, Align::Center);
         }
     }
     crate::screens::bottom(ui, cv, a, cls);

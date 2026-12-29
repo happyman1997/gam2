@@ -1048,6 +1048,70 @@ mod flow {
         }
     }
 
+    /// The map of the frontiers: the leaders' screen goes to it; a player with nothing held has the first frontier
+    /// alone (a shut one asked for is not given); holding it opens the ones it leads to, the end of the defense says
+    /// so, and the next defense stands on the frontier chosen — its land on the field. Every frontier has its words.
+    #[test]
+    fn the_map_of_the_frontiers() {
+        let start = sim::data::frontiers().start.clone();
+        for f in &sim::data::frontiers().frontiers {
+            assert!(crate::text::has(&format!("front.{}", f.key)) && crate::text::has(&format!("front.{}.l", f.key)), "{}: no words", f.key);
+        }
+        let mut g = Game::new(crate::Demo::new(186).unwrap());
+        g.settings.hints = false;
+        g.profile = crate::game::Profile::default();
+        assert_eq!(g.profile.fronts_open(), vec![start.as_str()]);
+        g.screen = Screen::Leaders { class: Class::Foundry, chosen: 1 };
+        frame(&mut g);
+        g.apply(Act::ToMap(Class::Foundry, 1));
+        settle(&mut g);
+        assert!(matches!(g.screen, Screen::Map { leader: 1, .. }), "the leaders' screen did not go to the map");
+        for _ in 0..4 {
+            frame(&mut g);
+        }
+        // a shut frontier asked for: the first one instead
+        g.apply(Act::PickFront("brod".into()));
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 5));
+        settle(&mut g);
+        assert_eq!(g.live.as_deref().expect("no defense").d.front, start);
+        // held: the ones it leads to open, the end says so
+        let hold = crate::defense::HOLD;
+        let next = sim::data::frontier(&start).unwrap().next.clone();
+        // taken as the 15th wave breaks in the picture (the defense not yet over)
+        {
+            let l = g.live.as_deref_mut().unwrap();
+            l.d_mut().broken = hold;
+            l.shown_broken = hold;
+        }
+        g.tick();
+        assert!(g.profile.fronts.get(&start).is_some_and(|f| f.held), "not taken as its 15th wave broke");
+        assert_eq!(g.live.as_deref().unwrap().front_taken.as_ref(), Some(&next), "the wave's account does not say what opened");
+        g.finish_defense();
+        let f = g.profile.fronts.get(&start).copied().unwrap_or_default();
+        assert!(f.held && f.best == hold, "the first frontier not held: {f:?}");
+        let (key, best, taken, opened) = g.ending.as_ref().and_then(|e| e.front.clone()).expect("the end says nothing of the frontier");
+        assert!(key == start && best == hold && taken && opened == next, "the end: {key} {best} {taken} {opened:?}");
+        for _ in 0..4 {
+            frame(&mut g);
+        }
+        // the next defense on a frontier opened: its land on the field
+        let water = sim::data::frontiers().frontiers.iter().find(|f| next.contains(&f.key) && f.terrain.iter().any(|p| p.kind == sim::data::Land::Water)).expect("no water past the first frontier");
+        g.screen = Screen::Map { class: Class::Swarm, leader: 0 };
+        frame(&mut g);
+        g.apply(Act::PickFront(water.key.clone()));
+        g.apply(Act::StartDefense(Class::Swarm, 0));
+        g.pending_def = Some((Class::Swarm, 0, 6));
+        settle(&mut g);
+        let l = g.live.as_deref().expect("no defense");
+        assert_eq!(l.d.front, water.key);
+        assert!(l.d.bt.land().contains(&sim::battle::WATER), "no water on the field");
+        assert_eq!(l.saved().front, water.key, "the save forgets the frontier");
+        for _ in 0..6 {
+            frame(&mut g);
+        }
+    }
+
     /// The defense on the screen, from the leaders' screen to its end: the field drawn with its bars, a building put
     /// down and standing in the picture the next round, a wave broken stopping the picture, the record's window kept
     /// short however long the battle, the core's fall ending it on its own screen with the profile's experience.

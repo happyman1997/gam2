@@ -6,7 +6,7 @@
 //! curve's; `HEAT=n` — at that level of Heat; `CURSE=dear` — that burden of Heat alone on; `PLAN=stena,val` — the
 //! bot builds these (round and round) instead of its class's plan and its leader's own building; `ONLY=3` — that
 //! leader of the class alone; `STRAT=miner` — the bot's strategy (`Strategy::key`); `FACTION=order` — every wave of
-//! that faction; `PATH_FIRST=2` — the bot walks its hero's second path first (growth.ron).
+//! that faction; `FRONT=pereval` — on that frontier (frontiers.ron); `PATH_FIRST=2` — the bot walks its hero's second path first (growth.ron).
 
 use rayon::prelude::*;
 use sim::data;
@@ -44,7 +44,8 @@ fn letter(key: &str) -> char {
 fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     let t0 = Instant::now();
     let heat = std::env::var("HEAT").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let mut d = Defense::start(class, leader, seed, heat);
+    let front = std::env::var("FRONT").unwrap_or_default();
+    let mut d = Defense::start_on(class, leader, seed, heat, &front);
     if let Ok(k) = std::env::var("CURSE") {
         let b = sim::run::HEAT.iter().chain(sim::run::CURSES.iter()).find(|b| b.key() == k).expect("a burden's key");
         d.run.curses.push(*b);

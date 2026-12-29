@@ -208,9 +208,189 @@ fn rift_line(cv: &mut Image, col: i32) {
     }
 }
 
-/// What lies on the field's ground: the slime and oil, the cracks, the swarm's honey, then its web over it.
+/// A frontier's water: dark still water, deeper away from its banks, slow ripples on it; a ragged muddy bank and a
+/// dotted line of foam where it meets the dry (`water_glints` makes it glint frame by frame).
+fn water(cv: &mut Image, land: &[u8]) {
+    let (cols, rows) = (sim::battle::W, sim::battle::H);
+    let wet = |x: i32, y: i32| x < 0 || y < 0 || x >= cols || y >= rows || land[(y * cols + x) as usize] == sim::battle::WATER;
+    // how far the dry ground reaches in over the edge: lumpy, in runs of four pixels
+    let reach = |k: i32, side: i32| (cell_hash((k.div_euclid(4) * 7919 + side * 104_729) as usize) % 5) as i32;
+    for y in 0..rows {
+        for x in 0..cols {
+            if land[(y * cols + x) as usize] != sim::battle::WATER {
+                continue;
+            }
+            let (x0, y0) = ((X0 + x as f32 * CW) as i32, (Y0 + y as f32 * CH) as i32);
+            let (x1, y1) = ((X0 + (x + 1) as f32 * CW) as i32, (Y0 + (y + 1) as f32 * CH) as i32);
+            let dry = [!wet(x, y - 1), !wet(x, y + 1), !wet(x - 1, y), !wet(x + 1, y)];
+            let corner = [!wet(x - 1, y - 1), !wet(x + 1, y - 1), !wet(x - 1, y + 1), !wet(x + 1, y + 1)];
+            for py in y0..y1 {
+                for px in x0..x1 {
+                    let d = [py - y0, y1 - 1 - py, px - x0, x1 - 1 - px];
+                    let e = [reach(px, 1), reach(px, 2), reach(py, 3), reach(py, 4)];
+                    // the distance in from the nearest dry edge, past its lumps (corners rounded off)
+                    let mut near = i32::MAX;
+                    for i in 0..4 {
+                        if dry[i] {
+                            near = near.min(d[i] - e[i]);
+                        }
+                    }
+                    for (i, (a, b)) in [(0, 2), (0, 3), (1, 2), (1, 3)].into_iter().enumerate() {
+                        if corner[i] {
+                            let r = 7 - (d[a].min(8) + d[b].min(8)) / 2;
+                            near = near.min(d[a].max(d[b]) - r.max(0) - 1);
+                        }
+                    }
+                    if near < 0 {
+                        continue;
+                    }
+                    let (c, al) = if near < 2 {
+                        ([66, 56, 44], 0.95)
+                    } else if near == 2 {
+                        if (px + py) % 3 == 0 { ([170, 186, 176], 0.7) } else { ([40, 70, 78], 0.9) }
+                    } else {
+                        let ripple = (py as f32 + (px as f32 * 0.21).sin() * 2.0).rem_euclid(9.0) < 1.0;
+                        if ripple && near > 4 {
+                            ([46, 84, 94], 0.85)
+                        } else if near < 7 {
+                            ([34, 64, 74], 0.9)
+                        } else {
+                            ([24, 48, 60], 0.92)
+                        }
+                    };
+                    cv.blend_px(px, py, [c[0], c[1], c[2], 255], al);
+                }
+            }
+        }
+    }
+}
+
+/// The light on a frontier's water: a glint or two a cell, drifting with the frames.
+fn water_glints(cv: &mut Image, rec: &Record, r: usize, ff: f32) {
+    let Some(land) = rec.rounds.get(r).map(|x| &x.land).filter(|l| !l.is_empty()) else { return };
+    let cols = sim::battle::W;
+    for (c, _) in land.iter().enumerate().filter(|(_, &l)| l == sim::battle::WATER) {
+        let h = cell_hash(c * 13 + 5);
+        let (x0, y0) = ((X0 + (c as i32 % cols) as f32 * CW) as i32, (Y0 + (c as i32 / cols) as f32 * CH) as i32);
+        for k in 0..2u32 {
+            let phase = ff * 0.08 + (h >> (k * 9)) as f32 % 6.3;
+            let a = (phase.sin() * 0.5 + 0.5) * 0.55;
+            let gx = x0 + 6 + (((h >> (k * 4)) as f32 % 34.0) + ff * 0.15) as i32 % 36;
+            let gy = y0 + 6 + ((h >> (k * 6 + 2)) % 22) as i32;
+            cv.blend_px(gx, gy, [206, 228, 220, 255], a);
+            cv.blend_px(gx + 1, gy, [150, 190, 196, 255], a * 0.7);
+        }
+    }
+}
+
+/// A frontier's rock: a heap of boulders (each lit from the upper left, dark cracks between them), a ragged edge where
+/// it meets the ground, a dark face of strata where it drops to the ground below, its shadow on the ground under it.
+fn rocks(cv: &mut Image, land: &[u8]) {
+    let (cols, rows) = (sim::battle::W, sim::battle::H);
+    let solid = |x: i32, y: i32| x < 0 || y < 0 || x >= cols || y >= rows || land[(y * cols + x) as usize] == sim::battle::ROCK;
+    // the boulders: a jittered point every G pixels, each pixel to its nearest (and how near the next one is)
+    const G: i32 = 17;
+    let seed = |gx: i32, gy: i32| cell_hash((gx.rem_euclid(4096) * 7907 + gy.rem_euclid(4096) * 131) as usize);
+    let boulder = |px: i32, py: i32| {
+        let (gx, gy) = (px.div_euclid(G), py.div_euclid(G));
+        let (mut d1, mut d2, mut best) = (f32::MAX, f32::MAX, (0, 0, 0u32));
+        for oy in -1..=1 {
+            for ox in -1..=1 {
+                let (cx, cy) = (gx + ox, gy + oy);
+                let h = seed(cx, cy);
+                let (sx, sy) = (cx * G + 2 + (h % (G as u32 - 4)) as i32, cy * G + 2 + ((h >> 8) % (G as u32 - 4)) as i32);
+                let d = (((px - sx) * (px - sx) + (py - sy) * (py - sy)) as f32).sqrt();
+                if d < d1 {
+                    d2 = d1;
+                    d1 = d;
+                    best = (sx, sy, h);
+                } else if d < d2 {
+                    d2 = d;
+                }
+            }
+        }
+        (best, d2 - d1)
+    };
+    for y in 0..rows {
+        for x in 0..cols {
+            if land[(y * cols + x) as usize] != sim::battle::ROCK {
+                continue;
+            }
+            let (x0, y0) = ((X0 + x as f32 * CW) as i32, (Y0 + y as f32 * CH) as i32);
+            let (x1, y1) = ((X0 + (x + 1) as f32 * CW) as i32, (Y0 + (y + 1) as f32 * CH) as i32);
+            let jag = |k: i32, side: i32| (cell_hash((k.div_euclid(3) * 31 + side * 977) as usize) % 4) as i32;
+            let (open_up, open_down, open_left, open_right) = (!solid(x, y - 1), !solid(x, y + 1), !solid(x - 1, y), !solid(x + 1, y));
+            // its shadow on the open ground under it
+            if open_down {
+                for py in y1..y1 + 8 {
+                    for px in x0..x1 {
+                        cv.blend_px(px, py, [12, 10, 12, 255], 0.4 * (1.0 - (py - y1) as f32 / 8.0));
+                    }
+                }
+            }
+            for py in y0..y1 {
+                for px in x0..x1 {
+                    let (dt, db, dl, dr) = (py - y0, y1 - 1 - py, px - x0, x1 - 1 - px);
+                    // the ragged edge: the ground shows through at the rim
+                    let (et, el, er) = (jag(px, 3), jag(py, 4), jag(py, 5));
+                    if (open_up && dt < et) || (open_left && dl < el) || (open_right && dr < er) {
+                        continue;
+                    }
+                    let rim = (open_up && dt == et) || (open_left && dl == el) || (open_right && dr == er);
+                    let face = open_down && db < 10 + jag(px, 1);
+                    let c = if rim {
+                        [32, 28, 30]
+                    } else if face {
+                        // the face: strata every four pixels, a cut every so often
+                        let cut = cell_hash((px.div_euclid(5) * 53) as usize).is_multiple_of(4) && px % 5 == 0;
+                        if cut || (py + jag(px, 2)) % 4 == 0 { [40, 35, 34] } else if db < 2 { [34, 30, 30] } else { [58, 51, 48] }
+                    } else {
+                        let ((sx, sy, h), gap) = boulder(px, py);
+                        if gap < 1.6 {
+                            [36, 32, 32]
+                        } else {
+                            // the boulder's own shade, lit from the upper left
+                            let base = [[70, 64, 60], [80, 73, 67], [90, 83, 75], [76, 72, 70]][(h >> 16) as usize % 4];
+                            let lit = (-((px - sx) + (py - sy)) as f32 / G as f32 * 24.0) as i32;
+                            let grain = if cell_hash((px * 31 + py * 17) as usize).is_multiple_of(11) { -8 } else { 0 };
+                            let k = (lit + grain).clamp(-26, 26);
+                            [(base[0] + k).clamp(0, 255), (base[1] + k).clamp(0, 255), (base[2] + k).clamp(0, 255)]
+                        }
+                    };
+                    cv.blend_px(px, py, [c[0] as u8, c[1] as u8, c[2] as u8, 255], 1.0);
+                }
+            }
+        }
+    }
+}
+
+/// A frontier's crack in one cell (no quake made it, it stays): a jagged split down the cell, going on into the
+/// cells above and below where they are cracked too.
+fn fault_cell(cv: &mut Image, col: i32, row: i32) {
+    let cx = X0 + (col as f32 + 0.5) * CW;
+    let j = |k: i32| (cell_hash((k * 17 + col * 131) as usize) % 17) as f32 - 8.0;
+    let (top, bottom) = (Y0 + row as f32 * CH, Y0 + (row + 1) as f32 * CH);
+    let mid = (top + bottom) / 2.0;
+    let mut pts = vec![];
+    line(&mut pts, cx + j(row * 2), top, cx + j(row * 2 + 1), mid);
+    line(&mut pts, cx + j(row * 2 + 1), mid, cx + j(row * 2 + 2), bottom);
+    for (px, py) in pts {
+        let w = 1 + (cell_hash((py * 13 + col) as usize) % 2) as i32;
+        for o in -w..=w {
+            cv.blend_px(px + o, py, [12, 8, 14, 255], 0.92);
+        }
+        cv.blend_px(px - w - 1, py, [168, 150, 128, 255], 0.55);
+        cv.blend_px(px + w + 1, py, [40, 30, 34, 255], 0.5);
+    }
+}
+
+/// What lies on the field's ground: a frontier's water, the slime and oil, the cracks, the swarm's honey, then its web
+/// over it, a frontier's rock over all.
 fn ground_layers(cv: &mut Image, round: &Lying) {
     let cols = sim::battle::W;
+    if !round.land.is_empty() {
+        water(cv, &round.land);
+    }
     // the fallen's slime and the machines' oil, the swarm's honey over them
     if !round.ground.is_empty() {
         let of = |k: u8| -> Vec<usize> { round.ground.iter().enumerate().filter(|(_, &g)| g == k).map(|(c, _)| c).collect() };
@@ -220,9 +400,17 @@ fn ground_layers(cv: &mut Image, round: &Lying) {
             }
         }
     }
-    for c in 0..cols {
-        if !round.rift.is_empty() && round.rift[c as usize] != 0 {
-            rift_line(cv, c);
+    // a quake's crack runs the whole column; a frontier's, its own cells
+    if !round.rift.is_empty() {
+        let rows = sim::battle::H;
+        for c in 0..cols {
+            if (0..rows).all(|y| round.rift[(y * cols + c) as usize] != 0) {
+                rift_line(cv, c);
+            } else {
+                for y in (0..rows).filter(|&y| round.rift[(y * cols + c) as usize] != 0) {
+                    fault_cell(cv, c, y);
+                }
+            }
         }
     }
     for &(x, y, col, a) in honey_layer(&round.honey).iter() {
@@ -233,6 +421,9 @@ fn ground_layers(cv: &mut Image, round: &Lying) {
         for &(x, y, a) in web_pixels(cell_hash(c) >> 3) {
             cv.blend_px(x0 + x, y0 + y, [232, 224, 208, 255], a);
         }
+    }
+    if !round.land.is_empty() {
+        rocks(cv, &round.land);
     }
 }
 
@@ -1217,6 +1408,7 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
     }
     cv.set_origin(ox, oy);
     burning_ground(cv, a, rec, (f / FR) as usize, view.frame);
+    water_glints(cv, rec, (f / FR) as usize, view.frame);
     // a building being placed: the player's zone lit faintly, the cells it would take green or red under it
     if let Some(p) = &view.place {
         cv.fill(X0 as i32, Y0 as i32, (p.zone as f32 * CW) as i32, (sim::battle::H as f32 * CH) as i32, [255, 236, 180, 18]);

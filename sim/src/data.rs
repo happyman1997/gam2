@@ -546,6 +546,67 @@ fn whole() -> f32 {
     1.0
 }
 
+/// The map of the frontiers (frontiers.ron, docs/DEFENSE.md «Рубежи»): a defense is the defense of one of them; one
+/// held to the 15th wave opens those it leads to.
+#[derive(Debug, Deserialize)]
+pub struct Frontiers {
+    /// The one open from the start.
+    pub start: String,
+    pub frontiers: Vec<Frontier>,
+}
+
+/// A frontier: where it lies on the map, the ones it opens, its field — the land, the sky, the first faction, its rule
+/// and how much harder its waves come.
+#[derive(Debug, Deserialize)]
+pub struct Frontier {
+    pub key: String,
+    pub at: (i32, i32),
+    pub next: Vec<String>,
+    #[serde(default)]
+    pub terrain: Vec<Patch>,
+    #[serde(default)]
+    pub sky: Option<crate::model::Weather>,
+    #[serde(default)]
+    pub first: Option<String>,
+    #[serde(default)]
+    pub rule: FrontRule,
+    #[serde(default = "whole")]
+    pub curve: f32,
+}
+
+/// A patch of a frontier's land: its kind, its cells (`x`, `y`, `w` × `h`).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub struct Patch {
+    pub kind: Land,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+/// The land of a frontier's field: rock no one passes nor builds on; water a body on foot wades (no farther in a
+/// round once in it), no one builds on; oil that seeps up again with every wave; the swarm's slime; cracks no
+/// quake closes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum Land {
+    Rock,
+    Water,
+    Oil,
+    Goo,
+    Fault,
+}
+
+/// A frontier's own rule: none; the veins a step richer; walls standing at the zone's front from the start; the
+/// factions in turn wave by wave (the last frontier).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+pub enum FrontRule {
+    #[default]
+    Plain,
+    Rich,
+    Ruins,
+    Last,
+}
+
 /// A fighter that joins a faction's waves from circle `circle` on (a circle — the factions' waves once round): drawn
 /// as the faction's own by `weight`, it takes `steps` of the wave's ladder.
 #[derive(Clone, Debug, Deserialize)]
@@ -604,6 +665,7 @@ struct Data {
     events: Vec<Event>,
     unlocks: Unlocks,
     defense: DefenseRules,
+    frontiers: Frontiers,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> T {
@@ -623,11 +685,32 @@ static DATA: LazyLock<Data> = LazyLock::new(|| Data {
     events: parse("events.ron", include_str!("../data/events.ron")),
     unlocks: parse("unlocks.ron", include_str!("../data/unlocks.ron")),
     defense: parse("defense.ron", include_str!("../data/defense.ron")),
+    frontiers: parse("frontiers.ron", include_str!("../data/frontiers.ron")),
 });
 
 /// The defense's rules and buildings (defense.ron).
 pub fn defense() -> &'static DefenseRules {
     &DATA.defense
+}
+
+/// The map of the frontiers (frontiers.ron).
+pub fn frontiers() -> &'static Frontiers {
+    &DATA.frontiers
+}
+
+/// A frontier by its key (none: the open field of the tools and the tests).
+pub fn frontier(key: &str) -> Option<&'static Frontier> {
+    DATA.frontiers.frontiers.iter().find(|f| f.key == key)
+}
+
+/// The frontiers open to a player who holds `held`: the first one, and every one a frontier held leads to.
+pub fn frontiers_open(held: &[String]) -> Vec<&'static str> {
+    let f = &DATA.frontiers;
+    f.frontiers
+        .iter()
+        .filter(|x| x.key == f.start || held.contains(&x.key) || f.frontiers.iter().any(|h| held.contains(&h.key) && h.next.contains(&x.key)))
+        .map(|x| x.key.as_str())
+        .collect()
 }
 
 /// A building of the defense by its key.

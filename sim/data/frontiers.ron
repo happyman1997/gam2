@@ -1,0 +1,98 @@
+// The frontiers (docs/DEFENSE.md, «Рубежи»): the map of the world, a defense is the defense of one of them. A frontier
+// held to the 15th wave is the player's, and the ones it leads to open. Each has a field of its own:
+//   at      — where it lies on the map (columns 0..12, rows 0..6);
+//   next    — the frontiers it opens, held;
+//   terrain — patches of the field (x, y, w, h in cells; the field is 36 × 30, the player's zone the first 15
+//             columns, the core at its left middle): Rock — no one passes nor builds; Water — a body on foot that
+//             steps in wades no farther that round, no one builds; Oil — oil seeps up again as every wave comes;
+//             Goo — slime as the swarm's dead leave it; Fault — cracks no quake closes (a body on foot that steps in
+//             climbs out the next round);
+//   sky     — the weather the whole defense long (else as Heat has it);
+//   first   — the faction of the first act (else drawn);
+//   rule    — Rich: the veins a step richer; Ruins: walls stand at the zone's front at the start, for nothing;
+//             Last: the factions come in turn wave by wave, not act by act;
+//   curve   — the waves this many times the class's curve.
+(
+    start: "zastava",
+    frontiers: [
+        (key: "zastava", at: (0, 3), next: ["brod", "kamenolomnya"]),
+        (key: "brod", at: (2, 1), next: ["topi", "kurgany"], terrain: [
+            (kind: Water, x: 21, y: 0, w: 2, h: 5),
+            (kind: Water, x: 21, y: 10, w: 2, h: 10),
+            (kind: Water, x: 21, y: 25, w: 2, h: 5),
+        ]),
+        (key: "kamenolomnya", at: (2, 5), next: ["pereval", "neft"], rule: Rich, terrain: [
+            (kind: Rock, x: 18, y: 3, w: 2, h: 3),
+            (kind: Rock, x: 24, y: 9, w: 3, h: 2),
+            (kind: Rock, x: 19, y: 15, w: 2, h: 2),
+            (kind: Rock, x: 27, y: 19, w: 2, h: 3),
+            (kind: Rock, x: 17, y: 24, w: 3, h: 2),
+            (kind: Rock, x: 10, y: 4, w: 2, h: 2),
+            (kind: Rock, x: 11, y: 23, w: 2, h: 2),
+        ]),
+        (key: "topi", at: (4, 0), next: ["razlom", "chashcha"], terrain: [
+            (kind: Water, x: 15, y: 2, w: 3, h: 6),
+            (kind: Water, x: 17, y: 11, w: 4, h: 3),
+            (kind: Water, x: 15, y: 16, w: 3, h: 5),
+            (kind: Water, x: 18, y: 23, w: 3, h: 5),
+            (kind: Water, x: 23, y: 6, w: 2, h: 4),
+            (kind: Water, x: 23, y: 18, w: 2, h: 3),
+        ]),
+        (key: "kurgany", at: (4, 2), next: ["razlom", "ruiny"], sky: Some(Night), first: Some("graveyard"), terrain: [
+            (kind: Rock, x: 20, y: 6, w: 2, h: 2),
+            (kind: Rock, x: 26, y: 13, w: 2, h: 2),
+            (kind: Rock, x: 20, y: 21, w: 2, h: 2),
+        ]),
+        (key: "pereval", at: (4, 4), next: ["ruiny", "groza"], terrain: [
+            (kind: Rock, x: 18, y: 0, w: 18, h: 8),
+            (kind: Rock, x: 18, y: 22, w: 18, h: 8),
+            (kind: Rock, x: 16, y: 0, w: 2, h: 5),
+            (kind: Rock, x: 16, y: 25, w: 2, h: 5),
+        ]),
+        (key: "neft", at: (4, 6), next: ["groza"], terrain: [
+            (kind: Oil, x: 14, y: 4, w: 3, h: 3),
+            (kind: Oil, x: 19, y: 12, w: 4, h: 5),
+            (kind: Oil, x: 15, y: 22, w: 3, h: 3),
+            (kind: Oil, x: 25, y: 7, w: 3, h: 2),
+            (kind: Oil, x: 26, y: 20, w: 2, h: 3),
+        ]),
+        (key: "razlom", at: (6, 1), next: ["chashcha", "krepost"], sky: Some(Quake), terrain: [
+            (kind: Fault, x: 19, y: 2, w: 1, h: 7),
+            (kind: Fault, x: 20, y: 9, w: 1, h: 4),
+            (kind: Fault, x: 18, y: 16, w: 1, h: 5),
+            (kind: Fault, x: 19, y: 21, w: 1, h: 6),
+            (kind: Fault, x: 25, y: 5, w: 1, h: 6),
+            (kind: Fault, x: 24, y: 17, w: 1, h: 7),
+        ]),
+        (key: "ruiny", at: (6, 3), next: ["krepost"], rule: Ruins, terrain: [
+            (kind: Rock, x: 17, y: 7, w: 2, h: 2),
+            (kind: Rock, x: 22, y: 14, w: 2, h: 2),
+            (kind: Rock, x: 17, y: 21, w: 2, h: 2),
+        ]),
+        (key: "groza", at: (6, 5), next: ["krepost"], sky: Some(Storm), terrain: [
+            (kind: Goo, x: 16, y: 9, w: 4, h: 3),
+            (kind: Goo, x: 16, y: 18, w: 4, h: 3),
+            (kind: Rock, x: 24, y: 0, w: 3, h: 6),
+            (kind: Rock, x: 24, y: 24, w: 3, h: 6),
+        ]),
+        (key: "chashcha", at: (8, 1), next: ["posledniy"], first: Some("thicket"), curve: 1.25, terrain: [
+            (kind: Goo, x: 15, y: 3, w: 3, h: 4),
+            (kind: Goo, x: 20, y: 12, w: 3, h: 5),
+            (kind: Goo, x: 15, y: 23, w: 3, h: 4),
+            (kind: Water, x: 26, y: 8, w: 3, h: 3),
+            (kind: Water, x: 26, y: 19, w: 3, h: 3),
+        ]),
+        (key: "krepost", at: (8, 4), next: ["posledniy"], rule: Ruins, curve: 1.25, terrain: [
+            (kind: Rock, x: 20, y: 0, w: 2, h: 9),
+            (kind: Rock, x: 20, y: 14, w: 2, h: 2),
+            (kind: Rock, x: 20, y: 21, w: 2, h: 9),
+        ]),
+        (key: "posledniy", at: (11, 3), next: [], rule: Last, curve: 1.5, sky: Some(Storm), terrain: [
+            (kind: Rock, x: 22, y: 0, w: 3, h: 6),
+            (kind: Rock, x: 22, y: 24, w: 3, h: 6),
+            (kind: Water, x: 18, y: 6, w: 2, h: 6),
+            (kind: Water, x: 18, y: 18, w: 2, h: 6),
+            (kind: Fault, x: 27, y: 10, w: 1, h: 10),
+        ]),
+    ],
+)

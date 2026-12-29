@@ -149,6 +149,17 @@ pub struct Profile {
     /// The best defense of each class (docs/DEFENSE.md, «Жар»: Heat multiplies the record).
     #[serde(default)]
     pub best: [Best; 2],
+    /// The frontiers (frontiers.ron, docs/DEFENSE.md «Рубежи»): the most waves broken on each, whether it is held.
+    #[serde(default)]
+    pub fronts: std::collections::BTreeMap<String, Front>,
+}
+
+/// A frontier as the player has it: the most waves broken on it, whether it is held (`defense::HOLD` broken on it
+/// once: the ones it leads to are open).
+#[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Debug)]
+pub struct Front {
+    pub best: u32,
+    pub held: bool,
 }
 
 /// A class's best defense: its score (`defense::score`), the waves broken, the Heat it was held on.
@@ -180,7 +191,24 @@ impl Profile {
     pub fn all_open() -> Profile {
         let max = sim::data::unlocks().tiers.iter().map(|t| t.xp).max().unwrap_or(0);
         let h = sim::run::HEAT.len() as u8;
-        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default() }
+        // every frontier held but the last one: all of them open
+        let fronts = sim::data::frontiers()
+            .frontiers
+            .iter()
+            .filter(|f| f.rule != sim::data::FrontRule::Last)
+            .map(|f| (f.key.clone(), Front { best: crate::defense::HOLD, held: true }))
+            .collect();
+        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default(), fronts }
+    }
+
+    /// The frontiers held.
+    pub fn held(&self) -> Vec<String> {
+        self.fronts.iter().filter(|(_, f)| f.held).map(|(k, _)| k.clone()).collect()
+    }
+
+    /// The frontiers open to defend.
+    pub fn fronts_open(&self) -> Vec<&'static str> {
+        sim::data::frontiers_open(&self.held())
     }
 
     /// The keys still shut.
@@ -197,6 +225,9 @@ pub struct Ending {
     pub heat_up: Option<u8>,
     /// A defense's score, the class's record after it, whether it is the new one.
     pub record: Option<(u32, u32, bool)>,
+    /// The frontier defended: its key, its record after the defense, whether it was taken now, the frontiers that
+    /// opened with it.
+    pub front: Option<(String, u32, bool, Vec<String>)>,
 }
 
 /// What an event's option came to: the lines said (each good or bad), then what is left — the spoils to choose, an
@@ -222,6 +253,9 @@ pub enum Screen {
     Menu,
     Class,
     Leaders { class: Class, chosen: usize },
+    /// The map of the frontiers (docs/DEFENSE.md, «Рубежи»): the frontier to defend with the leader chosen
+    /// (`Game::front`).
+    Map { class: Class, leader: usize },
     Fork,
     Battle { node: Node },
     /// The spoils: each with whether it was taken; `pick` — the find being chosen from.
@@ -345,6 +379,8 @@ pub struct Game {
     pub thumbs: Vec<(String, crate::gfx::Image)>,
     /// A defense to begin when the shutters are shut: its class, leader, seed.
     pub(crate) pending_def: Option<(Class, usize, u64)>,
+    /// The frontier the next defense is on (the map's choice; the first frontier at first).
+    pub front: String,
     /// The defense put away (defense.json; the tests keep it here only): «Продолжить» in the menu takes it up.
     pub def_save: Option<crate::defense::Saved>,
     /// The defense being taken up again in another thread: what it will hand over, the round it has come to, the
@@ -425,6 +461,7 @@ impl Game {
             live: None,
             thumbs: vec![],
             pending_def: None,
+            front: sim::data::frontiers().start.clone(),
             def_save: load_defense(),
             resuming: None,
         };
@@ -443,7 +480,7 @@ impl Game {
     /// The class whose look the screen takes (the menu's is the Foundry's).
     pub fn class(&self) -> Class {
         match &self.screen {
-            Screen::Leaders { class, .. } => *class,
+            Screen::Leaders { class, .. } | Screen::Map { class, .. } => *class,
             _ => self.the_run().map(|r| r.class).unwrap_or(Class::Foundry),
         }
     }
@@ -503,14 +540,18 @@ impl Game {
         if let Screen::Battle { node } = &s {
             self.start_battle(node.clone());
         }
-        if matches!(s, Screen::Menu | Screen::Class | Screen::Leaders { .. }) {
+        if matches!(s, Screen::Menu | Screen::Class | Screen::Leaders { .. } | Screen::Map { .. }) {
             self.money_seen = None;
             self.live = None;
         }
         if matches!(s, Screen::Defense) {
             if let Some((c, l, seed)) = self.pending_def.take() {
                 let heat = self.profile.heat[c as usize].min(self.profile.heat_open[c as usize]);
-                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked()));
+                // (a frontier not open to the player: the first)
+                if !self.profile.fronts_open().contains(&self.front.as_str()) {
+                    self.front = sim::data::frontiers().start.clone();
+                }
+                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked(), &self.front));
                 live.begin(&mut self.demo);
                 self.demo.view.speed = self.settings.speed.max(1);
                 self.battle_bodies = vec![];
@@ -609,7 +650,7 @@ impl Game {
         let Some(l) = &self.live else { return };
         let d = &l.d;
         let victory = d.broken >= crate::defense::HOLD;
-        let (class, heat, broken) = (d.run.class, d.run.heat, d.broken);
+        let (class, heat, broken, key) = (d.run.class, d.run.heat, d.broken, d.front.clone());
         self.overlays.clear();
         self.finish(class, heat, broken, victory);
         // the record: the waves broken, Heat multiplying them
@@ -621,10 +662,49 @@ impl Game {
             self.profile.save();
         }
         let record = Some((score, self.profile.best[c].score, new));
+        // the frontier: its record; held, the ones it leads to open
+        let taken_now = self.live.as_deref().and_then(|l| l.front_taken.clone());
+        let front = (!key.is_empty()).then(|| {
+            let before = self.profile.fronts_open();
+            let f = self.profile.fronts.entry(key.clone()).or_default();
+            f.best = f.best.max(broken);
+            let taken = victory && !f.held;
+            f.held |= victory;
+            let best = f.best;
+            let mut opened: Vec<String> = self.profile.fronts_open().into_iter().filter(|k| !before.contains(k)).map(str::to_string).collect();
+            self.profile.save();
+            // (taken as the 15th wave broke: said then, said again)
+            if let Some(o) = &taken_now {
+                opened = o.clone();
+            }
+            (key, best, taken || taken_now.is_some(), opened)
+        });
         if let Some(e) = &mut self.ending {
             e.record = record;
+            e.front = front;
         }
         self.go(Screen::End { victory });
+    }
+
+    /// The frontier taken as soon as its 15th wave is broken in the picture (the defense may yet be left unfinished):
+    /// held in the profile, the ones it leads to open, the wave's account says so.
+    fn hold_front(&mut self) {
+        let Some(l) = self.live.as_deref_mut() else { return };
+        if l.d.front.is_empty() || l.shown_broken < crate::defense::HOLD || l.front_taken.is_some() {
+            return;
+        }
+        if self.profile.fronts.get(&l.d.front).is_some_and(|f| f.held) {
+            l.front_taken = None;
+            return;
+        }
+        let before = self.profile.fronts_open();
+        let f = self.profile.fronts.entry(l.d.front.clone()).or_default();
+        f.held = true;
+        f.best = f.best.max(l.shown_broken);
+        let opened = self.profile.fronts_open().into_iter().filter(|k| !before.contains(k)).map(str::to_string).collect();
+        l.front_taken = Some(opened);
+        self.profile.save();
+        self.ui.sound("win");
     }
 
     pub fn continue_run(&mut self) {
@@ -779,7 +859,7 @@ impl Game {
         }
         let after = self.profile.locked();
         let opened = before.into_iter().filter(|k| !after.contains(k)).collect();
-        self.ending = Some(Ending { xp, opened, heat_up, record: None });
+        self.ending = Some(Ending { xp, opened, heat_up, record: None, front: None });
         self.profile.save();
     }
 
@@ -846,6 +926,7 @@ impl Game {
                     self.save_defense();
                 }
             }
+            self.hold_front();
             if over {
                 self.finish_defense();
             }
@@ -938,6 +1019,7 @@ impl Game {
             Screen::Menu => {}
             Screen::Class => self.go(Screen::Menu),
             Screen::Leaders { .. } => self.go(Screen::Class),
+            Screen::Map { class, leader } => self.go(Screen::Leaders { class, chosen: leader }),
             Screen::End { .. } => self.back_to_menu(),
             _ => {
                 self.overlays.push(Overlay::Pause);

@@ -7,7 +7,7 @@
 //! Deterministic: a seed and the list of orders by round (`Defense::orders`) play the same defense again.
 
 use crate::battle::{footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE, AURA_REACH, H, ZONE};
-use crate::data::{self, BuildingDef};
+use crate::data::{self, BuildingDef, FrontRule, Frontier};
 use crate::model::{Affix, Dmg, Template, Trait, Weather};
 use crate::rng::Rng;
 use crate::run::{BattleResult, Burden, Class, Effect, EventOut, Find, Kind, Member, Offer, Reward, Run, Shop, Target, BOSS_EVERY, DIGEST};
@@ -22,6 +22,10 @@ pub const ELITE_AT: u32 = 3;
 pub const TESLA_HUB: i32 = 2;
 /// Это должно работать! (the Maniac's summit): how far a fallen building's parts fly.
 pub const JUNK_REACH: i32 = 2;
+/// Руины (a frontier's rule): the walls standing at the zone's front from the start — the Foundry's walls (a cell
+/// each) in their rows, the swarm's ramparts (two by two) from these rows down.
+pub const RUIN_ROWS_FOUNDRY: [i32; 10] = [4, 5, 6, 10, 11, 18, 19, 23, 24, 25];
+pub const RUIN_ROWS_SWARM: [i32; 4] = [4, 10, 18, 24];
 
 /// What the player orders between two rounds (kept in the game's save with the round it was given in).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -401,6 +405,8 @@ pub struct Defense {
     rng: Rng,
     /// The bot's own building plan instead of the class's (the tools: what a plan of walls alone holds).
     pub plan: Option<Vec<String>>,
+    /// The frontier defended (frontiers.ron; empty — the open field of the tools and the tests).
+    pub front: String,
     /// The hero's path the bot walks first (1 or 2; growth.ron) — the other once that one is walked to its end.
     pub path: u8,
     /// The bot's way to hold the line.
@@ -447,27 +453,33 @@ impl Defense {
 
     /// A defense at a level of Heat (CONCEPT.md, «Жар»; what each burden is in the defense — DEFENSE.md).
     pub fn start(class: Class, leader: usize, seed: u64, heat: u8) -> Defense {
+        Self::start_on(class, leader, seed, heat, "")
+    }
+
+    /// A defense of a frontier (frontiers.ron; docs/DEFENSE.md, «Рубежи»).
+    pub fn start_on(class: Class, leader: usize, seed: u64, heat: u8, front: &str) -> Defense {
         let run = Run::start(class, leader, seed, heat, vec![]);
         let bt = Battle::new(seed).endless();
-        Self::with(run, bt)
+        Self::with(run, bt, front)
     }
 
     /// The same with the battle's event log on (the game's picture).
     pub fn with_log(class: Class, leader: usize, seed: u64) -> Defense {
         let run = Run::new(class, leader, seed);
         let bt = Battle::new(seed).endless().with_log();
-        Self::with(run, bt)
+        Self::with(run, bt, "")
     }
 
     /// The game's: at a level of Heat, what the player has not opened yet kept out of the trader's goods and the
-    /// leader's growth, the battle's log on (its picture; the game empties it as it reads each round).
-    pub fn for_game(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>) -> Defense {
+    /// leader's growth, the battle's log on (its picture; the game empties it as it reads each round); on frontier
+    /// `front`.
+    pub fn for_game(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>, front: &str) -> Defense {
         let run = Run::start(class, leader, seed, heat, locked);
         let bt = Battle::new(seed).endless().with_log();
-        Self::with(run, bt)
+        Self::with(run, bt, front)
     }
 
-    fn with(mut run: Run, bt: Battle) -> Defense {
+    fn with(mut run: Run, bt: Battle, front: &str) -> Defense {
         run.path.clear();
         let r = data::defense();
         let seed = run.seed;
@@ -520,6 +532,7 @@ impl Defense {
             summaries: vec![],
             rng: Rng::new(seed ^ 0x0DEF_E25E),
             plan: None,
+            front: String::new(),
             path: 1,
             strategy: Strategy::Mixed,
             charge_until: 0,
@@ -536,6 +549,17 @@ impl Defense {
             feast: 0,
             grow_more: 0,
         };
+        // the frontier: its land under everything, its waves harder, its first faction first
+        let land = data::frontier(front);
+        if let Some(f) = land {
+            d.front = f.key.clone();
+            d.bt.lay_land(&f.terrain);
+            d.curve.first *= f.curve;
+            if let Some(i) = f.first.as_ref().and_then(|k| d.run.acts.iter().position(|a| a == k)) {
+                d.run.acts.swap(0, i);
+            }
+        }
+        let rich = if land.is_some_and(|f| f.rule == FrontRule::Rich) { 2 } else { 0 };
         let core = r.buildings.iter().find(|b| b.core && b.class == class_key(d.run.class)).expect("defense.ron: no core for the class");
         let f = footprint(core.body.size);
         let u = d.bt.arrive(0, core.body.clone(), 0, (H - f) / 2, 0).expect("room for the core");
@@ -546,9 +570,22 @@ impl Defense {
             for _ in 0..64 {
                 let x = v.from + vr.die((v.to - v.from + 1).max(1) as u32) as i32 - 1;
                 let y = vr.die((H - 2) as u32) as i32;
-                if d.veins.iter().all(|&(_, vy, _)| (vy - y).abs() >= 3) {
-                    d.veins.push((x, y, v.rich));
+                // (not under a frontier's rock or water)
+                if d.veins.iter().all(|&(_, vy, _)| (vy - y).abs() >= 3) && d.bt.fits_building(1, x, y) {
+                    d.veins.push((x, y, v.rich + rich));
                     break;
+                }
+            }
+        }
+        // Руины: walls stand at the zone's front, for nothing
+        if land.is_some_and(|f| f.rule == FrontRule::Ruins) {
+            let (key, x, rows): (&str, i32, &[i32]) = match d.run.class {
+                Class::Foundry => ("stena", ZONE - 2, &RUIN_ROWS_FOUNDRY),
+                Class::Swarm => ("val", ZONE - 3, &RUIN_ROWS_SWARM),
+            };
+            for &y in rows {
+                if d.bt.fits_building(data::building(key).body.size, x, y) {
+                    d.put(key, x, y, 0);
                 }
             }
         }
@@ -834,6 +871,10 @@ impl Defense {
 
     /// A faction's sky: Heat's storms — a thunderstorm, an earthquake or the night; else clear.
     fn draw_weather(&mut self) -> Weather {
+        // a frontier's own sky, the whole defense long
+        if let Some(w) = self.frontier().and_then(|f| f.sky) {
+            return w;
+        }
         if self.run.burdened(Burden::Storms) {
             [Weather::Storm, Weather::Quake, Weather::Night][self.rng.die(3) as usize - 1]
         } else {
@@ -1520,17 +1561,30 @@ impl Defense {
         if !self.can_build(key, x, y) {
             return false;
         }
+        let price = self.price(key);
+        if !self.put(key, x, y, price) {
+            return false;
+        }
+        self.run.money -= price;
+        self.stats.built += 1;
+        true
+    }
+
+    /// A building of `key` put at `(x, y)` (where it fits), `paid` for.
+    fn put(&mut self, key: &str, x: i32, y: i32, paid: i32) -> bool {
         let def = data::building(key);
         let Some(u) = self.bt.arrive(0, def.body.clone(), x, y, 0) else { return false };
-        let price = self.price(key);
-        self.run.money -= price;
-        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid: price });
-        self.stats.built += 1;
+        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid });
         self.track();
         if key == "dok" {
             self.refit_all();
         }
         true
+    }
+
+    /// The frontier defended (none: the open field).
+    pub fn frontier(&self) -> Option<&'static Frontier> {
+        data::frontier(&self.front)
     }
 
     fn upgrade(&mut self, b: usize) -> bool {
@@ -1866,6 +1920,15 @@ impl Defense {
         self.ranks.push((n, rank));
         if let Some(p) = design.as_ref().filter(|p| p.front > 0) {
             let y0 = self.design_rng.die((H - p.front + 1).max(1) as u32) as i32 - 1;
+            // a frontier's rock at the edge: the wedge comes at the nearest band of open rows (it waited for ever)
+            let land = self.bt.land();
+            let open = |y0: i32| (y0..y0 + p.front).filter(|&y| land[(y * crate::battle::W + crate::battle::W - 1) as usize] != crate::battle::ROCK).count();
+            let last = (H - p.front).max(0);
+            let y0 = if open(y0) == p.front as usize {
+                y0
+            } else {
+                (0..=last).max_by_key(|&y| (open(y), std::cmp::Reverse((y - y0).abs()))).unwrap_or(y0)
+            };
             self.bands.push((n, y0, p.front));
         }
         // Выслуга, Матёрость: those that got away from the faction's last waves come back, each at the head of a
@@ -1958,6 +2021,7 @@ impl Defense {
         }
         // a wave is a battle: what happens as a battle begins happens now for everyone on the field; the Devourer
         // comes to it fed
+        self.bt.seep();
         self.bt.wave_begins();
         self.feed();
         self.wave_at = self.bt.round + 1;
@@ -2001,6 +2065,10 @@ impl Defense {
 
     /// The faction of wave `n` (five waves a faction, round and round the run's order).
     fn faction_of(&mut self, n: u32) -> String {
+        // the last frontier: the factions in turn, wave by wave
+        if self.frontier().is_some_and(|f| f.rule == FrontRule::Last) && self.run.acts.len() >= 3 {
+            return self.run.acts[((n.max(1) - 1) % 3) as usize].clone();
+        }
         let act = ((n.max(1) - 1) / BOSS_EVERY) as usize;
         while self.run.acts.len() <= act {
             let k = self.run.acts[self.run.acts.len() - 3].clone();

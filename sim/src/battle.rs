@@ -44,6 +44,10 @@ pub const CAPTURE_REACH: i32 = 4;
 /// machine spills.
 pub const GOO: u8 = 1;
 pub const OIL: u8 = 2;
+/// A frontier's land on a cell (`Battle::land`; docs/DEFENSE.md, «Рубежи»): rock — no one passes nor builds; water —
+/// a body on foot that steps in wades no farther that round, no one builds.
+pub const ROCK: u8 = 1;
+pub const WATER: u8 = 2;
 /// Slime fire has dried, or a dry-shelled swarm's fallen: a crust that neither burns nor carries a jolt.
 pub const CRUST: u8 = 3;
 /// Кадило: how many rounds the smoke holds (awoken, the whole battle).
@@ -575,12 +579,14 @@ struct Grid {
     /// The defense's buildings, on a layer of their own: the side whose building stands on a cell, -1 none. Its own
     /// walk through it (a gate for them), the enemy does not get in.
     block: Vec<i8>,
+    /// A frontier's land: 0 bare, `ROCK`, `WATER`.
+    land: Vec<u8>,
 }
 
 impl Grid {
     fn new() -> Self {
         let n = (W * H) as usize;
-        Grid { used: vec![0; n], side: vec![-1; n], size: vec![0; n], block: vec![-1; n] }
+        Grid { used: vec![0; n], side: vec![-1; n], size: vec![0; n], block: vec![-1; n], land: vec![0; n] }
     }
     fn idx(x: i32, y: i32) -> usize {
         (y * W + x) as usize
@@ -598,6 +604,9 @@ impl Grid {
         for yy in y..y + f {
             for xx in x..x + f {
                 let i = Grid::idx(xx, yy);
+                if self.land[i] == ROCK {
+                    return false;
+                }
                 if self.side[i] != -1 && self.side[i] != side as i8 {
                     return false;
                 }
@@ -633,7 +642,7 @@ impl Grid {
         }
         (y..y + f).all(|yy| (x..x + f).all(|xx| {
             let i = Grid::idx(xx, yy);
-            self.used[i] == 0 && self.block[i] == -1
+            self.used[i] == 0 && self.block[i] == -1 && self.land[i] == 0
         }))
     }
     fn add_block(&mut self, side: u8, size: u32, x: i32, y: i32) {
@@ -759,6 +768,9 @@ pub struct Battle {
     /// The cracks the earthquake has opened.
     rift: Vec<bool>,
     rifts: u32,
+    /// A frontier's cracks (no quake opens or closes them), its oil's cells (it seeps up again with every wave).
+    faults: Vec<bool>,
+    seeps: Vec<usize>,
     /// Each side's sets of finds (`Element::bit`), from its leader's traits.
     sets: [u16; 2],
     /// The Inventor-boss's net overcharged (his second phase).
@@ -833,6 +845,8 @@ impl Battle {
             flames: vec![0; n],
             rift: vec![false; n],
             rifts: 0,
+            faults: vec![false; n],
+            seeps: vec![],
             sets: [0, 0],
             overcharge: [false, false],
             army0: [0, 0],
@@ -882,7 +896,47 @@ impl Battle {
     pub fn set_weather(&mut self, w: Weather) {
         self.weather = w;
         self.rifts = 0;
-        self.rift.iter_mut().for_each(|r| *r = false);
+        // (a frontier's own cracks stay)
+        self.rift.copy_from_slice(&self.faults);
+    }
+
+    /// A frontier's land laid on the field (docs/DEFENSE.md, «Рубежи»), before anyone stands on it.
+    pub fn lay_land(&mut self, patches: &[crate::data::Patch]) {
+        use crate::data::Land;
+        for p in patches {
+            for y in p.y.max(0)..(p.y + p.h).min(H) {
+                for x in p.x.max(0)..(p.x + p.w).min(W) {
+                    let c = Grid::idx(x, y);
+                    match p.kind {
+                        Land::Rock => self.grid.land[c] = ROCK,
+                        Land::Water => self.grid.land[c] = WATER,
+                        Land::Oil => {
+                            self.ground[c] = OIL;
+                            self.seeps.push(c);
+                        }
+                        Land::Goo => self.ground[c] = GOO,
+                        Land::Fault => {
+                            self.faults[c] = true;
+                            self.rift[c] = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A wave coming: the frontier's oil seeps up again on its cells bare and not burning.
+    pub fn seep(&mut self) {
+        for &c in &self.seeps {
+            if self.ground[c] == 0 && self.flames[c] == 0 {
+                self.ground[c] = OIL;
+            }
+        }
+    }
+
+    /// The frontier's land, cell by cell (`y * W + x`): 0 bare, `ROCK`, `WATER`.
+    pub fn land(&self) -> &[u8] {
+        &self.grid.land
     }
 
     /// The battle under a sky (a road's weather).
@@ -2394,6 +2448,10 @@ impl Battle {
         // stepped into the earthquake's crack: it climbs out next round (the wing set leaps it)
         let side = self.units[i].side;
         if !self.units[i].t.has(Trait::Flyer) && !self.has_set(side, Element::Wing) && self.cells_of(i).any(|c| self.rift[c]) {
+            self.units[i].stuck_until = self.round;
+        }
+        // waded into a frontier's water: no farther this round (the flyers over it)
+        if !self.units[i].t.has(Trait::Flyer) && self.cells_of(i).any(|c| self.grid.land[c] == WATER) {
             self.units[i].stuck_until = self.round;
         }
         // Якорь: an enemy on foot that steps beside a rooted anchor is held there for the round

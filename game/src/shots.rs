@@ -96,9 +96,22 @@ pub fn run(demo: Demo, dir: &str) {
     snap(&mut g, dir, "03_leaders_foundry", (600, 300));
     set(&mut g, Screen::Leaders { class: Class::Swarm, chosen: 2 });
     snap(&mut g, dir, "04_leaders_swarm", (300, 300));
+    // the map of the frontiers: all but the last held; then a player who holds the first alone
+    let all_held = g.profile.clone();
+    g.profile = Profile::all_open();
+    g.front = "pereval".into();
+    set(&mut g, Screen::Map { class: Class::Foundry, leader: 1 });
+    snap(&mut g, dir, "04c_map_foundry", (210, 320));
+    let start = sim::data::frontiers().start.clone();
+    g.profile.fronts = [(start.clone(), crate::game::Front { best: 15, held: true }), ("brod".to_string(), crate::game::Front { best: 9, held: false })].into_iter().collect();
+    g.front = "brod".into();
+    set(&mut g, Screen::Map { class: Class::Swarm, leader: 0 });
+    snap(&mut g, dir, "04d_map_swarm", (150, 150));
+    g.profile = all_held;
+    g.front = start;
     // a profile partway: two leaders still shut, the first level of Heat open for the Foundry, what is open and shut
     let all = g.profile.clone();
-    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1, best: [crate::game::Best { score: 21, waves: 19, heat: 1 }, Default::default()] };
+    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1, best: [crate::game::Best { score: 21, waves: 19, heat: 1 }, Default::default()], fronts: Default::default() };
     set(&mut g, Screen::Leaders { class: Class::Foundry, chosen: 0 });
     snap(&mut g, dir, "04b_leaders_locked", (480, 498));
     set(&mut g, Screen::Menu);
@@ -264,7 +277,7 @@ pub fn run(demo: Demo, dir: &str) {
         r4.stats.earned = 188;
         r4.stats.lost = 9;
         g.run = Some(r4);
-        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None }, record: None });
+        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None }, record: None, front: None });
         set(&mut g, Screen::End { victory: tag == "f" });
         snap(&mut g, dir, &format!("18_{tag}_end"), (700, 500));
         g.ending = None;
@@ -542,7 +555,10 @@ pub fn defense(demo: Demo, dir: &str) {
     std::fs::create_dir_all(dir).expect("dir");
     let mut g = Game::new(demo);
     g.settings.hints = false;
-    for (cls, leader, tag) in [(Class::Foundry, 0, "foundry"), (Class::Swarm, 0, "swarm")] {
+    // on frontiers with land: the ford's river, the pass's rock
+    g.profile = crate::game::Profile::all_open();
+    for (cls, leader, tag, front) in [(Class::Foundry, 0, "foundry", "brod"), (Class::Swarm, 0, "swarm", "pereval")] {
+        g.front = front.into();
         g.new_defense(cls, leader);
         g.pending_def = Some((cls, leader, 11));
         for _ in 0..12 {
@@ -550,7 +566,7 @@ pub fn defense(demo: Demo, dir: &str) {
         }
         g.demo.view.speed = 4;
         let (mut told, mut trader, mut growth, mut lulled) = (false, false, false, false);
-        let mut ticks = 0;
+        let (mut ticks, mut seen) = (0, 0);
         while ticks < 30_000 {
             ticks += 1;
             g.tick();
@@ -559,6 +575,12 @@ pub fn defense(demo: Demo, dir: &str) {
             }
             let l = g.live.as_deref_mut().unwrap();
             if !g.demo.view.paused {
+                // the bot acts in the battle too, a round in eight (it casts, mends, builds as the sim's bot does)
+                let shown = l.d.bt.round;
+                if shown >= seen + 8 {
+                    seen = shown;
+                    l.d_mut().bot();
+                }
                 continue;
             }
             // a wave broken: the bot builds; the first account, trader and growth seen
