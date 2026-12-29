@@ -431,6 +431,7 @@ pub struct DefenseRules {
     pub first_wave: u32,
     pub wave_rounds: u32,
     pub breather: u32,
+    pub boss_hold: u32,
     pub hold_rounds: u32,
     pub rout: f32,
     /// The waves' own curve, by class (`foundry`, `swarm`).

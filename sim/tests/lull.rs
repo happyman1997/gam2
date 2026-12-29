@@ -2,7 +2,7 @@
 //! workshop and the molt, the trader for the night, rest — and the next wave waiting for its dawn.
 
 use sim::data;
-use sim::defense::{Defense, Order, Shift, BOSS_HOLD};
+use sim::defense::{Defense, Order, Shift};
 use sim::model::Weather;
 use sim::run::{Class, Effect, Kind, BOSS_EVERY};
 
@@ -32,7 +32,8 @@ fn a_boss_holds_the_next_wave_and_the_lull_follows_it() {
         d.step();
         assert!(!d.over);
     }
-    assert_eq!(d.next_wave, BOSS_HOLD, "the boss's wave holds the next back");
+    assert_eq!(d.next_wave, d.wave_at + data::defense().boss_hold, "the boss's wave holds the next back, two waves' rounds");
+    assert!(d.boss_standing());
     assert_eq!(d.call_gain(), 0, "no calling a wave on a boss");
     while d.lull.is_none() {
         d.bot();
@@ -59,6 +60,23 @@ fn a_boss_holds_the_next_wave_and_the_lull_follows_it() {
         d.step();
     }
     assert_eq!(d.bt.round, round + 1 + 3 * data::defense().breather);
+}
+
+/// A boss the army cannot break holds the next wave back two waves' rounds, not for ever: then it comes. Once the boss
+/// is broken no other comes till the lull (those on the field are broken first), and the scouting looks at the act
+/// no wave of which has come yet.
+#[test]
+fn a_boss_holds_the_next_wave_two_waves_rounds_at_most() {
+    let mut d = to_lull(Class::Swarm, 1, 42);
+    assert_eq!(d.wave, BOSS_EVERY + 1, "the boss stood past its hold: one wave came over it, and no more");
+    assert_eq!(d.broken, BOSS_EVERY + 1);
+    let mut s = d.clone();
+    assert!(s.order(Order::Shift { s: Shift::Scout }));
+    let roads = s.lull.as_ref().unwrap().roads.clone();
+    assert_eq!(roads[0].faction, s.run.acts[2], "the act after the one begun");
+    assert!(s.order(Order::Road { i: 1 }));
+    assert_eq!(s.run.acts[2], roads[1].faction);
+    assert_eq!(s.coming().faction, d.coming().faction, "the next wave is the begun act's still");
 }
 
 #[test]
@@ -344,7 +362,7 @@ fn a_lulls_orders_play_the_same_defense_again() {
 
 #[test]
 fn the_waves_after_a_lull_come_as_ever_and_the_next_boss_brings_another() {
-    let mut d = to_lull(Class::Swarm, 1, 43);
+    let mut d = to_lull(Class::Swarm, 1, 44);
     d.order(Order::Dawn);
     while d.lull.is_none() && !d.over && d.bt.round < 3000 {
         d.bot();

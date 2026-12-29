@@ -9,6 +9,9 @@
     first_wave: 3,
     wave_rounds: 16,
     breather: 3,
+    // a boss's wave holds the next back as long as this (two waves' rounds), not for ever: a swarm grinding a boss it
+    // could not break hatched itself whole again and again — its defenses went on past wave 30 (docs/DEFENSE.md, «Этап 4»)
+    boss_hold: 32,
     // the army holds its line for `hold_rounds` as a wave comes on; after that it goes out after those standing off
     hold_rounds: 8,
     // a wave is broken when no more than this share of the bodies it came with stand, and none is still to come: the

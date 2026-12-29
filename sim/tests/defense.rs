@@ -1732,3 +1732,49 @@ fn spare_parts_bring_the_broken_back_sooner() {
     let (plain, spared) = (due(false), due(true));
     assert_eq!(spared, plain / 2, "{plain} rounds plain, {spared} with spare parts");
 }
+
+/// The Hive Mind's mirage in the endless battle: its ghosts stay ghosts as the swarm is made again (a mutation taken),
+/// a ghost a pair of bodies at most, and they melt as the field is clear — the swarm keeps to its limit. (Once the
+/// ghosts were made whole bodies by every mutation, mirage and all: twins of twins, thousands of bodies by wave 15.)
+#[test]
+fn the_mirage_breeds_no_bodies_and_melts_with_the_battle() {
+    let mut d = Defense::start(Class::Swarm, 1, 1000, 0);
+    let ghosts = |d: &Defense| d.bt.live().filter(|&k| d.bt.units[k].side == 0 && d.bt.units[k].present() && d.bt.units[k].t.has(Trait::Ghost)).count();
+    let mirage = |d: &Defense| d.bt.live().filter(|&k| d.bt.units[k].present() && d.bt.units[k].t.has(Trait::Mirage)).count();
+    let mut lulls = 0;
+    while !d.over && d.broken < 15 {
+        d.bot();
+        d.step();
+        let (g, m) = (ghosts(&d), mirage(&d));
+        assert!(g <= m.div_ceil(2), "round {}: {g} ghosts for {m} bodies with the mirage", d.bt.round);
+        let (pts, limit, members) = (d.bt.points_of(0), d.run.limit(), d.run.army.len() as u32);
+        // the hatching keeps to the limit; only the run's own bodies coming back out may go past it
+        assert!(pts <= limit + members, "round {}: {pts} points of bodies, the limit {limit}", d.bt.round);
+        if d.lull.is_some() {
+            lulls += 1;
+            assert_eq!(g, 0, "the field clear for the lull: the mirage melted");
+        }
+    }
+    assert!(d.run.mutations.iter().any(|(k, _)| k == "m_mirage"), "the bot took the mirage: {:?}", d.run.mutations);
+    assert!(lulls > 0, "a lull came");
+}
+
+/// Who leaves the endless battle's field alive — runs off it in fear, is taken off it, goes over — is let go at the
+/// round's end, once the defense has counted it (the away, the golems hauled back): the rounds do not go over them for
+/// ever. (The Mother's swarm, its bodies running off in fear, had 8 500 of them by wave 35.)
+#[test]
+fn those_off_the_field_alive_are_let_go() {
+    let mut d = Defense::start(Class::Swarm, 0, 1000, 0);
+    d.bt.log = Some(vec![]);
+    let mut fled = 0;
+    while !d.over && d.broken < 12 {
+        d.bot();
+        d.step();
+        let log = d.bt.log.as_mut().expect("the log on");
+        fled += log.iter().filter(|e| matches!(e, sim::battle::Event::Left { .. })).count();
+        log.clear();
+        let off = d.bt.live().filter(|&k| d.bt.units[k].alive && !d.bt.units[k].on_field && d.bt.units[k].inside.is_none()).count();
+        assert_eq!(off, 0, "round {}: {off} alive off the field", d.bt.round);
+    }
+    assert!(fled > 0, "some ran off the field");
+}

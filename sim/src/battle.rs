@@ -1465,6 +1465,27 @@ impl Battle {
         }
     }
 
+    /// The mirage melts as its battle is over (the defense: a wave broken, the field clear): the ghosts leave the field.
+    pub fn melt_ghosts(&mut self) {
+        let ghosts: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].present() && self.units[k].t.has(Trait::Ghost)).collect();
+        for k in ghosts {
+            self.kill(k);
+        }
+    }
+
+    /// The endless battle (the defense): who left the field alive and is not coming back — ran off it, was taken off
+    /// it (`withdraw`), went over to the other side — is let go, out of the living, so that the rounds do not go over
+    /// them for ever (a defense's swarm had thousands of the fled by wave 35). One swallowed whole is still inside
+    /// someone and stays.
+    pub fn let_go(&mut self) {
+        for i in 0..self.live.len() {
+            let u = &mut self.units[self.live[i]];
+            if u.alive && !u.on_field && u.inside.is_none() {
+                u.alive = false;
+            }
+        }
+    }
+
     /// `t` taken off the field without dying (a golem hauled back to the foundry): its place is free.
     pub fn withdraw(&mut self, t: usize) {
         if self.units[t].present() {
@@ -2659,10 +2680,18 @@ impl Battle {
         }
         // the Hive Mind's mirage: every second body of the swarm gets a ghost twin beside it
         let mirage: Vec<usize> = self.live.iter().copied().filter(|&i| self.units[i].present() && self.units[i].t.has(Trait::Mirage)).collect();
+        // a ghost a pair of bodies at most: the ghosts still on the field (the defense, a wave come before the last is
+        // broken) count
+        let mut have = [0, 1].map(|s| self.live.iter().filter(|&&k| self.units[k].side == s && self.units[k].present() && self.units[k].t.has(Trait::Ghost)).count());
         for (n, i) in mirage.into_iter().enumerate() {
             // every second body; at the mutation's third level (Кусачие призраки) the ghosts bite
             let lv = self.units[i].t.level(Trait::Mirage);
             if n % 2 != 0 {
+                continue;
+            }
+            let s = self.units[i].side as usize % 2;
+            if have[s] > 0 {
+                have[s] -= 1;
                 continue;
             }
             let mut ghost = self.units[i].t.clone();
@@ -3335,7 +3364,9 @@ impl Battle {
         };
         let side = self.units[t].side;
         // where its own stand thickest: the one of them with the most of its side round it, within range
-        let crowd = |b: &Battle, c: usize| (0..b.units.len()).filter(|&k| k != t && b.units[k].side == side && b.units[k].present() && b.dist(k, c) <= 1).count();
+        // (the living only, gathered once: round every aim, every body ever made was a slow throw late in a defense)
+        let theirs: Vec<usize> = self.live.iter().copied().filter(|&k| k != t && self.units[k].side == side && self.units[k].present()).collect();
+        let crowd = |b: &Battle, c: usize| theirs.iter().filter(|&&k| b.dist(k, c) <= 1).count();
         let Some(aim) = self
             .enemies_of(i)
             .filter(|&c| c != t && !self.is_wall(c) && self.dist(i, c) <= range as i32 && self.dist(i, c) >= 2)
@@ -3360,9 +3391,7 @@ impl Battle {
         }
         self.ev(Event::Cast { u: i, kind: Cast::Hurl, t });
         hits.push(Hit { attacker: i, target: t, raw: self.rng.damage(10, 2), dmg: Dmg::Blunt, ..Default::default() });
-        let under: Vec<usize> = (0..self.units.len())
-            .filter(|&k| k != t && self.units[k].side == side && self.units[k].present() && !self.units[k].t.has(Trait::Flyer) && self.dist(k, t) <= 1)
-            .collect();
+        let under: Vec<usize> = theirs.into_iter().filter(|&k| self.units[k].present() && !self.units[k].t.has(Trait::Flyer) && self.dist(k, t) <= 1).collect();
         for k in under {
             let stun = self.units[k].t.size <= 2;
             // knocked away from where it came down — and they bowl over the ones behind them
@@ -3590,8 +3619,10 @@ impl Battle {
             let u = &b.units[k];
             u.side == side && u.present() && !u.t.has(Trait::Leader) && u.t.is_army() && !u.t.has(Trait::Flyer)
         };
+        // the swarm's bodies, once: the reckonings below go over them, not over everyone ever on the field
+        let ours: Vec<usize> = self.live.iter().copied().filter(|&k| mine(self, k)).collect();
         // how far an enemy is from the nearest of the swarm
-        let safety = |b: &Battle, j: usize| (0..b.units.len()).filter(|&k| mine(b, k)).map(|k| b.dist(j, k)).min().unwrap_or(0);
+        let safety = |b: &Battle, j: usize| ours.iter().map(|&k| b.dist(j, k)).min().unwrap_or(0);
         let Some(e) = self
             .enemies_of(i)
             .filter(|&j| {
@@ -3606,8 +3637,8 @@ impl Battle {
             return; // it stands among the swarm already
         }
         // the body of the swarm with the most of its own round it, close to the enemy
-        let crowd = |b: &Battle, k: usize| (0..b.units.len()).filter(|&o| o != k && mine(b, o) && b.dist(o, k) <= 2).count();
-        let Some(p) = self.live.iter().copied().filter(|&k| mine(self, k)).max_by_key(|&k| (crowd(self, k), Reverse(self.nearest_enemy(k).map(|n| n.1).unwrap_or(99)), Reverse(k))) else {
+        let crowd = |b: &Battle, k: usize| ours.iter().filter(|&&o| o != k && b.dist(o, k) <= 2).count();
+        let Some(p) = ours.iter().copied().max_by_key(|&k| (crowd(self, k), Reverse(self.nearest_enemy(k).map(|n| n.1).unwrap_or(99)), Reverse(k))) else {
             return;
         };
         let (es, ex, ey) = (self.units[e].t.size, self.units[e].x, self.units[e].y);
@@ -5517,11 +5548,12 @@ impl Battle {
             }
         }
         // the Inventor grounds his own: while he stands, a jolt through slime spares his side; a lightning rod is spared
-        let grounded = |b: &Battle, side: u8| b.has_set(side, Element::Volt) || b.units.iter().any(|u| u.side == side && u.present() && u.t.has(Trait::Tesla));
+        // (reckoned once a side, not once a body in the slime)
+        let grounded = [0u8, 1].map(|side| self.has_set(side, Element::Volt) || self.live.iter().any(|&k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::Tesla)));
         let victims: Vec<usize> = self.live.iter().copied()
-            .filter(|&v| v != t && self.units[v].present() && !self.units[v].t.has(Trait::Flyer) && !self.is_wall(v))
-            .filter(|&v| !self.units[v].t.has(Trait::Grounded) && !grounded(self, self.units[v].side))
-            .filter(|&v| self.cells_of(v).any(|c| seen[c]))
+            .filter(|&v| v != t && self.units[v].present() && self.cells_of(v).any(|c| seen[c]))
+            .filter(|&v| !self.units[v].t.has(Trait::Flyer) && !self.is_wall(v))
+            .filter(|&v| !self.units[v].t.has(Trait::Grounded) && !grounded[self.units[v].side as usize % 2])
             .collect();
         if victims.is_empty() {
             return;

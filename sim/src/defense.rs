@@ -18,8 +18,6 @@ pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhani
 pub const MAX_LEVEL: u8 = 3;
 /// The elite of a faction's five waves (the third): the whole wave with a face — an affix (Heat: two).
 pub const ELITE_AT: u32 = 3;
-/// The next wave's round while a boss's wave stands: none — it comes after the lull that follows the boss.
-pub const BOSS_HOLD: u32 = u32::MAX;
 /// The Inventor's tesla tower: the gun towers this near it throw bolts as if beside a generator (Разрядник).
 pub const TESLA_HUB: i32 = 2;
 
@@ -708,11 +706,16 @@ impl Defense {
     /// Зов: the rounds the next wave would come sooner if called now, at most a wave's rounds (0 — it cannot be: a
     /// wave still coming on, or the next due anyway).
     pub fn call_gain(&self) -> u32 {
-        // (a boss standing holds the next wave back: it comes after the lull)
-        if self.over || !self.pending.is_empty() || self.lull.is_some() || self.lull_due || self.next_wave == BOSS_HOLD {
+        // (a boss standing holds the next wave back: there is none to call)
+        if self.over || !self.pending.is_empty() || self.lull.is_some() || self.lull_due || self.boss_standing() {
             return 0;
         }
         self.next_wave.saturating_sub(self.bt.round + 1).min(data::defense().wave_rounds)
+    }
+
+    /// Whether a boss's wave is on the field (it holds the next wave back, `boss_hold` rounds at most).
+    pub fn boss_standing(&self) -> bool {
+        self.waves.iter().any(|(n, _)| n.is_multiple_of(BOSS_EVERY))
     }
 
     /// What a building of `key` costs.
@@ -910,9 +913,10 @@ impl Defense {
         true
     }
 
-    /// The act (five waves each) the next wave opens.
+    /// The next act (five waves each): the first no wave of which has come yet (a boss held the next wave back not
+    /// long enough — the act after it has begun before the lull: the scouting looks one act on).
     fn next_act(&self) -> usize {
-        self.wave as usize / BOSS_EVERY as usize
+        (self.wave as usize).div_ceil(BOSS_EVERY as usize)
     }
 
     /// Act `k`'s faction: the run's order, round and round (as `faction_of` makes it).
@@ -954,7 +958,10 @@ impl Defense {
         if road.rich {
             self.rich.push(k);
         }
-        self.next_design = self.draw_design(self.wave + 1);
+        // the next wave's plan drawn again for its road, if it opens the act
+        if self.wave as usize == k * BOSS_EVERY as usize {
+            self.next_design = self.draw_design(self.wave + 1);
+        }
         if let Some(l) = &mut self.lull {
             l.road = i;
         }
@@ -1085,7 +1092,7 @@ impl Defense {
         (0..self.bt.units.len())
             .filter(|&u| {
                 let v = &self.bt.units[u];
-                v.side == 0 && v.present() && self.member_of[u].is_none() && !v.t.has(Trait::Building) && v.t.name == osob
+                v.side == 0 && v.present() && self.member_of[u].is_none() && v.t.is_army() && v.t.name == osob
             })
             .collect()
     }
@@ -1607,7 +1614,9 @@ impl Defense {
             if let Some(m) = self.member_of.get(u).copied().flatten() {
                 let t = self.member_body(m);
                 self.bt.refit(u, t);
-            } else if self.run.class == Class::Swarm && self.bt.units[u].t.name == osob {
+            } else if self.run.class == Class::Swarm && self.bt.units[u].t.name == osob && self.bt.units[u].t.is_army() {
+                // a body of the swarm, not a ghost of the mirage in its likeness: made whole, a ghost would be a body
+                // for nothing (and with the mirage of its own, twins of twins every wave)
                 self.bt.refit(u, body.clone());
             }
         }
@@ -1720,8 +1729,9 @@ impl Defense {
             self.dawn();
         }
         let round = self.bt.round + 1;
-        // a wave still waiting to come on holds the next back
-        if round >= self.next_wave && self.pending.is_empty() {
+        // a wave still waiting to come on holds the next back; a boss broken — every next till the lull (those on the
+        // field are broken first)
+        if round >= self.next_wave && self.pending.is_empty() && !self.lull_due {
             self.send_wave();
         }
         if self.shop.is_some() && round > self.trader_until {
@@ -1920,8 +1930,8 @@ impl Defense {
         self.bt.wave_begins();
         self.feed();
         self.wave_at = self.bt.round + 1;
-        // a boss's wave holds the next back: it comes after the lull that follows the boss
-        self.next_wave = if kind == Kind::Boss { BOSS_HOLD } else { self.wave_at + r.wave_rounds };
+        // a boss's wave holds the next back — `boss_hold` rounds at most (broken, the lull follows it)
+        self.next_wave = self.wave_at + if kind == Kind::Boss { r.boss_hold } else { r.wave_rounds };
     }
 
     /// How strong wave `n` is, in the class's reference army: the defense's curve (defense.ron), a boss's and an
@@ -2403,7 +2413,7 @@ impl Defense {
         // stay: they may still rise); the feeding chamber and the stomach take theirs first
         if self.run.class == Class::Swarm && !self.trophies.is_empty() {
             let osob = data::osob().name;
-            let bodies: Vec<usize> = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.units[k].t.name == osob).collect();
+            let bodies: Vec<usize> = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.units[k].t.is_army() && self.bt.units[k].t.name == osob).collect();
             let mut paid = 0.0;
             for i in 0..self.trophies.len() {
                 let k = self.trophies[i];
@@ -2562,7 +2572,8 @@ impl Defense {
         self.bands.retain(|b| !done.contains(&b.0));
         self.ranks.retain(|b| !done.contains(&b.0));
         self.bosses();
-        if !done.is_empty() {
+        let broke = !done.is_empty();
+        if broke {
             self.pause = true;
         }
         for n in done {
@@ -2578,8 +2589,13 @@ impl Defense {
             let rich = if self.rich.contains(&act) { r.lull.rich } else { 1 };
             self.pay(((r.wave_bonus + if boss { r.boss_bonus } else if elite { r.boss_bonus / 2 } else { 0 }) * rich) as f32, Src::Waves);
             if boss {
-                // the lull after a boss (as the field is clear): the leader grows on top of its shifts
-                self.growth = self.run.growth_offer();
+                // the lull after a boss (as the field is clear): the leader grows on top of its shifts (a growth not
+                // chosen yet — an earlier boss's — first, this one after it)
+                if self.growth.is_empty() {
+                    self.growth = self.run.growth_offer();
+                } else {
+                    self.grow_more += 1;
+                }
                 self.lull_due = true;
             }
             if self.broken.is_multiple_of(r.trader_every) {
@@ -2597,6 +2613,12 @@ impl Defense {
             }
             self.battle_over(n);
         }
+        // the field clear: the mirage melts with the battle (the next wave brings ghosts of its own)
+        if broke && self.waves.is_empty() {
+            self.bt.melt_ghosts();
+        }
+        // those that left the field alive this round are counted (the away, the golems hauled back): let go
+        self.bt.let_go();
         if self.lull_due && self.waves.is_empty() && self.pending.is_empty() {
             self.begin_lull();
         }
