@@ -118,8 +118,10 @@ pub const S_WEB: u16 = 1 << 9;
 pub const S_SHRED: u16 = 1 << 10;
 pub const S_STALL: u16 = 1 << 11;
 pub const S_HUNGRY: u16 = 1 << 12;
+/// Пир: a body of the Devourer's swarm grown a stage on the field (its own glyph; the Devourer's growth is his sprite).
+pub const S_FED: u16 = 1 << 13;
 /// The glyph of each state, in the order they stand in a row over a head (the worst first).
-pub const STATUS_GLYPHS: [(u16, &str); 13] = [
+pub const STATUS_GLYPHS: [(u16, &str); 14] = [
     (S_HUNGRY, "status/hunger"),
     (S_BURN, "status/burn"),
     (S_STUN, "status/stun"),
@@ -133,6 +135,7 @@ pub const STATUS_GLYPHS: [(u16, &str); 13] = [
     (S_WEB, "status/web"),
     (S_STALL, "status/stall"),
     (S_SHRED, "status/shred"),
+    (S_FED, "status/fed"),
 ];
 
 pub struct Round {
@@ -266,6 +269,7 @@ pub fn states(bt: &Battle) -> Vec<State> {
                 (u.corroded != u32::MAX, S_SHRED),
                 (u.silenced_until >= r && u.silenced_until > 0, S_STALL),
                 (bt.starving(i), S_HUNGRY),
+                (u.growth > 0 && !u.t.has(Trait::Leader), S_FED),
             ] {
                 if on && u.alive {
                     flags |= bit;

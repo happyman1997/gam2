@@ -244,6 +244,16 @@ impl Defense {
         self.bt.marks[0] = [0; crate::model::Artifact::ALL.len()];
         let res = BattleResult { won: true, dead: vec![], kills: 0, foe_kills, eaten, marks };
         self.run.after_wave(&res);
+        // Пир: what the swarm ate on the field is digested with its wave (the body made again as it hatches is not
+        // every body: the larvae, the big ones keep theirs)
+        for u in 0..self.fed.len() {
+            let g = std::mem::take(&mut self.fed[u]);
+            let v = &mut self.bt.units[u];
+            if g > 0 && v.alive {
+                v.t.hp -= g;
+                v.hp = (v.hp - g).max(1);
+            }
+        }
         self.refit_all();
         for k in self.bt.live().collect::<Vec<_>>() {
             let u = &mut self.bt.units[k];

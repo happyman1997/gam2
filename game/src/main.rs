@@ -1664,6 +1664,25 @@ mod finds {
         }
     }
 
+    /// Пир: a body of the Devourer's swarm grown on the field wears a bone over its head, the Devourer none.
+    #[test]
+    fn a_body_fed_at_the_feast_wears_its_bone() {
+        use sim::model::Trait;
+        let mut d = sim::defense::Defense::new(sim::run::Class::Swarm, 2, 73);
+        let of = |lead: bool| (0..d.bt.units.len()).find(|&u| {
+            let v = &d.bt.units[u];
+            v.side == 0 && v.present() && v.t.is_army() && v.t.has(Trait::Leader) == lead
+        });
+        let (body, lead) = (of(false).unwrap(), of(true).unwrap());
+        let st = crate::playback::states(&d.bt);
+        assert_eq!(st[body].flags & crate::playback::S_FED, 0, "hungry yet");
+        d.bt.units[body].growth = 1;
+        d.bt.units[lead].growth = 1;
+        let st = crate::playback::states(&d.bt);
+        assert_ne!(st[body].flags & crate::playback::S_FED, 0, "a bone over a fed head");
+        assert_eq!(st[lead].flags & crate::playback::S_FED, 0, "the Devourer's growth is his sprite");
+    }
+
     /// Everything the battle draws on and over its bodies is baked: each state's glyph, the body fire, every effect a
     /// cast or a blow shows, the Devourer at each stage in each pose, the elite's and the boss's ground, the camp's
     /// scenes; and each module a golem can wear has its layer over each pose its frame is drawn in.

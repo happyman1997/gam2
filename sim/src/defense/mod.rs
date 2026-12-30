@@ -392,6 +392,11 @@ pub struct Defense {
     /// the feeding chamber and the stomach may drag in (`carcasses`). Only these are looked at, not every body the
     /// battle ever had; those risen, eaten whole, taken off or spent leave it as the next round ends.
     dead: Vec<usize>,
+    /// Пир (the Devourer's stomach): the health each body of the swarm has eaten on the field this wave — digested,
+    /// taken off again, as the wave is broken.
+    fed: Vec<i32>,
+    /// Пир: the meals eaten on the field not laid again yet (`FEAST_EGG` of them — a body out of the hive).
+    feast_eggs: u32,
     /// The veins of the field (жилы): a cell, what a mine on it pays a wave.
     pub veins: Vec<(i32, i32, u32)>,
     /// The round the last wave came.
@@ -573,6 +578,8 @@ impl Defense {
             ash: vec![],
             trophies: vec![],
             dead: vec![],
+            fed: vec![],
+            feast_eggs: 0,
             veins: vec![],
             wave_at: 0,
             shop: None,

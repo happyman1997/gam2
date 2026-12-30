@@ -134,7 +134,7 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 
 /// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
 /// another defense.
-pub const SAVE_V: u32 = 7;
+pub const SAVE_V: u32 = 8;
 
 impl Live {
     #[allow(clippy::too_many_arguments)]
@@ -487,9 +487,17 @@ impl Live {
             // how it stands: the one looked at, or one alone in its row
             let who = if ids.contains(&u) { Some(u) } else if ids.len() == 1 { Some(ids[0]) } else { None };
             if let Some(id) = who {
-                let (hp, max) = (rec.state_at(id, f).hp.max(0), rec.units[id].max_hp.max(1));
+                // (its health at most as the battle has it now: a body grown at the feast has more than it came with)
+                let hp = rec.state_at(id, f).hp.max(0);
+                let max = self.d.bt.units.get(id).map_or(rec.units[id].max_hp, |u| u.t.hp).max(hp).max(1);
                 let col = if hp * 3 < max { RED } else if hp * 3 < max * 2 { GOLD } else { INK };
-                it.state = Some((tf("sheet.now", &[("hp", &hp.to_string()), ("max", &max.to_string())]), col));
+                let st = rec.state_at(id, f);
+                let mut now = tf("sheet.now", &[("hp", &hp.to_string()), ("max", &max.to_string())]);
+                // Пир: a body grown on the field says so
+                if st.growth > 0 && !rec.units[id].leader {
+                    now += &tf("sheet.fed", &[("n", &st.growth.to_string())]);
+                }
+                it.state = Some((now, col));
             }
         }
         let title = if foe { t("inspect.enemy") } else { t("army.title") };

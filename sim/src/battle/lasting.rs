@@ -118,6 +118,19 @@ impl Battle {
         self.eat(a);
     }
 
+    /// Пир (the defense, the Devourer's stomach): body `e` eats corpse `k` where it lies and grows a stage, as the
+    /// Devourer does — `gain` health more (healed by as much) and +2 to its blow (`growth`). The corpse is gone: it
+    /// rises no more, no necromancer has it.
+    pub fn feast_on(&mut self, e: usize, k: usize, gain: i32) {
+        self.units[k].spent = true;
+        self.units[k].on_field = false;
+        self.ev(Event::Cast { u: e, kind: Cast::Devour, t: k });
+        let u = &mut self.units[e];
+        u.t.hp += gain;
+        u.hp += gain;
+        u.growth += 1;
+    }
+
     /// `v` infected by side `by` (not the undead); whether it took.
     pub fn infect(&mut self, v: usize, by: u8) -> bool {
         if self.units[v].t.has(Trait::Undead) {

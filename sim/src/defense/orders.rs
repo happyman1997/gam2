@@ -455,6 +455,7 @@ impl Defense {
         self.loot.resize(n, 0.0);
         self.fell.resize(n, 0);
         self.ash.resize(n, false);
+        self.fed.resize(n, 0);
         while self.seen.len() < n {
             let u = self.seen.len();
             let here = self.bt.units[u].present();

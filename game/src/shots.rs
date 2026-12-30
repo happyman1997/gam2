@@ -569,6 +569,46 @@ pub fn defense(demo: Demo, dir: &str) {
         snap(&mut g, dir, &format!("88_def_{tag}_menu"), (400, 470));
         g.def_save = None;
     }
+    // Пир: the Devourer's swarm fed on the field, a bone with its meat over each fed head
+    g.front = String::new();
+    g.new_defense(Class::Swarm, 2);
+    g.pending_def = Some((Class::Swarm, 2, 11));
+    for _ in 0..12 {
+        g.step_fade(0.05);
+    }
+    g.demo.view.speed = 4;
+    let mut seen = 0;
+    for _ in 0..30_000 {
+        g.tick();
+        if !matches!(g.screen, Screen::Defense) {
+            break;
+        }
+        let paused = g.demo.view.paused;
+        // the fed as the frame shows them (the battle runs ahead of the picture)
+        let (rec, f) = (&g.demo.rec, g.demo.view.frame as i32);
+        let fed = (0..rec.units.len()).filter(|&id| !rec.units[id].leader && { let st = rec.state_at(id, f); st.present && st.alive && st.growth > 0 }).count();
+        let l = g.live.as_deref_mut().unwrap();
+        if !paused && l.d.broken >= 4 && fed >= 12 {
+            g.demo.view.paused = true;
+            break;
+        }
+        if paused {
+            if !l.d.growth.is_empty() {
+                let k = l.d.growth[0].clone();
+                l.d_mut().order(sim::defense::Order::Grow { key: k });
+            }
+            l.panel = Panel::None;
+            l.told = None;
+            l.d_mut().bot();
+            l.field = false;
+            g.demo.view.paused = false;
+        } else if l.d.bt.round >= seen + 8 {
+            seen = l.d.bt.round;
+            l.d_mut().bot();
+        }
+    }
+    def_snap(&mut g, dir, "80d_def_swarm_feast", (1500, 200), None);
+    g.live = None;
 }
 
 /// The lull's pages: the deeds (the mouse on the sortie), the sortie and what came of it, the scouting, the workshop

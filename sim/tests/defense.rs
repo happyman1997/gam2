@@ -885,6 +885,114 @@ fn the_psi_spire_muddles_the_spore_pod_infects_the_stomach_feeds() {
     assert_eq!(d.bt.units[dv].meals, meals + 1, "a meal for the Devourer");
 }
 
+/// A cell with no one on the field within 3 of it, and the building `far` more than 8 off: a corpse put there is
+/// nobody's meal but the bodies put beside it.
+fn lonely(d: &Defense, far: Option<usize>) -> (i32, i32) {
+    (2..ZONE - 2).flat_map(|x| (3..27).map(move |y| (x, y))).find(|&(x, y)| {
+        d.bt.units.iter().all(|u| !u.present() || sim::battle::rect_dist(x - 1, y - 1, 3, u.x, u.y, u.fp()) > 3)
+            && far.is_none_or(|b| sim::battle::rect_dist(x, y, 1, d.bt.units[b].x, d.bt.units[b].y, d.bt.units[b].fp()) > 8)
+    }).expect("an empty corner")
+}
+
+/// Two corpses side by side — an enemy's and one of the swarm's own — with a body of the swarm beside each.
+fn a_table(d: &mut Defense, far: Option<usize>) -> ([usize; 2], [usize; 2]) {
+    let (x, y) = lonely(d, far);
+    let foe = d.bt.place(1, sim::data::unit("mechnik"), x, y);
+    let own = d.bt.place(0, sim::data::osob(), x - 1, y);
+    d.bt.hurt(foe, 100_000, sim::model::Dmg::Blunt);
+    d.bt.hurt(own, 100_000, sim::model::Dmg::Blunt);
+    let a = d.bt.place(0, sim::data::osob(), x, y + 1);
+    let b = d.bt.place(0, sim::data::osob(), x - 1, y - 1);
+    ([foe, own], [a, b])
+}
+
+#[test]
+fn the_devourers_swarm_eats_its_fallen_where_they_lie_while_the_stomach_stands() {
+    let base = sim::data::osob().hp;
+    // Пир: each body eats a corpse beside it — the enemy's and its own kind's — and grows a stage: half its health
+    // more, healed by as much
+    let mut d = Defense::new(Class::Swarm, 2, 73);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "zheludok");
+    assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
+    let stomach = d.buildings.last().unwrap().unit;
+    let (dead, bodies) = a_table(&mut d, Some(stomach));
+    d.step();
+    for k in dead {
+        assert!(d.bt.units[k].spent && !d.bt.units[k].on_field, "eaten where it lay: gone, it rises no more");
+    }
+    for b in bodies {
+        let u = &d.bt.units[b];
+        assert_eq!((u.growth, u.t.hp), (1, base + base / 2), "a stage grown");
+        assert_eq!(u.hp, u.t.hp, "healed by as much");
+    }
+    // a stomach of I: a stage a wave, no more
+    let b = bodies[0];
+    let (bx, by) = (d.bt.units[b].x, d.bt.units[b].y);
+    let more = d.bt.place(1, sim::data::unit("mechnik"), bx + 1, by);
+    d.bt.hurt(more, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert!(d.bt.units[more].on_field, "the stomach's level of stages and no more");
+    assert_eq!(d.bt.units[b].growth, 1);
+    // what is eaten is laid again: two meals, a body out of the hive (room made under the limit: the swarm taken off
+    // the field, no corpses left of it)
+    let hatched = |table: bool| {
+        let mut d = Defense::new(Class::Swarm, 2, 79);
+        d.next_wave = u32::MAX;
+        d.run.money = 1000;
+        let (x, y) = free(&d, "zheludok");
+        assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
+        let stomach = d.buildings.last().unwrap().unit;
+        for u in 0..d.bt.units.len() {
+            let v = &d.bt.units[u];
+            if v.side == 0 && v.present() && v.t.is_army() && !v.t.has(Trait::Leader) {
+                d.bt.withdraw(u);
+            }
+        }
+        if table {
+            a_table(&mut d, Some(stomach));
+        }
+        d.step();
+        d.stats.hatched
+    };
+    assert_eq!(hatched(true), hatched(false) + 1, "two meals, one body laid");
+    // no stomach — no feast; nor for the Mother's swarm
+    for leader in [2usize, 0] {
+        let mut d = Defense::new(Class::Swarm, leader, 75);
+        d.next_wave = u32::MAX;
+        let (dead, bodies) = a_table(&mut d, None);
+        d.step();
+        assert!(dead.iter().all(|&k| d.bt.units[k].on_field), "leader {leader}: left lying");
+        assert!(bodies.iter().all(|&b| d.bt.units[b].growth == 0));
+    }
+}
+
+#[test]
+fn the_feast_is_digested_with_its_wave() {
+    let mut d = Defense::new(Class::Swarm, 2, 77);
+    d.run.money = 1000;
+    let (x, y) = free(&d, "zheludok");
+    assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
+    let (mut fed, mut broken) = (false, false);
+    while d.broken < 2 && !d.over && d.bt.round < 600 {
+        let was = d.broken;
+        d.bot();
+        d.step();
+        let osob = sim::data::osob().name;
+        let bodies: Vec<&sim::battle::Unit> = d.bt.units.iter().filter(|u| u.side == 0 && u.present() && u.t.is_army() && !u.t.has(Trait::Leader)).collect();
+        fed |= bodies.iter().any(|u| u.growth > 0);
+        if d.broken > was {
+            broken = true;
+            assert!(bodies.iter().all(|u| u.growth == 0), "a wave broken: the stages gone");
+            let hp: Vec<i32> = bodies.iter().filter(|u| u.t.name == osob).map(|u| u.t.hp).collect();
+            assert!(hp.windows(2).all(|w| w[0] == w[1]), "every body made again as it hatches: {hp:?}");
+            assert!(bodies.iter().all(|u| u.hp <= u.t.hp));
+        }
+    }
+    assert!(fed && broken, "the swarm fed on the field and a wave was broken: {fed} {broken}");
+}
+
 #[test]
 fn the_tesla_tower_is_a_node_of_the_inventors_net() {
     let mut d = Defense::with_log(Class::Foundry, 1, 67);

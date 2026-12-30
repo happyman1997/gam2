@@ -1,7 +1,7 @@
 """The battle's own pieces that the tech demo lacked, baked into game/assets next to demo_bake's: the ground of an
 ordinary fight, an elite's and a boss's (tools/sprites/battle_ground.py), the state glyphs over
 the heads (the concept's set, tools/sprites/swarm_status.py, and the states it had no glyph for: burning, stunned,
-the Hive Mind's mark, blinded, hooked by the Puppeteer, the starving Devourer) and the flames on a burning body
+the Hive Mind's mark, blinded, hooked by the Puppeteer, the starving Devourer, a body fed at the feast) and the flames on a burning body
 (the concept's running torches, tools/sprites/swarm_fire.py).
 
 demo_bake.main calls bake(MANIFEST); run alone it updates the assets already baked:
@@ -72,12 +72,18 @@ NEW = {
                "oRkWkWkRo",
                "oRRRRRRRo",
                ".ooooooo."],
+    # Пир: a body of the Devourer's swarm that has eaten on the field — a bone with the meat still on it
+    "fed": [".oo...oo.",
+            "oSSoooSSo",
+            ".oSRRRSo.",
+            "oSSoooSSo",
+            ".oo...oo."],
 }
 GLYPHS = dict(ST.GLYPHS, **NEW)
 # what the engine shows (game/src/playback.rs STATUS_GLYPHS) and its name for the Alt mode
 STATUS = {"hunger": "Голод", "burn": "Горит", "stun": "Оглушён", "fear": "Испуг", "mark": "Метка Разума",
           "hook": "Зацеплен", "infected": "Заражён", "poison": "Яд", "blind": "Ослеплён", "glued": "Склеен",
-          "web": "В паутине", "stall": "Сбой", "shred": "Броня разъедена"}
+          "web": "В паутине", "stall": "Сбой", "shred": "Броня разъедена", "fed": "Сыт"}
 # drawn twice the concept's size: on the field a glyph of 9 art pixels reads as a speck behind the numbers
 Z = 2
 CELL = 12 * Z

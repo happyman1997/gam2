@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// Пир: the meals eaten on the field that lay one body of the swarm (every second: with every one, twice the hive's own
+/// bodies, the Mother's way, not the Devourer's).
+const FEAST_EGG: u32 = 2;
+
 impl Defense {
     /// The base makes the army: the fallen come back, the Foundry casts, the swarm hatches.
     pub(super) fn produce(&mut self) {
@@ -533,6 +537,10 @@ impl Defense {
                 _ => {}
             }
         }
+        // Пир: the Devourer's swarm eats its fallen where they lie (before the gnawing: a corpse eaten is gnawed too)
+        if self.leader() == "pozhiratel" {
+            self.banquet();
+        }
         // the swarm gnaws the carcasses: a body beside a fallen enemy takes its trophies — `gnaw` of them (the bones
         // stay: they may still rise); the feeding chamber and the stomach take theirs first
         if self.run.class == Class::Swarm && !self.trophies.is_empty() {
@@ -572,5 +580,55 @@ impl Defense {
                 }
             }
         }
+    }
+
+    /// Пир (the Devourer's stomach, his law of the base): while it stands, his swarm eats the fallen where they lie —
+    /// a body beside a corpse (an enemy's, or one of its own) eats it and grows a stage, as he does: half its health
+    /// more, healed by as much, +2 to its blow; as many stages as the stomach's level, till the wave is broken. What
+    /// is eaten is laid again: every `FEAST_EGG` meals a body out of the hive, under the limit. The corpse is gone: it
+    /// rises no more, the necromancer has it not; an enemy's trophies on it are paid as gnawed.
+    /// (His growth was his alone: his swarm held the fewest waves of the four, its bodies falling faster than the hive
+    /// hatched them — through a wave it stood at two thirds of its limit, the Mother's at five sixths. A body ate
+    /// about once before it fell, so the stages alone held a tenth more waves; laid again, the meals a fifth.)
+    fn banquet(&mut self) {
+        let Some(stages) = self.standing("zheludok") else { return };
+        // the corpses by the cells they lie on
+        let mut at: std::collections::HashMap<(i32, i32), usize> = std::collections::HashMap::new();
+        for &k in &self.dead {
+            if self.bt.corpse(k) {
+                let v = &self.bt.units[k];
+                for dx in 0..v.fp() {
+                    for dy in 0..v.fp() {
+                        at.entry((v.x + dx, v.y + dy)).or_insert(k);
+                    }
+                }
+            }
+        }
+        if at.is_empty() {
+            return;
+        }
+        let eaters: Vec<usize> = self.bt.live().filter(|&k| {
+            let u = &self.bt.units[k];
+            u.side == 0 && u.present() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Thrall) && u.growth < stages
+        }).collect();
+        let (mut paid, mut meals) = (0.0, 0);
+        for e in eaters {
+            let (x, y, f) = (self.bt.units[e].x, self.bt.units[e].y, self.bt.units[e].fp());
+            let meal = (x - 1..=x + f).flat_map(|cx| (y - 1..=y + f).map(move |cy| (cx, cy))).find_map(|c| at.get(&c).copied().filter(|&k| self.bt.corpse(k)));
+            let Some(k) = meal else { continue };
+            paid += std::mem::take(&mut self.loot[k]) * data::defense().gnaw;
+            // half of its own health a stage, not of what it has eaten already
+            let gain = ((self.bt.units[e].t.hp - self.fed[e]) / 2).max(1);
+            self.fed[e] += gain;
+            self.bt.feast_on(e, k, gain);
+            meals += 1;
+        }
+        self.pay(paid, Src::Loot);
+        // laid again: past the limit, no more than one body waits
+        self.feast_eggs += meals;
+        while self.feast_eggs >= FEAST_EGG && self.swarm_points() < self.run.limit() && self.hatch_one().is_some() {
+            self.feast_eggs -= FEAST_EGG;
+        }
+        self.feast_eggs = self.feast_eggs.min(FEAST_EGG);
     }
 }
