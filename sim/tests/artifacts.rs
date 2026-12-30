@@ -4,7 +4,7 @@
 use sim::battle::{Battle, Cast, Event, OIL};
 use sim::data::*;
 use sim::model::{Artifact, Pair, Template, Trait};
-use sim::run::{BattleResult, Class, Reward, Run};
+use sim::run::{BattleResult, Class, Run};
 
 fn still(mut t: Template) -> Template {
     t.speed = 0;
@@ -44,18 +44,15 @@ fn an_artifact_wakes_from_what_it_did() {
     r.artifacts.push(Artifact::Kolokol);
     let need = r.wake_need(Artifact::Kolokol);
     assert!(need > 1);
-    let node = r.path[0].clone();
     let mut marks = vec![0; Artifact::ALL.len()];
     marks[Artifact::Kolokol.idx()] = need - 1;
-    let spoils = r.after_battle(&node, &BattleResult { won: true, marks: marks.clone(), ..Default::default() });
+    let woke = r.after_wave(&BattleResult { won: true, marks: marks.clone(), ..Default::default() });
     assert!(!r.awake(Artifact::Kolokol), "awoke short of its count");
-    assert!(!spoils.iter().any(|x| matches!(x, Reward::Awoke(_))));
-    r.fork();
-    let node = r.path[0].clone();
+    assert!(woke.is_empty());
     marks[Artifact::Kolokol.idx()] = 1;
-    let spoils = r.after_battle(&node, &BattleResult { won: true, marks, ..Default::default() });
+    let woke = r.after_wave(&BattleResult { won: true, marks, ..Default::default() });
     assert!(r.awake(Artifact::Kolokol), "did not wake at its count");
-    assert!(spoils.iter().any(|x| matches!(x, Reward::Awoke(Artifact::Kolokol))), "its awakening not among the spoils");
+    assert_eq!(woke, vec![Artifact::Kolokol], "its awakening not told");
     let lead = r.army.iter().find(|m| r.is_leader(m)).unwrap();
     assert!(r.body(lead).has(Trait::Awake { a: Artifact::Kolokol }), "the leader's bell not awoken");
     // an artifact not carried counts nothing

@@ -403,7 +403,8 @@ impl Ui {
             sparks(cv, self.t, x + 44 + w - 14, y + 6, 7, k, 3);
             sparks(cv, self.t, x + 62, y + h - 4, 5, k, 9);
         }
-        let font = &a.fonts["title16"];
+        // the words in the plate's face: too long for the title font, in the text font
+        let font = if a.fonts["title16"].width(label) <= w - 32 { &a.fonts["title16"] } else { &a.fonts["text16"] };
         let col = if on { [255, 222, 150] } else { [120, 112, 104] };
         font.draw_grad(cv, label, x + 44 + w / 2, y + h / 2 - 9, col, if on { [176, 120, 50] } else { [80, 74, 70] }, EDGE, Align::Center, 1.0);
         let hit = on && self.clicked(r);
@@ -455,6 +456,7 @@ impl Ui {
             let g = if kind == "acid" { [150, 230, 60] } else { [200, 160, 255] };
             cv.glow(r.cx() as f32, r.cy() as f32, r.w as f32 * 0.55, g, 0.14 * k);
         }
+        let big = big && a.fonts["title16"].width(label) <= r.w - 40;
         let (font, dy) = if big { (&a.fonts["title16"], 9) } else { (&a.fonts["text16"], 9) };
         let col = match kind {
             "acid" => ACID2,

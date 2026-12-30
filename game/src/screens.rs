@@ -1,25 +1,21 @@
-//! How each screen looks and what its controls do (the states are game.rs). The layouts follow the mockups
-//! (docs/ART.md: the menu, the class, the leader, the camp, the trader…); the screens between battles take their
-//! shape from the genre's way — the spoils a column of rows to take one by one, a find a choice of three cards with a
-//! way to pass, the trader a counter of goods with their prices under them, an event a picture and a choice — but
-//! are built of the game's own forge iron and brass (the Foundry) or chitin and acid (the swarm).
+//! How each screen looks and what its controls do (the states are game.rs): the menu, the class, the leader, the map
+//! of the frontiers, and the overlays over any screen (the pause, the settings, the army, the help, the hints); the
+//! pieces the defense's screens share (a find's card, the growth's card, an event's picture, the workshop). The
+//! layouts follow the mockups (docs/ART.md), built of the game's own forge iron and brass (the Foundry) or chitin and
+//! acid (the swarm).
 //!
-//! A screen draws itself and answers its controls in one go (ui.rs); what a control does to the run is an `Act`,
-//! applied when the frame is drawn.
+//! A screen draws itself and answers its controls in one go (ui.rs); what a control does is an `Act`, applied when
+//! the frame is drawn.
 
 use crate::assets::{Align, Assets};
-use crate::game::{Ask, CampStage, From, Game, Overlay, Screen, Targeting};
+use crate::game::{Ask, Game, Overlay, Screen};
 use crate::gfx::Image;
 use crate::text::{t, t_of, tf};
 use crate::ui::{self, cell, At, heading, para, plate, text, Key, Rect, Ui, ACID, ACID2, BLUE, BRASS, EDGE, GOLD, INK, MUTED, PALE, RED, TITLE_F, TITLE_S, VIOLET};
 use sim::model::{Ability, Dmg, Template};
-use sim::run::{form_of, Artifact, Burden, Class, Effect, Find, Kind, Offer, Pair, Reward, Run, Target, FIGHTS};
+use sim::run::{Artifact, Burden, Class, Effect, Find, Offer, Pair, Run};
 
 pub enum Act {
-    NewRun,
-    /// A run of old saved taken up again (the tests walk its screens).
-    #[cfg_attr(not(test), allow(dead_code))]
-    Continue,
     /// The defense put away taken up again.
     ContinueDefense,
     Settings,
@@ -32,9 +28,6 @@ pub enum Act {
     ToClass,
     ToLeaders(Class),
     ToMenu,
-    /// A run of old begun (the tests walk its screens; stage 4 takes them up again for the lull and the sorties).
-    #[cfg_attr(not(test), allow(dead_code))]
-    StartRun(Class, usize),
     /// The defense begun for a class's leader on the frontier chosen (`Game::front`; the map starts it).
     StartDefense(Class, usize),
     /// The map of the frontiers for a class's leader; a frontier on it chosen; back to the leaders.
@@ -45,11 +38,6 @@ pub enum Act {
     /// The way the next defense goes by (none: without).
     PickWay(Option<String>),
     BackToLeaders(Class, usize),
-    Road(usize),
-    Take(usize),
-    OpenFind(usize),
-    /// The camp's workshop opened (the Foundry).
-    Workshop,
     /// A roster opened to look at: its title, its rows, the row picked first.
     Inspect(String, Vec<SheetItem>, usize),
     /// The help opened; its page turned.
@@ -65,35 +53,11 @@ pub enum Act {
     ArmyScroll(i32),
     /// The picked body's sheet scrolled (lines).
     SheetScroll(i32),
-    /// A cell of a golem clicked in the workshop: (member, cell).
-    Socket(usize, usize),
-    Pick(usize, Option<usize>),
-    LeaveRewards,
-    BuyOffer(usize),
-    BuyArtifact(usize),
-    BuyService,
-    LeaveStop,
-    /// The trader: the goods drawn anew; the stall turned to selling and back; an artifact of the army sold (its
-    /// index); a mutation digested (its index in `Run::mutations`); the whetting begun (a golem to pick).
-    Reroll,
-    SellMode,
-    Sell(usize),
-    Digest(usize),
-    Whet,
-    EventChoose(usize),
-    /// The event's outcome read: on to its ambush, its spoils, or the next fork.
-    LeaveEvent,
-    CampRest,
-    CampUp,
-    CampPick(usize),
-    CampBack,
-    Place(Target),
-    CancelTarget,
-    CloseFind,
     Resume,
     Army,
     CloseOverlay,
-    /// A slider of the loudness (0 — the whole game's, 1 — the battle's, 2 — the interface's) a notch up or down.
+    /// A slider of the loudness (0 — the whole game's, 1 — the music's, 2 — the battle's, 3 — the interface's) a
+    /// notch up or down.
     Volume(u8, i32),
     Fullscreen,
     Camera,
@@ -103,11 +67,6 @@ pub enum Act {
     Hints,
     /// The next language there are words for.
     Lang,
-}
-
-/// A find that goes onto the whole swarm at once (a found mutation): no place to choose.
-fn whole_swarm(run: &Run, o: &Offer) -> bool {
-    matches!(o.find, Find::Mutation(_)) && matches!(run.targets(o).as_slice(), [sim::run::Target::Form(f)] if f == sim::run::SWARM)
 }
 
 fn cols(c: Class) -> ([u8; 3], [u8; 3]) {
@@ -185,28 +144,6 @@ pub(crate) fn artifact_tip(run: &Run, art: Artifact) -> Vec<(String, [u8; 3])> {
         v.push((t("art.tip.pair.hidden"), PALE));
     }
     v
-}
-
-/// An artifact in a socket of the top: awoken — the awoken socket; not yet — a thin bar under it, how far it is.
-fn artifact_socket(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, art: Artifact, x: i32, y: i32) {
-    let cls = run.class;
-    let woke = run.awake(art);
-    let sock = match (cls, woke) {
-        (Class::Foundry, false) => "foundry/artifact_socket_normal",
-        (Class::Foundry, true) => "foundry/artifact_socket_awake",
-        (Class::Swarm, false) => "swarm/artifact_cell_normal",
-        (Class::Swarm, true) => "swarm/artifact_cell_awake",
-    };
-    ui.put(cv, a, sock, x, y, 1.0);
-    artifact_icon(ui, cv, a, art, x + if cls == Class::Foundry { 6 } else { 8 }, y + 6, 1);
-    if !woke {
-        let need = run.wake_need(art).max(1);
-        let w = (run.wake_have(art).min(need) * 20 / need) as i32;
-        cv.fill(x + 4, y + 30, 20, 2, [16, 12, 16, 220]);
-        if w > 0 {
-            cv.fill(x + 4, y + 30, w, 2, [GOLD[0], GOLD[1], GOLD[2], 255]);
-        }
-    }
 }
 
 /// What an ability is called (a module's name, a trait's).
@@ -292,30 +229,6 @@ fn organs(ui: &mut Ui, cv: &mut Image, a: &Assets, t: &Template, key: &str, gx: 
     }
 }
 
-/// How tall a body's small battle sprite stands over its feet.
-fn small_height(a: &Assets, t: &Template) -> i32 {
-    let n = &crate::render::look(&t.name, &t.mods);
-    [format!("{n}_{}_idle", t.size), format!("{n}_1_idle"), format!("{n}_idle")].iter().find_map(|k| a.sprites.get(k)).map_or(0, |s| s.oy)
-}
-
-/// Where the j-th of n groups of an enemy army stands in a road card's scene (w × h): up to four in one row, more in two
-/// rows set far enough apart that the tallest body (`tall` over its feet) of the back row does not stand over the front
-/// one's heads, nor above the scene.
-fn scene_spot(j: i32, n: i32, w: i32, h: i32, tall: i32) -> (i32, i32) {
-    let cols_n = if n <= 4 { n.max(1) } else { (n + 1) / 2 };
-    let rows_n = (n + cols_n - 1) / cols_n;
-    let (col, row) = (j % cols_n, j / cols_n);
-    let gx = (col * 2 + 1) * w / (cols_n * 2) + if row % 2 == 1 { w / (cols_n * 4) } else { 0 };
-    let gy = if rows_n == 1 {
-        (tall + 10).clamp(h * 3 / 4, h - 10)
-    } else {
-        let front = h - 12;
-        let back = (front - (h - 12) / 2).max(tall.min(h / 2) + 4);
-        if row == 0 { back } else { front }
-    };
-    (gx, gy)
-}
-
 /// A small battle sprite of a body (for a strip of the army, an enemy line-up).
 pub(crate) fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, flip: bool, dark: bool) {
     let n = &crate::render::look(&t.name, &t.mods);
@@ -342,19 +255,6 @@ pub(crate) fn small(cv: &mut Image, a: &Assets, t: &Template, gx: i32, gy: i32, 
             return;
         }
     }
-}
-
-/// Bodies grouped by name: (template, how many).
-fn groups(ts: &[Template]) -> Vec<(Template, usize)> {
-    let mut out: Vec<(Template, usize)> = vec![];
-    for t in ts {
-        if let Some(g) = out.iter_mut().find(|(x, _)| x.name == t.name && x.size == t.size) {
-            g.1 += 1;
-        } else {
-            out.push((t.clone(), 1));
-        }
-    }
-    out
 }
 
 fn hit_text(u: &Template) -> String {
@@ -465,6 +365,8 @@ pub(crate) fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id:
             let need: u32 = o.units.iter().map(Run::lead_cost).sum();
             let free = run.lead_cap().saturating_sub(run.lead_used());
             let note = tf("find.no_lead", &[("n", &need), ("free", &free)]);
+            // over the card's last line (its abilities): what it lacks matters more
+            cv.fill(r.x + 6, r.y + r.h - 28, r.w - 12, 20, [14, 10, 12, 245]);
             text(cv, a, &note, r.cx(), r.y + r.h - 26, [230, 120, 90], Align::Center);
         }
         return (res.0, res.1 && fits);
@@ -630,129 +532,10 @@ fn growth_icon(key: &str) -> Option<&'static str> {
     })
 }
 
-/// What a body carries, as a row of small icons along its card's foot: a golem's modules (and its free cells as
-/// empty sockets), a breed's mutations.
-fn marks(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, r: Rect, m: &sim::run::Member) {
-    let mut icons: Vec<String> = vec![];
-    let mut empty = 0;
-    match run.class {
-        Class::Foundry => {
-            if m.t.golem || !m.mods.is_empty() {
-                icons.extend(m.mods.iter().map(|k| format!("module/{k}")));
-                empty = run.cells(m).saturating_sub(m.mods.len());
-            }
-        }
-        Class::Swarm => {
-            let lead = run.is_leader(m);
-            icons.extend(run.mutations.iter().filter(|(k, _)| sim::data::mutation(k).is_some_and(|mu| mu.personal == lead)).map(|(k, _)| format!("swarm/{k}")));
-        }
-    }
-    let n = (icons.len() + empty) as i32;
-    if n == 0 {
-        return;
-    }
-    // along the card's top-left (its count stands at the top-right)
-    let x0 = r.x + 8;
-    let y = r.y + 7;
-    let rim = if run.class == Class::Foundry { [150, 118, 64, 255] } else { [110, 90, 130, 255] };
-    for (i, key) in icons.iter().enumerate() {
-        let x = x0 + i as i32 * 19;
-        cv.fill(x - 1, y - 1, 18, 18, rim);
-        cv.fill(x, y, 16, 16, [12, 9, 14, 255]);
-        ui.icon(cv, a, key, x, y, 1, 1.0);
-        // a module above level I: a gold dot for each level under it
-        if run.class == Class::Foundry && m.level(i) > 1 {
-            for p in 0..m.level(i) as i32 {
-                cv.fill(x + 2 + p * 5, y + 18, 3, 3, [255, 200, 90, 255]);
-            }
-        }
-    }
-    // a free cell: an empty socket with its rim
-    for j in 0..empty as i32 {
-        let x = x0 + (icons.len() as i32 + j) * 19;
-        cv.fill(x - 1, y - 1, 18, 18, [70, 60, 52, 255]);
-        cv.fill(x, y, 16, 16, [12, 9, 14, 255]);
-        cv.fill(x + 6, y + 6, 4, 4, [44, 38, 46, 255]);
-    }
-    // a core other than the cast one: last, in a blue rim
-    if run.class == Class::Foundry && m.t.golem && !m.core.is_empty() {
-        let x = x0 + n * 19 + 4;
-        cv.fill(x - 1, y - 1, 18, 18, CORE_RIM);
-        cv.fill(x, y, 16, 16, [12, 9, 14, 255]);
-        ui.icon(cv, a, &format!("module/{}", m.core), x, y, 1, 1.0);
-    }
-}
-
 /// A core's socket rim: steel blue, apart from the cells' brass.
 const CORE_RIM: [u8; 4] = [96, 130, 170, 255];
 /// The workshop's held «cell» that is a golem's core.
 pub const CORE: usize = usize::MAX;
-
-/// Where a module or a mutation goes: the golems it fits (with their cells) or the breeds (a body of each, how
-/// many), over the dimmed screen; Esc or «Назад» gives it up.
-fn target_overlay(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, tg: &Targeting) -> Option<Act> {
-    let cls = run.class;
-    cv.fill(0, 44, 960, 424, [6, 4, 8, 236]);
-    let (icon, key) = part_icon(&tg.offer)?;
-    let (title, sub) = match tg.offer.find {
-        Find::Module(_) => ("target.module", "target.sub.module"),
-        Find::Raise => ("target.whet", "target.sub.whet"),
-        _ => ("target.mutation", "target.sub.mutation"),
-    };
-    heading(cv, a, &t(title), 480, 56, 24, cols(cls), Align::Center);
-    let name = t(&format!("find.{key}"));
-    let line = tf(sub, &[("name", &name)]);
-    let w = a.fonts["text16"].width(&line);
-    ui.icon(cv, a, &icon, 480 - w / 2 - 40, 84, 2, 1.0);
-    text(cv, a, &line, 480, 92, INK, Align::Center);
-    let mut act = None;
-    let targets = run.targets(&tg.offer);
-    let (cw, ch, gap) = (140, 196, 12);
-    let per = 6;
-    let n = targets.len().min(12) as i32;
-    let x0 = (960 - n.min(per) * cw - (n.min(per) - 1) * gap) / 2;
-    for (j, to) in targets.iter().enumerate().take(12) {
-        let (col, row) = (j as i32 % per, j as i32 / per);
-        let r = Rect::new(x0 + col * (cw + gap), 118 + row * (ch + gap) + ui.rise_from(ui.opened, j), cw, ch);
-        let (m, count) = match to {
-            Target::Member(i) => (&run.army[*i], 1),
-            Target::Form(f) => {
-                let ms: Vec<&sim::run::Member> = run.army.iter().filter(|m| form_of(&m.t) == f && !run.is_leader(m)).collect();
-                let pick = ms.iter().find(|m| m.t.name.contains("рабоч")).or(ms.first()).copied();
-                match pick {
-                    Some(m) => (m, ms.len()),
-                    None => continue,
-                }
-            }
-        };
-        let body = run.body(m);
-        let (_, hit) = unit_card(ui, cv, a, cls, &format!("tgt{j}"), r, &body, count, if m.broken { "broken" } else { "normal" }, true);
-        marks(ui, cv, a, run, r, m);
-        // the module on it already: taken again, it goes a level up
-        if let (Target::Member(i), Find::Module(k)) = (to, &tg.offer.find) {
-            if run.raises(*i, k) {
-                let lv = m.mods.iter().position(|x| x == k).map(|p| m.level(p) + 1).unwrap_or(2);
-                text(cv, a, &tf("target.raise", &[("n", &t(&format!("lvl.{lv}")))]), r.cx(), r.y + r.h + 6, GOLD, Align::Center);
-            }
-        }
-        // the whetting: which of its modules goes up, to what
-        if let (Target::Member(_), Find::Raise) = (to, &tg.offer.find) {
-            if let Some(j) = (0..m.mods.len()).filter(|&j| m.level(j) < sim::run::MAX_LEVEL).min_by_key(|&j| m.level(j)) {
-                let line = format!("{} {}", t(&format!("find.{}", m.mods[j])), t(&format!("lvl.{}", m.level(j) + 1)));
-                for (k, l) in a.fonts["text16"].wrap(&line, cw + 10).into_iter().take(2).enumerate() {
-                    text(cv, a, &l, r.cx(), r.y + r.h + 6 + 18 * k as i32, GOLD, Align::Center);
-                }
-            }
-        }
-        if hit || ui.key(Key::Digit(j as u8 + 1)) {
-            act = Some(Act::Place(to.clone()));
-        }
-    }
-    if ui.minor(cv, a, cls, "tgtback", 410, 420, &t("back"), true) {
-        act = Some(Act::CancelTarget);
-    }
-    act
-}
 
 /// A price under a good: the brass tag (the Foundry) or an amber chip (the swarm), the currency's glyph, the
 /// number — red when it can't be paid.
@@ -779,85 +562,6 @@ pub(crate) fn sold_stamp(ui: &mut Ui, cv: &mut Image, a: &Assets, r: Rect) {
 }
 
 // ---------------------------------------------------------------- the chrome of the run's screens
-
-/// The top: the class's wing across the whole canvas with the screen's name at its left; the currency, the battle we
-/// are at, the artifacts pressed to its right. The layout is left in the middle again.
-fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, title: &str, sub: &str) {
-    let cls = run.class;
-    ui.at(cv, At::TopLeft);
-    match cls {
-        Class::Foundry => ui.piece(cv, a, "foundry/wing", Rect::new(0, 0, cv.w, 44), 1.0),
-        Class::Swarm => crate::render::across(cv, a, "swarm/wing", 0),
-    }
-    let w = a.fonts["title24"].width(title);
-    heading(cv, a, title, 16, 8, 24, cols(cls), Align::Left);
-    if !sub.is_empty() {
-        let sc = if cls == Class::Foundry { [255, 170, 80] } else { ACID };
-        text(cv, a, sub, 16 + w + 18, 14, sc, Align::Left);
-    }
-    // the artifacts from the right edge, then the battle number, then the currency
-    // many of them draw closer, so the bar keeps its room
-    ui.at(cv, At::TopRight);
-    let n = run.artifacts.len() as i32;
-    let step = if n > 8 { 24 } else { 32 };
-    let mut x = 948 - n * step - (32 - step);
-    for (i, art) in run.artifacts.iter().enumerate() {
-        let sx = x + i as i32 * step;
-        artifact_socket(ui, cv, a, run, *art, sx, 6);
-        let r = Rect::new(sx, 6, step.min(28), 28);
-        if ui.hot(&format!("art{i}"), r).0 {
-            ui.tooltip(artifact_tip(run, *art));
-        }
-    }
-    x -= 16;
-    // Heat and the curses: a flame with the level (and a mark for each curse), what weighs on the run under the mouse
-    let burdens = run.burdens();
-    if !burdens.is_empty() {
-        let label = if run.heat > 0 { roman(run.heat) } else { String::new() };
-        let curses = run.curses.len() as i32;
-        let w = 22 + a.fonts["title16"].width(&label) + curses * 10;
-        let r = Rect::new(x - w, 8, w, 28);
-        ui.icon(cv, a, "glyph/огонь", r.x, 12, 2, 1.0);
-        a.fonts["title16"].draw(cv, &label, r.x + 20, 13, [255, 140, 70], Some(EDGE), Align::Left, 1.0);
-        for k in 0..curses {
-            let cx = r.x + r.w - 8 - k * 10;
-            cv.fill(cx, 16, 6, 12, [150, 60, 200, 255]);
-            cv.fill(cx + 1, 17, 4, 4, [220, 160, 255, 255]);
-        }
-        if ui.hot("burdens", r).0 {
-            ui.tooltip(burden_tip(run.heat, &run.curses));
-        }
-        x -= w + 18;
-    }
-    let fight = tf("bar.fight", &[("n", &run.next_fight().min(FIGHTS)), ("all", &FIGHTS)]);
-    text(cv, a, &fight, x, 14, MUTED, Align::Right);
-    x -= a.fonts["text16"].width(&fight) + 22;
-    // what holds the army's size: the Foundry's leadership, the swarm's limit — used of all
-    let (key, used, cap) = match cls {
-        Class::Foundry => ("bar.lead", run.lead_used(), run.lead_cap()),
-        Class::Swarm => ("bar.limit", run.points_used(), run.limit()),
-    };
-    let held = tf(key, &[("n", &used), ("all", &cap)]);
-    text(cv, a, &held, x, 14, if used >= cap { GOLD } else { MUTED }, Align::Right);
-    let r = Rect::new(x - a.fonts["text16"].width(&held), 8, a.fonts["text16"].width(&held), 28);
-    if ui.hot("held", r).0 {
-        ui.tooltip(vec![(t(&format!("{key}.tip")), INK)]);
-    }
-    x -= a.fonts["text16"].width(&held) + 22;
-    let m = run.money.to_string();
-    a.fonts["title16"].draw(cv, &m, x, 13, GOLD, Some(EDGE), Align::Right, 1.0);
-    ui.money_at = (x - a.fonts["title16"].width(&m) / 2 + ui.ox, 30 + ui.oy);
-    x -= a.fonts["title16"].width(&m) + 26;
-    ui.icon(cv, a, currency_icon(cls), x, 12, 2, 1.0);
-    let r = Rect::new(x, 8, 26 + a.fonts["title16"].width(&m), 28);
-    if ui.hot("money", r).0 {
-        ui.tooltip(vec![(t(&format!("cur.{}", ci(cls))), GOLD)]);
-    }
-    ui.at(cv, At::Middle);
-}
-
-/// A tooltip's lines, each with its colour.
-type Tip = Vec<(String, [u8; 3])>;
 
 /// A number in Roman figures (the levels of Heat, up to 8).
 pub fn roman(n: u8) -> String {
@@ -902,84 +606,6 @@ pub(crate) fn on_sill<R>(ui: &mut Ui, cv: &mut Image, at: At, f: impl FnOnce(&mu
     let r = f(ui, cv);
     ui.at(cv, At::Middle);
     r
-}
-
-/// The space between the wing and the sill darkened across the whole canvas (a find or a choice over the screen).
-fn shade_between(cv: &mut Image, c: [u8; 4]) {
-    let (x, y, w, h) = cv.all();
-    cv.fill(x, y + 44, w, h - 44 - 72, c);
-}
-
-/// A rectangle as wide as the layout (0..960) grown to the whole canvas's width.
-fn widen(ui: &Ui, r: Rect) -> Rect {
-    Rect::new(r.x - ui.ox, r.y, r.w + ui.cw - crate::render::W, r.h)
-}
-
-/// The run's fifteen battles as a line of studs: the won ones lit, the next one glowing, the bosses crowned.
-fn progress(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, y: i32) {
-    let (x0, x1) = (250, 710);
-    let lit = if run.class == Class::Foundry { [240, 180, 90, 255] } else { [160, 236, 70, 255] };
-    cv.fill(x0, y, x1 - x0, 2, [40, 34, 42, 255]);
-    for i in 0..FIGHTS {
-        let x = x0 + (i as i32) * (x1 - x0) / (FIGHTS as i32 - 1);
-        let n = i + 1;
-        let done = n <= run.fight;
-        let next = n == run.next_fight();
-        let boss = n % sim::run::BOSS_EVERY == 0;
-        let r = if boss { 6 } else { 4 };
-        cv.fill(x - r - 1, y - r, 2 * r + 3, 2 * r + 2, [14, 10, 16, 255]);
-        let c = if done { lit } else if next { [255, 240, 200, 255] } else { [70, 62, 76, 255] };
-        cv.fill(x - r, y - r + 1, 2 * r + 1, 2 * r, c);
-        if next {
-            let k = 0.5 + 0.5 * (ui.t * 4.0).sin();
-            cv.glow(x as f32, y as f32, 14.0, [lit[0], lit[1], lit[2]], 0.35 * k + 0.1);
-        }
-        if boss {
-            let crown = if run.class == Class::Foundry { "foundry/crown" } else { "swarm/crown" };
-            ui.put(cv, a, crown, x - 13, y - 30, if done || next { 1.0 } else { 0.55 });
-        }
-    }
-}
-
-/// The army in a row of small bodies (the broken dark), on the sill.
-fn army_strip(cv: &mut Image, a: &Assets, run: &Run, x: i32, y: i32, w: i32) {
-    // drawn on its own strip, so a big body (the Queen) does not stand over the sill's rim
-    let top = y - 50;
-    let mut strip = Image::clear(w, 70);
-    army_strip_on(&mut strip, a, run, 0, y - top, w);
-    cv.blit(&strip, x, top, false, 1.0);
-}
-
-fn army_strip_on(cv: &mut Image, a: &Assets, run: &Run, x: i32, y: i32, w: i32) {
-    let mut gs: Vec<(Template, usize, bool)> = vec![];
-    for m in &run.army {
-        if let Some(g) = gs.iter_mut().find(|(t, _, b)| t.name == m.t.name && t.size == m.t.size && *b == m.broken) {
-            g.1 += 1;
-        } else {
-            gs.push((m.t.clone(), 1, m.broken));
-        }
-    }
-    let mut cx = x;
-    for (t, n, broken) in gs {
-        let wide = if t.size >= 5 { 54 } else if t.size >= 3 { 40 } else { 30 };
-        if cx + wide > x + w {
-            break;
-        }
-        small(cv, a, &t, cx + wide / 2, y, false, broken);
-        if n > 1 {
-            a.fonts["text16"].draw(cv, &format!("×{n}"), cx + wide / 2, y + 2, GOLD, Some(EDGE), Align::Center, 1.0);
-        }
-        cx += wide + 6;
-    }
-}
-
-/// A little scene drawn at 1× on its own picture and shown k times larger (a vignette: the bodies as the
-/// battle's camera would show them up close), cut to its frame.
-fn vignette(cv: &mut Image, r: Rect, k: i32, draw: impl FnOnce(&mut Image)) {
-    let mut sc = Image::new(r.w / k, r.h / k);
-    draw(&mut sc);
-    let big = if k == 1 { sc } else { sc.scaled(k) };
-    cv.blit(&big, r.x, r.y, false, 1.0);
 }
 
 impl Game {
@@ -1042,7 +668,7 @@ impl Game {
     /// The interface (the window's upper layer): the screen, the overlays over it, a tooltip over all.
     pub fn draw_ui(&mut self, cv: &mut Image) {
         // a first-time hint about the screen comes up over it, once
-        if self.settings.hints && self.overlays.is_empty() && self.next.is_none() && self.targeting.is_none() && self.fade < 0.05 {
+        if self.settings.hints && self.overlays.is_empty() && self.next.is_none() && self.fade < 0.05 {
             if let Some(h) = self.hint_here() {
                 if self.settings.hints_seen & (1 << h) == 0 {
                     self.overlays.push(Overlay::Hint(h));
@@ -1051,8 +677,8 @@ impl Game {
             }
         }
         let busy = self.next.is_some();
-        // under the place-picker and the overlays the screen does not answer
-        self.ui.blocked = !self.overlays.is_empty() || busy || self.targeting.is_some();
+        // under the overlays the screen does not answer
+        self.ui.blocked = !self.overlays.is_empty() || busy;
         // the screen's layout in the middle of the canvas; what belongs to an edge moves itself there
         self.ui.at(cv, At::Middle);
         let mut act = None;
@@ -1062,32 +688,18 @@ impl Game {
         {
             let a = &self.demo.assets;
             let ui = &mut self.ui;
-            let run = self.run.as_ref();
             act = match &mut self.screen {
                 // a run of old saved is not offered: the game is the defense now
                 Screen::Menu => menu(ui, cv, a, self.def_save.as_ref().map(|s| s.wave), &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
                 Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
                 Screen::Map { class, leader } => map(ui, cv, a, *class, *leader, (&self.front, self.legacy.as_deref(), self.way.as_deref()), &self.profile),
-                Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
-                Screen::Battle { .. } => None,
-                Screen::Rewards { list, pick } => {
-                    if let (Some(r), Some(sum)) = (run, &self.summary) {
-                        summary(ui, cv, a, r.class, sum);
-                    }
-                    run.and_then(|r| rewards(ui, cv, a, r, list, *pick, self.spoils))
-                }
-                Screen::Shop(shop) => run.and_then(|r| shop_screen(ui, cv, a, r, shop, self.shop_sell)),
-                Screen::Event { id, done } => run.and_then(|r| event(ui, cv, a, r, *id, done)),
-                Screen::Camp { stage, said } => run.and_then(|r| camp(ui, cv, a, r, *stage, said, &self.hive)),
                 Screen::Defense => None,
-                Screen::End { .. } if self.live.is_some() => self.live.as_deref().and_then(|l| crate::defense::end(ui, cv, a, l, self.ending.as_ref())),
-                Screen::End { victory } => run.and_then(|r| end(ui, cv, a, r, *victory, self.ending.as_ref())),
+                Screen::End => self.live.as_deref().and_then(|l| crate::defense::end(ui, cv, a, l, self.ending.as_ref())),
             }
             .or(act);
         }
-        if self.in_battle() {
-            self.battle_input();
+        if matches!(self.screen, Screen::Defense) {
             // the camera's level, for a moment after it changed: its name and five marks
             if let Some(t0) = self.cam_note {
                 let age = self.ui.t - t0;
@@ -1110,16 +722,8 @@ impl Game {
                 }
             }
         }
-        if let (Some(tg), Some(run)) = (self.targeting.clone(), self.run.as_ref()) {
-            self.ui.at(cv, At::Middle);
-            self.ui.blocked = !self.overlays.is_empty() || busy;
-            if let Some(x) = target_overlay(&mut self.ui, cv, &self.demo.assets, run, &tg) {
-                act = Some(x);
-            }
-        }
         // the overlays: only the uppermost answers
         let n = self.overlays.len();
-        let battle = self.in_battle();
         let army_at = (self.army_sel, self.army_top, self.sheet_top);
         let inspect = self.inspect.clone();
         let help_tab = self.help_tab;
@@ -1139,10 +743,10 @@ impl Game {
                         let c = ci(l.class());
                         tf("def.pause.line", &[("n", &l.shown_broken), ("cur", &t(&format!("cur.{c}"))), ("m", &l.d.run.money)])
                     });
-                    pause(ui, cv, a, cls, self.run.as_ref().or(self.live.as_ref().map(|l| &l.d.run)), line, battle)
+                    pause(ui, cv, a, cls, self.live.is_some(), line)
                 }
                 Overlay::Settings => settings(ui, cv, a, cls, &self.settings),
-                Overlay::Army => self.run.as_ref().or(self.live.as_ref().map(|l| &l.d.run)).and_then(|r| roster(ui, cv, a, cls, &t("army.title"), &army_items(r), army_at.0, army_at.1, army_at.2, Some(r))),
+                Overlay::Army => self.live.as_ref().map(|l| &l.d.run).and_then(|r| roster(ui, cv, a, cls, &t("army.title"), &army_items(r), army_at.0, army_at.1, army_at.2, Some(r))),
                 Overlay::Inspect => inspect.as_ref().and_then(|(title, items)| roster(ui, cv, a, cls, title, items, army_at.0, army_at.1, army_at.2, None)),
                 Overlay::Confirm(q) => confirm(ui, cv, a, cls, q),
                 Overlay::Help => help(ui, cv, a, cls, help_tab),
@@ -1156,29 +760,8 @@ impl Game {
         }
         self.ui.blocked = busy;
         let cls = self.class();
-        // what is left goes by the canvas itself: the floating numbers, the names under Alt, the tooltip
+        // what is left goes by the canvas itself: the names under Alt, the tooltip
         self.ui.origin(cv, 0, 0);
-        // the currency's changes float up from its number
-        if let Some(run) = &self.run {
-            if !self.in_battle() && matches!(self.screen, Screen::Fork | Screen::Rewards { .. } | Screen::Shop(_) | Screen::Event { .. } | Screen::Camp { .. }) {
-                if let Some(seen) = self.money_seen {
-                    if seen != run.money {
-                        self.floats.push((self.ui.t, run.money - seen));
-                    }
-                }
-                self.money_seen = Some(run.money);
-            }
-        }
-        let now = self.ui.t;
-        self.floats.retain(|(t0, _)| now - t0 < 1.2);
-        for (t0, d) in &self.floats {
-            let age = now - t0;
-            let (x, y) = self.ui.money_at;
-            let s = if *d > 0 { format!("+{d}") } else { format!("-{}", -d) };
-            let col = if *d > 0 { GOLD } else { RED };
-            let alpha = (1.2 - age).clamp(0.0, 1.0);
-            self.demo.assets.fonts["title16"].draw(cv, &s, x, y + 8 + (age * 22.0) as i32, col, Some(EDGE), Align::Center, alpha);
-        }
         // Alt held: every icon's name under it
         let named = std::mem::take(&mut self.ui.named);
         if self.ui.alt {
@@ -1217,8 +800,7 @@ impl Game {
 
     pub fn apply(&mut self, act: Act) {
         match act {
-            Act::NewRun | Act::ToClass => self.go(Screen::Class),
-            Act::Continue => self.continue_run(),
+            Act::ToClass => self.go(Screen::Class),
             Act::ContinueDefense => self.continue_defense(),
             Act::Settings => {
                 self.overlays.push(Overlay::Settings);
@@ -1298,7 +880,6 @@ impl Game {
             }
             Act::ToLeaders(c) => self.go(Screen::Leaders { class: c, chosen: 0 }),
             Act::ToMenu => self.back_to_menu(),
-            Act::StartRun(c, l) => self.new_run(c, l),
             Act::StartDefense(c, l) => self.new_defense(c, l),
             Act::ToMap(c, l) => self.go(Screen::Map { class: c, leader: l }),
             Act::PickFront(k) => {
@@ -1314,270 +895,6 @@ impl Game {
                 self.ui.sound("toggle");
             }
             Act::BackToLeaders(c, l) => self.go(Screen::Leaders { class: c, chosen: l }),
-            Act::Road(i) => self.take_road(i),
-            Act::Take(i) => {
-                if let (Some(run), Screen::Rewards { list, .. }) = (&mut self.run, &mut self.screen) {
-                    if let Some((r, taken)) = list.get_mut(i) {
-                        if !*taken && run.can_take(r) {
-                            run.take(r);
-                            *taken = true;
-                            self.demo.ui_sound("toggle");
-                        }
-                    }
-                }
-            }
-            Act::OpenFind(i) => {
-                if let Screen::Rewards { pick, .. } = &mut self.screen {
-                    *pick = Some(i);
-                    self.ui.opened = self.ui.t;
-                }
-            }
-            Act::Pick(i, card) => {
-                if let (Some(run), Screen::Rewards { list, pick }) = (&mut self.run, &mut self.screen) {
-                    // the leader's growth: one of two, for good (no passing it by)
-                    if let Some((Reward::Growth(keys), taken)) = list.get_mut(i) {
-                        if let Some(k) = card.and_then(|c| keys.get(c)) {
-                            run.grow(k);
-                            *taken = true;
-                            *pick = None;
-                        }
-                        return;
-                    }
-                    if let Some((Reward::Find(offers), taken)) = list.get_mut(i) {
-                        match card.and_then(|c| offers.get(c)) {
-                            // a mutation of the whole swarm: taken at once, there is nowhere to choose
-                            Some(o) if whole_swarm(run, o) => {
-                                let to = run.targets(o)[0].clone();
-                                if !run.take_find(o, Some(&to)) {
-                                    return;
-                                }
-                            }
-                            // a module or an evolution: where it goes is asked next
-                            Some(o) if o.find != Find::Units => {
-                                if !run.targets(o).is_empty() {
-                                    self.targeting = Some(Targeting { offer: o.clone(), from: From::Reward(i) });
-                                    self.ui.opened = self.ui.t;
-                                    *pick = None;
-                                }
-                                return;
-                            }
-                            Some(o) => {
-                                // a body the leadership does not hold stays where it is
-                                if !run.can_recruit(&o.units) {
-                                    return;
-                                }
-                                run.recruit(o);
-                            }
-                            None => {
-                                run.pass_find();
-                            }
-                        }
-                        *taken = true;
-                    }
-                    *pick = None;
-                }
-            }
-            Act::LeaveRewards => self.leave_rewards(),
-            Act::BuyOffer(i) => {
-                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
-                    let Some((o, sold)) = shop.offers.get(i).cloned() else { return };
-                    if whole_swarm(run, &o) {
-                        let to = run.targets(&o)[0].clone();
-                        if run.buy_offer(shop, i, Some(&to)) {
-                            self.demo.ui_sound("toggle");
-                        }
-                    } else if o.find != Find::Units {
-                        if !sold && run.money >= o.price && !run.targets(&o).is_empty() {
-                            self.targeting = Some(Targeting { offer: o, from: From::Shop(i) });
-                            self.ui.opened = self.ui.t;
-                        }
-                    } else if run.buy_offer(shop, i, None) {
-                        self.demo.ui_sound("toggle");
-                    }
-                }
-            }
-            Act::Place(to) => {
-                let Some(tg) = self.targeting.take() else { return };
-                if let Some(run) = &mut self.run {
-                    match (tg.from, &mut self.screen) {
-                        (From::Reward(i), Screen::Rewards { list, .. }) => {
-                            if run.take_find(&tg.offer, Some(&to)) {
-                                if let Some((_, taken)) = list.get_mut(i) {
-                                    *taken = true;
-                                }
-                            }
-                        }
-                        (From::Shop(i), Screen::Shop(shop)) => {
-                            run.buy_offer(shop, i, Some(&to));
-                        }
-                        (From::Whet, Screen::Shop(shop)) => {
-                            if let Target::Member(m) = to {
-                                run.buy_whet(shop, m);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                self.demo.ui_sound("toggle");
-            }
-            Act::CancelTarget => self.cancel_target(),
-            Act::BuyArtifact(i) => {
-                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
-                    if run.buy_artifact(shop, i) {
-                        self.demo.ui_sound("toggle");
-                    }
-                }
-            }
-            Act::BuyService => {
-                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
-                    if run.buy_service(shop) {
-                        self.demo.ui_sound("toggle");
-                    }
-                }
-            }
-            Act::LeaveStop => self.leave_stop(),
-            Act::Reroll => {
-                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
-                    if run.reroll(shop) {
-                        self.ui.entered = self.ui.t;
-                        self.demo.ui_sound("toggle");
-                    }
-                }
-            }
-            Act::SellMode => self.shop_sell = !self.shop_sell,
-            Act::Sell(i) => {
-                if let Some(run) = &mut self.run {
-                    if let Some(&art) = run.artifacts.get(i) {
-                        if run.sell_artifact(art) {
-                            self.demo.ui_sound("toggle");
-                        }
-                    }
-                }
-            }
-            Act::Digest(i) => {
-                if let (Some(run), Screen::Shop(shop)) = (&mut self.run, &mut self.screen) {
-                    if let Some((k, _)) = run.mutations.get(i).cloned() {
-                        if run.digest(shop, &k) {
-                            self.demo.ui_sound("heal");
-                        }
-                    }
-                }
-            }
-            Act::Whet => {
-                if let (Some(run), Screen::Shop(shop)) = (&self.run, &self.screen) {
-                    let o = run.whet_offer();
-                    if !shop.raised && run.money >= o.price && !run.targets(&o).is_empty() {
-                        self.targeting = Some(Targeting { offer: o, from: From::Whet });
-                        self.ui.opened = self.ui.t;
-                    }
-                }
-            }
-            Act::EventChoose(o) => {
-                if let (Some(run), Screen::Event { id, done }) = (&mut self.run, &mut self.screen) {
-                    if done.is_none() && run.event_can(*id, o) {
-                        let out = run.event_choose(*id, o);
-                        let said = event_said(run, *id, o, &out);
-                        *done = Some(crate::game::EventDone { said, rewards: out.rewards, fight: out.fight });
-                        self.demo.ui_sound("toggle");
-                    }
-                }
-            }
-            Act::LeaveEvent => self.leave_event(),
-            Act::CampRest => {
-                if let (Some(run), Screen::Camp { stage, said }) = (&mut self.run, &mut self.screen) {
-                    let n = run.camp_rest();
-                    *said = tf(&format!("camp.done.{}", ci(run.class)), &[("n", &n)]);
-                    *stage = CampStage::Done;
-                }
-            }
-            Act::CampUp => {
-                if let Screen::Camp { stage, .. } = &mut self.screen {
-                    *stage = CampStage::Pick;
-                    // the swarm's Hive draws its three mutations once
-                    if let Some(run) = self.run.as_mut().filter(|r| r.class == Class::Swarm && self.hive.is_empty()) {
-                        self.hive = run.camp_mutations();
-                    }
-                }
-            }
-            Act::CampBack => {
-                // back to the camp's choice — or, the choice made already (its words said), to the camp's end
-                if let Screen::Camp { stage, said } = &mut self.screen {
-                    *stage = if said.is_empty() { CampStage::Choose } else { CampStage::Done };
-                }
-            }
-            Act::Workshop => {
-                if let Screen::Camp { stage, .. } = &mut self.screen {
-                    *stage = CampStage::Workshop { held: None };
-                    self.ui.opened = self.ui.t;
-                }
-            }
-            Act::Socket(m, j) => {
-                if let (Some(run), Screen::Camp { stage: CampStage::Workshop { held }, .. }) = (&mut self.run, &mut self.screen) {
-                    let Some(member) = run.army.get(m) else { return };
-                    // a core: picked up, put back, or swapped with the one held
-                    if j == CORE {
-                        match *held {
-                            Some(h) if h == (m, j) => *held = None,
-                            Some((hm, CORE)) => {
-                                if !run.swap_cores(hm, m) {
-                                    return;
-                                }
-                                *held = None;
-                            }
-                            _ if member.t.golem => *held = Some((m, CORE)),
-                            _ => return,
-                        }
-                        self.demo.ui_sound("toggle");
-                        return;
-                    }
-                    let filled = j < member.mods.len();
-                    match *held {
-                        None if filled => *held = Some((m, j)),
-                        None => return,
-                        Some(h) if h == (m, j) => *held = None,
-                        // an empty cell: the module moves there, free
-                        Some((hm, hj)) if !filled => {
-                            if !run.move_module(hm, hj, m) {
-                                return;
-                            }
-                            *held = None;
-                        }
-                        // another module of the frame: the one held melted into it
-                        Some((hm, hj)) if run.can_melt(hm, hj, m, j) => {
-                            run.melt(hm, hj, m, j);
-                            *held = None;
-                            self.demo.ui_sound("heal");
-                            return;
-                        }
-                        Some(_) => *held = Some((m, j)),
-                    }
-                    self.demo.ui_sound("toggle");
-                }
-            }
-            Act::CloseFind => {
-                if let Screen::Rewards { pick, .. } = &mut self.screen {
-                    *pick = None;
-                }
-            }
-            Act::CampPick(m) => {
-                if let (Some(run), Screen::Camp { stage, said }) = (&mut self.run, &mut self.screen) {
-                    if run.class == Class::Swarm {
-                        // the Hive's mutation taken, onto the whole swarm
-                        let Some(o) = self.hive.get(m).cloned() else { return };
-                        if !run.take_find(&o, Some(&sim::run::Target::Form(sim::run::SWARM.to_string()))) {
-                            return;
-                        }
-                        self.hive.clear();
-                        *said = tf("camp.done.up.s", &[("name", &t(&format!("find.{}", o.key)))]);
-                        self.demo.ui_sound("heal");
-                    } else {
-                        let name = run.army[m].t.name.to_string();
-                        run.camp_upgrade(m);
-                        *said = tf("camp.done.up", &[("name", &name)]);
-                    }
-                    *stage = CampStage::Done;
-                }
-            }
             Act::Resume | Act::CloseOverlay => {
                 self.overlays.pop();
             }
@@ -1649,7 +966,7 @@ fn menu(ui: &mut Ui, cv: &mut Image, a: &Assets, saved: Option<u32>, profile: &c
     a.fonts["text16"].draw(cv, &t("menu.title"), 480, 48, [176, 150, 112], Some(EDGE), Align::Center, 1.0);
     let mut act = None;
     if ui.lever(cv, a, "new", 24, 452, (272, 64), &t("menu.new"), true) || ui.key(Key::Enter) {
-        act = Some(Act::NewRun);
+        act = Some(Act::ToClass);
     }
     if let Some(n) = saved {
         if ui.tag(cv, a, "cont", 360, 452, &tf("menu.continue", &[("n", &n)]), "brass", true) {
@@ -2160,630 +1477,9 @@ fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chos
 
 // ---------------------------------------------------------------- the fork
 
-fn road_state(k: Kind) -> &'static str {
-    match k {
-        Kind::Fight => "normal",
-        Kind::Elite => "rare",
-        Kind::Boss => "broken",
-        Kind::Merchant => "trophy",
-        Kind::Event => "new",
-        Kind::Camp => "hi",
-        Kind::Ambush => "rare",
-    }
-}
-
-fn fork(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run) -> Option<Act> {
-    let cls = run.class;
-    let c = ci(cls);
-    ui::motes(cv, ui.t, widen(ui, Rect::new(0, 60, 960, 400)), 30, cls, 0.7);
-    let sub = if run.boss_next() { t("fork.sub.boss") } else { t("fork.sub") };
-    top(ui, cv, a, run, &t(&format!("fork.title.{c}")), &sub);
-    ui.at(cv, At::Top);
-    progress(ui, cv, a, run, 76);
-    bottom(ui, cv, a, cls);
-    let mut act = None;
-    let n = run.path.len() as i32;
-    let (cw, gap) = (262, 26);
-    let x0 = (960 - n * cw - (n - 1) * gap) / 2;
-    for (i, node) in run.path.iter().enumerate() {
-        let r = Rect::new(x0 + i as i32 * (cw + gap), 104 + ui.rise(i), cw, 352);
-        let (_, k, hit) = ui.card(cv, a, cls, &format!("road{i}"), r, road_state(node.kind), true);
-        let r = r.shift(0, -(k * 4.0).round() as i32);
-        let label = match node.kind {
-            Kind::Fight => t("node.fight"),
-            Kind::Elite => t("node.elite"),
-            Kind::Boss => t("node.boss"),
-            Kind::Merchant => t("node.merchant"),
-            Kind::Event => t("node.event"),
-            Kind::Camp => t(&format!("node.camp.{c}")),
-            Kind::Ambush => t("node.ambush"),
-        };
-        let hc = match node.kind {
-            Kind::Elite => (GOLD, [140, 96, 40]),
-            Kind::Boss => ([255, 150, 120], [140, 40, 30]),
-            Kind::Event => (BLUE, [60, 100, 140]),
-            _ => cols(cls),
-        };
-        heading(cv, a, &label, r.cx(), r.y + 14, 16, hc, Align::Center);
-        if node.kind.is_battle() {
-            // how dangerous: a skull a step, its words under the mouse
-            for d in 0..node.danger as i32 {
-                ui.icon(cv, a, "glyph/гибель", r.x + r.w - 30 - d * 22, r.y + 12, 2, 1.0);
-            }
-            let sk = Rect::new(r.x + r.w - 30 - (node.danger as i32 - 1) * 22, r.y + 8, node.danger as i32 * 22, 24);
-            if ui.hot(&format!("danger{i}"), sk).0 {
-                ui.tooltip(vec![(t(&format!("danger.{}", node.danger.clamp(1, 3))), if node.danger >= 2 { RED } else { INK })]);
-            }
-        }
-        a.fonts["text16"].draw(cv, &format!("{}", i + 1), r.x + 14, r.y + 12, PALE, Some(EDGE), Align::Left, 1.0);
-        let scene = Rect::new(r.x + 14, r.y + 42, r.w - 28, 168);
-        cv.fill(scene.x, scene.y, scene.w, scene.h, [8, 6, 10, 170]);
-        cv.fill(scene.x, scene.y, scene.w, 1, [0, 0, 0, 255]);
-        match node.kind {
-            k if k.is_battle() => {
-                // the enemy's army as it would stand, facing us, on a patch of the battlefield; small bodies shown
-                // twice as close
-                let gs = groups(&node.enemy);
-                let mut sorted = gs.clone();
-                sorted.sort_by_key(|(t, _)| std::cmp::Reverse(t.size));
-                let zoom = if sorted.iter().all(|(t, _)| t.size <= 2) { 2 } else { 1 };
-                vignette(cv, scene, zoom, |sc| {
-                    let (w, h) = (sc.w, sc.h);
-                    sc.blit_region(&a.ground, 300, 120, w, h, 0, 0, false, 1.0);
-                    sc.dim(0, 0, w, h, 0.7);
-                    let tall = sorted.iter().map(|(t, _)| small_height(a, t)).max().unwrap_or(0);
-                    for (j, (t, cnt)) in sorted.iter().enumerate().take(8) {
-                        let (gx, gy) = scene_spot(j as i32, sorted.len().min(8) as i32, w, h, tall);
-                        // a flock: a few bodies of it, not one
-                        let show = (*cnt).min(3) as i32;
-                        for b in (0..show).rev() {
-                            let (dx, dy) = [(0, 0), (-7, -4), (7, -5)][b as usize];
-                            sc.shadow((gx + dx) as f32, (gy + dy) as f32, 14.0, 3.0);
-                            small(sc, a, t, gx + dx, gy + dy, true, false);
-                        }
-                    }
-                });
-                let tall = sorted.iter().map(|(t, _)| small_height(a, t)).max().unwrap_or(0);
-                for (j, (_, cnt)) in sorted.iter().enumerate().take(8) {
-                    let (w, h) = (scene.w / zoom, scene.h / zoom);
-                    let (gx, gy) = scene_spot(j as i32, sorted.len().min(8) as i32, w, h, tall);
-                    if *cnt > 1 {
-                        a.fonts["text16"].draw(cv, &format!("×{cnt}"), scene.x + gx * zoom + 14, scene.y + gy * zoom - 6, GOLD, Some(EDGE), Align::Left, 1.0);
-                    }
-                }
-                cv.glow(scene.cx() as f32, (scene.y + scene.h) as f32, 120.0, [200, 60, 30], 0.12);
-                // the sky over the road: the scene under it, its name in the corner, what it does under the mouse
-                if node.weather != sim::model::Weather::Clear {
-                    use sim::model::Weather;
-                    match node.weather {
-                        Weather::Storm => {
-                            cv.dim(scene.x, scene.y, scene.w, scene.h, 0.78);
-                            for k in 0..40usize {
-                                let h = (k * 2654435761usize) as u32;
-                                let (x, y) = (scene.x + (h % scene.w as u32) as i32, scene.y + ((h >> 9) % scene.h as u32) as i32);
-                                for j in 0..6 {
-                                    cv.blend_px(x + j / 3, y + j, [170, 190, 230, 255], 0.4);
-                                }
-                            }
-                        }
-                        Weather::Night => cv.dim(scene.x, scene.y, scene.w, scene.h, 0.45),
-                        Weather::Quake => {
-                            let mut x = scene.cx();
-                            for y in (scene.y..scene.y + scene.h).step_by(4) {
-                                x += (((y * 31) % 7) - 3) / 2;
-                                cv.fill(x - 1, y, 3, 4, [10, 6, 12, 255]);
-                                cv.fill(x - 2, y, 1, 4, [150, 132, 110, 255]);
-                            }
-                        }
-                        Weather::Clear => {}
-                    }
-                    let name = t(&format!("weather.{}", node.weather.key()));
-                    a.fonts["text16"].draw(cv, &name, scene.x + 8, scene.y + 6, [150, 190, 255], Some(EDGE), Align::Left, 1.0);
-                    let wr = Rect::new(scene.x + 4, scene.y + 4, a.fonts["text16"].width(&name) + 10, 22);
-                    if ui.hot(&format!("weather{i}"), wr).0 {
-                        ui.tooltip(vec![(name.clone(), [150, 190, 255]), (t(&format!("weather.{}.l", node.weather.key())), INK)]);
-                    }
-                }
-                // an elite's face: its affix in the scene's lower corner, what it means under the mouse
-                if node.affix != sim::model::Affix::None {
-                    let name = t(&format!("affix.{}", node.affix.key()));
-                    let w = a.fonts["text16"].width(&name);
-                    let (ax, ay) = (scene.x + scene.w - 8 - w, scene.y + scene.h - 24);
-                    a.fonts["text16"].draw(cv, &name, ax, ay, GOLD, Some(EDGE), Align::Left, 1.0);
-                    if ui.hot(&format!("affix{i}"), Rect::new(ax - 4, ay - 2, w + 8, 22)).0 {
-                        ui.tooltip(vec![(name.clone(), GOLD), (t(&format!("affix.{}.l", node.affix.key())), INK)]);
-                    }
-                }
-                let total = node.enemy.len();
-                // the world's faction the road leads against: its name, and under the mouse what it is strong and weak in
-                match sim::data::faction_of(&node.enemy_key) {
-                    Some(f) => {
-                        let line = tf("node.faction", &[("f", &t(&format!("faction.{}", f.key))), ("n", &total)]);
-                        text(cv, a, &line, r.cx(), r.y + 220, INK, Align::Center);
-                        let w = a.fonts["text16"].width(&line);
-                        if ui.hot(&format!("faction{i}"), Rect::new(r.cx() - w / 2 - 4, r.y + 218, w + 8, 22)).0 {
-                            ui.tooltip(vec![
-                                (t(&format!("faction.{}", f.key)), GOLD),
-                                (t(&format!("faction.{}.strong", f.key)), INK),
-                                (t(&format!("faction.{}.weak", f.key)), BLUE),
-                            ]);
-                        }
-                    }
-                    None => text(cv, a, &tf("node.enemy", &[("n", &total)]), r.cx(), r.y + 220, INK, Align::Center),
-                }
-                let summary: Vec<String> = gs
-                    .iter()
-                    .take(4)
-                    .map(|(t, n)| {
-                        let nm = t.name.split(' ').next().unwrap_or("");
-                        if *n > 1 { format!("{nm} ×{n}") } else { nm.to_string() }
-                    })
-                    .collect();
-                let mut y = r.y + 242;
-                for l in a.fonts["text16"].wrap(&summary.join(" · "), r.w - 24).into_iter().take(2) {
-                    text(cv, a, &l, r.cx(), y, MUTED, Align::Center);
-                    y += 18;
-                }
-                // the reward
-                let ry = r.y + r.h - 64;
-                cv.fill(r.x + 20, ry - 6, r.w - 40, 1, [80, 70, 60, 255]);
-                ui.icon(cv, a, currency_icon(cls), r.x + 30, ry + 2, 2, 1.0);
-                a.fonts["title16"].draw(cv, &format!("+{}", node.reward), r.x + 58, ry + 2, GOLD, Some(EDGE), Align::Left, 1.0);
-                let find = if node.danger >= 2 { t("node.find.rare") } else { t("node.find") };
-                text(cv, a, &find, r.x + r.w - 20, ry + 2, if node.danger >= 2 { GOLD } else { INK }, Align::Right);
-                if node.kind != Kind::Fight {
-                    let p = a.ui.get("foundry/artifacts").map(|p| p.img.crop(0, 0, 16, 16).scaled(2));
-                    if let Some(img) = p {
-                        cv.blit(&img, r.x + 30, ry + 24, false, 1.0);
-                    }
-                    text(cv, a, &t("node.artifact"), r.x + 66, ry + 30, GOLD, Align::Left);
-                }
-            }
-            Kind::Merchant => {
-                let lantern = if cls == Class::Foundry { "lantern_on" } else { "swarm/lantern_on" };
-                ui.put(cv, a, lantern, scene.x + 10, scene.y + 6, 1.0);
-                ui.put(cv, a, lantern, scene.x + scene.w - 46, scene.y + 6, 1.0);
-                let fl = 0.25 + 0.06 * (ui.t * 9.0).sin();
-                cv.glow((scene.x + 28) as f32, (scene.y + 30) as f32, 40.0, [255, 170, 70], fl);
-                cv.glow((scene.x + scene.w - 28) as f32, (scene.y + 30) as f32, 40.0, [255, 170, 70], fl);
-                ui.put(cv, a, "anvil", scene.cx() - 36, scene.y + 110, 1.0);
-                let g = ((ui.t * 6.0) as usize) % 8;
-                ui.put(cv, a, &format!("gear_16_{g}"), scene.cx() - 50, scene.y + 52, 1.0);
-                ui.put(cv, a, &format!("gear_10_{}", 7 - g), scene.cx() - 16, scene.y + 72, 1.0);
-                ui.icon(cv, a, currency_icon(cls), scene.cx() + 20, scene.y + 66, 3, 1.0);
-                let service = if cls == Class::Foundry { t("shop.service.0") } else { t("shop.service.1") };
-                para(cv, a, &tf("node.merchant.l", &[("service", &service.to_lowercase())]), r.x + 20, r.y + 224, r.w - 40, MUTED);
-            }
-            Kind::Event => {
-                let k2 = 0.6 + 0.4 * (ui.t * 2.5).sin();
-                cv.glow(scene.cx() as f32, scene.cy() as f32, 70.0, [160, 120, 240], 0.25 * k2);
-                a.fonts["title24"].draw_grad(cv, "?", scene.cx(), scene.cy() - 16, VIOLET, [90, 60, 140], EDGE, Align::Center, 1.0);
-                para(cv, a, &t("node.event.l"), r.x + 20, r.y + 224, r.w - 40, MUTED);
-            }
-            Kind::Camp => {
-                let fl = 0.35 + 0.1 * (ui.t * 7.0).sin() + 0.05 * (ui.t * 13.0).sin();
-                let g = if cls == Class::Foundry { [255, 130, 50] } else { [140, 220, 70] };
-                cv.glow(scene.cx() as f32, (scene.y + scene.h - 30) as f32, 80.0, g, fl);
-                ui::motes(cv, ui.t, Rect::new(scene.cx() - 40, scene.y + 20, 80, scene.h - 40), 16, cls, 1.0);
-                let icon = if cls == Class::Foundry { "glyph/ремонт" } else { "swarm/clutch" };
-                let k = if cls == Class::Foundry { 4 } else { 3 };
-                ui.icon(cv, a, icon, scene.cx() - 22, scene.y + 50, k, 1.0);
-                para(cv, a, &t(&format!("node.camp.l.{c}")), r.x + 20, r.y + 224, r.w - 40, MUTED);
-            }
-            _ => {}
-        }
-        if node.kind.is_battle() && ui.rclicked(r) {
-            act = Some(Act::Inspect(t("inspect.enemy"), grouped(&node.enemy, true), 0));
-        }
-        if hit || ui.key(Key::Digit(i as u8 + 1)) {
-            act = Some(Act::Road(i));
-        }
-    }
-    // the army on the sill, and its button
-    ui.at(cv, At::BottomLeft);
-    army_strip(cv, a, run, 190, 522, 740 + ui.cw - crate::render::W);
-    if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "army", 14, 484, &t("bar.army"), true)) {
-        act = Some(Act::Army);
-    }
-    ui.at(cv, At::BottomRight);
-    rmb_hint(ui, cv, a, "hint.rmb.road", 948, 500, Align::Right);
-    act
-}
-
 // ---------------------------------------------------------------- the spoils
 
-#[allow(clippy::too_many_arguments)]
-fn rewards(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, list: &mut [(Reward, bool)], pick: Option<usize>, from: crate::game::Spoils) -> Option<Act> {
-    use crate::game::Spoils;
-    let cls = run.class;
-    let c = ci(cls);
-    ui::motes(cv, ui.t, widen(ui, Rect::new(0, 60, 960, 400)), 24, cls, if from == Spoils::Retreat { 0.2 } else { 0.6 });
-    let (title, sub) = match from {
-        Spoils::Battle => (t(&format!("rewards.title.{c}")), t("rewards.sub")),
-        Spoils::Event => (t("rewards.title.event"), t("rewards.sub.event")),
-        Spoils::Retreat => (t("rewards.title.retreat"), t("rewards.sub.retreat")),
-    };
-    top(ui, cv, a, run, &title, &sub);
-    bottom(ui, cv, a, cls);
-    let mut act = None;
-    let panel = Rect::new(258, 66, 444, 390);
-    if pick.is_none() {
-        plate(ui, cv, a, cls, panel);
-    }
-    if pick.is_none() {
-        let head = if from == Spoils::Retreat { t("battle.retreat") } else { t("battle.loot") };
-        heading(cv, a, &head, panel.cx(), panel.y + 22, 24, cols(cls), Align::Center);
-    }
-    let mut y = panel.y + 70;
-    let mut left = 0;
-    // with the find open, the spoils under it don't answer; an overlay over both blocks the find too
-    let outer = ui.blocked;
-    if pick.is_some() {
-        ui.blocked = true;
-    }
-    for (i, (r, taken)) in list.iter().enumerate() {
-        if *taken || pick.is_some() {
-            continue;
-        }
-        left += 1;
-        let row = Rect::new(panel.x + 24, y + ui.rise(left), panel.w - 48, 52);
-        let can = run.can_take(r);
-        let (_, _, hit) = ui.card(cv, a, cls, &format!("rw{i}"), row, if can { "normal" } else { "locked" }, can);
-        let ix = row.x + 16;
-        let (label, col) = match r {
-            Reward::Money(n) => {
-                ui.icon(cv, a, currency_icon(cls), ix, row.y + 16, 2, 1.0);
-                (tf("rewards.money", &[("n", n), ("cur", &t(&format!("cur.gen.{c}")))]), GOLD)
-            }
-            Reward::Repair(p) => {
-                ui.icon(cv, a, "glyph/ремонт", ix, row.y + 15, 2, 1.0);
-                let n = run.broken();
-                let g = if n == 1 { t("golems.1") } else { t("golems.n") };
-                if can {
-                    (tf("rewards.repair", &[("n", &n), ("golems", &g), ("p", p)]), INK)
-                } else {
-                    (tf("rewards.repair.no", &[("p", p)]), MUTED)
-                }
-            }
-            Reward::Brood(ts) => {
-                ui.icon(cv, a, "swarm/clutch", ix - 4, row.y + 10, 2, 1.0);
-                (tf("rewards.brood", &[("n", &ts.len())]), ACID2)
-            }
-            Reward::Find(_) => {
-                ui.icon(cv, a, "glyph/выбор", ix, row.y + 17, 2, 1.0);
-                (t("rewards.find"), BLUE)
-            }
-            Reward::Artifact(art) => {
-                artifact_icon(ui, cv, a, *art, ix - 6, row.y + 10, 2);
-                (tf("rewards.artifact", &[("name", &t(&format!("art.{}", art.key())))]), GOLD)
-            }
-            Reward::Growth(_) => {
-                ui.icon(cv, a, if cls == Class::Foundry { "glyph/рост" } else { "swarm/selection" }, ix, row.y + 15, 2, 1.0);
-                (t("rewards.growth"), GOLD)
-            }
-            // an artifact woke from what it did in the run's battles
-            Reward::Awoke(art) => {
-                artifact_icon(ui, cv, a, *art, ix - 6, row.y + 10, 2);
-                (tf("rewards.awoke", &[("name", &t(&format!("art.{}", art.key())))]), GOLD)
-            }
-        };
-        // an artifact whose other half is carried: taken, the pair is made — said under its name
-        let pair = match r {
-            Reward::Artifact(art) if run.artifacts.contains(&art.partner()) => {
-                Some(tf("art.pair.ready", &[("pair", &t(&format!("pair.{}", Pair::of(*art).key())))]))
-            }
-            _ => None,
-        };
-        let ly = if pair.is_some() { row.y + 7 } else { row.y + 17 };
-        a.fonts["text16"].draw(cv, &label, row.x + 52, ly, if can { col } else { MUTED }, Some(EDGE), Align::Left, 1.0);
-        if let Some(pair) = pair {
-            text(cv, a, &pair, row.x + 52, row.y + 27, BLUE, Align::Left);
-        }
-        if let Reward::Artifact(art) | Reward::Awoke(art) = r {
-            if ui.hot(&format!("rwt{i}"), row).0 {
-                ui.tooltip(artifact_tip(run, *art));
-            }
-        }
-        if hit || ui.key(Key::Digit(left as u8)) {
-            act = Some(match r {
-                Reward::Find(_) | Reward::Growth(_) => Act::OpenFind(i),
-                _ => Act::Take(i),
-            });
-        }
-        y += 60;
-    }
-    if left == 0 && from == Spoils::Retreat && list.is_empty() {
-        para(cv, a, &t("rewards.none.retreat"), panel.x + 30, panel.y + 80, panel.w - 60, MUTED);
-    } else if left == 0 {
-        text(cv, a, "·", panel.cx(), panel.y + 90, PALE, Align::Center);
-    } else {
-        ui.at(cv, At::BottomLeft);
-        text(cv, a, &tf("rewards.left", &[("n", &left)]), 24, 492, MUTED, Align::Left);
-    }
-    ui.at(cv, At::BottomRight);
-    if ui.action(cv, a, cls, "next", 652, 478, &t("rewards.next"), true) || ui.key(Key::Enter) {
-        act = Some(Act::LeaveRewards);
-    }
-    ui.at(cv, At::Middle);
-    // the find: three cards over the screen, or none
-    if let Some(i) = pick {
-        ui.blocked = outer;
-        if let Some((Reward::Find(offers), _)) = list.get(i) {
-            shade_between(cv, [6, 4, 8, 120]);
-            heading(cv, a, &t("pick.title"), 480, 58, 24, cols(cls), Align::Center);
-            text(cv, a, &t("pick.sub"), 480, 92, MUTED, Align::Center);
-            if offers.iter().any(|o| o.find == Find::Units) {
-                rmb_hint(ui, cv, a, "hint.rmb.body", 480, 108, Align::Center);
-            }
-            let n = offers.len() as i32;
-            let (cw, gap) = (220, 34);
-            let x0 = (960 - n * cw - (n - 1) * gap) / 2;
-            for (j, o) in offers.iter().enumerate() {
-                let r = Rect::new(x0 + j as i32 * (cw + gap), 126 + ui.rise_from(ui.opened, j), cw, 300);
-                let (_, hit) = offer_card(ui, cv, a, run, &format!("pick{j}"), r, o, "new", true);
-                if hit || ui.key(Key::Digit(j as u8 + 1)) {
-                    act = Some(Act::Pick(i, Some(j)));
-                }
-                if o.find == Find::Units && ui.rclicked(r) {
-                    act = Some(Act::Inspect(t("inspect.offer"), grouped(&o.units, false), 0));
-                }
-            }
-            if ui.minor(cv, a, cls, "skip", 380, 452, &tf("pick.skip", &[("cur", &t(&format!("cur.gen.{c}")))]), true) {
-                act = Some(Act::Pick(i, None));
-            }
-            // back to the spoils, the find still there to take (Esc does the same)
-            ui.at(cv, At::BottomLeft);
-            if ui.minor(cv, a, cls, "pickback", 14, 484, &t("back"), true) {
-                act = Some(Act::CloseFind);
-            }
-            ui.at(cv, At::Middle);
-        }
-        // the leader's growth: two cards, one for good
-        if let Some((Reward::Growth(keys), _)) = list.get(i) {
-            shade_between(cv, [6, 4, 8, 120]);
-            heading(cv, a, &t("growth.title"), 480, 58, 24, cols(cls), Align::Center);
-            text(cv, a, &t("growth.sub"), 480, 92, MUTED, Align::Center);
-            let n = keys.len() as i32;
-            let (cw, gap) = (240, 48);
-            let x0 = (960 - n * cw - (n - 1) * gap) / 2;
-            for (j, key) in keys.iter().enumerate() {
-                let r = Rect::new(x0 + j as i32 * (cw + gap), 140 + ui.rise_from(ui.opened, j), cw, 250);
-                if growth_card(ui, cv, a, run, &format!("grow{j}"), r, key) || ui.key(Key::Digit(j as u8 + 1)) {
-                    act = Some(Act::Pick(i, Some(j)));
-                }
-            }
-            ui.at(cv, At::BottomLeft);
-            if ui.minor(cv, a, cls, "pickback", 14, 484, &t("back"), true) {
-                act = Some(Act::CloseFind);
-            }
-            ui.at(cv, At::Middle);
-        }
-    }
-    ui.blocked = outer;
-    act
-}
-
-/// The battle's summary beside the spoils: how long it went, how many of the enemy fell, who of ours killed most,
-/// what it cost (each body lost, broken or dead — none, if so).
-fn summary(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, s: &crate::game::Summary) {
-    let r = Rect::new(14, 66, 236, 390);
-    let k = ((ui.t - ui.entered) / 0.3).clamp(0.0, 1.0);
-    if k <= 0.0 {
-        return;
-    }
-    cv.fill(r.x, r.y, r.w, r.h, [10, 8, 12, (130.0 * k) as u8]);
-    let font = &a.fonts["text16"];
-    heading(cv, a, &t("sum.title"), r.cx(), r.y + 10, 16, cols(cls), Align::Center);
-    let mut y = r.y + 40;
-    for (g, l) in [("glyph/инициатива", tf("sum.rounds", &[("n", &s.rounds)])), ("glyph/убийство", tf("sum.kills", &[("n", &s.kills)]))] {
-        ui.icon(cv, a, g, r.x + 10, y, 1, k);
-        font.draw(cv, &l, r.x + 32, y, INK, Some(EDGE), Align::Left, k);
-        y += 22;
-    }
-    if let Some((b, n)) = &s.best {
-        y += 6;
-        font.draw(cv, &t("sum.best"), r.x + 10, y, MUTED, Some(EDGE), Align::Left, k);
-        y += 18;
-        let mut pic = Image::clear(44, 40);
-        small(&mut pic, a, b, 22, 38, false, false);
-        cv.blit(&pic, r.x + 6, y, false, k);
-        let name = font.wrap(&b.name, r.w - 64).into_iter().next().unwrap_or_default();
-        font.draw(cv, &name, r.x + 54, y + 4, GOLD, Some(EDGE), Align::Left, k);
-        font.draw(cv, &tf("sum.killed", &[("n", n)]), r.x + 54, y + 22, INK, Some(EDGE), Align::Left, k);
-        y += 48;
-    }
-    y += 6;
-    font.draw(cv, &t("sum.lost"), r.x + 10, y, MUTED, Some(EDGE), Align::Left, k);
-    y += 20;
-    if s.lost.is_empty() {
-        font.draw(cv, &t("sum.none"), r.x + 10, y, ACID2, Some(EDGE), Align::Left, k);
-    }
-    for (i, (b, n, broken)) in s.lost.iter().enumerate() {
-        if y + 36 > r.y + r.h {
-            let more: usize = s.lost[i..].iter().map(|l| l.1).sum();
-            font.draw(cv, &tf("army.more", &[("n", &more)]), r.x + 10, y, MUTED, Some(EDGE), Align::Left, k);
-            break;
-        }
-        let mut pic = Image::clear(44, 34);
-        small(&mut pic, a, b, 22, 32, false, true);
-        cv.blit(&pic, r.x + 6, y, false, k);
-        let name = font.wrap(&b.name, r.w - 64).into_iter().next().unwrap_or_default();
-        font.draw(cv, &name, r.x + 54, y, INK, Some(EDGE), Align::Left, k);
-        let what = if *broken { t("card.broken") } else { t("sum.dead") };
-        let cnt = if *n > 1 { format!("{what} ×{n}") } else { what };
-        font.draw(cv, &cnt, r.x + 54, y + 16, RED, Some(EDGE), Align::Left, k);
-        y += 38;
-    }
-}
-
 // ---------------------------------------------------------------- the trader
-
-fn shop_screen(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, shop: &sim::run::Shop, sell: bool) -> Option<Act> {
-    let cls = run.class;
-    let c = ci(cls);
-    top(ui, cv, a, run, &t("shop.title"), &t(&format!("shop.sub.{c}")));
-    bottom(ui, cv, a, cls);
-    // the stall: a lantern either side, warm light on the counter
-    let lantern = if cls == Class::Foundry { "lantern_on" } else { "swarm/lantern_on" };
-    let fl = 0.22 + 0.05 * (ui.t * 9.0).sin() + 0.03 * (ui.t * 17.0).sin();
-    for x in [8, 912] {
-        ui.put(cv, a, lantern, x, 50, 1.0);
-        cv.glow((x + 20) as f32, 74.0, 70.0, [255, 170, 70], fl);
-    }
-    let mut act = None;
-    heading(cv, a, &t("shop.recruits"), 60, 56, 16, cols(cls), Align::Left);
-    rmb_hint(ui, cv, a, "hint.rmb.body", 900, 58, Align::Right);
-    let (cw, gap) = (196, 18);
-    for (i, (o, sold)) in shop.offers.iter().enumerate() {
-        let r = Rect::new(60 + i as i32 * (cw + gap), 74 + ui.rise(i), cw, 226);
-        let can = !sold && run.money >= o.price;
-        let (_, hit) = offer_card(ui, cv, a, run, &format!("off{i}"), r, o, "normal", !sold);
-        if o.find == Find::Units && ui.rclicked(r) {
-            act = Some(Act::Inspect(t("inspect.offer"), grouped(&o.units, false), 0));
-        }
-        if *sold {
-            sold_stamp(ui, cv, a, r);
-        } else {
-            price_tag(ui, cv, a, cls, r.cx(), r.y + r.h + 6, o.price, can);
-        }
-        if hit && can {
-            act = Some(Act::BuyOffer(i));
-        } else if hit {
-            ui.sound("toggle");
-        }
-    }
-    let y2 = 350;
-    heading(cv, a, &t(if sell { "shop.sell" } else { "shop.artifacts" }), 60, y2 - 8, 16, cols(cls), Align::Left);
-    // the stall turned: what the army carries, bought back (the swarm's mutations digested)
-    let turn = if sell { t("shop.buy.tab") } else { t(&format!("shop.sell.tab.{c}")) };
-    let tw = a.fonts["text16"].width(&turn) + 24;
-    let tr = Rect::new(514 - tw, y2 - 12, tw, 22);
-    let (tov, tk) = ui.hot("selltab", tr);
-    cv.fill(tr.x, tr.y, tr.w, tr.h, [20, 16, 20, (170.0 + 60.0 * tk) as u8]);
-    cv.fill(tr.x, tr.y + tr.h - 1, tr.w, 1, if cls == Class::Foundry { [200, 140, 70, 255] } else { [120, 200, 60, 255] });
-    text(cv, a, &turn, tr.cx(), tr.y + 2, if tov { GOLD } else { INK }, Align::Center);
-    if ui.clicked(tr) {
-        ui.sound("toggle");
-        act = Some(Act::SellMode);
-    }
-    if sell {
-        // the army's artifacts, then (the swarm) its mutations: a cell each, the price under it
-        let mut items: Vec<(String, i32, bool, Tip, Act)> = vec![];
-        for (i, art) in run.artifacts.iter().enumerate() {
-            let p = run.sell_price(*art);
-            let mut tip = artifact_tip(run, *art);
-            tip.push((tf("shop.sell.for", &[("n", &p), ("cur", &t(&format!("cur.gen.{c}")))]), GOLD));
-            items.push((String::new(), p, true, tip, Act::Sell(i)));
-        }
-        if cls == Class::Swarm {
-            for (i, (k, lv)) in run.mutations.iter().enumerate() {
-                let p = sim::run::DIGEST * *lv as i32;
-                let tip = vec![
-                    (format!("{} {}", t(&format!("find.{k}")), t(&format!("lvl.{lv}"))), GOLD),
-                    (tf("shop.digest.l", &[("n", &p), ("cur", &t(&format!("cur.gen.{c}")))]), INK),
-                ];
-                items.push((k.clone(), p, !shop.raised, tip, Act::Digest(i)));
-            }
-        }
-        if items.is_empty() {
-            text(cv, a, &t("shop.sell.none"), 60, y2 + 20, MUTED, Align::Left);
-        }
-        for (j, (mkey, p, on, tip, act_of)) in items.into_iter().enumerate() {
-            let (col, row) = (j as i32 % 8, j as i32 / 8);
-            let r = Rect::new(60 + col * 56, y2 + 6 + row * 64, 50, 46);
-            let (over, _, hit) = ui.card(cv, a, cls, &format!("sell{j}"), r, if on { "normal" } else { "locked" }, on);
-            if mkey.is_empty() {
-                if let Some(art) = run.artifacts.get(j) {
-                    artifact_icon(ui, cv, a, *art, r.x + 9, r.y + 7, 2);
-                }
-            } else {
-                ui.icon(cv, a, &format!("swarm/{mkey}"), r.x + 9, r.y + 7, 2, if on { 1.0 } else { 0.4 });
-            }
-            a.fonts["text16"].draw(cv, &format!("+{p}"), r.cx(), r.y + r.h + 1, if on { GOLD } else { PALE }, Some(EDGE), Align::Center, 1.0);
-            if over {
-                ui.tooltip(tip);
-            }
-            if hit {
-                act = Some(act_of);
-            }
-        }
-    } else {
-        for (i, (art, price, sold)) in shop.artifacts.iter().enumerate() {
-            let r = Rect::new(60 + i as i32 * 232, y2 + 8, 222, 78);
-            let can = !sold && run.money >= *price;
-            let (over, _, hit) = ui.card(cv, a, cls, &format!("shopart{i}"), r, "rare", !sold);
-            let sock = if cls == Class::Foundry { "foundry/artifact_socket_normal" } else { "swarm/artifact_cell_normal" };
-            ui.put(cv, a, sock, r.x + 12, r.y + 10, 1.0);
-            artifact_icon(ui, cv, a, *art, r.x + 10, r.y + 8, 2);
-            text(cv, a, &t(&format!("art.{}", art.key())), r.x + 54, r.y + 8, GOLD, Align::Left);
-            // its other half is carried: bought, the pair is made — said in place of the second line
-            let pair = run.artifacts.contains(&art.partner());
-            let mut yy = r.y + 28;
-            for l in a.fonts["text16"].wrap(&art_line(*art), r.w - 66).into_iter().take(if pair { 1 } else { 2 }) {
-                text(cv, a, &l, r.x + 54, yy, INK, Align::Left);
-                yy += 18;
-            }
-            if pair {
-                text(cv, a, &tf("art.pair.ready", &[("pair", &t(&format!("pair.{}", Pair::of(*art).key())))]), r.x + 54, yy, BLUE, Align::Left);
-            }
-            if *sold {
-                sold_stamp(ui, cv, a, r);
-            } else {
-                price_tag(ui, cv, a, cls, r.x + 30, r.y + r.h + 4, *price, can);
-            }
-            if over {
-                ui.tooltip(artifact_tip(run, *art));
-            }
-            if hit && can {
-                act = Some(Act::BuyArtifact(i));
-            }
-        }
-    }
-    // the services: a row each — the repair (the swarm's clutch), the goods drawn anew, the Foundry's whetting
-    heading(cv, a, &t("shop.service"), 540, y2 - 8, 16, cols(cls), Align::Left);
-    let row = |k: i32| Rect::new(540, y2 + 6 + k * 42, 360, 36);
-    let service_row = |ui: &mut Ui, cv: &mut Image, id: &str, r: Rect, icon: &str, label: &str, note: Option<&str>, price: i32, on: bool, used: bool| -> bool {
-        let can = on && !used && run.money >= price;
-        let (_, _, hit) = ui.card(cv, a, cls, id, r, if on && !used { "trophy" } else { "locked" }, on && !used);
-        ui.icon(cv, a, icon, r.x + 10, r.y + 8, 2, if on { 1.0 } else { 0.4 });
-        text(cv, a, label, r.x + 40, r.y + 9, if on && !used { INK } else { MUTED }, Align::Left);
-        if let Some(n) = note {
-            text(cv, a, n, r.x + r.w - 12, r.y + 9, MUTED, Align::Right);
-        } else if used {
-            text(cv, a, &t("shop.done"), r.x + r.w - 12, r.y + 9, MUTED, Align::Right);
-        } else {
-            price_tag(ui, cv, a, cls, r.x + r.w - 44, r.y + 5, price, can);
-        }
-        hit && can
-    };
-    let needed = cls == Class::Swarm || run.broken() > 0;
-    let icon = if cls == Class::Foundry { "glyph/ремонт" } else { "swarm/clutch" };
-    let none = t("shop.service.none");
-    if service_row(ui, cv, "svc", row(0), icon, &t(&format!("shop.service.{c}")), (!needed).then_some(none.as_str()), shop.service, needed, shop.service_used) {
-        act = Some(Act::BuyService);
-    }
-    if service_row(ui, cv, "reroll", row(1), "glyph/выбор", &t("shop.reroll"), None, run.reroll_price(shop), true, false) {
-        act = Some(Act::Reroll);
-    }
-    if cls == Class::Foundry {
-        let can = (0..run.army.len()).any(|i| run.whets(i));
-        let nothing = t("shop.whet.none");
-        if service_row(ui, cv, "whet", row(2), "glyph/рост", &t("shop.whet"), (!can).then_some(nothing.as_str()), run.price(sim::run::WHET), can, shop.raised) {
-            act = Some(Act::Whet);
-        }
-    } else {
-        if !sell {
-            text(cv, a, &t("shop.digest.hint"), 548, row(2).y + 9, MUTED, Align::Left);
-        }
-    }
-    ui.at(cv, At::BottomRight);
-    if ui.minor(cv, a, cls, "leave", 790, 482, &t("shop.leave"), true) || ui.key(Key::Enter) {
-        act = Some(Act::LeaveStop);
-    }
-    ui.at(cv, At::BottomLeft);
-    army_strip(cv, a, run, 30, 522, 700 + ui.cw - crate::render::W);
-    act
-}
 
 // ---------------------------------------------------------------- an event
 
@@ -2827,14 +1523,6 @@ pub fn fx_line(cls: Class, fx: &[Effect]) -> String {
     } else {
         parts.join(" · ")
     }
-}
-
-/// Whether an option is mostly good for the army (its line gold), mostly a cost (red), or nothing (grey).
-fn fx_tone(run: &Run, fx: &[Effect]) -> Option<bool> {
-    if fx.iter().all(|e| matches!(e, Effect::Flag(_))) {
-        return None;
-    }
-    Some(run.worth(fx) >= 0.0)
 }
 
 /// One of the army in an event's scene: a golem / a body of the swarm.
@@ -3293,230 +1981,17 @@ pub(crate) fn event_scene(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, cl
     cv.fill(r.x, r.y + r.h - 2, r.w, 2, [0, 0, 0, 255]);
 }
 
-fn event(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id: usize, done: &Option<crate::game::EventDone>) -> Option<Act> {
-    let cls = run.class;
-    let c = ci(cls);
-    let Some(ev) = run.event(id) else {
-        return on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "next", 652, 478, &t("event.next"), true)).then_some(Act::LeaveStop);
-    };
-    let key = ev.key.as_str();
-    top(ui, cv, a, run, &t("event.title"), &t(&format!("event.{key}.title")));
-    bottom(ui, cv, a, cls);
-    let mut act = None;
-    let left = Rect::new(20, 62, 398, 396);
-    plate(ui, cv, a, cls, left);
-    event_scene(ui, cv, a, key, cls, left.inset(18));
-    let x = 446;
-    heading(cv, a, &t(&format!("event.{key}.title")), x, 70, 24, cols(cls), Align::Left);
-    let mut y = para(cv, a, &t_of(&format!("event.{key}.body"), c), x, 112, 490, INK) + 14;
-    match done {
-        None => {
-            for (o, fx) in ev.options.iter().enumerate() {
-                let can = run.event_can(id, o);
-                let line = if can { fx_line(cls, fx) } else { t("event.cant") };
-                let lines = a.fonts["text16"].wrap(&line, 436);
-                let h = 40 + 18 * lines.len() as i32;
-                let r = Rect::new(x, y + ui.rise(o + 1), 494, h);
-                let (_, _, hit) = ui.card(cv, a, cls, &format!("opt{o}"), r, if can { "normal" } else { "locked" }, can);
-                a.fonts["title16"].draw(cv, &format!("{}", o + 1), r.x + 18, r.y + 12, if can { GOLD } else { PALE }, Some(EDGE), Align::Left, 1.0);
-                text(cv, a, &t_of(&format!("event.{key}.{o}"), c), r.x + 46, r.y + 10, if can { INK } else { MUTED }, Align::Left);
-                let fc = match (can, fx_tone(run, fx)) {
-                    (false, _) => PALE,
-                    (true, None) => MUTED,
-                    (true, Some(true)) => GOLD,
-                    (true, Some(false)) => RED,
-                };
-                for (k, l) in lines.iter().enumerate() {
-                    text(cv, a, l, r.x + 46, r.y + 30 + 18 * k as i32, fc, Align::Left);
-                }
-                if can && (hit || ui.key(Key::Digit(o as u8 + 1))) {
-                    act = Some(Act::EventChoose(o));
-                }
-                y += h + 8;
-            }
-        }
-        Some(d) => {
-            for (line, good) in &d.said {
-                for l in a.fonts["text16"].wrap(line, 490) {
-                    text(cv, a, &l, x, y + 6, if *good { GOLD } else { RED }, Align::Left);
-                    y += 20;
-                }
-            }
-            let next = if d.fight.is_some() { t("event.fight") } else { t("event.next") };
-            ui.at(cv, At::BottomRight);
-            if ui.action(cv, a, cls, "next", 652, 478, &next, true) || ui.key(Key::Enter) {
-                act = Some(Act::LeaveEvent);
-            }
-        }
-    }
-    act
-}
-
-/// What came of an event's option, in lines: luck, the artifacts, the curses, what waits on the spoils' screen or
-/// ahead; nothing to say — «so it was done».
-pub fn event_said(run: &Run, id: usize, option: usize, out: &sim::run::EventOut) -> Vec<(String, bool)> {
-    let cls = run.class;
-    let mut said = vec![];
-    if let Some(lucky) = out.lucky {
-        let branch = run.event(id).and_then(|e| e.options.get(option)).and_then(|fx| {
-            fx.iter().find_map(|e| match e {
-                Effect::Chance(_, good, bad) => Some(if lucky { good.clone() } else { bad.clone() }),
-                _ => None,
-            })
-        });
-        let words = branch.map(|b| fx_line(cls, &b)).unwrap_or_default();
-        said.push((tf(if lucky { "event.lucky" } else { "event.unlucky" }, &[("fx", &words)]), lucky));
-    }
-    for art in &out.got {
-        said.push((tf("event.got", &[("name", &t(&format!("art.{}", art.key())))]), true));
-    }
-    for art in &out.woke {
-        said.push((tf("rewards.awoke", &[("name", &t(&format!("art.{}", art.key())))]), true));
-    }
-    for b in &out.cursed {
-        said.push((tf("event.cursed", &[("name", &t(&format!("burden.{}", b.key())))]), false));
-    }
-    if let Some(b) = out.cured {
-        said.push((tf("event.cured", &[("name", &t(&format!("burden.{}", b.key())))]), true));
-    }
-    if !out.rewards.is_empty() {
-        said.push((t("event.spoils"), true));
-    }
-    if out.fight.is_some() {
-        said.push((t("event.ambush"), false));
-    }
-    if said.is_empty() {
-        said.push((t("event.done"), true));
-    }
-    said
-}
-
 // ---------------------------------------------------------------- the camp
 
-fn camp(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, stage: CampStage, said: &str, hive: &[Offer]) -> Option<Act> {
-    let cls = run.class;
-    let c = ci(cls);
-    // the fire low in the middle
-    let fl = 0.32 + 0.07 * (ui.t * 7.0).sin() + 0.04 * (ui.t * 13.0).sin();
-    let g = if cls == Class::Foundry { [255, 120, 40] } else { [130, 210, 60] };
-    cv.glow(480.0, 470.0, 340.0, g, fl * 0.5);
-    ui::motes(cv, ui.t, Rect::new(330, 200, 300, 270), 30, cls, 1.0);
-    top(ui, cv, a, run, &t(&format!("camp.title.{c}")), &t(&format!("camp.sub.{c}")));
-    bottom(ui, cv, a, cls);
-    let mut act = None;
-    match stage {
-        CampStage::Choose => {
-            let opts = [
-                (t(&format!("camp.rest.{c}")), tf(&format!("camp.rest.{c}.l"), &[("n", &(4 + run.fight as usize / 3))]), if cls == Class::Foundry { "glyph/ремонт" } else { "swarm/clutch" }),
-                (t(&format!("camp.up.{c}")), t(&format!("camp.up.{c}.l")), if cls == Class::Foundry { "glyph/рост" } else { "swarm/selection" }),
-            ];
-            for (i, (title, line, icon)) in opts.iter().enumerate() {
-                let r = Rect::new(150 + i as i32 * 360, 96 + ui.rise(i), 300, 300);
-                // the Foundry rests only with something broken; the swarm mutates only with something left to take
-                let on = !(i == 0 && cls == Class::Foundry && run.broken() == 0) && !(i == 1 && cls == Class::Swarm && run.mutations_open().is_empty());
-                let (_, k, hit) = ui.card(cv, a, cls, &format!("camp{i}"), r, if i == 0 { "hi" } else { "rare" }, on);
-                let r = r.shift(0, -(k * 4.0).round() as i32);
-                cv.glow(r.cx() as f32, (r.y + 100) as f32, 70.0, g, 0.15 + 0.2 * k);
-                // the card's picture: the camp's own scene (camp_scenes.py), or its icon in an older asset folder
-                let scene = format!("camp_{}_{c}", if i == 0 { "rest" } else { "up" });
-                if let Some(p) = a.ui.get(&scene) {
-                    cv.blit(&p.img, r.cx() - p.img.w / 2, r.y + 22, false, if on { 1.0 } else { 0.4 });
-                } else {
-                    let ik = if icon.starts_with("glyph") { 6 } else { 4 };
-                    ui.icon(cv, a, icon, r.cx() - 32, r.y + 64, ik, if on { 1.0 } else { 0.4 });
-                }
-                heading(cv, a, title, r.cx(), r.y + 168, 24, if on { cols(cls) } else { (MUTED, PALE) }, Align::Center);
-                let mut y = r.y + 210;
-                let line = if on { line.clone() } else { t("shop.service.none") };
-                for l in a.fonts["text16"].wrap(&line, r.w - 40) {
-                    text(cv, a, &l, r.cx(), y, if on { INK } else { MUTED }, Align::Center);
-                    y += 20;
-                }
-                if (hit || ui.key(Key::Digit(i as u8 + 1))) && on {
-                    act = Some(if i == 0 { Act::CampRest } else { Act::CampUp });
-                }
-            }
-            // the Foundry's workshop: the choice above still there after it
-            if cls == Class::Foundry {
-                let any = run.army.iter().any(|m| !m.mods.is_empty());
-                if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), any)) {
-                    act = Some(Act::Workshop);
-                }
-            }
-        }
-        CampStage::Workshop { held } => {
-            if let Some(x) = workshop(ui, cv, a, run, held) {
-                act = Some(x);
-            }
-        }
-        // the Hive: three mutations of the leader's pool, one taken
-        CampStage::Pick if cls == Class::Swarm => {
-            heading(cv, a, &t("camp.pick.s"), 480, 60, 16, cols(cls), Align::Center);
-            if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true)) {
-                act = Some(Act::CampBack);
-            }
-            for (i, o) in hive.iter().enumerate() {
-                let r = Rect::new(480 + ((i as f32 - (hive.len() as f32 - 1.0) / 2.0) * 232.0) as i32 - 110, 90 + ui.rise(i), 220, 340);
-                let (_, hit) = offer_card(ui, cv, a, run, &format!("hive{i}"), r, o, "normal", true);
-                if hit || ui.key(Key::Digit(i as u8 + 1)) {
-                    act = Some(Act::CampPick(i));
-                }
-            }
-        }
-        CampStage::Pick => {
-            heading(cv, a, &t("camp.pick"), 480, 60, 16, cols(cls), Align::Center);
-            // the Foundry tempers one golem; the swarm breeds one kind (all of its name)
-            let mut items: Vec<(usize, Template, usize)> = vec![];
-            for (i, m) in run.army.iter().enumerate() {
-                if cls == Class::Swarm {
-                    if let Some(it) = items.iter_mut().find(|(_, t, _)| t.name == m.t.name) {
-                        it.2 += 1;
-                        continue;
-                    }
-                }
-                items.push((i, m.t.clone(), 1));
-            }
-            if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true)) {
-                act = Some(Act::CampBack);
-            }
-            let (cw, ch, gap) = (140, 186, 12);
-            let per = 6;
-            for (j, (m, tt, n)) in items.iter().enumerate().take(12) {
-                let (col, row) = (j % per, j / per);
-                let r = Rect::new(36 + col as i32 * (cw + gap), 84 + row as i32 * (ch + gap), cw, ch);
-                let broken = run.army[*m].broken;
-                let _ = tt;
-                let (_, hit) = unit_card(ui, cv, a, cls, &format!("cp{j}"), r, &run.body(&run.army[*m]), *n, if broken { "broken" } else { "normal" }, true);
-                marks(ui, cv, a, run, r, &run.army[*m]);
-                if hit {
-                    act = Some(Act::CampPick(*m));
-                }
-            }
-        }
-        CampStage::Done => {
-            heading(cv, a, said, 480, 220, 24, cols(cls), Align::Center);
-            if on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "next", 652, 478, &t("camp.next"), true)) || ui.key(Key::Enter) {
-                act = Some(Act::LeaveStop);
-            }
-            if cls == Class::Foundry && on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "workshop", 14, 484, &t("ws.open"), run.army.iter().any(|m| !m.mods.is_empty()))) {
-                act = Some(Act::Workshop);
-            }
-        }
-    }
-    ui.at(cv, At::BottomLeft);
-    army_strip(cv, a, run, 200, 522, 600 + ui.cw - crate::render::W);
-    act
-}
-
-/// The workshop at the Foundry's camp: every golem with its cells; a module picked up goes into a free cell where it
+/// The workshop of the Foundry's lull: every golem with its cells; a module picked up goes into a free cell where it
 /// fits (free) or melts into another module of the same frame (+1 level for its metal).
-pub(crate) fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(usize, usize)>) -> Option<Act> {
+pub(crate) fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held: Option<(usize, usize)>) -> Option<crate::defense::Act> {
     let cls = run.class;
     let mut act = None;
     heading(cv, a, &t("ws.title"), 480, 58, 24, cols(cls), Align::Center);
     text(cv, a, &t("ws.sub"), 480, 90, MUTED, Align::Center);
     if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "campback", 14, 484, &t("back"), true)) {
-        act = Some(Act::CampBack);
+        act = Some(crate::defense::Act::Page(crate::defense::Page::Deeds));
     }
     let golems: Vec<usize> = (0..run.army.len()).filter(|&i| run.army[i].t.golem || !run.army[i].mods.is_empty()).collect();
     // ten golems fit, lower rows for more than eight; the rest are counted
@@ -3573,7 +2048,7 @@ pub(crate) fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held:
                 }
             }
             if ui.clicked(s) {
-                act = Some(Act::Socket(mi, j));
+                act = Some(crate::defense::Act::Socket(mi, j));
             }
         }
         // its core: at the tile's right end; a core held from another golem swaps with it
@@ -3600,7 +2075,7 @@ pub(crate) fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held:
                 tip = Some(vec![(t(&format!("find.{key}")), GOLD), (t(&format!("find.{key}.l")), BLUE)]);
             }
             if ui.clicked(s) {
-                act = Some(Act::Socket(mi, CORE));
+                act = Some(crate::defense::Act::Socket(mi, CORE));
             }
         }
     }
@@ -3652,86 +2127,15 @@ pub(crate) fn workshop(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, held:
 
 // ---------------------------------------------------------------- the end of the run
 
-fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, victory: bool, ending: Option<&crate::game::Ending>) -> Option<Act> {
-    let cls = run.class;
-    if !victory {
-        cv.fill(0, 0, 960, 540, [20, 30, 50, 70]);
-    }
-    ui::motes(cv, ui.t, Rect::new(0, 100, 960, 400), if victory { 50 } else { 12 }, cls, if victory { 1.0 } else { 0.4 });
-    let plate_name = match (cls, victory) {
-        (Class::Foundry, true) => "foundry/end_plate_win",
-        (Class::Foundry, false) => "foundry/end_plate_lose",
-        (Class::Swarm, true) => "swarm/end_plate_win",
-        (Class::Swarm, false) => "swarm/end_plate_lose",
-    };
-    if let Some(p) = a.ui.get(plate_name) {
-        cv.blit(&p.img, 480 - p.img.w / 2, 70, false, 1.0);
-        let title = if victory { t("end.win") } else { t("end.lose") };
-        let c = if victory { (ACID, [70, 150, 50]) } else { ([190, 192, 200], [70, 72, 84]) };
-        let c = if victory && cls == Class::Foundry { (GOLD, [140, 90, 40]) } else { c };
-        heading(cv, a, &title, 480, 70 + p.img.h / 2 - 14, 24, c, Align::Center);
-    }
-    let panel = Rect::new(250, 184, 460, 230);
-    plate(ui, cv, a, cls, panel);
-    let c = ci(cls);
-    let rows = [
-        (t("end.won"), run.stats.won.to_string()),
-        (t("end.kills"), run.stats.kills.to_string()),
-        (format!("{} ({})", t("end.earned"), t(&format!("cur.{c}"))), run.stats.earned.to_string()),
-        (t("end.lost"), run.stats.lost.to_string()),
-    ];
-    for (i, (k, v)) in rows.iter().enumerate() {
-        let y = panel.y + 26 + i as i32 * 26;
-        text(cv, a, k, panel.x + 30, y, MUTED, Align::Left);
-        a.fonts["title16"].draw(cv, v, panel.x + panel.w - 30, y, GOLD, Some(EDGE), Align::Right, 1.0);
-    }
-    text(cv, a, &t("end.artifacts"), panel.x + 30, panel.y + 140, MUTED, Align::Left);
-    for (i, art) in run.artifacts.iter().enumerate() {
-        artifact_icon(ui, cv, a, *art, panel.x + 150 + i as i32 * 36, panel.y + 132, 2);
-    }
-    army_strip(cv, a, run, panel.x + 30, panel.y + 214, panel.w - 60);
-    // what the run brought between runs: its experience, what that opened, the level of Heat a win opened
-    let mut opened = false;
-    if let Some(e) = ending {
-        let line = tf("end.xp", &[("n", &e.xp)]);
-        a.fonts["title16"].draw(cv, &line, 480, panel.y + panel.h + 8, GOLD, Some(EDGE), Align::Center, 1.0);
-        let mut said: Vec<String> = e.opened.iter().map(|k| unlock_name(k)).collect();
-        if let Some(h) = e.heat_up {
-            said.push(tf("heat.name", &[("n", &roman(h))]));
-        }
-        if !said.is_empty() {
-            opened = true;
-            let all = tf("end.opened", &[("what", &said.join(", "))]);
-            let line = if a.fonts["text16"].width(&all) <= 700 { all } else { tf("end.opened.n", &[("n", &said.len())]) };
-            text(cv, a, &line, 480, panel.y + panel.h + 30, ACID2, Align::Center);
-        }
-    }
-    bottom(ui, cv, a, cls);
-    let mut act = None;
-    if on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "menu", 20, 482, &t("end.menu"), true)) {
-        act = Some(Act::ToMenu);
-    }
-    if opened && on_sill(ui, cv, At::BottomLeft, |ui, cv| ui.minor(cv, a, cls, "unlocks", 360, 482, &t("end.unlocks"), true)) {
-        act = Some(Act::Unlocks);
-    }
-    if on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "again", 652, 478, &t("end.again"), true)) || ui.key(Key::Enter) {
-        act = Some(Act::NewRun);
-    }
-    act
-}
-
 // ---------------------------------------------------------------- the overlays
 
-fn pause(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, run: Option<&Run>, line: Option<String>, battle: bool) -> Option<Act> {
+/// The pause: `fighting` — over a defense (the army to look at, a surrender to make); its line of waves and money.
+fn pause(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, fighting: bool, line: Option<String>) -> Option<Act> {
     let r = Rect::new(330, 44, 300, 458);
     plate(ui, cv, a, cls, r);
     heading(cv, a, &t("pause.title"), 480, r.y + 18, 24, cols(cls), Align::Center);
     cv.fill(r.x + 16, r.y + 50, r.w - 32, 1, [180, 140, 70, 255]);
     if let Some(line) = line {
-        text(cv, a, &line, 480, r.y + 62, INK, Align::Center);
-    } else if let Some(run) = run {
-        let c = ci(cls);
-        let line = tf("pause.line", &[("n", &run.next_fight().min(FIGHTS)), ("all", &FIGHTS), ("cur", &t(&format!("cur.{c}"))), ("m", &run.money)]);
         text(cv, a, &line, 480, r.y + 62, INK, Align::Center);
     }
     let mut act = None;
@@ -3758,7 +2162,7 @@ fn pause(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, run: Option<&Run>,
     ];
     let mut y = r.y + 160;
     for (k, kind, a2) in items {
-        let on = run.is_some() || !matches!(a2, Act::Ask(Ask::Surrender) | Act::Army);
+        let on = fighting || !matches!(a2, Act::Ask(Ask::Surrender) | Act::Army);
         let hit = match cls {
             Class::Foundry => ui.tag(cv, a, k, x + 10, y, &t(k), if kind == "dull" { "steel" } else { kind }, on),
             Class::Swarm => ui.chitin(cv, a, k, Rect::new(x + 10, y + 2, r.w - 72, 36), &t(k), if kind == "rust" { "blood" } else { "chitin" }, on, false),
@@ -3768,7 +2172,6 @@ fn pause(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, run: Option<&Run>,
         }
         y += 40;
     }
-    let _ = battle;
     text(cv, a, &t("pause.esc"), 480, r.y + r.h - 28, PALE, Align::Center);
     act
 }
@@ -3998,7 +2401,7 @@ impl Game {
                 return items.clone();
             }
         }
-        self.run.as_ref().map(army_items).unwrap_or_default()
+        self.the_run().map(army_items).unwrap_or_default()
     }
 }
 

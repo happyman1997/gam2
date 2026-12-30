@@ -14,7 +14,7 @@
 
 use crate::battle::Battle;
 use crate::data::{self, Caste, Form};
-use crate::model::{Ability, Affix, Element, Template, Trait, Weather};
+use crate::model::{Ability, Element, Template, Trait, Weather};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
@@ -228,58 +228,14 @@ pub enum Kind {
     Fight,
     Elite,
     Boss,
-    Merchant,
-    Event,
-    Camp,
-    /// An event's ambush (`Effect::Fight`): not one of the run's battles — lost, the run goes on.
-    Ambush,
-}
-
-impl Kind {
-    pub fn is_battle(self) -> bool {
-        matches!(self, Kind::Fight | Kind::Elite | Kind::Boss | Kind::Ambush)
-    }
-}
-
-/// A road at the fork.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Node {
-    pub kind: Kind,
-    /// The enemy's army (a battle), the army it is grown from (its leader's start army, or «golems» / «swarm»).
-    pub enemy: Vec<Template>,
-    pub enemy_key: String,
-    /// The currency the battle pays.
-    pub reward: i32,
-    /// Which event (an Event road).
-    pub event: usize,
-    /// How hard the battle is: 1 — the usual, 2 — dangerous (pays more, a rarer find), 3 — a boss.
-    #[serde(default)]
-    pub danger: u8,
-    /// The sky over the battle (its enemy is fitted under it).
-    #[serde(default)]
-    pub weather: Weather,
-    /// What an elite enemy is besides its numbers (armored, blazing…); its army is fitted with it.
-    #[serde(default)]
-    pub affix: Affix,
-    /// A second one (Heat: elites with two affixes).
-    #[serde(default)]
-    pub affix2: Affix,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Reward {
-    Money(i32),
-    /// The Foundry: every broken golem mended, at this price (2 metal a golem).
-    Repair(i32),
-    /// The swarm: the brood — new bodies of the forms that fell, hatched from the survivors.
-    Brood(Vec<Template>),
     /// One of these into the army, or none (a little currency for passing).
     Find(Vec<Offer>),
-    Artifact(Artifact),
-    /// After a boss: one of these for the leader, for good (keys of growth.ron).
+    /// One of these for the leader, for good (keys of growth.ron).
     Growth(Vec<String>),
-    /// An artifact woke in this battle (nothing to take: to see).
-    Awoke(Artifact),
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -290,27 +246,15 @@ pub struct Stats {
     pub lost: u32,
 }
 
-/// The trader's stall: recruits, artifacts, one service (repairs for the Foundry, a clutch of workers for the swarm);
-/// the goods drawn anew for a price, the army's artifacts bought back, the Foundry's whetting (a golem's module a
-/// level up), the swarm's digesting (a mutation given back for biomass).
+/// The defense's trader (the lull): goods and artifacts (each sold once), the goods drawn anew for a price.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Shop {
     pub offers: Vec<(Offer, bool)>,
     pub artifacts: Vec<(Artifact, i32, bool)>,
-    pub service: i32,
-    pub service_used: bool,
     /// How many times the goods were drawn anew.
     #[serde(default)]
     pub rerolls: u32,
-    /// The whetting or the digesting done (once a visit).
-    #[serde(default)]
-    pub raised: bool,
 }
-
-/// What the Foundry's whetting at the trader costs (a module a level up).
-pub const WHET: i32 = 8;
-/// What the trader pays for an artifact, and for an awoken one.
-pub const SELL: (i32, i32) = (8, 12);
 /// The biomass a digested mutation gives back, for each of its levels.
 pub const DIGEST: i32 = 4;
 
@@ -367,22 +311,23 @@ pub enum Effect {
 /// A burden of the run (CONCEPT.md, «Жар»): the levels of Heat put them on from the start, a curse puts one on in the
 /// middle of a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Heat's burdens and the sorties' curses, as the defense makes them (defense.ron, `heat`; DEFENSE.md, «Жар в обороне»).
 pub enum Burden {
-    /// Elites come with two affixes.
+    /// An elite wave a little stronger, with two affixes.
     Twin,
-    /// Weather from the first battle, on half the roads.
+    /// Every faction under a sky of its own; lightning strikes the buildings too.
     Storms,
-    /// The trader's prices and the repairs half again as dear.
+    /// The buildings, the levels, the casting and the trader a tenth dearer.
     Dear,
-    /// Battles pay a quarter less.
+    /// What the enemy pays (its fallen, their trophies, the waves called sooner) a tenth less.
     Greed,
-    /// Every enemy a tenth stronger.
+    /// Every fight's wave a tenth stronger.
     Horde,
-    /// Bosses a fifth stronger, and with an affix.
+    /// A boss a tenth stronger, with an affix.
     Tyrant,
-    /// Finds after a battle: two to choose from, not three.
+    /// The trader one good less; a wave pays half as it comes.
     Scarce,
-    /// The Foundry's leadership 2 less, the swarm's limit 10 less, for good.
+    /// The Foundry's leadership and power 2 less, the swarm's limit 10 less, for good.
     Lean,
     /// (a curse only) every body of the army a tenth less health.
     Frail,
@@ -423,8 +368,6 @@ pub struct EventOut {
     pub cured: Option<Burden>,
     /// What is to be chosen on the spoils' screen (a find, the leader's growth).
     pub rewards: Vec<Reward>,
-    /// An ambush to fight.
-    pub fight: Option<Node>,
     /// The defense's sortie: the bodies of the squad lost for good, and those the option broke (golems hauled back,
     /// the swarm's dead).
     pub lost: u32,
@@ -471,8 +414,6 @@ pub struct Run {
     /// The curses the events put on in the run.
     #[serde(default)]
     pub curses: Vec<Burden>,
-    /// What Heat's dear makes a price, in tenths of it (the run: 15 — half again; the defense its own).
-    pub dear: u32,
     /// What the events remember for their chains: (flag, the battle it was set before).
     #[serde(default)]
     pub flags: Vec<(String, u32)>,
@@ -519,20 +460,7 @@ pub struct Run {
     /// in their order.
     #[serde(default)]
     pub acts: Vec<String>,
-    /// The roads to choose from now.
-    pub path: Vec<Node>,
-    /// A stop (trader, event, camp) was taken since the last battle: the next fork is battles only.
-    pub stopped: bool,
     pub stats: Stats,
-    /// Some(true) — the last boss beaten; Some(false) — a battle lost.
-    pub over: Option<bool>,
-    /// The sky the enemy being fitted will fight under (a road's weather), and what it is (an elite's affix).
-    #[serde(skip)]
-    fit_weather: Weather,
-    #[serde(skip)]
-    fit_affix: Affix,
-    #[serde(skip)]
-    fit_affix2: Affix,
     /// Fit the enemy by battles now (the `fit` tool that writes fit.ron), not by the table; `fit_hint` — where to start
     /// looking (the size found for the budget before).
     #[serde(skip)]
@@ -582,20 +510,13 @@ impl Run {
             met: vec![],
             heat: heat.min(HEAT.len() as u8),
             curses: vec![],
-            dear: 15,
             flags: vec![],
             seen: vec![],
             locked,
             lead_bonus: 0,
             fed: false,
             acts: vec![],
-            path: vec![],
-            stopped: false,
             stats: Stats::default(),
-            over: None,
-            fit_weather: Weather::Clear,
-            fit_affix: Affix::None,
-            fit_affix2: Affix::None,
             live_fit: false,
             fit_hint: None,
             fit_steps: 0,
@@ -620,8 +541,12 @@ impl Run {
             acts.swap(k, j);
         }
         run.acts = acts;
-        run.fork();
         run
+    }
+
+    /// The battle number the next battle has (1-based): the defense's next wave.
+    pub fn next_fight(&self) -> u32 {
+        self.fight + 1
     }
 
     /// The faction of the world the next battle is against: an act of five battles each, in the run's order.
@@ -646,11 +571,10 @@ impl Run {
         self.locked.iter().any(|k| k == key)
     }
 
-    /// A price as the burdens make it (the trader dear: half again; the defense's trader: `dear` tenths), to the
-    /// nearest (half again: up)
+    /// A trader's price as the burdens make it (Heat: dear — `heat.dear` tenths of it, defense.ron), to the nearest
     pub fn price(&self, p: i32) -> i32 {
         if self.burdened(Burden::Dear) {
-            (p * self.dear as i32 + 5) / 10
+            (p * data::defense().heat.dear as i32 + 5) / 10
         } else {
             p
         }
@@ -663,15 +587,6 @@ impl Run {
 
     pub(crate) fn roll(&mut self, n: usize) -> usize {
         (self.rng.next_u64() % n.max(1) as u64) as usize
-    }
-
-    /// The battle number the next battle has (1-based).
-    pub fn next_fight(&self) -> u32 {
-        self.fight + 1
-    }
-
-    pub fn boss_next(&self) -> bool {
-        self.next_fight().is_multiple_of(BOSS_EVERY)
     }
 
     /// Who goes into battle: the army without the broken, the leader first, then the rest in their order as long as
@@ -1126,7 +1041,7 @@ impl Run {
             won += (played..played + n)
                 .into_par_iter()
                 .map(|k| {
-                    let mut bt = Battle::new(base.wrapping_add(k as u64 * 7919)).with_weather(self.fit_weather);
+                    let mut bt = Battle::new(base.wrapping_add(k as u64 * 7919));
                     bt.add_armies(a, b);
                     u32::from(bt.run().winner == Some(0))
                 })
@@ -1138,56 +1053,6 @@ impl Run {
             }
         }
         won * 2 >= played
-    }
-
-    /// How strong the enemy of a battle is, in the class's reference army (golems / swarm points): the difficulty
-    /// curve of the player's class
-    /// (curve.ron) by the battle's number, with a dangerous road, an elite or a boss on top. The same in every run —
-    /// the player's army has no say.
-    pub fn budget(class: Class, fight: u32, kind: Kind, danger: u8) -> f32 {
-        let c = data::curve();
-        let row = match class {
-            Class::Foundry => &c.foundry,
-            Class::Swarm => &c.swarm,
-        };
-        let base = row[(fight.max(1) as usize - 1).min(row.len() - 1)];
-        base * match (kind, danger) {
-            (Kind::Boss, _) => c.boss,
-            (Kind::Elite | Kind::Ambush, _) => c.elite,
-            (_, 2) => c.danger,
-            _ => 1.0,
-        }
-    }
-
-    /// The enemy for a battle of `kind`: a base (a leader's army for a boss) and a ladder of additions; the longest
-    /// prefix that the class's reference army of the curve's size still beats half the time — as strong as the
-    /// curve says, whatever the player brings.
-    fn enemy(&mut self, kind: Kind, danger: u8, weather: Weather, affix: Affix) -> (Vec<Template>, String) {
-        let mut b = Self::budget(self.class, self.next_fight(), kind, danger);
-        // Heat: every enemy a tenth stronger, the bosses a fifth more
-        if self.burdened(Burden::Horde) {
-            b *= 1.1;
-        }
-        if kind == Kind::Boss && self.burdened(Burden::Tyrant) {
-            b *= 1.2;
-        }
-        self.fit_weather = weather;
-        self.fit_affix = affix;
-        let out = self.enemy_of(kind, b);
-        self.fit_weather = Weather::Clear;
-        self.fit_affix = Affix::None;
-        out
-    }
-
-    /// The sky over a battle road: from the second battle on, one road in three has weather — a thunderstorm, an
-    /// earthquake or the night.
-    fn weather(&mut self) -> Weather {
-        // Heat: storms from the first battle, on half the roads
-        let storms = self.burdened(Burden::Storms);
-        if (!storms && self.next_fight() < 2) || self.roll(if storms { 2 } else { 3 }) != 0 {
-            return Weather::Clear;
-        }
-        [Weather::Storm, Weather::Quake, Weather::Night][self.roll(3)]
     }
 
     /// A class's own reference army of `budget` — the curve's measure, the army a run's enemy is held against: the
@@ -1269,26 +1134,19 @@ impl Run {
             keep += 1;
         }
         ladder.truncate(keep.max(1));
-        let (affix, affix2) = (self.fit_affix, self.fit_affix2);
         let with = |n: usize| -> Vec<Template> {
             let mut a = base.clone();
             for step in &ladder[..n] {
                 a.extend(step.iter().cloned());
             }
-            for t in &mut a {
-                affix.apply(t);
-                affix2.apply(t);
-            }
             a
         };
         let (mut lo, mut hi) = (if base.is_empty() { 1 } else { 0 }, ladder.len());
-        // the table's size, as the faction's scale puts it for the class; an elite's affix makes each of them stronger,
-        // so a tenth fewer of them for each
+        // the table's size, as the faction's scale puts it for the class
         if let Some(steps) = table {
             let cname = if self.class == Class::Foundry { "foundry" } else { "swarm" };
             let scale = self.fit_scale.unwrap_or_else(|| faction.scale.get(cname).copied().unwrap_or(1.0));
-            let faced = [affix, affix2].iter().filter(|&&x| x != Affix::None).count() as f32;
-            let steps = steps * scale * (1.0 - 0.1 * faced);
+            let steps = steps * scale;
             let n = (steps.round() as usize).clamp(lo, hi);
             self.fit_steps = n;
             return (with(n), key);
@@ -1363,11 +1221,6 @@ impl Run {
         }
         ladder.truncate(n);
         army.extend(ladder.into_iter().flatten());
-        let (a, b) = (self.fit_affix, self.fit_affix2);
-        for t in &mut army {
-            a.apply(t);
-            b.apply(t);
-        }
         army
     }
 
@@ -1437,78 +1290,6 @@ impl Run {
         (0..12).map(|_| self.golem(module)).find(|g| Self::lead_cost(g) <= free)
     }
 
-    /// The roads of the next fork. Before a boss: the camp or the trader, then the boss alone. Otherwise two battles
-    /// (an elite among them from the third battle on) and, if no stop was taken since the last battle, a stop.
-    pub fn fork(&mut self) {
-        self.path.clear();
-        if self.over.is_some() {
-            return;
-        }
-        let fight = self.next_fight();
-        if self.boss_next() {
-            if !self.stopped && fight > 1 {
-                let (a, b) = (self.stop(Kind::Camp), self.stop(Kind::Merchant));
-                self.path.push(a);
-                self.path.push(b);
-            } else {
-                let weather = self.weather();
-                // Heat: a tyrant boss has an affix of his own
-                let affix = if self.burdened(Burden::Tyrant) { Affix::ALL[self.roll(Affix::ALL.len())] } else { Affix::None };
-                let (enemy, key) = self.enemy(Kind::Boss, 3, weather, affix);
-                self.path.push(Node { kind: Kind::Boss, enemy, enemy_key: key, reward: 25 + fight as i32, event: 0, danger: 3, weather, affix, affix2: Affix::None });
-            }
-            return;
-        }
-        // two battles: the usual one and a harder one — an elite (an artifact) from the third battle on, else a
-        // dangerous road (more currency, a rarer find)
-        let elite = fight >= 3 && self.roll(2) == 0;
-        for k in 0..2 {
-            let kind = if k == 1 && elite { Kind::Elite } else { Kind::Fight };
-            let danger = if k == 1 { 2 } else { 1 };
-            let weather = self.weather();
-            // an elite has a face: one affix of its own (Heat: two)
-            let affix = if kind == Kind::Elite { Affix::ALL[self.roll(Affix::ALL.len())] } else { Affix::None };
-            let affix2 = if kind == Kind::Elite && self.burdened(Burden::Twin) { self.other_affix(affix) } else { Affix::None };
-            self.fit_affix2 = affix2;
-            let (enemy, key) = self.enemy(kind, danger, weather, affix);
-            self.fit_affix2 = Affix::None;
-            let reward = match (kind, danger) {
-                (Kind::Elite, _) => 14,
-                (_, 2) => 11,
-                _ => 7,
-            } + fight as i32 / 2;
-            self.path.push(Node { kind, enemy, enemy_key: key, reward, event: 0, danger, weather, affix, affix2 });
-        }
-        if !self.stopped && fight > 1 {
-            let kind = [Kind::Merchant, Kind::Event, Kind::Event, Kind::Camp][self.roll(4)];
-            let stop = self.stop(kind);
-            self.path.push(stop);
-        }
-    }
-
-    fn stop(&mut self, kind: Kind) -> Node {
-        let mut kind = kind;
-        let mut event = 0;
-        if kind == Kind::Event {
-            // the events that fit now; a chain's next link (its flag set) weighs three
-            let fit = self.events_fit();
-            let total: usize = fit.iter().map(|&(_, w)| w).sum();
-            if total == 0 {
-                kind = Kind::Merchant;
-            } else {
-                let mut r = self.roll(total);
-                for (i, w) in fit {
-                    if r < w {
-                        event = i;
-                        break;
-                    }
-                    r -= w;
-                }
-            }
-        }
-        Node { kind, enemy: vec![], enemy_key: String::new(), reward: 0, event, danger: 0, weather: Weather::Clear, affix: Affix::None, affix2: Affix::None }
-    }
-
     /// The events that can come now (index in `data::events`, weight): the class, the leader, the act's faction, a flag
     /// set three battles ago or more, from their battle on; not taken in this run, not shut.
     pub fn events_fit(&self) -> Vec<(usize, usize)> {
@@ -1529,111 +1310,6 @@ impl Run {
             })
             .map(|(i, e)| (i, if e.needs.is_some() { 3 } else { 1 }))
             .collect()
-    }
-
-    /// An affix other than this one.
-    fn other_affix(&mut self, a: Affix) -> Affix {
-        let rest: Vec<Affix> = Affix::ALL.into_iter().filter(|&x| x != a).collect();
-        rest[self.roll(rest.len())]
-    }
-
-    /// A stop taken: the next fork has battles only.
-    pub fn left_stop(&mut self) {
-        self.stopped = true;
-        self.fork();
-    }
-
-    pub fn battle_seed(&mut self) -> u64 {
-        self.rng.next_u64()
-    }
-
-    /// After a battle of `node`: the losses stay, the spoils are given out (to take one by one).
-    pub fn after_battle(&mut self, node: &Node, res: &BattleResult) -> Vec<Reward> {
-        let (_, idx) = self.fighters();
-        let mut gone = vec![];
-        let mut fell: Vec<Template> = vec![];
-        for &d in &res.dead {
-            let Some(&m) = idx.get(d) else { continue };
-            if self.is_leader(&self.army[m]) {
-                continue; // a leader always comes back
-            }
-            match self.class {
-                Class::Foundry => self.army[m].broken = true,
-                Class::Swarm => {
-                    fell.push(self.army[m].t.clone());
-                    gone.push(m);
-                }
-            }
-            self.stats.lost += 1;
-        }
-        gone.sort_unstable();
-        for m in gone.into_iter().rev() {
-            self.army.remove(m);
-        }
-        self.stats.kills += res.kills;
-        // an event's ambush is part of its stop: the next fork is still battles only
-        let ambush = node.kind == Kind::Ambush;
-        if !ambush {
-            self.stopped = false;
-        }
-        self.learn(res);
-        let woke = self.mark(res);
-        if !res.won {
-            // an ambush lost: the fallen stay fallen, the run goes on
-            if ambush {
-                return woke.into_iter().map(Reward::Awoke).collect();
-            }
-            self.over = Some(false);
-            self.path.clear();
-            return vec![];
-        }
-        if !ambush {
-            self.fight += 1;
-        }
-        self.stats.won += 1;
-        // Heat (a curse): battles pay a quarter less
-        let pay = if self.burdened(Burden::Greed) { node.reward * 3 / 4 } else { node.reward };
-        let mut rewards = vec![Reward::Money(pay)];
-        rewards.extend(woke.into_iter().map(Reward::Awoke));
-        match self.class {
-            Class::Foundry if self.broken() > 0 => rewards.push(Reward::Repair(self.price(2 * self.broken() as i32))),
-            Class::Swarm => {
-                // everything hatches (CONCEPT.md, «Рой — масса и мутации»): the fallen again and new bodies past the
-                // limit — the swarm overflows it and eats the extra (a body is nothing, the limit and the mutations
-                // are everything)
-                let mut brood: Vec<Template> = fell.iter().map(|_| data::osob()).collect();
-                let mut pts: u32 = self.points_used() + brood.iter().map(Self::points).sum::<u32>();
-                let want = self.limit() + data::rules().clutch as u32;
-                while pts < want {
-                    brood.push(data::osob());
-                    pts += 1;
-                }
-                rewards.push(Reward::Brood(brood));
-            }
-            _ => {}
-        }
-        if node.kind == Kind::Boss && self.fight < FIGHTS {
-            let g = self.growth_offer();
-            if !g.is_empty() {
-                rewards.push(Reward::Growth(g));
-            }
-        }
-        // a find: three to choose from (the swarm: three mutations of its pool — none when all are at their highest);
-        // Heat (a curse): two
-        let n = if self.burdened(Burden::Scarce) { 2 } else { 3 };
-        let find = self.find(n, node.kind == Kind::Boss || node.danger >= 2);
-        if !find.is_empty() {
-            rewards.push(Reward::Find(find));
-        }
-        if node.kind != Kind::Fight {
-            let a = self.new_artifact();
-            self.meet(a);
-            rewards.push(Reward::Artifact(a));
-        }
-        if self.fight >= FIGHTS && !ambush {
-            self.over = Some(true);
-        }
-        rewards
     }
 
     /// How many finds of element `e` the army has: the Foundry's modules on its golems, the swarm's mutations (each
@@ -1695,46 +1371,11 @@ impl Run {
         }
     }
 
-    /// Spoils taken: currency, an artifact (a find is taken with `recruit`).
-    /// Whether it can be taken now (a repair needs the metal).
-    pub fn can_take(&self, r: &Reward) -> bool {
-        match r {
-            Reward::Repair(p) => self.money >= *p,
-            _ => true,
-        }
-    }
-
-    pub fn take(&mut self, r: &Reward) {
-        match r {
-            Reward::Money(n) => self.earn(*n),
-            Reward::Repair(p) => {
-                if self.money >= *p {
-                    self.money -= p;
-                    self.army.iter_mut().for_each(|m| m.broken = false);
-                }
-            }
-            Reward::Brood(ts) => {
-                for t in ts {
-                    self.add(t.clone());
-                }
-                self.trim();
-            }
-            Reward::Artifact(a) => self.gain(*a),
-            Reward::Find(_) | Reward::Growth(_) | Reward::Awoke(_) => {}
-        }
-    }
-
     fn earn(&mut self, n: i32) {
         self.money = (self.money + n).max(0);
         if n > 0 {
             self.stats.earned += n;
         }
-    }
-
-    /// The find passed over: a little currency instead (the Foundry melts it down, the swarm eats it).
-    pub fn pass_find(&mut self) -> i32 {
-        self.earn(3);
-        3
     }
 
     pub fn recruit(&mut self, o: &Offer) {
@@ -1903,11 +1544,7 @@ impl Run {
                 artifacts.push((a, price, false));
             }
         }
-        let service = self.price(match self.class {
-            Class::Foundry => 2 * self.broken().max(1) as i32,
-            Class::Swarm => 6,
-        });
-        Shop { offers, artifacts, service, service_used: false, rerolls: 0, raised: false }
+        Shop { offers, artifacts, rerolls: 0 }
     }
 
     /// The defense's night trader (the lull, «Ночлег торговца»): his cart full — four goods, the rare ones (the
@@ -1950,8 +1587,7 @@ impl Run {
                 artifacts.push((a, price, false));
             }
         }
-        let service = self.price(6);
-        Shop { offers, artifacts, service, service_used: true, rerolls: 0, raised: false }
+        Shop { offers, artifacts, rerolls: 0 }
     }
 
     /// The trader's recruits and finds: the Foundry's modules in the last two places; the swarm's trader sells
@@ -1993,54 +1629,17 @@ impl Run {
         true
     }
 
-    /// What the trader pays for one of the army's artifacts.
-    pub fn sell_price(&self, a: Artifact) -> i32 {
-        if self.awake(a) {
-            SELL.1
-        } else {
-            SELL.0
-        }
-    }
-
-    /// An artifact of the army sold (what it did toward its awakening stays with it, should it come back).
-    pub fn sell_artifact(&mut self, a: Artifact) -> bool {
-        let Some(i) = self.artifacts.iter().position(|&x| x == a) else { return false };
-        let p = self.sell_price(a);
-        self.artifacts.remove(i);
-        self.earn(p);
-        true
-    }
-
-    /// The Foundry's whetting: a golem's lowest module a level up, once a visit.
-    pub fn buy_whet(&mut self, shop: &mut Shop, member: usize) -> bool {
-        let p = self.price(WHET);
-        if self.class != Class::Foundry || shop.raised || self.money < p || !self.whet(member) {
-            return false;
-        }
-        self.money -= p;
-        shop.raised = true;
-        true
-    }
-
-    /// The whetting as a good to place (`Find::Raise`).
-    pub fn whet_offer(&self) -> Offer {
-        Offer { key: "whet".to_string(), units: vec![], price: self.price(WHET), find: Find::Raise }
-    }
-
-    /// The swarm's digesting at the trader: a mutation given back whole, its biomass back (`DIGEST` a level), once a
-    /// visit — to rid the swarm of one whose price is too high now.
-    pub fn digest(&mut self, shop: &mut Shop, key: &str) -> bool {
+    /// The swarm's digesting (the lull's workshop): a mutation given back whole, its graft with it; how many levels'
+    /// biomass come back (`DIGEST` a level; 0 — no such mutation, nothing digested).
+    pub fn digest(&mut self, key: &str) -> i32 {
         let lv = self.mutation_level(key);
-        if self.class != Class::Swarm || shop.raised || lv == 0 {
-            return false;
+        if self.class != Class::Swarm || lv == 0 {
+            return 0;
         }
-        // a graft goes with the mutation it grew on (its biomass back too)
         let graft = self.graft_on(key).map(|g| g.key.clone());
         let back = lv as i32 + i32::from(graft.is_some());
         self.mutations.retain(|(k, _)| k != key && Some(k) != graft.as_ref());
-        self.earn(DIGEST * back);
-        shop.raised = true;
-        true
+        back
     }
 
     /// A good bought: bodies join; a module or a mutation goes where `to` says (and is not sold if it can't).
@@ -2066,91 +1665,6 @@ impl Run {
         self.gain(a);
         shop.artifacts[i].2 = true;
         true
-    }
-
-    /// The trader's service: every broken golem mended (Foundry), a clutch of workers (swarm).
-    pub fn buy_service(&mut self, shop: &mut Shop) -> bool {
-        if shop.service_used || self.money < shop.service {
-            return false;
-        }
-        if self.class == Class::Foundry && self.broken() == 0 {
-            return false;
-        }
-        self.money -= shop.service;
-        self.service_effect();
-        shop.service_used = true;
-        true
-    }
-
-    fn service_effect(&mut self) {
-        match self.class {
-            Class::Foundry => self.army.iter_mut().for_each(|m| m.broken = false),
-            Class::Swarm => {
-                for _ in 0..4 {
-                    self.add(data::osob());
-                }
-                self.trim();
-            }
-        }
-    }
-
-    /// The camp's first choice: rest — every broken golem mended (Foundry), the Hive's clutch (swarm): the limit
-    /// grows for good and the bodies hatch.
-    pub fn camp_rest(&mut self) -> usize {
-        match self.class {
-            Class::Foundry => {
-                let n = self.broken();
-                self.army.iter_mut().for_each(|m| m.broken = false);
-                n
-            }
-            Class::Swarm => {
-                let n = 4 + self.fight as usize / 3;
-                self.extra += n as u32;
-                for _ in 0..n {
-                    self.add(data::osob());
-                }
-                self.trim();
-                n
-            }
-        }
-    }
-
-    /// The Hive's second choice: a mutation, one of three of the leader's pool (the game shows them, `take_find`).
-    pub fn camp_mutations(&mut self) -> Vec<Offer> {
-        self.find(3, false)
-    }
-
-    /// The camp's second choice for the Foundry: temper one golem (+a quarter of its health, +1 to its blow).
-    pub fn camp_upgrade(&mut self, member: usize) {
-        let name = self.army[member].t.name.clone();
-        let one = self.class == Class::Foundry;
-        for (i, m) in self.army.iter_mut().enumerate() {
-            if (one && i == member) || (!one && m.t.name == name) {
-                m.t.hp += if one { (m.t.hp + 3) / 4 } else { 2 };
-                m.t.bonus += 1;
-            }
-        }
-    }
-
-    /// An event by its index (`Node::event`), if there is one.
-    pub fn event(&self, id: usize) -> Option<&'static data::Event> {
-        data::events().get(id)
-    }
-
-    /// An event's option taken: what it did, and what is left to do — a find or the leader's growth to choose on the
-    /// spoils' screen, an ambush to fight.
-    pub fn event_choose(&mut self, id: usize, option: usize) -> EventOut {
-        let mut out = EventOut::default();
-        let Some(ev) = self.event(id) else { return out };
-        let Some(fx) = ev.options.get(option) else { return out };
-        if !self.seen.contains(&ev.key) {
-            self.seen.push(ev.key.clone());
-        }
-        self.stopped = true;
-        for e in fx {
-            self.effect(e, &mut out);
-        }
-        out
     }
 
     pub(crate) fn effect(&mut self, e: &Effect, out: &mut EventOut) {
@@ -2278,15 +1792,9 @@ impl Run {
                     m.t.hp += n;
                 }
             }
-            Effect::Repair => self.service_effect(),
+            // (the defense's own: `Defense::effect` mends the golems, the sortie is a chance)
+            Effect::Repair | Effect::Fight => {}
             Effect::Feed => self.fed = true,
-            Effect::Fight => {
-                let weather = self.weather();
-                let affix = Affix::ALL[self.roll(Affix::ALL.len())];
-                let (enemy, key) = self.enemy(Kind::Ambush, 2, weather, affix);
-                let reward = 10 + self.next_fight() as i32 / 2;
-                out.fight = Some(Node { kind: Kind::Ambush, enemy, enemy_key: key, reward, event: 0, danger: 2, weather, affix, affix2: Affix::None });
-            }
             Effect::Lost => {}
             Effect::Flag(f) => {
                 if !self.flags.iter().any(|(x, _)| x == f) {
@@ -2303,45 +1811,6 @@ impl Run {
         }
     }
 
-    /// What an option looks worth to the bots of the tools and the tests (a rough guess, not balance): finds and
-    /// artifacts high, losses low, a chance by its odds.
-    pub fn worth(&self, fx: &[Effect]) -> f32 {
-        fx.iter()
-            .map(|e| match e {
-                Effect::Money(n) => *n as f32 / 5.0,
-                Effect::Artifact | Effect::Relic(_) | Effect::Find => 4.0,
-                Effect::Cursed => 1.5,
-                Effect::Curse => -3.0,
-                Effect::Cure | Effect::Awaken | Effect::Raise | Effect::Recruit | Effect::Ally(_) | Effect::Feed => 3.0,
-                Effect::Grow => 5.0,
-                Effect::Hurt(n) => -3.0 * *n as f32,
-                Effect::Give => -4.0,
-                Effect::Lead(n) => 2.0 * *n as f32,
-                Effect::Feast(n) => *n as f32,
-                Effect::Repair => 1.0,
-                Effect::Fight => 2.0,
-                Effect::Lost => -5.0,
-                Effect::Flag(_) => 1.0,
-                Effect::Chance(p, a, b) => {
-                    let p = *p as f32 / 100.0;
-                    p * self.worth(a) + (1.0 - p) * self.worth(b)
-                }
-            })
-            .sum()
-    }
-
-    /// The option a bot takes: the one it can that looks worth the most.
-    pub fn bot_option(&self, id: usize) -> usize {
-        let n = self.event(id).map_or(0, |e| e.options.len());
-        (0..n)
-            .filter(|&o| self.event_can(id, o))
-            .max_by(|&a, &b| {
-                let fx = |o: usize| self.event(id).map_or(0.0, |e| self.worth(&e.options[o]));
-                fx(a).total_cmp(&fx(b)).then(b.cmp(&a))
-            })
-            .unwrap_or(0)
-    }
-
     /// So many bodies of the swarm gone (never the last few: a swarm is left).
     fn lose_bodies(&mut self, n: usize) {
         for _ in 0..n {
@@ -2352,13 +1821,6 @@ impl Run {
             let i = pick[self.roll(pick.len())];
             self.army.remove(i);
         }
-    }
-
-    /// Whether an event's option can be taken now: the currency there (the worst its chance can ask), someone to give,
-    /// something to raise, to wake, to lift; a growth left; a golem the leadership holds.
-    pub fn event_can(&self, id: usize, option: usize) -> bool {
-        let Some(fx) = self.event(id).and_then(|e| e.options.get(option)) else { return false };
-        self.money >= Self::cost(fx) && fx.iter().all(|e| self.effect_can(e))
     }
 
     /// The most currency a list of effects can take (its chances' worse branch).

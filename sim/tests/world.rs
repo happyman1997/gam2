@@ -29,9 +29,7 @@ fn a_run_goes_through_the_three_factions() {
     let mut acts = r.acts.clone();
     acts.sort();
     assert_eq!(acts, vec!["graveyard", "order", "thicket"]);
-    // the first road's enemy is the first act's faction; a boss is its boss
-    let f = r.faction();
-    assert_eq!(r.path[0].enemy_key, f.key);
+    // a boss is its faction's boss
     let mut r2 = Run::new(Class::Foundry, 0, 3);
     let (boss, key) = r2.enemy_of(Kind::Boss, 4.0);
     assert_eq!(key, r2.faction().boss);

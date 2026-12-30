@@ -528,12 +528,10 @@ impl Defense {
         d
     }
 
-    fn with(mut run: Run, bt: Battle, front: &str) -> Defense {
-        run.path.clear();
+    fn with(run: Run, bt: Battle, front: &str) -> Defense {
         let r = data::defense();
         let seed = run.seed;
         let curve = r.curve[class_key(run.class)];
-        run.dear = r.heat.dear;
         let mut d = Defense {
             run,
             bt,
@@ -1175,13 +1173,10 @@ impl Defense {
         if self.run.class != Class::Swarm || !l.has(Shift::Workshop) || l.digested {
             return false;
         }
-        let lv = self.run.mutation_level(key);
-        if lv == 0 {
+        let back = self.run.digest(key);
+        if back == 0 {
             return false;
         }
-        let graft = self.run.graft_on(key).map(|g| g.key.clone());
-        let back = lv as i32 + i32::from(graft.is_some());
-        self.run.mutations.retain(|(k, _)| k != key && Some(k) != graft.as_ref());
         self.pay((DIGEST * back) as f32, Src::Lull);
         if let Some(l) = &mut self.lull {
             l.digested = true;

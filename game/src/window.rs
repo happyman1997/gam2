@@ -162,7 +162,6 @@ impl App {
         let mut hud = gfx::Image::clear(self.frame.cw, self.frame.ch);
         let mut ff = 0.0;
         if battle {
-            let hud_too = self.game.in_battle();
             // the defense's picture waits under the trader's stall and the growth
             let held = self.game.live.as_ref().is_some_and(|l| l.panel != crate::defense::Panel::None);
             // between two ticks: the picture runs ahead by the part of a tick already gone, so a walk is smooth
@@ -178,9 +177,6 @@ impl App {
                 self.field = gfx::Image::new(over.fw, over.fh);
             }
             render::draw_field(&mut self.field, &d.assets, &d.rec, &d.sparks, &d.view);
-            if hud_too {
-                render::draw_hud(&mut hud, &d.assets, &d.rec, &d.view);
-            }
             ff = d.view.frame;
             d.view.frame = tick;
         } else {

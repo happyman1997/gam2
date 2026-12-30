@@ -5,7 +5,7 @@
 use sim::battle::{Battle, Event, GOO, OIL};
 use sim::data::*;
 use sim::model::{Affix, Element, Template, Trait};
-use sim::run::{Class, Kind, Run, SET_NEED};
+use sim::run::{Class, Run, SET_NEED};
 
 fn still(mut t: Template) -> Template {
     t.speed = 0;
@@ -188,19 +188,6 @@ fn the_venom_set_rots_machines_the_wing_set_is_not_held_the_shell_set_shares_the
 
 #[test]
 fn an_elite_has_a_face() {
-    let (mut elites, mut with) = (0, 0);
-    for seed in 0..40 {
-        let mut r = Run::new(Class::Foundry, (seed % 4) as usize, seed);
-        r.fight = 6;
-        r.fork();
-        for n in r.path.iter().filter(|n| n.kind == Kind::Elite) {
-            elites += 1;
-            if n.affix != Affix::None {
-                with += 1;
-            }
-        }
-    }
-    assert!(elites > 0 && with == elites, "{with} of {elites} elites with an affix");
     // in oil from the start; hard to kill once
     let mut bt = Battle::new(8);
     let mut ant = still(swarm(Caste::Worker, Form::Ant));

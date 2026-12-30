@@ -610,20 +610,6 @@ pub enum Button {
     NewBattle,
 }
 
-/// Which button is at (x, y) of the interface's canvas of cw×ch: the speed buttons are pressed to its right edge, the
-/// end plate's in its middle (`NewBattle` only while the plate is up).
-pub fn button_at(rec: &Record, view: &View, x: i32, y: i32, cw: i32, ch: i32) -> Option<Button> {
-    let end = view.frame as i32 - (rec.frames() - 1) > 12; // once the plate has settled
-    let (rx, mx, my) = (cw - W, (cw - W) / 2, (ch - H) / 2);
-    let rects = [
-        (Button::Pause, (rx + 722, 2, rx + 798, 28)),
-        (Button::Speed, (rx + 776, 2, rx + 852, 28)),
-        (Button::ToEnd, (rx + 830, 2, rx + 966, 28)),
-        (Button::NewBattle, (mx + W / 2 - 84, my + PLATE_BUTTON_Y, mx + W / 2 + 84, my + PLATE_BUTTON_Y + 26)),
-    ];
-    rects.iter().find(|(b, (x0, y0, x1, y1))| (*b != Button::NewBattle || end) && x >= *x0 && x < *x1 && y >= *y0 && y < *y1).map(|r| r.0)
-}
-
 /// A strip drawn whole across a canvas (`<name>_960`, `<name>_1280`: their veins do not repeat) at row y, as wide as
 /// the canvas: the widest one that fits, its middle third repeated to the rest.
 pub fn across(cv: &mut Image, a: &Assets, name: &str, y: i32) {

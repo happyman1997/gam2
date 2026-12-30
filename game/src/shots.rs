@@ -1,14 +1,14 @@
-//! Every screen to a PNG, no window needed (`--screens dir`): a run of each class set up and walked to each screen,
+//! Every screen to a PNG, no window needed (`--screens dir`): the menus, and a defense of each class under each overlay,
 //! the mouse put on one of its controls so its hover shows, the picture put together as the window would at
 //! 1920×1080 (or at the size asked: `--screens dir 2560x1440`, to see the canvas grown). For a look at the screens
 //! from the cloud.
 
 use crate::camera::{self, Frame};
-use crate::game::{CampStage, Ending, EventDone, From, Game, Overlay, Profile, Screen, Targeting};
+use crate::game::{Game, Overlay, Profile, Screen};
 use crate::gfx::Image;
 use crate::render::{H, W};
 use crate::Demo;
-use sim::run::{Artifact, Class, Kind, Reward, Run};
+use sim::run::{Class, Kind, Run};
 use std::path::Path;
 use std::sync::atomic::{AtomicI32, Ordering};
 
@@ -132,171 +132,16 @@ pub fn run(demo: Demo, dir: &str) {
     g.ui.opened = g.ui.t;
     snap(&mut g, dir, "05_unlocks", (300, 200));
     g.profile = all;
+    // the overlays over a defense of each class, a few rounds in
     for (cls, leader, tag) in [(Class::Foundry, 1, "f"), (Class::Swarm, 0, "s")] {
-        let mut run = Run::new(cls, leader, 21);
-        run.artifacts = vec![Artifact::Znamya, Artifact::Grani];
-        // something already put on: a module on the first golem that takes one, a mutation on the first breed
-        for _ in 0..3 {
-            if let Some(o) = run.find(3, false).into_iter().find(|o| o.find != sim::run::Find::Units) {
-                let to = run.targets(&o).into_iter().next();
-                run.take_find(&o, to.as_ref());
-            }
+        g.new_defense(cls, leader);
+        g.pending_def = Some((cls, leader, 21));
+        for _ in 0..12 {
+            g.step_fade(0.05);
         }
-        run.money = 37;
-        run.fight = 3;
-        run.fork();
-        // a fork with a stop on it
-        let mut guard = 0;
-        while !run.path.iter().any(|n| !n.kind.is_battle()) && guard < 20 {
-            run.stopped = false;
-            run.fork();
-            guard += 1;
+        for _ in 0..120 {
+            g.tick();
         }
-        g.run = Some(run.clone());
-        set(&mut g, Screen::Fork);
-        snap(&mut g, dir, &format!("10_{tag}_fork"), (480, 300));
-        // a battle's spoils, a find open
-        let mut r2 = run.clone();
-        let node = r2.path.iter().find(|n| n.kind.is_battle()).cloned().unwrap();
-        let mut elite = node.clone();
-        elite.kind = Kind::Elite;
-        let rewards = r2.after_battle(&elite, &sim::run::BattleResult { won: true, dead: vec![0], kills: 9, foe_kills: vec![], eaten: vec![], ..Default::default() });
-        g.run = Some(r2.clone());
-        let list: Vec<(Reward, bool)> = rewards.into_iter().map(|r| (r, false)).collect();
-        let find = list.iter().position(|(r, _)| matches!(r, Reward::Find(_))).unwrap_or(0);
-        // the battle's summary beside the spoils: a best fighter, a loss
-        let first = r2.army.iter().find(|m| !r2.is_leader(m)).map(|m| m.t.clone()).unwrap_or_else(|| r2.army[0].t.clone());
-        g.summary = Some(crate::game::Summary { rounds: 11, kills: 9, lost: vec![(first.clone(), 2, cls == Class::Foundry)], best: Some((first, 4)) });
-        set(&mut g, Screen::Rewards { list: list.clone(), pick: None });
-        snap(&mut g, dir, &format!("11_{tag}_rewards"), (480, 200));
-        set(&mut g, Screen::Rewards { list: list.clone(), pick: Some(find) });
-        snap(&mut g, dir, &format!("12_{tag}_find"), (480, 280));
-        // the artifacts: the bell awoken and its pair made (the anvil), the trap on its way and its pair known (the
-        // boots offered); among the spoils the bell's awakening and the boots — the tips over the bar
-        let mut r6 = run.clone();
-        r6.artifacts = vec![Artifact::Znamya, Artifact::Kolokol, Artifact::Nakovalnya, Artifact::Kapkan];
-        r6.wake = vec![0; Artifact::ALL.len()];
-        r6.wake[Artifact::Kolokol.idx()] = r6.wake_need(Artifact::Kolokol);
-        r6.wake[Artifact::Kapkan.idx()] = 2;
-        r6.meet(Artifact::Sapogi);
-        g.run = Some(r6);
-        let list6 = vec![(Reward::Money(30), false), (Reward::Awoke(Artifact::Kolokol), false), (Reward::Artifact(Artifact::Sapogi), false)];
-        set(&mut g, Screen::Rewards { list: list6.clone(), pick: None });
-        snap(&mut g, dir, &format!("11c_{tag}_artifacts_trap"), (930, 20));
-        set(&mut g, Screen::Rewards { list: list6, pick: None });
-        snap(&mut g, dir, &format!("11d_{tag}_artifacts_bell"), (866, 20));
-        // a module of the find being given its place (a swarm's mutation is taken at once: there is nowhere to choose)
-        if let Some((Reward::Find(offers), _)) = list.get(find) {
-            if let Some(o) = offers.iter().find(|o| matches!(o.find, sim::run::Find::Module(_))) {
-                set(&mut g, Screen::Rewards { list: list.clone(), pick: None });
-                g.targeting = Some(Targeting { offer: o.clone(), from: From::Reward(find) });
-                g.ui.opened = g.ui.t;
-                snap(&mut g, dir, &format!("12b_{tag}_target"), (180, 200));
-                g.targeting = None;
-            }
-        }
-        // a boss beaten: the leader's growth among the spoils, its two cards open
-        let mut r5 = run.clone();
-        r5.fight = 4;
-        let mut boss = node.clone();
-        boss.kind = Kind::Boss;
-        let spoils = r5.after_battle(&boss, &sim::run::BattleResult { won: true, dead: vec![], kills: 30, foe_kills: vec![], eaten: vec![], ..Default::default() });
-        if let Some(gi) = spoils.iter().position(|r| matches!(r, Reward::Growth(_))) {
-            g.run = Some(r5);
-            let list: Vec<(Reward, bool)> = spoils.into_iter().map(|r| (r, false)).collect();
-            set(&mut g, Screen::Rewards { list: list.clone(), pick: None });
-            snap(&mut g, dir, &format!("11b_{tag}_boss_rewards"), (480, 200));
-            set(&mut g, Screen::Rewards { list, pick: Some(gi) });
-            g.ui.opened = g.ui.t;
-            snap(&mut g, dir, &format!("12c_{tag}_growth"), (340, 300));
-        }
-        // the trader
-        let mut r3 = run.clone();
-        let shop = r3.shop();
-        g.run = Some(r3);
-        set(&mut g, Screen::Shop(shop));
-        snap(&mut g, dir, &format!("13_{tag}_shop"), (370, 200));
-        if cls == Class::Swarm {
-            // the Devourer's trader: his own pool's mutations on the table
-            let mut r = Run::new(Class::Swarm, 2, 7);
-            r.money = 37;
-            let shop = r.shop();
-            g.run = Some(r);
-            set(&mut g, Screen::Shop(shop));
-            snap(&mut g, dir, "13b_s_shop_devourer", (370, 200));
-        }
-        // the trader's other side: what it buys back
-        let mut r3 = run.clone();
-        let shop = r3.shop();
-        g.run = Some(r3);
-        set(&mut g, Screen::Shop(shop));
-        g.shop_sell = true;
-        snap(&mut g, dir, &format!("13c_{tag}_shop_sell"), (300, 200));
-        g.shop_sell = false;
-        // an event of the class, a shared one, then one with what it came to said — under Heat and a curse
-        let evs = sim::data::events();
-        let ev = evs.iter().position(|e| e.class == Some(cls) && e.leader.is_none() && e.needs.is_none()).unwrap_or(0);
-        let mut hot = run.clone();
-        hot.heat = 2;
-        hot.curses = vec![sim::run::Burden::Greed];
-        g.run = Some(hot.clone());
-        set(&mut g, Screen::Event { id: ev, done: None });
-        snap(&mut g, dir, &format!("14_{tag}_event"), (600, 330));
-        // the road's own: an event of each land of the world, one of the leader's
-        let keys: &[&str] = if cls == Class::Foundry { &["knight", "wailer", "bear", "heart"] } else { &["convoy", "barrow", "den", "giant"] };
-        for key in keys {
-            if let Some(id) = evs.iter().position(|e| e.key == *key) {
-                set(&mut g, Screen::Event { id, done: None });
-                snap(&mut g, dir, &format!("14b_{tag}_event_{key}"), (40, 20));
-            }
-        }
-        let shadow = evs.iter().position(|e| e.key == "shadow").unwrap_or(0);
-        set(&mut g, Screen::Event { id: shadow, done: None });
-        snap(&mut g, dir, &format!("15_{tag}_event_shadow"), (600, 400));
-        let chest = evs.iter().position(|e| e.key == "cursed_chest").unwrap_or(0);
-        let mut re = hot.clone();
-        let out = re.event_choose(chest, 0);
-        let said = crate::screens::event_said(&re, chest, 0, &out);
-        g.run = Some(re);
-        set(&mut g, Screen::Event { id: chest, done: Some(EventDone { said, rewards: out.rewards, fight: out.fight }) });
-        snap(&mut g, dir, &format!("15b_{tag}_event_done"), (40, 20));
-        // the camp
-        set(&mut g, Screen::Camp { stage: CampStage::Choose, said: String::new() });
-        snap(&mut g, dir, &format!("16_{tag}_camp"), (660, 250));
-        set(&mut g, Screen::Camp { stage: CampStage::Pick, said: String::new() });
-        // the swarm's Hive: its three mutations, as choosing «Мутация» draws them
-        if cls == Class::Swarm {
-            g.hive = g.run.as_mut().unwrap().camp_mutations();
-        }
-        snap(&mut g, dir, &format!("17_{tag}_camp_pick"), (480, 260));
-        g.hive.clear();
-        // the Foundry's workshop: the cells, then a module held over the crucible's rules
-        if cls == Class::Foundry {
-            let mut r6 = run.clone();
-            r6.money = 20;
-            g.run = Some(r6.clone());
-            set(&mut g, Screen::Camp { stage: CampStage::Workshop { held: None }, said: String::new() });
-            g.ui.opened = g.ui.t;
-            snap(&mut g, dir, &format!("17b_{tag}_workshop"), (124, 164));
-            if let Some(m) = r6.army.iter().position(|m| !m.mods.is_empty()) {
-                set(&mut g, Screen::Camp { stage: CampStage::Workshop { held: Some((m, 0)) }, said: String::new() });
-                snap(&mut g, dir, &format!("17c_{tag}_workshop_held"), (560, 330));
-            }
-        }
-        // the end
-        let mut r4 = run.clone();
-        r4.stats.won = 15;
-        r4.stats.kills = 214;
-        r4.stats.earned = 188;
-        r4.stats.lost = 9;
-        g.run = Some(r4);
-        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None }, record: None, front: None, legacy: None, ways: vec![] });
-        set(&mut g, Screen::End { victory: tag == "f" });
-        snap(&mut g, dir, &format!("18_{tag}_end"), (700, 500));
-        g.ending = None;
-        // the overlays over the fork
-        g.run = Some(run.clone());
-        set(&mut g, Screen::Fork);
         g.overlays.push(Overlay::Pause);
         snap(&mut g, dir, &format!("20_{tag}_pause"), (420, 290));
         g.overlays.push(Overlay::Settings);
@@ -304,12 +149,11 @@ pub fn run(demo: Demo, dir: &str) {
         g.overlays.clear();
         g.overlays.push(Overlay::Army);
         snap(&mut g, dir, &format!("22_{tag}_army"), (200, 200));
-        // a road's enemy looked at closer; «Сдаться?»
+        // the next wave looked at closer; «Сдаться?»
         g.overlays.clear();
-        if let Some(node) = run.path.iter().find(|n| n.kind.is_battle()) {
-            g.open_inspect(crate::text::t("inspect.enemy"), crate::screens::grouped(&node.enemy, true), 0);
-            snap(&mut g, dir, &format!("23_{tag}_enemy"), (200, 200));
-        }
+        let foe = g.live.as_deref_mut().map(|l| l.d_mut().run.wave_army(Kind::Fight, 150.0)).unwrap_or_default();
+        g.open_inspect(crate::text::t("inspect.enemy"), crate::screens::grouped(&foe, true), 0);
+        snap(&mut g, dir, &format!("23_{tag}_enemy"), (200, 200));
         g.overlays.clear();
         g.overlays.push(Overlay::Confirm(crate::game::Ask::Surrender));
         snap(&mut g, dir, &format!("24_{tag}_confirm"), (330, 330));
@@ -321,37 +165,22 @@ pub fn run(demo: Demo, dir: &str) {
         g.help_tab = 3;
         snap(&mut g, dir, &format!("26_{tag}_help_icons"), (0, 0));
         g.overlays.clear();
-        g.overlays.push(Overlay::Hint(1));
+        g.overlays.push(Overlay::Hint(crate::game::hint::DEFENSE));
         g.ui.opened = g.ui.t;
         snap(&mut g, dir, &format!("27_{tag}_hint"), (0, 0));
         g.overlays.clear();
         g.ui.alt = true;
         snap(&mut g, dir, &format!("28_{tag}_alt"), (0, 0));
         g.ui.alt = false;
-    }
-    // crowded: a workshop of twelve golems
-    {
-        use sim::data;
-        use sim::run::{Find, Offer};
-        let mut run = Run::new(Class::Foundry, 3, 5);
-        let golems = vec![data::strazh(), data::orudie(), data::mudrets(), data::gorn(), data::mekhanik(), data::strazh(), data::orudie(), data::kamenshchik()];
-        run.recruit(&Offer { key: "strazh".into(), units: golems, price: 0, find: Find::Units });
-        run.money = 30;
-        g.run = Some(run);
-        set(&mut g, Screen::Camp { stage: CampStage::Workshop { held: None }, said: String::new() });
-        g.ui.opened = g.ui.t;
-        snap(&mut g, dir, "40_f_workshop_full", (0, 0));
+        g.live = None;
     }
     set(&mut g, Screen::Menu);
     g.overlays.push(Overlay::About);
     snap(&mut g, dir, "05_about", (0, 0));
-    // the shutters half shut between two screens, and the fork's cards coming up
-    let run = Run::new(Class::Foundry, 0, 3);
-    g.run = Some(run);
-    set(&mut g, Screen::Fork);
+    // the shutters half shut between two screens, and the next screen coming up
+    set(&mut g, Screen::Class);
     snap(&mut g, dir, "30_shutters_from", (0, 0));
-    let shop = g.run.as_mut().unwrap().shop();
-    g.go(Screen::Shop(shop));
+    g.go(Screen::Leaders { class: Class::Swarm, chosen: 0 });
     snap_n(&mut g, dir, "31_shutters", (0, 0), 3);
     g.next = None;
     g.fade = 0.0;
@@ -571,66 +400,75 @@ pub fn defense(demo: Demo, dir: &str) {
     // on frontiers with land: the ford's river, the pass's rock
     g.profile = crate::game::Profile::all_open();
     for (cls, leader, tag, front) in [(Class::Foundry, 0, "foundry", "brod"), (Class::Swarm, 0, "swarm", "pereval")] {
-        g.front = front.into();
-        g.new_defense(cls, leader);
-        g.pending_def = Some((cls, leader, 11));
-        for _ in 0..12 {
-            g.step_fade(0.05);
-        }
-        g.demo.view.speed = 4;
-        let (mut told, mut trader, mut growth, mut lulled) = (false, false, false, false);
-        let (mut ticks, mut seen) = (0, 0);
-        while ticks < 30_000 {
-            ticks += 1;
-            g.tick();
-            if !matches!(g.screen, Screen::Defense) {
-                break;
+        // a seed whose base lives to the lull (the bot falls on some): the next one, if not
+        let mut seed = 11;
+        loop {
+            g.front = front.into();
+            g.new_defense(cls, leader);
+            g.pending_def = Some((cls, leader, seed));
+            for _ in 0..12 {
+                g.step_fade(0.05);
             }
-            let l = g.live.as_deref_mut().unwrap();
-            if !g.demo.view.paused {
-                // the bot acts in the battle too, a round in eight (it casts, mends, builds as the sim's bot does)
-                let shown = l.d.bt.round;
-                if shown >= seen + 8 {
-                    seen = shown;
-                    l.d_mut().bot();
+            g.demo.view.speed = 4;
+            let (mut told, mut trader, mut growth, mut lulled) = (false, false, false, false);
+            let (mut ticks, mut seen) = (0, 0);
+            while ticks < 30_000 {
+                ticks += 1;
+                g.tick();
+                if !matches!(g.screen, Screen::Defense) {
+                    break;
                 }
-                continue;
+                let l = g.live.as_deref_mut().unwrap();
+                if !g.demo.view.paused {
+                    // the bot acts in the battle too, a round in eight (it casts, mends, builds as the sim's bot does)
+                    let shown = l.d.bt.round;
+                    if shown >= seen + 8 {
+                        seen = shown;
+                        l.d_mut().bot();
+                    }
+                    continue;
+                }
+                // a wave broken: the bot builds; the first account, trader and growth seen
+                if !told && l.d.broken >= 2 {
+                    told = true;
+                    g.ui.t += 0.5;
+                    def_snap(&mut g, dir, &format!("81_def_{tag}_told"), (480, 300), None);
+                }
+                let l = g.live.as_deref_mut().unwrap();
+                if !growth && l.panel == Panel::Growth {
+                    growth = true;
+                    def_snap(&mut g, dir, &format!("85_def_{tag}_growth"), (480, 250), None);
+                }
+                let l = g.live.as_deref_mut().unwrap();
+                if !trader && l.d.shop.is_some() {
+                    trader = true;
+                    l.panel = Panel::Trader;
+                    def_snap(&mut g, dir, &format!("84_def_{tag}_trader"), (300, 200), None);
+                }
+                let l = g.live.as_deref_mut().unwrap();
+                if !l.d.growth.is_empty() {
+                    let k = l.d.growth[0].clone();
+                    l.d_mut().order(sim::defense::Order::Grow { key: k });
+                }
+                if !lulled && l.d.lull.is_some() {
+                    lulled = true;
+                    lull_snaps(&mut g, dir, tag);
+                }
+                let l = g.live.as_deref_mut().unwrap();
+                l.panel = Panel::None;
+                l.told = None;
+                l.d_mut().bot();
+                l.field = false;
+                g.demo.view.paused = false;
+                if lulled && l.d.lull.is_none() && l.d.wave > l.d.broken {
+                    break;
+                }
             }
-            // a wave broken: the bot builds; the first account, trader and growth seen
-            if !told && l.d.broken >= 2 {
-                told = true;
-                g.ui.t += 0.5;
-                def_snap(&mut g, dir, &format!("81_def_{tag}_told"), (480, 300), None);
-            }
-            let l = g.live.as_deref_mut().unwrap();
-            if !growth && l.panel == Panel::Growth {
-                growth = true;
-                def_snap(&mut g, dir, &format!("85_def_{tag}_growth"), (480, 250), None);
-            }
-            let l = g.live.as_deref_mut().unwrap();
-            if !trader && l.d.shop.is_some() {
-                trader = true;
-                l.panel = Panel::Trader;
-                def_snap(&mut g, dir, &format!("84_def_{tag}_trader"), (300, 200), None);
-            }
-            let l = g.live.as_deref_mut().unwrap();
-            if !l.d.growth.is_empty() {
-                let k = l.d.growth[0].clone();
-                l.d_mut().order(sim::defense::Order::Grow { key: k });
-            }
-            if !lulled && l.d.lull.is_some() {
-                lulled = true;
-                lull_snaps(&mut g, dir, tag);
-            }
-            let l = g.live.as_deref_mut().unwrap();
-            l.panel = Panel::None;
-            l.told = None;
-            l.d_mut().bot();
-            l.field = false;
-            g.demo.view.paused = false;
-            if lulled && l.d.lull.is_none() && l.d.wave > l.d.broken {
+            if lulled || seed >= 30 {
                 break;
             }
+            println!("{tag}: the core fell before the lull on seed {seed}: again");
+            seed += 1;
         }
         // a moment of battle: a wave on the field, the first building's card under the mouse
         for _ in 0..150 {

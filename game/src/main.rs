@@ -321,22 +321,11 @@ mod flow {
     use crate::game::{Game, Screen};
     use crate::screens::Act;
     use crate::{gfx, render};
-    use sim::run::{Class, Reward};
+    use sim::run::Class;
 
     fn settle(g: &mut Game) {
         for _ in 0..12 {
             g.step_fade(0.05);
-        }
-    }
-
-    /// If a place is asked for (a module, a mutation): the picker is drawn, the first place taken.
-    fn place_first(g: &mut Game) {
-        if let Some(tg) = g.targeting.clone() {
-            frame(g);
-            let to = g.run.as_ref().unwrap().targets(&tg.offer).into_iter().next().expect("a picker with no place");
-            g.apply(Act::Place(to));
-            assert!(g.targeting.is_none());
-            frame(g);
         }
     }
 
@@ -346,9 +335,9 @@ mod flow {
 
     /// A frame on an interface canvas of cw×ch (a bigger screen's).
     fn frame_at(g: &mut Game, cw: i32, ch: i32) {
-        let mut field = if g.in_battle() { gfx::Image::new(render::FW, render::FH) } else { gfx::Image::new(cw, ch) };
+        let mut field = if g.on_field() { gfx::Image::new(render::FW, render::FH) } else { gfx::Image::new(cw, ch) };
         let mut hud = gfx::Image::clear(cw, ch);
-        if g.in_battle() {
+        if g.on_field() {
             let d = &g.demo;
             render::draw_field(&mut field, &d.assets, &d.rec, &d.sparks, &d.view);
         } else {
@@ -383,27 +372,32 @@ mod flow {
         std::env::set_var("APPDATA", &tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.settings.hints = false;
-        g.run = Some(sim::run::Run::new(Class::Foundry, 1, 3));
-        g.screen = Screen::Fork;
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 3));
+        settle(&mut g);
         let (cw, ch) = (1720, 720);
+        let click = |g: &mut Game, x: i32, y: i32| {
+            g.ui.mouse_at(x, y);
+            frame_at(g, cw, ch);
+            g.ui.mouse_down();
+            g.ui.mouse_up();
+            frame_at(g, cw, ch);
+        };
         frame_at(&mut g, cw, ch);
-        // the army's button stands at the sill's left end: (14, 484) of the layout pressed to the bottom-left corner
-        g.ui.mouse_at(14 + 40, ch - render::H + 484 + 12);
+        // the first building's card stands at the bar's left end: (10, 446) of the layout pressed to the bottom-left
+        // corner
+        click(&mut g, 10 + 28, ch - render::H + 446 + 40);
+        assert!(g.live.as_deref().unwrap().placing.is_some(), "the building's card at the canvas's left edge did not answer");
+        g.live.as_deref_mut().unwrap().placing = None;
+        // the middle of the layout where the middle of the canvas is: the pause's «resume»
+        g.key(crate::ui::Key::Esc);
         frame_at(&mut g, cw, ch);
-        g.ui.mouse_down();
-        g.ui.mouse_up();
-        frame_at(&mut g, cw, ch);
-        assert!(matches!(g.overlays.last(), Some(crate::game::Overlay::Army)), "the army's button at the canvas's left edge did not answer");
-        g.overlays.clear();
-        // the middle of the layout where the middle of the canvas is: the first road's card
-        let n = g.run.as_ref().unwrap().path.len() as i32;
-        let x0 = (render::W - n * 262 - (n - 1) * 26) / 2;
-        g.ui.mouse_at((cw - render::W) / 2 + x0 + 131, (ch - render::H) / 2 + 250);
-        frame_at(&mut g, cw, ch);
-        g.ui.mouse_down();
-        g.ui.mouse_up();
-        frame_at(&mut g, cw, ch);
-        assert!(g.next.is_some() || g.in_battle() || !matches!(g.screen, Screen::Fork), "the road in the middle of the canvas did not answer");
+        assert!(matches!(g.overlays.last(), Some(crate::game::Overlay::Pause)));
+        for _ in 0..10 {
+            frame_at(&mut g, cw, ch);
+        }
+        click(&mut g, (cw - render::W) / 2 + 450, (ch - render::H) / 2 + 162);
+        assert!(g.overlays.is_empty(), "the pause's button in the middle of the canvas did not answer");
         // a monkey on the grown canvases
         let mut x: u64 = 0x2545_F491_4F6C_DD1D;
         let mut rnd = move |n: u64| {
@@ -426,8 +420,10 @@ mod flow {
                     8 => g.key(crate::ui::Key::Esc),
                     _ => g.ui.alt = !g.ui.alt,
                 }
-                if g.in_battle() && rnd(6) == 0 {
-                    g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
+                if matches!(g.screen, Screen::Defense) {
+                    for _ in 0..rnd(6) {
+                        g.tick();
+                    }
                 }
                 g.step_fade(0.05);
                 frame_at(&mut g, cw, ch);
@@ -435,125 +431,6 @@ mod flow {
             }
         }
         let _ = std::fs::remove_dir_all(&tmp);
-    }
-
-    /// A boss beaten: the leader's growth among the spoils, two cards; a click on one and the leader has grown, the
-    /// battle body with it.
-    #[test]
-    fn the_leader_grows_after_a_boss() {
-        use sim::run::{BattleResult, Kind, Run};
-        for (cls, leader) in [(Class::Foundry, 0), (Class::Swarm, 0)] {
-            let mut g = Game::new(crate::Demo::new(184).unwrap());
-            let mut run = Run::new(cls, leader, 7);
-            run.fight = 4;
-            let mut boss = run.path[0].clone();
-            boss.kind = Kind::Boss;
-            let list = run.after_battle(&boss, &BattleResult { won: true, dead: vec![], kills: 5, foe_kills: vec![], eaten: vec![], ..Default::default() });
-            let i = list.iter().position(|r| matches!(r, Reward::Growth(_))).expect("no growth after a boss");
-            let Reward::Growth(keys) = &list[i] else { unreachable!() };
-            let keys = keys.clone();
-            assert_eq!(keys.len(), 2);
-            g.run = Some(run);
-            g.screen = Screen::Rewards { list: list.into_iter().map(|r| (r, false)).collect(), pick: None };
-            frame(&mut g);
-            g.apply(Act::OpenFind(i));
-            settle(&mut g);
-            frame(&mut g);
-            // the first card (left of the middle)
-            g.ui.mouse_at(340, 300);
-            frame(&mut g);
-            g.ui.mouse_down();
-            g.ui.mouse_up();
-            frame(&mut g);
-            assert!(matches!(g.screen, Screen::Rewards { pick: None, .. }), "{cls:?}: the card did not take");
-            let r = g.run.as_ref().unwrap();
-            assert_eq!(r.growth, vec![keys[0].clone()]);
-            // what each growth changes is checked in sim/tests/run.rs
-        }
-    }
-
-    /// The workshop at the camp, by the mouse: a module picked up and put into another golem's free cell, then one
-    /// melted into another of the same golem; back after the camp's choice made, the choice is not offered again.
-    #[test]
-    fn the_workshop_by_the_mouse() {
-        use crate::game::CampStage;
-        use sim::run::{Find, Offer, Run, Target, MELT};
-        let mut g = Game::new(crate::Demo::new(184).unwrap());
-        let mut run = Run::new(Class::Foundry, 1, 9);
-        let module = |k: &str| Offer { key: k.into(), units: vec![], price: 0, find: Find::Module(k.into()) };
-        let mech = run.army.iter().position(|m| m.t.name == "Механик").unwrap();
-        let gun = run.army.iter().position(|m| m.t.name == "Орудие").unwrap();
-        assert!(run.take_find(&module("flail"), Some(&Target::Member(mech))));
-        assert!(run.take_find(&module("long"), Some(&Target::Member(gun))));
-        run.money = 10;
-        g.run = Some(run);
-        g.screen = Screen::Camp { stage: CampStage::Choose, said: String::new() };
-        frame(&mut g);
-        g.apply(Act::Workshop);
-        for _ in 0..14 {
-            frame(&mut g);
-        }
-        // where a cell is on the screen (as the workshop lays the golems out)
-        let cell = |g: &Game, member: usize, j: usize| {
-            let r = g.run.as_ref().unwrap();
-            let golems: Vec<usize> = (0..r.army.len()).filter(|&i| r.army[i].t.golem || !r.army[i].mods.is_empty()).collect();
-            let n = golems.iter().position(|&i| i == member).unwrap() as i32;
-            (36 + (n % 2) * 312 + 70 + j as i32 * 42 + 18, 116 + (n / 2) * 80 + 30 + 18)
-        };
-        let click = |g: &mut Game, (x, y): (i32, i32)| {
-            g.ui.mouse_at(x, y);
-            frame(g);
-            g.ui.mouse_down();
-            g.ui.mouse_up();
-            frame(g);
-        };
-        let at = cell(&g, mech, 0);
-        click(&mut g, at);
-        assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Workshop { held: Some(_) }, .. }), "the module not picked up");
-        let at = cell(&g, gun, 1);
-        click(&mut g, at);
-        let r = g.run.as_ref().unwrap();
-        assert!(r.army[mech].mods.is_empty() && r.army[gun].mods.len() == 2, "the flail did not move: {:?}", r.army[gun].mods);
-        // the flail (second cell) melted into the long barrel (first)
-        let (at_flail, at_long) = (cell(&g, gun, 1), cell(&g, gun, 0));
-        click(&mut g, at_flail);
-        click(&mut g, at_long);
-        let r = g.run.as_ref().unwrap();
-        assert_eq!(r.army[gun].mods, vec!["long".to_string()]);
-        assert_eq!(r.army[gun].level(0), 2);
-        assert_eq!(r.money, 10 - MELT);
-        // after the camp's choice the workshop's «back» goes to the camp's end, not to the choice again
-        g.screen = Screen::Camp { stage: CampStage::Workshop { held: None }, said: "done".into() };
-        g.apply(Act::CampBack);
-        assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Done, .. }));
-    }
-
-    /// The swarm's Hive by the mouse: the mutation chosen, three cards of the leader's pool, the first clicked — the
-    /// whole swarm has it, the camp done.
-    #[test]
-    fn the_hive_mutates_by_the_mouse() {
-        use crate::game::CampStage;
-        use sim::run::Run;
-        let mut g = Game::new(crate::Demo::new(184).unwrap());
-        g.run = Some(Run::new(Class::Swarm, 1, 4));
-        g.screen = Screen::Camp { stage: CampStage::Choose, said: String::new() };
-        frame(&mut g);
-        g.apply(Act::CampUp);
-        assert_eq!(g.hive.len(), 3, "not three mutations at the Hive");
-        let key = g.hive[0].key.clone();
-        for _ in 0..14 {
-            frame(&mut g);
-        }
-        // the first card, as the Hive lays them out
-        g.ui.mouse_at(480 - 232 - 110 + 110, 90 + 170);
-        frame(&mut g);
-        g.ui.mouse_down();
-        g.ui.mouse_up();
-        frame(&mut g);
-        let r = g.run.as_ref().unwrap();
-        assert_eq!(r.mutation_level(&key), 1, "{key} not taken");
-        assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Done, .. }));
-        assert!(g.hive.is_empty());
     }
 
     /// A monkey at the keyboard and the mouse: random clicks all over the screen, random keys, battles wound to their
@@ -598,10 +475,10 @@ mod flow {
             let mut screens = std::collections::BTreeMap::new();
             let mut last_run = None;
             for _ in 0..3000 {
-                if let Some(r) = &g.run {
+                if let Some(r) = g.the_run() {
                     if last_run != Some(r.seed) {
                         last_run = Some(r.seed);
-                        eprintln!("monkey {seed}: a run of {:?}, leader {}, seed {}", r.class, r.leader, r.seed);
+                        eprintln!("monkey {seed}: a defense of {:?}, leader {}, seed {}", r.class, r.leader, r.seed);
                     }
                 }
                 *screens.entry(format!("{:?}", std::mem::discriminant(&g.screen))).or_insert(0) += 1;
@@ -629,10 +506,6 @@ mod flow {
                         g.ui.mouse_at(rnd(960) as i32, rnd(540) as i32);
                     }
                 }
-                // a battle runs out now and then (in the window it plays on its own)
-                if g.in_battle() && rnd(8) == 0 {
-                    g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
-                }
                 // the defense goes on by its ticks: a few at a time, now and then many (a wave, the core's fall)
                 if matches!(g.screen, Screen::Defense) {
                     for _ in 0..if rnd(20) == 0 { 400 } else { rnd(6) } {
@@ -650,262 +523,8 @@ mod flow {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
-    /// A random player: whole runs of all eight leaders to their end, every screen's choice made at random by its own
-    /// acts — roads, spoils, cards, places, growth, the trader, events, the camp, the workshop's cells, evolutions —
-    /// each screen drawn after each act, the run checked after each step (`GAME_PLAYER=N` seeds a leader, 2 by default).
-    #[test]
-    #[ignore]
-    fn random_player() {
-        use crate::game::CampStage;
-        use sim::run::{Run, MAX_LEVEL};
-        let tmp = std::env::temp_dir().join(format!("gam2-player-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
-        let seeds: u64 = std::env::var("GAME_PLAYER").ok().and_then(|s| s.parse().ok()).unwrap_or(2);
-        let check = |g: &Game, what: &str| {
-            let r = g.run.as_ref().unwrap();
-            assert!(r.money >= 0, "{what}: money {}", r.money);
-            assert!(r.army.iter().any(|m| r.is_leader(m)), "{what}: no leader");
-            for m in &r.army {
-                assert!(m.mods.len() <= r.cells(m), "{what}: {} has {} modules in {} cells", m.t.name, m.mods.len(), r.cells(m));
-                assert!((0..m.mods.len()).all(|j| (1..=MAX_LEVEL).contains(&m.level(j))), "{what}: a level out of I–III");
-                let mut k = m.mods.clone();
-                k.sort();
-                k.dedup();
-                assert_eq!(k.len(), m.mods.len(), "{what}: a module twice on {}", m.t.name);
-            }
-        };
-        for cls in [Class::Foundry, Class::Swarm] {
-            for leader in 0..4 {
-                for seed in 0..seeds {
-                    let mut x = (seed + 1) * 7919 + leader as u64 * 104729 + cls as u64;
-                    let mut rnd = move |n: usize| {
-                        x ^= x << 13;
-                        x ^= x >> 7;
-                        x ^= x << 17;
-                        (x % n.max(1) as u64) as usize
-                    };
-                    let mut g = Game::new(crate::Demo::new(184).unwrap());
-                    g.run = Some(Run::new(cls, leader, 1000 + seed));
-                    g.screen = Screen::Fork;
-                    let mut steps = 0;
-                    loop {
-                        steps += 1;
-                        assert!(steps < 300, "{cls:?} {leader} {seed}: a run that does not end");
-                        frame(&mut g);
-                        let what = format!("{cls:?} leader {leader} seed {seed} step {steps}");
-                        match &g.screen {
-                            Screen::Fork => {
-                                let n = g.run.as_ref().unwrap().path.len();
-                                g.apply(Act::Road(rnd(n)));
-                            }
-                            Screen::Battle { .. } => {
-                                g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
-                                frame(&mut g);
-                                g.battle_done();
-                            }
-                            Screen::Rewards { list, .. } => {
-                                let list: Vec<Reward> = list.iter().map(|(r, _)| r.clone()).collect();
-                                for (i, r) in list.iter().enumerate() {
-                                    match r {
-                                        Reward::Find(o) => {
-                                            g.apply(Act::OpenFind(i));
-                                            frame(&mut g);
-                                            let pick = rnd(o.len() + 1);
-                                            g.apply(Act::Pick(i, (pick < o.len()).then_some(pick)));
-                                        }
-                                        Reward::Growth(k) => {
-                                            g.apply(Act::OpenFind(i));
-                                            frame(&mut g);
-                                            g.apply(Act::Pick(i, Some(rnd(k.len()))));
-                                        }
-                                        _ if rnd(4) > 0 => g.apply(Act::Take(i)),
-                                        _ => {}
-                                    }
-                                    frame(&mut g);
-                                    // a module or a mutation: a place at random, or given up
-                                    if let Some(tg) = g.targeting.clone() {
-                                        let to = g.run.as_ref().unwrap().targets(&tg.offer);
-                                        g.apply(if to.is_empty() || rnd(5) == 0 { Act::CancelTarget } else { Act::Place(to[rnd(to.len())].clone()) });
-                                        frame(&mut g);
-                                    }
-                                }
-                                g.apply(Act::LeaveRewards);
-                            }
-                            Screen::Shop(_) => {
-                                for _ in 0..4 {
-                                    let Screen::Shop(shop) = &g.screen else { unreachable!() };
-                                    let (no, na) = (shop.offers.len(), shop.artifacts.len());
-                                    let r = g.run.as_ref().unwrap();
-                                    let (arts, muts) = (r.artifacts.len(), r.mutations.len());
-                                    match rnd(7) {
-                                        0 => g.apply(Act::BuyOffer(rnd(no))),
-                                        1 => g.apply(Act::BuyArtifact(rnd(na))),
-                                        2 => g.apply(Act::BuyService),
-                                        3 => g.apply(Act::Reroll),
-                                        4 => g.apply(Act::Sell(rnd(arts))),
-                                        5 if cls == Class::Swarm => g.apply(Act::Digest(rnd(muts))),
-                                        _ => g.apply(Act::Whet),
-                                    }
-                                    frame(&mut g);
-                                    if let Some(tg) = g.targeting.clone() {
-                                        let to = g.run.as_ref().unwrap().targets(&tg.offer);
-                                        g.apply(if to.is_empty() { Act::CancelTarget } else { Act::Place(to[rnd(to.len())].clone()) });
-                                        frame(&mut g);
-                                    }
-                                }
-                                g.apply(Act::LeaveStop);
-                            }
-                            Screen::Event { id, .. } => {
-                                let can: Vec<usize> = (0..3).filter(|&o| g.run.as_ref().unwrap().event_can(*id, o)).collect();
-                                g.apply(Act::EventChoose(can[rnd(can.len())]));
-                                frame(&mut g);
-                                // on to its ambush, its spoils, or the next fork
-                                g.apply(Act::LeaveEvent);
-                            }
-                            Screen::Camp { .. } => {
-                                if cls == Class::Foundry {
-                                    g.apply(Act::Workshop);
-                                    frame(&mut g);
-                                    for _ in 0..12 {
-                                        let r = g.run.as_ref().unwrap();
-                                        let m = rnd(r.army.len());
-                                        // a cell (one past the last: an empty one, or none), now and then the core
-                                        let j = if rnd(5) == 0 { crate::screens::CORE } else { rnd(r.cells(&r.army[m]) + 1) };
-                                        g.apply(Act::Socket(m, j));
-                                        frame(&mut g);
-                                        check(&g, &format!("{what} workshop"));
-                                    }
-                                    g.apply(Act::CampBack);
-                                    assert!(matches!(g.screen, Screen::Camp { stage: CampStage::Choose, .. }));
-                                }
-                                frame(&mut g);
-                                if rnd(2) == 0 && (cls == Class::Swarm || g.run.as_ref().unwrap().broken() > 0) {
-                                    g.apply(Act::CampRest);
-                                } else {
-                                    g.apply(Act::CampUp);
-                                    frame(&mut g);
-                                    // the swarm picks one of the Hive's mutations, the Foundry a golem
-                                    let n = if cls == Class::Swarm { g.hive.len().max(1) } else { g.run.as_ref().unwrap().army.len() };
-                                    g.apply(Act::CampPick(rnd(n)));
-                                }
-                                frame(&mut g);
-                                g.apply(Act::LeaveStop);
-                            }
-                            Screen::End { .. } => break,
-                            _ => panic!("{what}: an unexpected screen"),
-                        }
-                        settle(&mut g);
-                        check(&g, &what);
-                    }
-                    let r = g.run.as_ref().unwrap();
-                    eprintln!("{cls:?} leader {leader} seed {seed}: {} after {} battles, army {}, growth {:?}", if r.over == Some(true) { "won" } else { "lost" }, r.stats.won, r.army.len(), r.growth);
-                    assert!(g.overlays.is_empty(), "overlays left: {}", g.overlays.len());
-                }
-            }
-        }
-        let _ = std::fs::remove_dir_all(&tmp);
-
-    }
-
-    /// An event's ambush: fought, lost — the spoils' screen says so (no spoils, the fallen stay fallen), the run goes
-    /// on; an event's spoils come on the same screen, named as the road's; the trader by the mouse: its goods drawn
-    /// anew, an artifact sold, the swarm's mutation digested.
-    #[test]
-    fn the_road_ambushes_and_the_trader_buys_back() {
-        use crate::game::Spoils;
-        use sim::run::{Effect, Find, Run};
-        let tmp = std::env::temp_dir().join(format!("gam2-road-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
-        let evs = sim::data::events();
-        for cls in [Class::Foundry, Class::Swarm] {
-            let mut g = Game::new(crate::Demo::new(184).unwrap());
-            let mut run = Run::new(cls, 0, 31);
-            // the swarm with a mutation to digest
-            for _ in 0..6 {
-                if let Some(o) = run.find(3, false).into_iter().find(|o| matches!(o.find, Find::Mutation(_))) {
-                    let to = run.targets(&o).into_iter().next();
-                    run.take_find(&o, to.as_ref());
-                    break;
-                }
-            }
-            run.fight = 6;
-            run.fork();
-            // the Order's convoy: a fight
-            let id = evs.iter().position(|e| e.key == "convoy").unwrap();
-            assert_eq!(evs[id].options[0], vec![Effect::Fight]);
-            g.run = Some(run);
-            g.screen = Screen::Event { id, done: None };
-            frame(&mut g);
-            g.apply(Act::EventChoose(0));
-            frame(&mut g);
-            let Screen::Event { done: Some(d), .. } = &g.screen else { panic!("no outcome") };
-            assert!(d.fight.is_some());
-            g.apply(Act::LeaveEvent);
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::Battle { .. }), "the ambush is not fought");
-            // the ambush as lost, however it went
-            g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
-            frame(&mut g);
-            g.demo.rec.outcome.winner = Some(1);
-            let fight = g.run.as_ref().unwrap().fight;
-            g.battle_done();
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::Rewards { .. }) && g.spoils == Spoils::Retreat, "{cls:?}: a lost ambush ended the run");
-            frame(&mut g);
-            let r = g.run.as_ref().unwrap();
-            assert_eq!(r.fight, fight);
-            assert!(r.over.is_none());
-            g.apply(Act::LeaveRewards);
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::Fork));
-            // an event's spoils: a find to choose, on the spoils' screen as the road's
-            let id = evs.iter().position(|e| e.key == "crossroads").unwrap();
-            g.run.as_mut().unwrap().money = 40;
-            g.screen = Screen::Event { id, done: None };
-            frame(&mut g);
-            g.apply(Act::EventChoose(1));
-            frame(&mut g);
-            g.apply(Act::LeaveEvent);
-            settle(&mut g);
-            assert!(matches!(&g.screen, Screen::Rewards { list, .. } if !list.is_empty()) && g.spoils == Spoils::Event);
-            frame(&mut g);
-            // the trader: its goods drawn anew for a price, an artifact sold, a mutation digested
-            let r = g.run.as_mut().unwrap();
-            r.money = 60;
-            r.artifacts = vec![sim::run::Artifact::Znamya];
-            let shop = r.shop();
-            let before = shop.offers.iter().map(|o| o.0.key.clone()).collect::<Vec<_>>();
-            g.screen = Screen::Shop(shop);
-            frame(&mut g);
-            g.apply(Act::Reroll);
-            frame(&mut g);
-            let Screen::Shop(shop) = &g.screen else { unreachable!() };
-            assert_eq!(shop.rerolls, 1);
-            let after = shop.offers.iter().map(|o| o.0.key.clone()).collect::<Vec<_>>();
-            assert!(before != after || before.is_empty(), "the goods are the same");
-            g.apply(Act::SellMode);
-            frame(&mut g);
-            let m = g.run.as_ref().unwrap().money;
-            g.apply(Act::Sell(0));
-            frame(&mut g);
-            let r = g.run.as_ref().unwrap();
-            assert!(r.artifacts.is_empty() && r.money > m, "the artifact not sold");
-            if cls == Class::Swarm && !r.mutations.is_empty() {
-                let n = r.mutations.len();
-                g.apply(Act::Digest(0));
-                frame(&mut g);
-                assert_eq!(g.run.as_ref().unwrap().mutations.len(), n - 1, "the mutation not digested");
-            }
-            if cls == Class::Swarm {
-                assert!(g.run.as_ref().unwrap().mutations.is_empty(), "nothing digested");
-            }
-            g.apply(Act::LeaveStop);
-        }
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
-
-    /// What the runs open: a profile at the start shuts the leaders of the later steps (not to be chosen, by the
-    /// mouse or the keys); a run takes the level of Heat chosen and the shut keys with it; a won run gives its
+    /// What the defenses open: a profile at the start shuts the leaders of the later steps (not to be chosen, by the
+    /// mouse or the keys); a defense takes the level of Heat chosen and the shut keys with it; a held one gives its
     /// experience, opens what it reaches and the next level of Heat; the overlay of the unlocks shows and closes.
     #[test]
     fn the_unlocks_and_the_heat() {
@@ -935,19 +554,18 @@ mod flow {
         frame(&mut g);
         g.apply(Act::Heat(-1));
         assert_eq!(g.profile.heat[0], 1);
-        g.apply(Act::StartRun(Class::Foundry, 1));
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 5));
         settle(&mut g);
-        let r = g.run.as_ref().unwrap();
+        let r = g.the_run().unwrap();
         assert_eq!(r.heat, 1);
         assert_eq!(r.locked, shut);
-        // a won run: its experience, what it opened, the next level of Heat (above the highest open, 2? no — it ran at 1)
-        let r = g.run.as_mut().unwrap();
-        r.fight = 15;
-        r.over = Some(true);
-        g.screen = Screen::Rewards { list: vec![], pick: None };
-        g.apply(Act::LeaveRewards);
+        // a held defense (15 waves broken): its experience, what it opened, the next level of Heat (above the highest
+        // open, 2? no — it went at 1)
+        g.live.as_deref_mut().unwrap().d_mut().broken = 15;
+        g.finish_defense();
         settle(&mut g);
-        assert!(matches!(g.screen, Screen::End { victory: true }));
+        assert!(matches!(g.screen, Screen::End));
         let e = g.ending.clone().expect("no ending");
         let u = sim::data::unlocks();
         assert_eq!(e.xp, u.xp.battle * 15 + u.xp.boss * 3 + u.xp.win + u.xp.heat);
@@ -965,14 +583,12 @@ mod flow {
         g.apply(Act::ToMenu);
         settle(&mut g);
         g.profile.heat[0] = 2;
-        g.apply(Act::StartRun(Class::Foundry, 0));
+        g.apply(Act::StartDefense(Class::Foundry, 0));
+        g.pending_def = Some((Class::Foundry, 0, 5));
         settle(&mut g);
-        let r = g.run.as_mut().unwrap();
-        assert_eq!(r.heat, 2);
-        r.fight = 15;
-        r.over = Some(true);
-        g.screen = Screen::Rewards { list: vec![], pick: None };
-        g.apply(Act::LeaveRewards);
+        assert_eq!(g.the_run().unwrap().heat, 2);
+        g.live.as_deref_mut().unwrap().d_mut().broken = 15;
+        g.finish_defense();
         settle(&mut g);
         assert_eq!(g.ending.as_ref().unwrap().heat_up, Some(3));
         assert_eq!(g.profile.heat_open, [3, 0]);
@@ -1044,7 +660,7 @@ mod flow {
             g.apply(Act::Ask(crate::game::Ask::Surrender));
             g.apply(Act::Confirmed(crate::game::Ask::Surrender));
             settle(&mut g);
-            assert!(matches!(g.screen, Screen::End { .. }) && g.def_save.is_none(), "{cls:?}: given up, not forgotten");
+            assert!(matches!(g.screen, Screen::End) && g.def_save.is_none(), "{cls:?}: given up, not forgotten");
         }
     }
 
@@ -1231,7 +847,7 @@ mod flow {
             g.pending_def = Some((cls, leader, 7));
             settle(&mut g);
             assert!(matches!(g.screen, Screen::Defense), "{cls:?}: no defense screen");
-            assert!(g.on_field() && g.run.is_none());
+            assert!(g.on_field());
             frame(&mut g);
             // a building put down beside the core: in the sim at once, in the picture from the next round
             let l = g.live.as_deref_mut().expect("no defense");
@@ -1249,7 +865,7 @@ mod flow {
                 if step % 40 == 0 {
                     frame(&mut g);
                 }
-                if matches!(g.screen, Screen::End { .. }) || g.next.is_some() {
+                if matches!(g.screen, Screen::End) || g.next.is_some() {
                     break;
                 }
                 most = most.max(g.demo.rec.rounds.len());
@@ -1285,7 +901,7 @@ mod flow {
                 }
             }
             settle(&mut g);
-            assert!(matches!(g.screen, Screen::End { .. }), "{cls:?}: the core never fell");
+            assert!(matches!(g.screen, Screen::End), "{cls:?}: the core never fell");
             assert!(drawn_with, "{cls:?}: {key} never in the picture as a building");
             assert!(most <= 5, "{cls:?}: the record's window grew to {most} rounds");
             let l = g.live.as_deref().unwrap();
@@ -1349,7 +965,8 @@ mod flow {
             frame(&mut g);
             let l = g.live.as_deref().unwrap();
             assert_eq!(l.panel, Panel::Lull, "{cls:?}: the lull's panel not up");
-            assert!(l.d.broken >= 5 && l.d.broken.is_multiple_of(5), "{cls:?}: a lull after {} waves", l.d.broken);
+            // after the first boss (and the waves that came over it, if it stood past its hold)
+            assert!(l.d.broken >= 5, "{cls:?}: a lull after {} waves", l.d.broken);
             let round = l.d.bt.round;
             // stopped for good: the pause and the speed do not start it, the rounds do not pass
             g.defense_act(DAct::Pause);
@@ -1401,6 +1018,10 @@ mod flow {
             let l = g.live.as_deref().unwrap();
             assert!(l.d.lull.is_some() && l.panel == Panel::Lull && g.demo.view.paused, "{cls:?}: taken up out of the lull");
             assert_eq!(print(&l.d), print(&again.d), "{cls:?}: taken up, the lull went on");
+            if cls == Class::Foundry {
+                workshop_by_the_mouse(&mut g);
+            }
+            let l = g.live.as_deref().unwrap();
             // the rest, the field and back
             let left = l.d.lull.as_ref().unwrap().left;
             g.defense_act(DAct::Shift(Shift::Rest));
@@ -1435,6 +1056,75 @@ mod flow {
         }
     }
 
+    /// The Foundry's workshop in the lull, by the mouse: a module picked up and put into another golem's free cell,
+    /// then melted into another module of that golem (+1 level, for its metal).
+    fn workshop_by_the_mouse(g: &mut Game) {
+        use crate::defense::{Act as DAct, Page};
+        use sim::run::{Find, Offer, Target, MELT};
+        let module = |k: &str| Offer { key: k.into(), units: vec![], price: 0, find: Find::Module(k.into()) };
+        let golems = |g: &Game| {
+            let r = &g.live.as_deref().unwrap().d.run;
+            (0..r.army.len()).filter(|&i| r.army[i].t.golem || !r.army[i].mods.is_empty()).collect::<Vec<usize>>()
+        };
+        // two golems of the ten shown: the second with room for two more modules
+        let (x, y, k1, k2) = {
+            let gs = golems(g);
+            let r = &mut g.live.as_deref_mut().unwrap().d_mut().run;
+            let keys: Vec<String> = sim::data::finds().modules.iter().filter(|f| !f.core).map(|f| f.key.clone()).collect();
+            let shown = &gs[..gs.len().min(10)];
+            let y = *shown.iter().find(|&&i| r.cells(&r.army[i]) >= r.army[i].mods.len() + 2).expect("no golem with two free cells");
+            let (x, k1) = shown.iter().filter(|&&i| i != y).find_map(|&i| keys.iter().find(|k| r.fits(i, k) && r.fits(y, k)).map(|k| (i, k.clone()))).expect("no module for two golems");
+            assert!(r.take_find(&module(&k1), Some(&Target::Member(x))));
+            let k2 = keys.iter().find(|k| **k != k1 && r.fits(y, k)).expect("no second module").clone();
+            assert!(r.take_find(&module(&k2), Some(&Target::Member(y))));
+            r.money += 10;
+            (x, y, k1, k2)
+        };
+        // the workshop's shift taken: its page open
+        g.defense_act(DAct::Shift(sim::defense::Shift::Workshop));
+        assert_eq!(g.live.as_deref().unwrap().page, Page::Workshop, "the workshop's page not open");
+        for _ in 0..14 {
+            frame(g);
+        }
+        // where a cell is on the screen (as the workshop lays the golems out)
+        let cell = |g: &Game, member: usize, j: usize| {
+            let gs = golems(g);
+            let n = gs.iter().position(|&i| i == member).unwrap() as i32;
+            let (th, gap, cell_y) = if gs.len() > 8 { (58, 6, 20) } else { (72, 8, 30) };
+            (36 + (n % 2) * 312 + 70 + j as i32 * 42 + 18, 116 + (n / 2) * (th + gap) + cell_y + 18)
+        };
+        let click = |g: &mut Game, (px, py): (i32, i32)| {
+            g.ui.mouse_at(px, py);
+            frame(g);
+            g.ui.mouse_down();
+            g.ui.mouse_up();
+            frame(g);
+        };
+        let run = |g: &Game| g.live.as_deref().unwrap().d.run.clone();
+        let r = run(g);
+        let (from, to) = (r.army[x].mods.iter().position(|k| *k == k1).unwrap(), r.army[y].mods.len());
+        let money = r.money;
+        let at = cell(g, x, from);
+        click(g, at);
+        assert!(g.live.as_deref().unwrap().held.is_some(), "the module not picked up");
+        let at = cell(g, y, to);
+        click(g, at);
+        let r = run(g);
+        assert!(!r.army[x].mods.contains(&k1) && r.army[y].mods.contains(&k1), "{k1} did not move: {:?}", r.army[y].mods);
+        // the moved one melted into the other
+        let (j, k) = (r.army[y].mods.iter().position(|m| *m == k1).unwrap(), r.army[y].mods.iter().position(|m| *m == k2).unwrap());
+        let lv = r.army[y].level(k);
+        let (at_from, at_into) = (cell(g, y, j), cell(g, y, k));
+        click(g, at_from);
+        click(g, at_into);
+        let r = run(g);
+        assert!(!r.army[y].mods.contains(&k1), "{k1} not melted: {:?}", r.army[y].mods);
+        let k = r.army[y].mods.iter().position(|m| *m == k2).unwrap();
+        assert_eq!(r.army[y].level(k), lv + 1);
+        assert_eq!(r.money, money - MELT);
+        g.defense_act(DAct::Page(Page::Deeds));
+    }
+
     /// The music follows the screen: the menus' on the menus, each class's own under its defense, a boss's while one
     /// stands, the lull's in the lull, silence under the end's sting.
     #[test]
@@ -1462,7 +1152,7 @@ mod flow {
             assert_eq!(g.mood(), Some("lull"));
             g.finish_defense();
             settle(&mut g);
-            assert!(matches!(g.screen, Screen::End { .. }));
+            assert!(matches!(g.screen, Screen::End));
             assert_eq!(g.mood(), None, "music over the end's sting");
             g.back_to_menu();
             settle(&mut g);
@@ -1547,43 +1237,41 @@ mod flow {
     /// off none comes; F1 opens the help from anywhere and closes it again; Alt names the icons.
     #[test]
     fn the_help_and_the_hints() {
-        use crate::game::{Overlay, Settings};
+        use crate::game::{hint, Overlay, Settings};
         use crate::ui::Key;
-        use sim::run::Run;
         let tmp = std::env::temp_dir().join(format!("gam2-hints-{}", std::process::id()));
         std::env::set_var("APPDATA", &tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.settings.hints = true;
         g.settings.hints_seen = 0;
-        g.run = Some(Run::new(Class::Foundry, 1, 3));
-        g.screen = Screen::Fork;
+        g.screen = Screen::Leaders { class: Class::Foundry, chosen: 0 };
         settle(&mut g);
         frame(&mut g);
-        assert_eq!(g.overlays.last(), Some(&Overlay::Hint(1)), "no hint over the fork");
-        // under the hint the fork does not answer: a click on the first road leads nowhere
-        g.ui.mouse_at(190, 300);
+        assert_eq!(g.overlays.last(), Some(&Overlay::Hint(hint::LEADERS)), "no hint over the leaders");
+        // under the hint the screen does not answer: a click on the second leader chooses nobody
+        g.ui.mouse_at(14 + 236 + 100, 250);
         frame(&mut g);
         g.ui.mouse_down();
         g.ui.mouse_up();
         frame(&mut g);
-        assert!(matches!(g.screen, Screen::Fork), "a click went through the hint");
+        assert!(matches!(g.screen, Screen::Leaders { chosen: 0, .. }), "a click went through the hint");
         g.key(Key::Enter);
         frame(&mut g);
         assert!(g.overlays.is_empty(), "Enter did not put the hint away");
-        assert!(matches!(g.screen, Screen::Fork) && g.next.is_none(), "Enter went through the hint to the screen");
+        assert!(matches!(g.screen, Screen::Leaders { .. }) && g.next.is_none(), "Enter went through the hint to the screen");
         for _ in 0..5 {
             frame(&mut g);
         }
         assert!(g.overlays.is_empty(), "the hint came back");
-        assert_ne!(Settings::load().hints_seen & (1 << 1), 0, "the hint read is not kept");
+        assert_ne!(Settings::load().hints_seen & (1 << hint::LEADERS), 0, "the hint read is not kept");
         // Esc puts one away the same
         g.settings.hints_seen = 0;
         frame(&mut g);
-        assert_eq!(g.overlays.last(), Some(&Overlay::Hint(1)));
+        assert_eq!(g.overlays.last(), Some(&Overlay::Hint(hint::LEADERS)));
         g.key(Key::Esc);
         frame(&mut g);
         assert!(g.overlays.is_empty(), "Esc did not put the hint away");
-        assert_ne!(g.settings.hints_seen & (1 << 1), 0);
+        assert_ne!(g.settings.hints_seen & (1 << hint::LEADERS), 0);
         // hints off: none
         g.settings.hints = false;
         g.settings.hints_seen = 0;
@@ -1607,7 +1295,10 @@ mod flow {
         frame(&mut g);
         assert_eq!(g.overlays, vec![Overlay::Pause], "Esc closed more than the help");
         g.overlays.clear();
-        // Alt: the icons get their names (the interface drawn differs)
+        // Alt: the icons get their names (the interface drawn differs) — over a defense
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 3));
+        settle(&mut g);
         let hud = |g: &mut Game| {
             let mut hud = gfx::Image::clear(render::W, render::H);
             g.draw_ui(&mut hud);
@@ -1619,7 +1310,7 @@ mod flow {
         g.ui.alt = true;
         let named = hud(&mut g);
         g.ui.alt = false;
-        assert!(plain.px != named.px, "Alt named nothing on the fork");
+        assert!(plain.px != named.px, "Alt named nothing on the defense");
         // every glyph the screens draw has its name, and every find's icon
         let src = include_str!("screens.rs");
         let mut keys: Vec<String> = src.split('"').filter(|p| p.starts_with("glyph/") && p.len() > 6).map(String::from).collect();
@@ -1689,12 +1380,14 @@ mod flow {
         let tmp = std::env::temp_dir().join(format!("gam2-zoom-{}", std::process::id()));
         std::env::set_var("APPDATA", &tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
-        g.run = Some(sim::run::Run::new(Class::Foundry, 1, 3));
-        g.screen = Screen::Fork;
-        g.apply(Act::Road(0));
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 3));
         settle(&mut g);
+        for _ in 0..60 {
+            g.tick();
+        }
         frame(&mut g);
-        assert!(g.in_battle());
+        assert!(g.on_field());
         g.settings.set_cam_level(2);
         // two notches of the wheel toward the player: farther twice
         g.ui.wheel = -2;
@@ -1750,7 +1443,7 @@ mod flow {
     fn every_body_of_the_army_can_be_seen() {
         use crate::screens::{ability_line, army_rows, trait_words, ARMY_ROWS};
         use sim::model::{Ability, Dmg, Trait};
-        use sim::run::{Find, Offer, Run};
+        use sim::run::{Find, Offer};
         // the words: none left as its key
         let traits = [
             Trait::Zaslon, Trait::Probivnoy, Trait::Caster, Trait::Pitanie, Trait::Zamykanie, Trait::ZharGorna, Trait::Navodka,
@@ -1823,14 +1516,15 @@ mod flow {
         let tmp = std::env::temp_dir().join(format!("gam2-army-{}", std::process::id()));
         std::env::set_var("APPDATA", &tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
-        let mut run = Run::new(Class::Swarm, 0, 3);
+        g.apply(Act::StartDefense(Class::Swarm, 0));
+        g.pending_def = Some((Class::Swarm, 0, 3));
+        settle(&mut g);
+        let run = &mut g.live.as_deref_mut().unwrap().d_mut().run;
         let bodies = sim::data::FORMS.iter().flat_map(|f| [sim::data::swarm(sim::data::Caste::Worker, *f), sim::data::swarm(sim::data::Caste::Soldier, *f)]).collect();
         run.recruit(&Offer { key: "x".into(), units: bodies, price: 0, find: Find::Units });
-        let rows = army_rows(&run);
+        let rows = army_rows(run);
         assert!(rows.len() > ARMY_ROWS);
         assert_eq!(rows.iter().map(|r| r.1).sum::<usize>(), run.army.len(), "a body missing from the list");
-        g.run = Some(run);
-        g.screen = Screen::Fork;
         g.apply(Act::Army);
         for _ in 0..12 {
             frame(&mut g);
@@ -1849,7 +1543,7 @@ mod flow {
         }
         assert_eq!(g.army_top, rows.len() - ARMY_ROWS);
         // the wheel over the sheet: down its lines, no farther than its last
-        let lines = crate::screens::army_items(g.run.as_ref().unwrap())[1].lines().len();
+        let lines = crate::screens::army_items(g.the_run().unwrap())[1].lines().len();
         g.ui.mouse_at(600, 300);
         for _ in 0..20 {
             g.ui.wheel = -1;
@@ -1865,7 +1559,6 @@ mod flow {
     #[test]
     fn everything_can_be_looked_at() {
         use crate::game::{Ask, Overlay};
-        use sim::run::Run;
         let tmp = std::env::temp_dir().join(format!("gam2-look-{}", std::process::id()));
         std::env::set_var("APPDATA", &tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
@@ -1887,46 +1580,21 @@ mod flow {
         assert_eq!(title, crate::text::t("leader.0.1.name"));
         assert!(items[0].t.has(sim::model::Trait::Leader), "the leader not first");
         g.apply(Act::CloseOverlay);
-        // a road's enemy
-        let run = Run::new(Class::Foundry, 1, 3);
-        let first = run.path.iter().position(|n| n.kind.is_battle()).unwrap();
-        let enemy_n = run.path[first].enemy.len();
-        g.run = Some(run);
-        g.screen = Screen::Fork;
-        for _ in 0..12 {
-            frame(&mut g);
-        }
-        let n = g.run.as_ref().unwrap().path.len() as i32;
-        let (cw, gap) = (262, 26);
-        let x0 = (960 - n * cw - (n - 1) * gap) / 2;
-        rclick(&mut g, x0 + first as i32 * (cw + gap) + cw / 2, 300);
-        assert_eq!(g.overlays.last(), Some(&Overlay::Inspect), "no enemy's sheet");
-        let (_, items) = g.inspect.clone().unwrap();
-        assert!(items.iter().all(|i| i.foe));
-        assert_eq!(items.iter().map(|i| i.n).sum::<usize>(), enemy_n);
-        g.apply(Act::CloseOverlay);
-        // a fighter in battle
-        g.apply(Act::Road(first));
+        // over a defense: the army looked at, the battle waits under it
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 3));
         settle(&mut g);
+        for _ in 0..40 {
+            g.tick();
+        }
+        g.apply(Act::Army);
         frame(&mut g);
-        assert!(g.in_battle());
-        g.demo.view.frame = 40.0;
-        let s = g.demo.rec.shown(40.0).into_iter().find(|s| s.pose != crate::playback::Pose::Dead).unwrap();
-        g.field_mouse = Some((s.x, s.y - 10.0));
-        g.ui.mouse_at(480, 300);
-        frame(&mut g);
-        g.ui.mouse_down();
-        g.ui.mouse_up();
-        frame(&mut g);
-        assert_eq!(g.overlays.last(), Some(&Overlay::Inspect), "no fighter's sheet");
-        let (_, items) = g.inspect.clone().unwrap();
-        let it = &items[g.army_sel];
-        assert_eq!(it.t.name, g.demo.rec.units[s.id].name, "another fighter picked");
-        assert!(it.state.is_some(), "no state in battle");
-        // the battle waits
-        let f = g.demo.view.frame;
-        g.tick();
-        assert_eq!(g.demo.view.frame, f);
+        assert_eq!(g.overlays.last(), Some(&Overlay::Army));
+        let (round, f) = (g.live.as_deref().unwrap().d.bt.round, g.demo.view.frame);
+        for _ in 0..40 {
+            g.tick();
+        }
+        assert_eq!((g.live.as_deref().unwrap().d.bt.round, g.demo.view.frame), (round, f), "the battle went on under the army");
         g.apply(Act::CloseOverlay);
         // to the menu asks first
         g.apply(Act::Ask(Ask::ToMenu));
@@ -1939,165 +1607,6 @@ mod flow {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
-    /// A run of each class walked through every kind of screen by the screens' own acts — roads, battles, spoils,
-    /// the find, the trader, events, the camp — each screen drawn on the way, to its end.
-    #[test]
-    fn a_run_through_the_screens() {
-        let tmp = std::env::temp_dir().join(format!("gam2-test-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
-        for (cls, leader) in [(Class::Foundry, 1), (Class::Swarm, 2)] {
-            let mut g = Game::new(crate::Demo::new(184).unwrap());
-            frame(&mut g);
-            g.apply(Act::StartRun(cls, leader));
-            settle(&mut g);
-            let mut seen = std::collections::BTreeSet::new();
-            for step in 0..200 {
-                frame(&mut g);
-                let name = match &g.screen {
-                    Screen::Fork => "fork",
-                    Screen::Battle { .. } => "battle",
-                    Screen::Rewards { .. } => "rewards",
-                    Screen::Shop(_) => "shop",
-                    Screen::Event { .. } => "event",
-                    Screen::Camp { .. } => "camp",
-                    Screen::End { .. } => "end",
-                    _ => "other",
-                };
-                seen.insert(name);
-                match &g.screen {
-                    Screen::Fork => {
-                        let path = &g.run.as_ref().unwrap().path;
-                        // a stop when there is one (every other time), else the first battle
-                        let i = path.iter().position(|n| !n.kind.is_battle()).filter(|_| step % 2 == 0).unwrap_or(0);
-                        g.apply(Act::Road(i));
-                    }
-                    Screen::Battle { .. } => {
-                        g.demo.view.frame = (g.demo.rec.frames() + 24) as f32;
-                        frame(&mut g);
-                        let dead = g.demo.rec.dead0.len();
-                        g.battle_done();
-                        // the battle's summary: its losses, no more than fell
-                        let sum = g.summary.as_ref().expect("no summary of the battle");
-                        assert!(sum.lost.iter().map(|l| l.1).sum::<usize>() <= dead);
-                        assert_eq!(sum.rounds, g.demo.rec.outcome.rounds);
-                    }
-                    Screen::Rewards { list, .. } => {
-                        let list: Vec<Reward> = list.iter().map(|(r, _)| r.clone()).collect();
-                        for (i, r) in list.iter().enumerate() {
-                            match r {
-                                Reward::Find(offers) => {
-                                    g.apply(Act::OpenFind(i));
-                                    frame(&mut g);
-                                    // a click on a card under the pause does not reach it — the first card, wherever
-                                    // the cards stand (fewer than three stand closer to the middle)
-                                    g.overlays.push(crate::game::Overlay::Pause);
-                                    let n = offers.len() as i32;
-                                    g.ui.mouse_at((960 - n * 220 - (n - 1) * 34) / 2 + 110, 276);
-                                    frame(&mut g);
-                                    g.ui.mouse_down();
-                                    g.ui.mouse_up();
-                                    frame(&mut g);
-                                    assert!(matches!(g.screen, Screen::Rewards { pick: Some(_), .. }), "a click went through the pause");
-                                    g.overlays.clear();
-                                    // and with the pause gone, the same click takes the card
-                                    frame(&mut g);
-                                    g.ui.mouse_down();
-                                    g.ui.mouse_up();
-                                    frame(&mut g);
-                                    assert!(matches!(g.screen, Screen::Rewards { pick: None, .. }), "the click on the card did not take it");
-                                    g.ui.mouse_at(-1, -1);
-                                    // a module or a mutation asks where it goes: the first place offered
-                                    place_first(&mut g);
-                                }
-                                Reward::Growth(keys) => {
-                                    // the leader's growth: the second card, by a click
-                                    g.apply(Act::OpenFind(i));
-                                    frame(&mut g);
-                                    g.ui.mouse_at(600, 300);
-                                    frame(&mut g);
-                                    g.ui.mouse_down();
-                                    g.ui.mouse_up();
-                                    frame(&mut g);
-                                    g.ui.mouse_at(-1, -1);
-                                    assert!(matches!(g.screen, Screen::Rewards { pick: None, .. }), "the growth card did not take");
-                                    assert!(g.run.as_ref().unwrap().growth.contains(&keys[1]), "the leader did not grow");
-                                    seen.insert("growth");
-                                }
-                                _ => g.apply(Act::Take(i)),
-                            }
-                        }
-                        g.apply(Act::LeaveRewards);
-                    }
-                    Screen::Shop(_) => {
-                        // a part of the trader's (the third good) goes somewhere too
-                        g.run.as_mut().unwrap().money += 40;
-                        g.apply(Act::BuyOffer(2));
-                        place_first(&mut g);
-                        g.apply(Act::BuyOffer(0));
-                        g.apply(Act::BuyArtifact(0));
-                        g.apply(Act::BuyService);
-                        // the goods drawn anew, a module raised (the Foundry), the other side of the counter seen
-                        g.apply(Act::Reroll);
-                        g.apply(Act::Whet);
-                        place_first(&mut g);
-                        g.apply(Act::SellMode);
-                        frame(&mut g);
-                        g.apply(Act::SellMode);
-                        frame(&mut g);
-                        g.apply(Act::LeaveStop);
-                    }
-                    Screen::Event { id, .. } => {
-                        let o = (0..3).find(|&o| g.run.as_ref().unwrap().event_can(*id, o)).unwrap();
-                        g.apply(Act::EventChoose(o));
-                        frame(&mut g);
-                        assert!(matches!(g.screen, Screen::Event { done: Some(_), .. }), "the event's option did not take");
-                        g.apply(Act::LeaveEvent);
-                    }
-                    Screen::Camp { .. } => {
-                        g.apply(Act::CampUp);
-                        frame(&mut g);
-                        g.apply(Act::CampPick(0));
-                        frame(&mut g);
-                        g.apply(Act::LeaveStop);
-                    }
-                    Screen::End { .. } => break,
-                    _ => panic!("an unexpected screen"),
-                }
-                settle(&mut g);
-            }
-            assert!(seen.contains("end"), "{cls:?}: the run did not end: {seen:?}");
-            let r = g.run.as_ref().unwrap();
-            eprintln!("  modules {}, mutations {:?}", r.army.iter().map(|m| m.mods.len()).sum::<usize>(), r.mutations);
-            // a run left for the menu and taken up again, then given up
-            g.apply(Act::StartRun(cls, leader));
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::Fork) && g.saved.is_some(), "a new run is saved at its first fork");
-            let fight = g.run.as_ref().unwrap().next_fight();
-            g.apply(Act::ToMenu);
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::Menu) && g.run.is_none());
-            frame(&mut g);
-            g.apply(Act::Continue);
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::Fork), "«Продолжить» brings the fork back");
-            assert_eq!(g.run.as_ref().unwrap().next_fight(), fight);
-            frame(&mut g);
-            // «Сдаться» asks first: no, then yes
-            g.apply(Act::Ask(crate::game::Ask::Surrender));
-            assert!(matches!(g.overlays.last(), Some(crate::game::Overlay::Confirm(_))), "giving up without asking");
-            g.apply(Act::CloseOverlay);
-            assert!(g.run.as_ref().unwrap().over.is_none(), "«no» gave the run up");
-            g.apply(Act::Ask(crate::game::Ask::Surrender));
-            g.apply(Act::Confirmed(crate::game::Ask::Surrender));
-            settle(&mut g);
-            assert!(matches!(g.screen, Screen::End { victory: false }) && g.saved.is_none(), "giving up ends the run and forgets it");
-            frame(&mut g);
-            // a run may be lost in its first battle (the seed is the clock's): then no spoils were seen
-            assert!(seen.contains("battle"), "{seen:?}");
-            eprintln!("{cls:?}: {seen:?}, battles won {}", g.run.as_ref().map(|r| r.stats.won).unwrap_or(0));
-        }
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
 }
 
 #[cfg(test)]

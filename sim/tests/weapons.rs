@@ -241,11 +241,8 @@ fn a_graft_grows_only_on_its_mutation() {
     assert!(run.mutate("g_silk"));
     assert!(!open(&run).contains(&"g_silk".to_string()), "the graft is offered again");
     assert_eq!(run.graft_on("m_spinner").map(|g| g.key.as_str()), Some("g_silk"));
-    let mut shop = run.shop();
-    let before = run.money;
-    assert!(run.digest(&mut shop, "m_spinner"));
+    assert_eq!(run.digest("m_spinner"), 2, "the mutation's level and its graft's");
     assert_eq!(run.mutation_level("g_silk"), 0, "the graft stayed without its mutation");
-    assert_eq!(run.money - before, 2 * sim::run::DIGEST);
 }
 
 /// Ядовитый шёлк: an enemy caught in the swarm's web is poisoned.

@@ -1,17 +1,15 @@
-//! The game: the screens one after another — the menu, the class, the leader, then the run: the fork of roads, a
-//! battle, its spoils, the trader, an event, the camp, the end of the run — with the pause, the settings and the
-//! army over any of them. A screen is a state here; how it looks is screens.rs. Between two screens the picture
+//! The game: the screens one after another — the menu, the class, the leader, the map of the frontiers, then the
+//! defense (docs/DEFENSE.md) and its end — with the pause, the settings and the army over any of them. A screen is a
+//! state here; how it looks is screens.rs (the defense's own: defense.rs, lull.rs). Between two screens the picture
 //! dips through black for a moment.
 //!
-//! The run is sim::run (deterministic, saved after every step: «Продолжить» in the menu takes it up again). A
-//! battle of the run is played back by the same machinery as the demo's (playback.rs, render.rs).
+//! The defense is sim::defense (deterministic; put away on the way to the menu: «Продолжить» there takes it up
+//! again). Its battle is played back by the same machinery as a battle's (playback.rs, render.rs).
 
-use crate::playback;
-use crate::render;
 use crate::ui::{Key, Ui};
 use crate::Demo;
 use serde::{Deserialize, Serialize};
-use sim::run::{self, Class, Node, Reward, Run, Shop};
+use sim::run::{self, Class, Run};
 use std::path::PathBuf;
 
 /// The player's settings, kept between games (settings.json in the game's folder of the user's data).
@@ -96,31 +94,26 @@ fn base_lang() -> String {
 /// happens, so that the first defense teaches itself.
 pub mod hint {
     pub const LEADERS: u8 = 0;
-    pub const FORK: u8 = 1;
-    pub const BATTLE: u8 = 2;
-    pub const SPOILS: u8 = 3;
-    pub const SHOP: u8 = 4;
-    pub const CAMP: u8 = 5;
     /// The core and the waves; the buildings at the bottom (right after it).
-    pub const DEFENSE: u8 = 6;
-    pub const BUILD: u8 = 7;
+    pub const DEFENSE: u8 = 1;
+    pub const BUILD: u8 = 2;
     /// The first wave's account.
-    pub const BROKEN: u8 = 8;
+    pub const BROKEN: u8 = 3;
     /// Money enough for a level.
-    pub const UPGRADE: u8 = 9;
+    pub const UPGRADE: u8 = 4;
     /// A building in ruins.
-    pub const RUIN: u8 = 10;
+    pub const RUIN: u8 = 5;
     /// The Foundry's casting (a golem can be cast), the swarm's limit (full).
-    pub const ARMY: u8 = 11;
+    pub const ARMY: u8 = 6;
     /// The charge and the call, once a wave is broken and the charge is ready.
-    pub const CHARGE: u8 = 12;
-    pub const TRADER: u8 = 13;
-    pub const GROWTH: u8 = 14;
-    pub const LULL: u8 = 15;
+    pub const CHARGE: u8 = 7;
+    pub const TRADER: u8 = 8;
+    pub const GROWTH: u8 = 9;
+    pub const LULL: u8 = 10;
     /// The hero's trials, a way of his still shut.
-    pub const TRIALS: u8 = 16;
+    pub const TRIALS: u8 = 11;
 }
-pub const HINTS: u8 = 17;
+pub const HINTS: u8 = 12;
 
 /// Seconds between two of the defense's lessons that wait (all but the first two and those about a panel just open).
 pub const LESSON_GAP: f32 = 20.0;
@@ -161,14 +154,6 @@ impl Settings {
         let _ = std::fs::create_dir_all(data_dir());
         let _ = std::fs::write(data_dir().join("settings.json"), serde_json::to_string_pretty(self).unwrap_or_default());
     }
-}
-
-fn save_path() -> PathBuf {
-    data_dir().join("run.json")
-}
-
-pub fn load_run() -> Option<Run> {
-    std::fs::read_to_string(save_path()).ok().and_then(|s| serde_json::from_str(&s).ok())
 }
 
 /// What the player has made of all the runs (profile.json beside the settings): the experience that opens what was
@@ -297,25 +282,6 @@ pub struct Ending {
     pub ways: Vec<String>,
 }
 
-/// What an event's option came to: the lines said (each good or bad), then what is left — the spoils to choose, an
-/// ambush to fight.
-#[derive(Clone)]
-pub struct EventDone {
-    pub said: Vec<(String, bool)>,
-    pub rewards: Vec<Reward>,
-    pub fight: Option<Node>,
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum CampStage {
-    Choose,
-    Pick,
-    Done,
-    /// The Foundry's workshop at the camp: modules moved between golems, melted into others; `held` — the module
-    /// picked up (member, cell).
-    Workshop { held: Option<(usize, usize)> },
-}
-
 pub enum Screen {
     Menu,
     Class,
@@ -323,32 +289,10 @@ pub enum Screen {
     /// The map of the frontiers (docs/DEFENSE.md, «Рубежи»): the frontier to defend with the leader chosen
     /// (`Game::front`).
     Map { class: Class, leader: usize },
-    Fork,
-    Battle { node: Node },
-    /// The spoils: each with whether it was taken; `pick` — the find being chosen from.
-    Rewards { list: Vec<(Reward, bool)>, pick: Option<usize> },
-    Shop(Shop),
-    /// An event; `done` — what came of the option taken.
-    Event { id: usize, done: Option<EventDone> },
-    Camp { stage: CampStage, said: String },
     /// The defense (docs/DEFENSE.md): the endless battle at the base, `Game::live`.
     Defense,
-    End { victory: bool },
-}
-
-/// A module or a mutation on its way to where it goes: from the spoils (which reward) or the trader (which good).
-#[derive(Clone, Debug)]
-pub struct Targeting {
-    pub offer: sim::run::Offer,
-    pub from: From,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum From {
-    Reward(usize),
-    Shop(usize),
-    /// The trader's whetting (a golem to pick).
-    Whet,
+    /// The defense over: what it came to (`Game::ending`; the frontier held or not is in it).
+    End,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -377,24 +321,11 @@ pub enum Ask {
     Quit,
 }
 
-/// What a battle came to: how long, how many of the enemy fell, ours lost (a body, how many, broken — a golem —
-/// or dead), the one of ours who killed most.
-#[derive(Clone)]
-pub struct Summary {
-    pub rounds: u32,
-    pub kills: u32,
-    pub lost: Vec<(sim::model::Template, usize, bool)>,
-    pub best: Option<(sim::model::Template, u32)>,
-}
-
 pub struct Game {
     pub demo: Demo,
     pub ui: Ui,
     pub screen: Screen,
     pub overlays: Vec<Overlay>,
-    pub run: Option<Run>,
-    /// The Hive's three mutations, drawn when the swarm chose them at its camp (CONCEPT.md, «Улей»).
-    pub hive: Vec<sim::run::Offer>,
     pub settings: Settings,
     /// How dark the picture is (a dip between screens), and the screen to go to at the bottom of the dip.
     pub(crate) fade: f32,
@@ -404,17 +335,6 @@ pub struct Game {
     pub quit: bool,
     /// The window should go full screen (true) or windowed (false).
     pub want_fullscreen: Option<bool>,
-    /// The saved run, if there is one (for «Продолжить»).
-    pub saved: Option<(u32, Class)>,
-    /// The currency as last drawn, and the changes floating up from it: (when, how much).
-    pub(crate) money_seen: Option<i32>,
-    pub(crate) floats: Vec<(f32, i32)>,
-    /// Work for the moment the shutters are shut (it takes a few battles played out, a tenth of a second or two:
-    /// done there, it shows as no stall): a run to begin, the next fork to build.
-    pending_run: Option<(Class, usize, u64)>,
-    fork_due: bool,
-    /// A module or a mutation being given a place (over the screen, under the overlays).
-    pub targeting: Option<Targeting>,
     /// When the camera's level was last changed in battle (its note shows for a moment).
     pub cam_note: Option<f32>,
     /// The army's view: the row picked (its sheet shown), the first row of the list on screen.
@@ -426,10 +346,6 @@ pub struct Game {
     pub field_mouse: Option<(f32, f32)>,
     /// The last screen background grown to a bigger canvas (its name, the canvas's size, the picture).
     pub bg_wide: Option<(String, i32, i32, crate::gfx::Image)>,
-    /// The bodies of the battle being watched, in its units' order (ours, then the enemy's).
-    pub battle_bodies: Vec<sim::model::Template>,
-    /// What the last battle came to, for the spoils' screen.
-    pub summary: Option<Summary>,
     /// The help's page.
     pub help_tab: usize,
     /// How far down the picked body's sheet is scrolled (lines).
@@ -438,10 +354,6 @@ pub struct Game {
     pub profile: Profile,
     /// What the run that just ended brought (for the end's screen).
     pub ending: Option<Ending>,
-    /// The trader's stall shows the army's artifacts (and the swarm's mutations) to sell, not the goods.
-    pub shop_sell: bool,
-    /// Whose spoils the spoils' screen shows: a battle's, an event's, a lost ambush's.
-    pub spoils: Spoils,
     /// The defense going on (or just ended, for its end screen).
     pub live: Option<Box<crate::defense::Live>>,
     /// The buildings' pictures for the defense's cards, made once.
@@ -480,16 +392,6 @@ fn load_defense() -> Option<crate::defense::Saved> {
     std::fs::read_to_string(def_save_path()).ok().and_then(|s| serde_json::from_str::<crate::defense::Saved>(&s).ok()).filter(|s| s.v == crate::defense::SAVE_V)
 }
 
-/// Where the spoils on the spoils' screen came from.
-#[derive(Clone, Copy, PartialEq, Default, Debug)]
-pub enum Spoils {
-    #[default]
-    Battle,
-    Event,
-    /// An ambush lost: no spoils but what woke, the run goes on.
-    Retreat,
-}
-
 impl Game {
     pub fn new(demo: Demo) -> Game {
         let mut settings = Settings::load();
@@ -498,13 +400,11 @@ impl Game {
         if cfg!(test) {
             settings.hints = false;
         }
-        let saved = load_run().filter(|r| r.over.is_none()).map(|r| (r.next_fight(), r.class));
         let mut g = Game {
             demo,
             ui: Ui::new(),
             screen: Screen::Menu,
             overlays: vec![],
-            run: None,
             settings,
             fade: 1.0,
             hint_shut: f32::MIN,
@@ -517,21 +417,10 @@ impl Game {
             inspect: None,
             field_mouse: None,
             bg_wide: None,
-            battle_bodies: vec![],
-            summary: None,
-            hive: vec![],
             help_tab: 0,
             sheet_top: 0,
-            saved,
-            money_seen: None,
-            floats: vec![],
-            pending_run: None,
-            fork_due: false,
-            targeting: None,
             profile: Profile::load(),
             ending: None,
-            shop_sell: false,
-            spoils: Spoils::Battle,
             live: None,
             thumbs: vec![],
             pending_def: None,
@@ -561,18 +450,14 @@ impl Game {
         }
     }
 
-    /// The run the screens speak of: a run's, or the defense's own.
+    /// The run the screens speak of: the defense's own (its army, money, growth).
     pub fn the_run(&self) -> Option<&Run> {
-        self.run.as_ref().or(self.live.as_ref().map(|l| &l.d.run))
+        self.live.as_ref().map(|l| &l.d.run)
     }
 
-    pub fn in_battle(&self) -> bool {
-        matches!(self.screen, Screen::Battle { .. })
-    }
-
-    /// A battle's field is shown: a run's battle or the defense.
+    /// The battlefield is shown: the defense.
     pub fn on_field(&self) -> bool {
-        matches!(self.screen, Screen::Battle { .. } | Screen::Defense)
+        matches!(self.screen, Screen::Defense)
     }
 
     /// Off to another screen, through black.
@@ -599,25 +484,10 @@ impl Game {
         }
     }
 
-    /// The place-picking given up: back to the find it came from (the trader's goods stay as they were).
-    pub fn cancel_target(&mut self) {
-        if let Some(tg) = self.targeting.take() {
-            if let (From::Reward(i), Screen::Rewards { pick, .. }) = (tg.from, &mut self.screen) {
-                *pick = Some(i);
-                self.ui.opened = self.ui.t;
-            }
-        }
-    }
-
     fn enter(&mut self, s: Screen) {
         self.ui.blocked = false;
-        self.targeting = None;
         self.ui.entered = self.ui.t;
-        if let Screen::Battle { node } = &s {
-            self.start_battle(node.clone());
-        }
         if matches!(s, Screen::Menu | Screen::Class | Screen::Leaders { .. } | Screen::Map { .. }) {
-            self.money_seen = None;
             self.live = None;
         }
         if matches!(s, Screen::Defense) {
@@ -634,47 +504,10 @@ impl Game {
                 let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked(), &self.front, legacy.as_deref(), way.as_deref()));
                 live.begin(&mut self.demo);
                 self.demo.view.speed = self.settings.speed.max(1);
-                self.battle_bodies = vec![];
                 self.live = Some(live);
             }
         }
-        if matches!(s, Screen::Shop(_)) {
-            self.shop_sell = false;
-        }
-        if matches!(s, Screen::Fork) {
-            if let Some((c, l, seed)) = self.pending_run.take() {
-                let heat = self.profile.heat[c as usize].min(self.profile.heat_open[c as usize]);
-                self.run = Some(Run::start(c, l, seed, heat, self.profile.locked()));
-            }
-            if std::mem::take(&mut self.fork_due) {
-                if let Some(run) = &mut self.run {
-                    run.fork();
-                }
-            }
-            self.save();
-        }
         self.screen = s;
-    }
-
-    pub fn save(&mut self) {
-        if let Some(r) = &self.run {
-            let _ = std::fs::create_dir_all(data_dir());
-            let _ = std::fs::write(save_path(), serde_json::to_string(r).unwrap_or_default());
-            self.saved = Some((r.next_fight(), r.class));
-        }
-    }
-
-    fn forget_save(&mut self) {
-        let _ = std::fs::remove_file(save_path());
-        self.saved = None;
-    }
-
-    // ---------------------------------------------------------------- the run's steps
-
-    pub fn new_run(&mut self, class: Class, leader: usize) {
-        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7);
-        self.pending_run = Some((class, leader, seed));
-        self.go(Screen::Fork);
     }
 
     /// A defense begun for a class's leader (the run of old is gone: docs/DEFENSE.md); the one put away is
@@ -682,7 +515,6 @@ impl Game {
     pub fn new_defense(&mut self, class: Class, leader: usize) {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7);
         self.pending_def = Some((class, leader, seed));
-        self.run = None;
         self.forget_defense();
         self.go(Screen::Defense);
     }
@@ -719,7 +551,6 @@ impl Game {
             let _ = tx.send(Box::new(crate::defense::Live::resume(&s, &d)));
         });
         self.resuming = Some(Resuming { got, done, to });
-        self.run = None;
         self.live = None;
         self.go(Screen::Defense);
     }
@@ -784,7 +615,7 @@ impl Game {
             e.legacy = legacy;
             e.ways = met;
         }
-        self.go(Screen::End { victory });
+        self.go(Screen::End);
     }
 
     /// The frontier taken as soon as its 15th wave is broken in the picture (the defense may yet be left unfinished):
@@ -808,135 +639,10 @@ impl Game {
         self.ui.sound("win");
     }
 
-    pub fn continue_run(&mut self) {
-        if let Some(r) = load_run() {
-            self.run = Some(r);
-            self.go(Screen::Fork);
-        }
-    }
-
-    /// A road taken at the fork.
-    pub fn take_road(&mut self, i: usize) {
-        let Some(run) = &mut self.run else { return };
-        let Some(node) = run.path.get(i).cloned() else { return };
-        let s = match node.kind {
-            run::Kind::Merchant => Screen::Shop(run.shop()),
-            run::Kind::Event => Screen::Event { id: node.event, done: None },
-            run::Kind::Camp => Screen::Camp { stage: CampStage::Choose, said: String::new() },
-            _ => Screen::Battle { node },
-        };
-        self.hive.clear();
-        self.go(s);
-    }
-
-    fn start_battle(&mut self, node: Node) {
-        let Some(run) = &mut self.run else { return };
-        let (me, _) = run.fighters();
-        let seed = run.battle_seed();
-        let mut rec = playback::record_in(seed, &me, &node.enemy, node.weather);
-        rec.affix = node.affix;
-        rec.affix2 = node.affix2;
-        rec.ground = match node.kind {
-            run::Kind::Elite | run::Kind::Ambush => 1,
-            run::Kind::Boss => 2,
-            _ => 0,
-        };
-        self.battle_bodies = me.iter().chain(node.enemy.iter()).cloned().collect();
-        self.demo.load(rec);
-        self.demo.view.speed = self.settings.speed.max(1);
-        let won = self.demo.rec.outcome.winner == Some(0);
-        let key = match (won, node.kind) {
-            (true, _) => "battle.loot",
-            (false, run::Kind::Ambush) => "battle.retreat",
-            (false, _) => "battle.end",
-        };
-        self.demo.view.end = Some((crate::text::t(key), "Enter".to_string()));
-    }
-
-    /// The battle watched to its end: the losses stay, the spoils — or the end of the run.
-    pub fn battle_done(&mut self) {
-        let Screen::Battle { node } = &self.screen else { return };
-        let node = node.clone();
-        let Some(run) = &mut self.run else { return };
-        let res = run::BattleResult {
-            won: self.demo.rec.outcome.winner == Some(0),
-            dead: self.demo.rec.dead0.clone(),
-            kills: self.demo.rec.kills1,
-            foe_kills: self.demo.rec.foe_kills.clone(),
-            eaten: self.demo.rec.eaten.clone(),
-            marks: self.demo.rec.marks.clone(),
-        };
-        // the battle's summary, read before its losses are taken from the army: who fell (the leader always comes
-        // back), who killed most
-        let (fighters, idx) = run.fighters();
-        let mut lost: Vec<(sim::model::Template, usize, bool)> = vec![];
-        for &d in &res.dead {
-            let Some(&m) = idx.get(d) else { continue };
-            if run.is_leader(&run.army[m]) {
-                continue;
-            }
-            let t = run.army[m].t.clone();
-            let broken = run.class == run::Class::Foundry;
-            match lost.iter_mut().find(|(x, _, _)| x.name == t.name) {
-                Some(l) => l.1 += 1,
-                None => lost.push((t, 1, broken)),
-            }
-        }
-        let rec = &self.demo.rec;
-        let best = (0..fighters.len().min(rec.kills.len())).filter(|&i| rec.kills[i] > 0).max_by_key(|&i| (rec.kills[i], std::cmp::Reverse(i))).map(|i| (fighters[i].clone(), rec.kills[i]));
-        self.summary = Some(Summary { rounds: rec.outcome.rounds, kills: res.kills, lost, best });
-        self.spoils = if !res.won && node.kind == run::Kind::Ambush { Spoils::Retreat } else { Spoils::Battle };
-        let rewards = run.after_battle(&node, &res);
-        if run.over == Some(false) {
-            self.forget_save();
-            self.finish_run(false);
-            self.go(Screen::End { victory: false });
-        } else {
-            self.go(Screen::Rewards { list: rewards.into_iter().map(|r| (r, false)).collect(), pick: None });
-        }
-    }
-
-    /// From the spoils on: the next fork, or the run's end after the last boss.
-    pub fn leave_rewards(&mut self) {
-        let Some(run) = &mut self.run else { return };
-        if run.over == Some(true) {
-            self.forget_save();
-            self.finish_run(true);
-            self.go(Screen::End { victory: true });
-        } else {
-            self.fork_due = true;
-            self.go(Screen::Fork);
-        }
-    }
-
-    /// A stop (the trader, an event, the camp) left: the next fork is battles only.
-    pub fn leave_stop(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.stopped = true;
-        }
-        self.fork_due = true;
-        self.go(Screen::Fork);
-    }
-
     pub fn surrender(&mut self) {
         if matches!(self.screen, Screen::Defense) {
             self.finish_defense();
-            return;
         }
-        if let Some(run) = &mut self.run {
-            run.over = Some(false);
-        }
-        self.overlays.clear();
-        self.forget_save();
-        self.finish_run(false);
-        self.go(Screen::End { victory: false });
-    }
-
-    /// A run over: its experience to the profile, what that opens, the next level of Heat if it was won at the highest.
-    fn finish_run(&mut self, victory: bool) {
-        let Some(run) = &self.run else { return };
-        let (class, heat, fight) = (run.class, run.heat, run.fight);
-        self.finish(class, heat, fight, victory);
     }
 
     /// A run or a defense over: its experience (its battles or waves, its bosses, a win and its Heat) to the
@@ -964,36 +670,12 @@ impl Game {
         self.profile.save();
     }
 
-    /// An event left: to its ambush, to the spoils it gave to choose, or on to the next fork.
-    pub fn leave_event(&mut self) {
-        let Screen::Event { done: Some(d), .. } = &self.screen else {
-            self.leave_stop();
-            return;
-        };
-        let d = d.clone();
-        if let Some(node) = d.fight {
-            self.go(Screen::Battle { node });
-        } else if !d.rewards.is_empty() {
-            self.summary = None;
-            self.spoils = Spoils::Event;
-            self.go(Screen::Rewards { list: d.rewards.into_iter().map(|r| (r, false)).collect(), pick: None });
-        } else {
-            self.leave_stop();
-        }
-    }
-
-    /// To the menu. The run stays as it was saved when its last fork came up: saving in the middle of a step (after
-    /// an event's choice, at the trader's) would bring that same fork back, its event or trader to take again; a
-    /// step left halfway is replayed from the fork — the same, the run is deterministic.
+    /// To the menu: the defense going on is put away (`save_defense`), to be taken up from the menu.
     pub fn back_to_menu(&mut self) {
         self.save_defense();
         self.resuming = None;
         self.overlays.clear();
-        self.targeting = None;
-        self.pending_run = None;
-        self.fork_due = false;
         self.pending_def = None;
-        self.run = None;
         self.live = None;
         self.go(Screen::Menu);
     }
@@ -1004,7 +686,7 @@ impl Game {
     /// the lull's; the end's silence under its sting; the menus' everywhere else.
     pub fn mood(&self) -> Option<&'static str> {
         match &self.screen {
-            Screen::End { .. } => None,
+            Screen::End => None,
             Screen::Defense => {
                 let Some(l) = self.live.as_deref() else { return Some("menu") };
                 if l.panel == crate::defense::Panel::Lull || l.d.lull.is_some() {
@@ -1018,10 +700,6 @@ impl Game {
                     })
                 }
             }
-            Screen::Battle { .. } => Some(match self.class() {
-                Class::Foundry => "foundry",
-                Class::Swarm => "swarm",
-            }),
             _ => Some("menu"),
         }
     }
@@ -1043,7 +721,6 @@ impl Game {
                 l.begin(&mut self.demo);
                 self.demo.view.speed = self.settings.speed.max(1);
                 self.demo.view.paused = true;
-                self.battle_bodies = vec![];
                 self.live = Some(l);
             }
         }
@@ -1065,8 +742,6 @@ impl Game {
             if over {
                 self.finish_defense();
             }
-        } else if self.in_battle() && free {
-            self.demo.tick();
         } else {
             #[cfg(feature = "audio")]
             if let Some(a) = &mut self.demo.audio {
@@ -1094,19 +769,14 @@ impl Game {
         self.ui.keys.push(k);
     }
 
-    /// Esc: closes the uppermost overlay; on a screen of the run (and in battle) opens the pause; in the menu does
-    /// nothing; on the class or leader screens goes back.
+    /// Esc: closes the uppermost overlay; in the defense lets go what is held, then opens the pause; in the menu does
+    /// nothing; on the class, leader and map screens goes back.
     fn escape(&mut self) {
         if let Some(Overlay::Hint(h)) = self.overlays.last().copied() {
             self.hint_seen(h);
             return;
         }
         if self.overlays.pop().is_some() {
-            self.demo.ui_sound("toggle");
-            return;
-        }
-        if self.targeting.is_some() {
-            self.cancel_target();
             self.demo.ui_sound("toggle");
             return;
         }
@@ -1135,27 +805,12 @@ impl Game {
                 }
             }
         }
-        if let Screen::Rewards { pick: pick @ Some(_), .. } = &mut self.screen {
-            *pick = None;
-            self.demo.ui_sound("toggle");
-            return;
-        }
-        // the workshop: the module held put back, else back to the camp's choice
-        if let Screen::Camp { stage: stage @ CampStage::Workshop { .. }, said } = &mut self.screen {
-            *stage = match *stage {
-                CampStage::Workshop { held: Some(_) } => CampStage::Workshop { held: None },
-                _ if said.is_empty() => CampStage::Choose,
-                _ => CampStage::Done,
-            };
-            self.demo.ui_sound("toggle");
-            return;
-        }
         match self.screen {
             Screen::Menu => {}
             Screen::Class => self.go(Screen::Menu),
             Screen::Leaders { .. } => self.go(Screen::Class),
             Screen::Map { class, leader } => self.go(Screen::Leaders { class, chosen: leader }),
-            Screen::End { .. } => self.back_to_menu(),
+            Screen::End => self.back_to_menu(),
             _ => {
                 self.overlays.push(Overlay::Pause);
                 self.demo.ui_sound("toggle");
@@ -1179,11 +834,6 @@ impl Game {
     pub fn hint_here(&self) -> Option<u8> {
         match self.screen {
             Screen::Leaders { .. } => Some(hint::LEADERS),
-            Screen::Fork => Some(hint::FORK),
-            Screen::Battle { .. } => Some(hint::BATTLE),
-            Screen::Rewards { pick: None, .. } => Some(hint::SPOILS),
-            Screen::Shop(_) => Some(hint::SHOP),
-            Screen::Camp { .. } => Some(hint::CAMP),
             Screen::Defense => self.lesson(),
             _ => None,
         }
@@ -1227,109 +877,6 @@ impl Game {
         self.inspect = Some((title, items));
         self.overlays.push(Overlay::Inspect);
         self.ui.opened = self.ui.t;
-    }
-
-    /// The fighter under the mouse on the battlefield, if there is one standing there.
-    fn fighter_at(&self) -> Option<usize> {
-        let (fx, fy) = self.field_mouse?;
-        let rec = &self.demo.rec;
-        let shown = rec.shown(self.demo.view.frame.min((rec.frames() - 1) as f32));
-        shown
-            .iter()
-            .filter(|s| s.pose != playback::Pose::Dead && s.id < rec.units.len())
-            .filter(|s| {
-                let u = &rec.units[s.id];
-                let (hw, top) = if u.fp >= 2 || u.leader { (40.0, 90.0) } else { (16.0, 40.0) };
-                fx >= s.x - hw && fx <= s.x + hw && fy >= s.y - top && fy <= s.y + 6.0
-            })
-            .min_by(|a, b| {
-                let d = |s: &&playback::Shown| (s.x - fx).powi(2) + (s.y - 20.0 - fy).powi(2);
-                d(a).total_cmp(&d(b))
-            })
-            .map(|s| s.id)
-    }
-
-    /// Every fighter of the battle as a roster (ours first, the enemy's after; the fallen last of each), each with
-    /// how it stands now; and the row of `pick`.
-    fn battle_items(&self, pick: usize) -> (Vec<crate::screens::SheetItem>, usize) {
-        use crate::text::{t, tf};
-        let rec = &self.demo.rec;
-        let f = (self.demo.view.frame as i32).clamp(0, rec.frames() - 1);
-        let round = &rec.rounds[(f / playback::FR) as usize];
-        let mut rows: Vec<(usize, crate::screens::SheetItem, bool)> = vec![];
-        for (id, u) in rec.units.iter().enumerate() {
-            let body = self.battle_bodies.get(id).cloned().unwrap_or_else(|| {
-                // one hatched in the battle: a larva
-                let mut l = sim::data::rabochaya();
-                l.name = u.name.clone().into();
-                l
-            });
-            let st = round.before.get(id).copied().unwrap_or_default();
-            let present = st.present;
-            if !present && st.alive {
-                continue; // not on the field (yet, or any more)
-            }
-            let mut it = crate::screens::SheetItem::of(&body, 1, u.side == 1);
-            let fallen = !st.alive;
-            it.state = Some(if fallen {
-                (t("sheet.fallen"), crate::ui::RED)
-            } else {
-                (tf("sheet.now", &[("hp", &st.hp.max(0)), ("max", &body.hp)]), if st.hp * 3 < body.hp { crate::ui::RED } else { crate::ui::INK })
-            });
-            rows.push((id, it, fallen));
-        }
-        rows.sort_by_key(|(id, it, fallen)| (it.foe, *fallen, *id));
-        let sel = rows.iter().position(|(id, _, _)| *id == pick).unwrap_or(0);
-        (rows.into_iter().map(|(_, it, _)| it).collect(), sel)
-    }
-
-    /// The battle's own controls (its speed buttons, the end plate's button, its keys).
-    pub fn battle_input(&mut self) {
-        if !self.overlays.is_empty() || self.next.is_some() {
-            self.demo.view.hover = None;
-            return;
-        }
-        let (mx, my) = (self.ui.gx, self.ui.gy);
-        let b = render::button_at(&self.demo.rec, &self.demo.view, mx, my, self.ui.cw, self.ui.ch);
-        self.demo.view.hover = b;
-        let ended = self.demo.view.frame as i32 >= self.demo.rec.frames() + 12;
-        let clicked = if self.ui.released { b } else { None };
-        let key = |g: &mut Game, k: Key| g.ui.keys.contains(&k);
-        if clicked == Some(render::Button::Pause) || key(self, Key::Space) {
-            self.demo.view.paused = !self.demo.view.paused;
-            self.demo.ui_sound("toggle");
-        }
-        if clicked == Some(render::Button::Speed) || key(self, Key::Tab) {
-            self.demo.view.speed = match self.demo.view.speed {
-                1 => 2,
-                2 => 4,
-                _ => 1,
-            };
-            self.demo.view.paused = false;
-            self.demo.ui_sound("toggle");
-        }
-        if clicked == Some(render::Button::ToEnd) || key(self, Key::End) {
-            self.demo.view.frame = (self.demo.rec.frames() - 1) as f32;
-            self.demo.ui_sound("click");
-        }
-        // a click on a fighter (not on a button): its sheet, and every fighter of the battle beside it
-        let on_field = b.is_none() && my > 34;
-        let left = self.ui.released && on_field;
-        let right = self.ui.rreleased_at() && on_field;
-        if left || right {
-            if let Some(id) = self.fighter_at() {
-                let (items, sel) = self.battle_items(id);
-                self.demo.ui_sound("toggle");
-                self.open_inspect(crate::text::t("inspect.battle"), items, sel);
-                return;
-            }
-        }
-        self.camera_keys();
-        if ended && (clicked == Some(render::Button::NewBattle) || key(self, Key::Enter) || key(self, Key::R)) {
-            self.demo.ui_sound("click");
-            self.battle_done();
-        }
-        self.ui.keys.clear();
     }
 
     /// The camera: C on and off, the wheel and + / − nearer and farther (down to the whole field).

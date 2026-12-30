@@ -134,7 +134,7 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 
 /// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
 /// another defense.
-pub const SAVE_V: u32 = 6;
+pub const SAVE_V: u32 = 7;
 
 impl Live {
     #[allow(clippy::too_many_arguments)]
@@ -597,14 +597,6 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, spee
         Class::Foundry => ui.piece(cv, a, "foundry/wing", Rect::new(0, 0, cv.w, TOP), 1.0),
         Class::Swarm => render::across(cv, a, "swarm/wing", 0),
     }
-    let (title, sub) = l.wave_line();
-    let w = a.fonts["title24"].width(&title);
-    let c = match cls {
-        Class::Foundry => ui::TITLE_F,
-        Class::Swarm => ui::TITLE_S,
-    };
-    ui::heading(cv, a, &title, 16, 8, 24, c, Align::Left);
-    ui::text(cv, a, &sub, 16 + w + 16, 14, accent(cls), Align::Left);
     let mut act = None;
     ui.at(cv, At::TopRight);
     // the speed: the pause and ×1/×2/×4
@@ -682,7 +674,45 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, spee
     if ui.hot("d_money", Rect::new(x, 8, 26 + a.fonts["title16"].width(&m), 28)).0 {
         ui.tooltip(vec![(t(&format!("cur.{}", ci(cls))), GOLD), (t(&format!("def.money.tip.{}", ci(cls))), INK)]);
     }
+    // the wave's title and line on the left, in what the right leaves them: a long title smaller, the line cut short
+    // (whole in its tip)
+    let right = x + ui.ox;
+    ui.at(cv, At::TopLeft);
+    let room = right - ui.ox - 16 - 16;
+    let (title, sub) = l.wave_line();
+    let c = match cls {
+        Class::Foundry => ui::TITLE_F,
+        Class::Swarm => ui::TITLE_S,
+    };
+    // the big title if the whole line goes beside it, else the smaller one (the line says what matters: the faction,
+    // the rounds to the wave)
+    let sw = a.fonts["text16"].width(&sub);
+    let px = if a.fonts["title24"].width(&title) + 16 + sw <= room { 24 } else { 16 };
+    let w = a.fonts[if px == 24 { "title24" } else { "title16" }].width(&title);
+    ui::heading(cv, a, &title, 16, if px == 24 { 8 } else { 13 }, px, c, Align::Left);
+    let short = cut_to(a, &sub, room - w - 16);
+    ui::text(cv, a, &short, 16 + w + 16, 14, accent(cls), Align::Left);
+    if short != sub && ui.hot("d_title", Rect::new(16, 8, w + 16 + a.fonts["text16"].width(&short), 28)).0 {
+        ui.tooltip(vec![(title.clone(), GOLD), (sub.clone(), INK)]);
+    }
     act
+}
+
+/// `s` as much of it as goes into `w` pixels of the text font, cut with «…» (nothing, if not even that goes).
+fn cut_to(a: &Assets, s: &str, w: i32) -> String {
+    let f = &a.fonts["text16"];
+    if f.width(s) <= w {
+        return s.to_string();
+    }
+    let mut cs: Vec<char> = s.chars().collect();
+    while !cs.is_empty() {
+        cs.pop();
+        let t: String = cs.iter().collect::<String>().trim_end().to_string() + "…";
+        if f.width(&t) <= w {
+            return t;
+        }
+    }
+    String::new()
 }
 
 /// The words of a building: its name, what it does, what it costs and eats, where it may go.
@@ -1158,7 +1188,10 @@ impl crate::game::Game {
         if l.panel != Panel::Lull {
             trials(ui, cv, a, l, &self.profile.ways);
         }
-        told(cv, a, l, now);
+        // the wave's account under no panel (the growth's and the trader's headings stand where it does)
+        if l.panel == Panel::None {
+            told(cv, a, l, now);
+        }
         let mut thumbs = std::mem::take(&mut self.thumbs);
         if l.panel != Panel::Lull {
             if let Some(x) = bottom(ui, cv, a, l, &mut thumbs) {

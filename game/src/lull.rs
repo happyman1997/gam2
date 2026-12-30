@@ -82,10 +82,7 @@ pub fn panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
         Page::Sortie => sortie(ui, cv, a, l),
         Page::Scout => scout(ui, cv, a, l),
         Page::Workshop => match l.class() {
-            Class::Foundry => crate::screens::workshop(ui, cv, a, &l.d.run, l.held).map(|x| match x {
-                crate::screens::Act::Socket(m, j) => Act::Socket(m, j),
-                _ => Act::Page(Page::Deeds),
-            }),
+            Class::Foundry => crate::screens::workshop(ui, cv, a, &l.d.run, l.held),
             Class::Swarm => molt(ui, cv, a, l),
         },
     };
@@ -201,7 +198,6 @@ fn said(l: &Live, out: &EventOut) -> Vec<(String, bool)> {
         match r {
             Reward::Find(_) => v.push((t("lull.find"), true)),
             Reward::Growth(_) => v.push((t("lull.growth"), true)),
-            _ => {}
         }
     }
     if v.is_empty() {

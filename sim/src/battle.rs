@@ -1681,7 +1681,24 @@ impl Battle {
         }
         self.persistent();
         self.turn_over();
+        self.fade_ghosts();
         self.check_end()
+    }
+
+    /// A ghost a pair of bodies at most, the round long, not only as the mirage makes them: as the bodies with the
+    /// mirage fall, the ghosts past half of those left melt, the newest first.
+    fn fade_ghosts(&mut self) {
+        let ghosts: Vec<usize> = self.live.iter().copied().filter(|&k| self.units[k].present() && self.units[k].t.has(Trait::Ghost)).collect();
+        if ghosts.is_empty() {
+            return;
+        }
+        for s in 0..2u8 {
+            let bodies = self.live.iter().filter(|&&k| self.units[k].side % 2 == s && self.units[k].present() && self.units[k].t.has(Trait::Mirage)).count();
+            let mine: Vec<usize> = ghosts.iter().copied().filter(|&k| self.units[k].side % 2 == s).collect();
+            for &k in mine.iter().rev().take(mine.len().saturating_sub(bodies.div_ceil(2))) {
+                self.kill(k);
+            }
+        }
     }
 
     fn outcome(&self, winner: Option<u8>) -> Outcome {
