@@ -502,6 +502,10 @@ pub struct Run {
     /// Уклад (ways.ron): the hero's way the defense began with (empty — none).
     #[serde(default)]
     pub way: String,
+    /// The Father's foundry awake (Литейня проснулась; Последний из рода, the Colossus fallen): it casts, and leads as
+    /// the others' does.
+    #[serde(default)]
+    pub forge_awake: bool,
     /// Память роя (the Hive Mind): the kinds of enemy the swarm remembers, `model::KNOWN` indexes, oldest first.
     #[serde(default)]
     pub memory: Vec<u8>,
@@ -566,6 +570,7 @@ impl Run {
             extra: 0,
             growth: vec![],
             way: String::new(),
+            forge_awake: false,
             memory: vec![],
             diet: vec![],
             artifacts: vec![],
@@ -802,8 +807,8 @@ impl Run {
     pub fn lead_cap(&self) -> u32 {
         let r = data::rules();
         let key = self.leader_key();
-        // (Литейня проснулась, the Father's way: his foundry casts — and leads as the others' does)
-        let start = if self.way == "w_forge" { r.lead_start.values().copied().max().unwrap_or(10) } else { r.lead_start.get(key).copied().unwrap_or(10) };
+        // (the Father's foundry awake: it leads as the others' does)
+        let start = if self.forge_awake { r.lead_start.values().copied().max().unwrap_or(10) } else { r.lead_start.get(key).copied().unwrap_or(10) };
         let lean = if self.burdened(Burden::Lean) { 2 } else { 0 };
         let cap = if r.lead_fixed.iter().any(|k| k == key) { start } else { start + r.lead_fight * self.fight + r.lead_boss * self.bosses_won() };
         // Сырой прототип (the Inventor's way): one less

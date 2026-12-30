@@ -1184,7 +1184,7 @@ mod flow {
             frame(&mut g);
         }
         // the Colossus's kills: the trial met, the way open
-        g.live.as_deref_mut().unwrap().d_mut().bt.tally[0].leader_kills = 1000;
+        g.live.as_deref_mut().unwrap().d_mut().deeds.leader_kills = 1000;
         g.finish_defense();
         assert!(g.profile.way_open("w_forge"), "the trial met opened nothing");
         assert_eq!(g.ending.as_ref().map(|e| e.ways.clone()), Some(vec!["w_forge".to_string()]));

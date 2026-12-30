@@ -659,9 +659,10 @@ fn building_tip(l: &Live, key: &str) -> Vec<(String, [u8; 3])> {
     let mut v = vec![(t(&format!("bld.{key}")), GOLD), (t(&format!("bld.{key}.l")), INK)];
     let cur = t(&format!("cur.gen.{}", ci(cls)));
     let mut line = tf("def.price", &[("n", &l.d.price(key)), ("cur", &cur)]);
-    if cls == Class::Foundry && def.power != 0 {
+    let pw = l.d.power_of(key);
+    if cls == Class::Foundry && pw != 0 {
         line.push_str(" · ");
-        line.push_str(&if def.power > 0 { tf("def.eats", &[("n", &def.power)]) } else { tf("def.gives", &[("n", &-def.power)]) });
+        line.push_str(&if pw > 0 { tf("def.eats", &[("n", &pw)]) } else { tf("def.gives", &[("n", &-pw)]) });
     }
     v.push((line, MUTED));
     if def.mine {
@@ -695,7 +696,7 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
         let r = Rect::new(x, y0 + 10, 56, 86);
         let price = d.price(key);
         let money = d.run.money >= price;
-        let power = cls != Class::Foundry || d.power_free() >= def.power;
+        let power = cls != Class::Foundry || d.power_free() >= d.power_of(key);
         let own_up = def.leader.is_some() && d.buildings.iter().any(|b| !b.ruined && b.key == key);
         let on = money && power && !own_up && !d.over;
         let chosen = l.placing.as_deref() == Some(key);
@@ -716,8 +717,9 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
         let pw = a.fonts["text16"].width(&ps) + 20;
         ui.icon(cv, a, currency_icon(cls), r.cx() - pw / 2, r.y + r.h - 19, 1, if on { 1.0 } else { 0.5 });
         a.fonts["text16"].draw(cv, &ps, r.cx() - pw / 2 + 14, r.y + r.h - 21, if money { GOLD } else { RED }, Some(EDGE), Align::Left, 1.0);
-        if cls == Class::Foundry && def.power != 0 {
-            let pw = if def.power > 0 { format!("−{}", def.power) } else { format!("+{}", -def.power) };
+        if cls == Class::Foundry && d.power_of(key) != 0 {
+            let p = d.power_of(key);
+            let pw = if p > 0 { format!("−{p}") } else { format!("+{}", -p) };
             a.fonts["text16"].draw(cv, &pw, r.x + r.w - 5, r.y + 3, if power { [150, 200, 255] } else { RED }, Some(EDGE), Align::Right, 1.0);
         }
         if over {
@@ -1246,7 +1248,7 @@ impl crate::game::Game {
                 if l.order(Order::Build { key: k.clone(), x, y }) {
                     // still enough for another: the placing goes on
                     let def = data::building(&k);
-                    let more = l.d.run.money >= l.d.price(&k) && (l.class() != Class::Foundry || l.d.power_free() >= def.power) && def.leader.is_none();
+                    let more = l.d.run.money >= l.d.price(&k) && (l.class() != Class::Foundry || l.d.power_free() >= l.d.power_of(&k)) && def.leader.is_none();
                     if !more {
                         l.placing = None;
                     }

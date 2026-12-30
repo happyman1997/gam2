@@ -421,8 +421,10 @@ pub struct Defense {
     pub front: String,
     /// The hero's path the bot walks first (1 or 2; growth.ron) — the other once that one is walked to its end.
     pub path: u8,
-    /// The forks the bot takes at level II: 0 — its own pick (`bot_fork`), 1 or 2 — always that one (the tools).
+    /// The forks the bot takes at level II: 0 — its own pick (`bot_fork`), 1 or 2 — always that one (the tools);
+    /// and a building's own, over both (the tools: a building's key, its fork).
     pub forks: u8,
+    pub fork_of_key: Vec<(String, u8)>,
     /// The bot's way to hold the line.
     pub strategy: Strategy,
     /// «В атаку!»: the last round of the charge going on, and the first round a new one may be ordered.
@@ -461,6 +463,9 @@ pub struct Defense {
 /// The defense's deeds for the trials (docs/DEFENSE.md, «Испытания героев»; the rest is in the battle's `tally`).
 #[derive(Clone, Debug, Default)]
 pub struct Deeds {
+    /// The enemies the leader felled, and its body and its kills as last seen.
+    pub leader_kills: u32,
+    leader_seen: (usize, u32),
     /// The leader fell in the wave on now; the waves broken one after another with him never fallen, the most so.
     pub fell: bool,
     pub streak: u32,
@@ -472,9 +477,10 @@ pub struct Deeds {
     pub top_modules: u32,
     /// The Devourer at his third stage once.
     pub third: bool,
-    /// Psi spires built, lost.
+    /// Psi spires built, lost; the waves of Купол's trial broken with one built and none lost.
     pub spires: u32,
     pub spires_lost: u32,
+    pub dome: bool,
     /// Сытый рой: the Devourer's meals already paid out in bodies.
     sated_meals: u32,
 }
@@ -580,6 +586,7 @@ impl Defense {
             front: String::new(),
             path: 1,
             forks: 0,
+            fork_of_key: vec![],
             strategy: Strategy::Mixed,
             charge_until: 0,
             charge_ready: 0,
@@ -699,7 +706,7 @@ impl Defense {
         if self.run.is_leader(&self.run.army[m]) {
             // (Литейня проснулась: half of it)
             if let Some(lv) = self.standing("dok") {
-                let half = if self.way("w_forge") { 2 } else { 1 };
+                let half = if self.run.forge_awake { 2 } else { 1 };
                 body.hp += body.hp * lv as i32 / 2 / half;
                 body.bonus += 2 * lv as i32 / half;
             }
@@ -710,7 +717,18 @@ impl Defense {
     /// The Foundry's power left: the foundry's own (Heat: lean — 2 less), less what the standing buildings eat (a
     /// generator gives).
     pub fn power_free(&self) -> i32 {
-        data::defense().power - if self.run.burdened(Burden::Lean) { 2 } else { 0 } - self.buildings.iter().filter(|b| !b.ruined).map(|b| data::building(&b.key).power).sum::<i32>()
+        data::defense().power - if self.run.burdened(Burden::Lean) { 2 } else { 0 } - self.buildings.iter().filter(|b| !b.ruined).map(|b| self.power_of(&b.key)).sum::<i32>()
+    }
+
+    /// The power a building of `key` eats (a generator's, negative, it gives): Всё под током, the Inventor's way —
+    /// the grid over the whole base drinks half of what a generator gives.
+    pub fn power_of(&self, key: &str) -> i32 {
+        let p = data::building(key).power;
+        if p < 0 && self.way("w_current") {
+            p / 2
+        } else {
+            p
+        }
     }
 
     /// The buildings standing beside `u` (within a cell), of `key`.
@@ -720,7 +738,7 @@ impl Defense {
 
     /// Whether a building of `key` may go at `(x, y)`: it fits there, the money, the Foundry's power.
     pub fn can_build(&self, key: &str, x: i32, y: i32) -> bool {
-        self.fits(key, x, y) && self.run.money >= self.price(key) && (self.run.class != Class::Foundry || self.power_free() >= data::building(key).power)
+        self.fits(key, x, y) && self.run.money >= self.price(key) && (self.run.class != Class::Foundry || self.power_free() >= self.power_of(key))
     }
 
     /// Whether a building of `key` fits at `(x, y)`, the money and the power aside: the player's zone, room, a mine
@@ -785,7 +803,7 @@ impl Defense {
         if !self.allowed(&bl.key) || (def.leader.is_some() && self.buildings.iter().any(|o| !o.ruined && o.key == bl.key)) {
             return false;
         }
-        if self.run.class == Class::Foundry && self.power_free() < def.power {
+        if self.run.class == Class::Foundry && self.power_free() < self.power_of(&bl.key) {
             return false;
         }
         let u = &self.bt.units[bl.unit];
@@ -898,7 +916,7 @@ impl Defense {
     pub fn can_cast(&self, key: &str) -> bool {
         self.run.class == Class::Foundry
             && !self.over
-            && (!data::defense().no_cast.iter().any(|k| k == self.leader()) || self.way("w_forge"))
+            && (!data::defense().no_cast.iter().any(|k| k == self.leader()) || self.run.forge_awake)
             && CASTABLE.contains(&key)
             && self.run.money >= self.cast_price(key)
             && self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap()
@@ -1710,6 +1728,7 @@ impl Defense {
             self.run.grow(g);
         }
         match key {
+            "w_forge" => self.run.forge_awake = true,
             // Последний из рода: the Colossus a rank up
             "w_last" => {
                 if let Some(m) = self.run.army.iter().position(|m| self.run.is_leader(m)) {
@@ -1752,7 +1771,7 @@ impl Defense {
         let t = &self.bt.tally[0];
         let held = self.broken >= HOLD;
         match w.deed {
-            Deed::LeaderKills => (t.leader_kills, w.n),
+            Deed::LeaderKills => (self.deeds.leader_kills, w.n),
             Deed::LeaderStreak => (self.deeds.best_streak.max(self.deeds.streak), w.n),
             Deed::BuildingKills => (t.building_kills, w.n),
             Deed::TopModules => (self.deeds.top_modules, w.n),
@@ -1762,7 +1781,7 @@ impl Defense {
             Deed::Restored => (self.stats.restored, w.n),
             Deed::Hatched => (self.stats.hatched, w.n),
             Deed::Muddled => (t.muddled, w.n),
-            Deed::SpireHeld => (u32::from(held && self.deeds.spires > 0 && self.deeds.spires_lost == 0), 1),
+            Deed::SpireHeld => (u32::from(self.deeds.dome), 1),
             Deed::Meals => (t.meals, w.n),
             Deed::ThirdStage => (u32::from(self.deeds.third), 1),
             Deed::Infected => (t.infected, w.n),
@@ -2984,7 +3003,8 @@ impl Defense {
                     }
                 }
                 // the Devourer's stomach: drags the dead round it in — each a meal for the Devourer, an enemy's
-                // trophies paid (beside the feeding chamber it reaches farther). Сытое брюхо: the Devourer grown as
+                // trophies paid twice over: it digests clean (beside the feeding chamber it reaches farther; paid once,
+                // the Devourer held the fewest waves of the swarm, his metal short from the first). Сытое брюхо: the Devourer grown as
                 // far as he grows, a meal of his goes to his swarm — a body hatched at the stomach, under the limit
                 // (his growth was the swarm's one way to keep up with the waves, and it stopped at the second stage)
                 "zheludok" => {
@@ -2994,7 +3014,7 @@ impl Defense {
                     for k in self.carcasses(u, reach, false).into_iter().take(((1 + lv) * times) as usize) {
                         self.bt.units[k].spent = true;
                         let w = std::mem::take(&mut self.loot[k]);
-                        self.pay(w, Src::Loot);
+                        self.pay(2.0 * w, Src::Loot);
                         if let Some(dv) = dev {
                             spare += u32::from(self.bt.grown_full(dv));
                             self.bt.feed(dv);
@@ -3134,10 +3154,8 @@ impl Defense {
                 if lead {
                     self.deeds.fell = true;
                 }
-                // Последний из рода: the Colossus fallen does not come back
-                if lead && self.way("w_last") {
-                    continue;
-                }
+                // Последний из рода: no spare body for the Colossus — the fallen is cast anew a whole wave longer
+                let wait = if lead && self.way("w_last") { wait + r.wave_rounds } else { wait };
                 self.returning.push((m, round + wait.max(1)));
             }
         }
@@ -3311,6 +3329,9 @@ impl Defense {
         self.deeds.best_streak = self.deeds.best_streak.max(self.deeds.streak);
         let top = self.run.army.iter().map(|m| (0..m.mods.len()).filter(|&j| m.level(j) >= crate::run::MAX_LEVEL).count() as u32).sum::<u32>();
         self.deeds.top_modules = self.deeds.top_modules.max(top);
+        if data::way("w_dome").is_some_and(|w| self.broken == w.n.max(1)) && self.deeds.spires > 0 && self.deeds.spires_lost == 0 {
+            self.deeds.dome = true;
+        }
         // Тигель (a forge's fork): a wave broken, it melts the scrap into a module of I for a golem beside it (one that
         // fits, or one it has a level up); none beside — the scrap is paid
         for b in 1..self.buildings.len() {
@@ -3468,6 +3489,11 @@ impl Defense {
             if self.bt.units[l].growth >= 3 {
                 self.deeds.third = true;
             }
+            // the leader's kills (a body's own are counted anew each wave, and a leader come back is a new body)
+            let k = self.bt.units[l].kills;
+            let (pu, pk) = self.deeds.leader_seen;
+            self.deeds.leader_kills += if pu == l && k >= pk { k - pk } else { k };
+            self.deeds.leader_seen = (l, k);
         }
         if self.way("w_sated") {
             let meals = self.bt.tally[0].meals;
@@ -3532,9 +3558,9 @@ impl Defense {
         if self.buildings[b].key == "psi" {
             self.deeds.spires_lost += 1;
         }
-        // Всё на запчасти (the Maniac's way): a building fallen gives back all it was paid
+        // Всё на запчасти (the Maniac's way): a building fallen gives back half it was paid
         if self.way("w_scrap") {
-            self.run.money += self.buildings[b].paid;
+            self.run.money += self.buildings[b].paid / 2;
         }
         // a Foundry's building leaves scrap where it stood: trophies for a scrap yard
         if self.run.class == Class::Foundry {
@@ -3781,7 +3807,7 @@ impl Defense {
         if !self.allowed(key) {
             return;
         }
-        if self.run.class == Class::Foundry && self.power_free() < data::building(key).power && self.run.money - self.price("generator") >= reserve {
+        if self.run.class == Class::Foundry && self.power_free() < self.power_of(key) && self.run.money - self.price("generator") >= reserve {
             if let Some((x, y)) = self.spot("generator") {
                 self.order(Order::Build { key: "generator".to_string(), x, y });
             }
@@ -3828,16 +3854,17 @@ impl Defense {
         }
     }
 
-    /// The fork the bot takes for building `b` at level II: `forks` if set, else its own pick — the scrap yard sorts
-    /// against the Order's iron and forges against the rest.
+    /// The fork the bot takes for building `b` at level II: a building's own (`fork_of_key`), `forks` if set, else its
+    /// own pick — the second for the pit, the nest and the gland, the first for the rest (the scrap yard: sorting held
+    /// more waves than forging, docs/BALANCE.md).
     fn bot_fork(&self, b: usize) -> u8 {
+        if let Some(&(_, f)) = self.fork_of_key.iter().find(|(k, _)| *k == self.buildings[b].key) {
+            return f;
+        }
         if self.forks > 0 {
             return self.forks;
         }
-        let act = ((self.wave.max(1) - 1) / BOSS_EVERY) as usize;
-        let order = self.run.acts.get(act).is_some_and(|k| k == "order");
         match self.buildings[b].key.as_str() {
-            "sklad" => if order { 1 } else { 2 },
             "yama" | "gnezdo" | "zheleza" => 2,
             _ => 1,
         }

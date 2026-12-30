@@ -589,7 +589,7 @@ pub enum Deed {
     Hatched,
     /// Enemies muddled.
     Muddled,
-    /// The frontier held with a psi spire built and none lost.
+    /// `n` waves broken with a psi spire built and none lost.
     SpireHeld,
     /// The Devourer's meals.
     Meals,

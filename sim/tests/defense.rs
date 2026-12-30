@@ -869,10 +869,12 @@ fn the_psi_spire_muddles_the_spore_pod_infects_the_stomach_feeds() {
     let foe = d.bt.arrive(1, sim::data::unit("mechnik"), x + 3, y, 3).unwrap();
     d.step();
     assert_eq!(d.bt.units[foe].infected, Some(0), "infected by the spore pod");
-    // the Devourer's stomach: a corpse near it is a meal for him
+    // the Devourer's stomach: a corpse near it is a meal for him (room under the limit: the hive hatches, and the
+    // bodies are counted with the one arrived, as a wave's are)
     let mut d = Defense::new(Class::Swarm, 2, 65);
     d.next_wave = u32::MAX;
     d.run.money = 1000;
+    d.run.extra = 10;
     let (x, y) = free(&d, "zheludok");
     assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
     let foe = d.bt.arrive(1, sim::data::unit("mechnik"), x + 3, y, 3).unwrap();
@@ -1778,3 +1780,4 @@ fn those_off_the_field_alive_are_let_go() {
     }
     assert!(fled > 0, "some ran off the field");
 }
+

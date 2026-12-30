@@ -41,11 +41,10 @@ pub const LOOPHOLE_WALL: u32 = 4;
 /// Захват (the Hive Mind's summit): how far his thought reaches.
 pub const CAPTURE_REACH: i32 = 4;
 /// What a side's army has done in a battle, for the defense's trials (docs/DEFENSE.md, «Испытания героев»): the enemies
-/// its leader and its buildings felled, the enemies it muddled and infected, the larvae out of its infected fallen, its
-/// Devourer's meals.
+/// its buildings felled, the enemies it muddled and infected, the larvae out of its infected fallen, its Devourer's
+/// meals.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Tally {
-    pub leader_kills: u32,
     pub building_kills: u32,
     pub muddled: u32,
     pub infected: u32,
@@ -6675,13 +6674,10 @@ impl Battle {
         self.units[t].muddled = self.units[t].muddled.max(self.round + 1);
     }
 
-    /// A kill counted to `a` (and to its side's trials: its leader's, its buildings').
+    /// A kill counted to `a` (and to its side's trials: its buildings'; the leader's the defense counts).
     fn credit(&mut self, a: usize) {
         self.units[a].kills += 1;
         let s = (self.units[a].side % 2) as usize;
-        if self.units[a].t.has(Trait::Leader) {
-            self.tally[s].leader_kills += 1;
-        }
         if self.units[a].t.has(Trait::Building) {
             self.tally[s].building_kills += 1;
         }

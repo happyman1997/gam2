@@ -269,7 +269,8 @@ fn a_way_is_taken_before_the_first_wave_its_summits_and_bans_with_it() {
     assert!(!d.take_way("w_nomad"), "not the Inventor's");
     assert!(d.take_way("w_current"));
     assert!(d.run.growth.iter().any(|g| g == "inventor_grid"), "the Grid from the start");
-    assert!(!d.allowed("bashnya"), "no gun towers");
+    assert_eq!(d.power_of("generator"), sim::data::building("generator").power / 2, "the grid drinks half a generator's");
+    assert_eq!(d.power_of("bashnya"), sim::data::building("bashnya").power, "a tower eats as it ate");
     assert!(!d.take_way("w_proto"), "one way a defense");
     // the growth offers the steps below the summit, not the summit
     let offer = d.run.growth_offer();
@@ -283,21 +284,28 @@ fn a_way_is_taken_before_the_first_wave_its_summits_and_bans_with_it() {
 }
 
 #[test]
-fn the_forge_awakes_for_the_father_the_last_of_his_kind_does_not_come_back() {
+fn the_forge_awakes_for_the_father_the_last_of_his_kind_comes_back_a_wave_late() {
     let mut d = quiet(Class::Foundry, 0, 27);
     assert!(!d.can_cast("mekhanik"));
     assert!(d.take_way("w_forge"));
     assert!(d.can_cast("mekhanik"), "the Father casts with the forge awake");
-    // the last of his kind: a rank up, and fallen he is gone
+    // the last of his kind: a rank up, and fallen he is cast anew a wave longer
     let mut d = quiet(Class::Foundry, 0, 29);
     assert!(d.take_way("w_last"));
     let colossus = (0..d.bt.units.len()).find(|&u| d.bt.units[u].present() && d.bt.units[u].t.name == "Отец колосса").unwrap();
     assert!(d.bt.units[colossus].t.has(Trait::Seasoned), "a rank up");
     d.bt.hurt(colossus, 1_000_000, Dmg::Blunt);
-    for _ in 0..60 {
+    let r = sim::data::defense();
+    let back = |d: &Defense| d.bt.live().any(|u| d.bt.units[u].present() && d.bt.units[u].t.name == "Отец колосса");
+    for _ in 0..r.leader_return + 2 {
         d.step();
     }
-    assert!(!d.bt.live().any(|u| d.bt.units[u].present() && d.bt.units[u].t.name == "Отец колосса"), "he does not come back");
+    assert!(!back(&d), "not back as a leader comes back");
+    for _ in 0..r.wave_rounds + 2 {
+        d.step();
+    }
+    assert!(back(&d), "back a wave later");
+    assert!(!d.can_cast("mekhanik"), "his foundry sleeps");
 }
 
 #[test]
@@ -317,7 +325,7 @@ fn the_ways_set_their_rules() {
     let price = d.cast_price("mekhanik");
     assert!(d.take_way("w_citadel"));
     assert_eq!(d.cast_price("mekhanik"), 2 * price);
-    // Всё на запчасти: a building fallen gives its price back, and its ruin stays
+    // Всё на запчасти: a building fallen gives half its price back, and its ruin stays
     let mut d = quiet(Class::Foundry, 2, 37);
     assert!(d.take_way("w_scrap"));
     let (x, y) = free(&d, "stena");
@@ -327,7 +335,7 @@ fn the_ways_set_their_rules() {
     let u = d.buildings[b].unit;
     d.bt.hurt(u, 100_000, Dmg::Blunt);
     d.step();
-    assert!(d.run.money >= money + d.buildings[b].paid, "the price back");
+    assert!(d.run.money >= money + d.buildings[b].paid / 2, "half the price back");
     assert!(!d.restorable(b), "no ruin built again");
     // Без тормозов: no walls
     let mut d = Defense::new(Class::Foundry, 2, 39);
@@ -338,6 +346,7 @@ fn the_ways_set_their_rules() {
 #[test]
 fn the_sated_devourer_grows_not_but_feeds_the_swarm() {
     let mut d = quiet(Class::Swarm, 2, 41);
+    d.run.extra = 1000;
     assert!(d.take_way("w_sated"));
     let (x, y) = free(&d, "zheludok");
     assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
@@ -380,12 +389,14 @@ fn the_trials_count_what_the_defense_did() {
     let yard = data::way("w_yard").unwrap();
     assert_eq!(d.trial(yard).0, t.plague_larvae);
     let w = data::way("w_plague").unwrap();
-    assert_eq!(d.trial(w), (t.infected, 300));
+    assert_eq!(d.trial(w), (t.infected, w.n));
     assert_eq!(d.trials_met().len(), data::ways_of("kukushka").iter().filter(|w| d.trial(w).0 >= d.trial(w).1).count());
-    // the leader's streak: waves broken with him never fallen
+    // the leader's streak: waves broken with him never fallen; the Colossus's kills (no leader's mark on him: the
+    // defense counts its leader's)
     let mut d = Defense::new(Class::Foundry, 0, 47);
     d.play_bot(6, 500);
     assert!(d.deeds.best_streak <= d.broken);
+    assert!(d.deeds.leader_kills > 0, "the Colossus felled none");
     // a frontier held with a spire never lost
     let dome = data::way("w_dome").unwrap();
     let mut d = Defense::new(Class::Swarm, 1, 49);
