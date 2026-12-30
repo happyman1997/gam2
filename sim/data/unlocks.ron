@@ -4,12 +4,13 @@
 // походов. Опыт за поход: battle — за выигранный бой, boss — ещё за каждого побеждённого босса, win — за пройденный
 // поход, heat — за каждый уровень Жара, если поход пройден.
 // tiers — сколько опыта нужно всего и что открывается: лидеры (ключи units.ron), модули и мутации (finds.ron),
-// артефакты (их ключи), события (events.ron). Чего нет ни в одной ступени — открыто с самого начала.
+// артефакты (их ключи), события (events.ron), постройки обороны (defense.ron; не ядра и не свои у лидеров). Чего нет
+// ни в одной ступени — открыто с самого начала.
 (
     xp: (battle: 1, boss: 2, win: 5, heat: 2),
     tiers: [
-        (xp: 6, open: ["manyak", "pozhiratel", "drum", "chain"]),
-        (xp: 15, open: ["tower", "counter", "m_vivi", "m_psi_last", "mirror", "gambler"]),
+        (xp: 6, open: ["manyak", "pozhiratel", "drum", "chain", "yama", "gnezdo"]),
+        (xp: 15, open: ["tower", "counter", "m_vivi", "m_psi_last", "mirror", "gambler", "stapel", "zheleza"]),
         (xp: 26, open: ["zodchiy", "kukushka", "cursed_chest", "crossroads"]),
         (xp: 40, open: ["ram", "rod", "worm", "bones", "spyglass", "censer"]),
         (xp: 56, open: ["hot", "c_catapult", "scythes", "m_mirage", "trap"]),

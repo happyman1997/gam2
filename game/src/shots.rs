@@ -104,6 +104,8 @@ pub fn run(demo: Demo, dir: &str) {
     let plain: Vec<String> = sim::data::finds().modules.iter().filter(|f| !f.core && f.leader.is_none()).take(2).map(|f| f.key.clone()).collect();
     g.profile.legacy.insert("izobretatel".into(), plain.clone());
     g.legacy = plain.get(1).cloned();
+    // the Inventor's first way taken
+    g.way = Some("w_current".into());
     set(&mut g, Screen::Map { class: Class::Foundry, leader: 1 });
     snap(&mut g, dir, "04c_map_foundry", (210, 320));
     let start = sim::data::frontiers().start.clone();
@@ -112,13 +114,17 @@ pub fn run(demo: Demo, dir: &str) {
     let strain = sim::data::pool("matka").find(|m| m.on.is_none()).map(|m| m.key.clone()).unwrap_or_default();
     g.profile.legacy.insert("matka".into(), vec![strain]);
     g.legacy = None;
+    // the Mother's second way still shut: its trial under the mouse
+    g.profile.ways = vec!["w_nomad".into()];
+    g.way = None;
     set(&mut g, Screen::Map { class: Class::Swarm, leader: 0 });
-    snap(&mut g, dir, "04d_map_swarm", (150, 150));
+    snap(&mut g, dir, "04d_map_swarm", (733, 410));
+    g.way = None;
     g.profile = all_held;
     g.front = start;
     // a profile partway: two leaders still shut, the first level of Heat open for the Foundry, what is open and shut
     let all = g.profile.clone();
-    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1, best: [crate::game::Best { score: 21, waves: 19, heat: 1 }, Default::default()], fronts: Default::default(), legacy: Default::default() };
+    g.profile = Profile { xp: 18, heat_open: [2, 0], heat: [1, 0], runs: 4, wins: 1, best: [crate::game::Best { score: 21, waves: 19, heat: 1 }, Default::default()], fronts: Default::default(), legacy: Default::default(), ways: vec![] };
     set(&mut g, Screen::Leaders { class: Class::Foundry, chosen: 0 });
     snap(&mut g, dir, "04b_leaders_locked", (480, 498));
     set(&mut g, Screen::Menu);
@@ -284,7 +290,7 @@ pub fn run(demo: Demo, dir: &str) {
         r4.stats.earned = 188;
         r4.stats.lost = 9;
         g.run = Some(r4);
-        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None }, record: None, front: None, legacy: None });
+        g.ending = Some(Ending { xp: if tag == "f" { 31 } else { 9 }, opened: vec!["tower".into(), "counter".into(), "mirror".into()], heat_up: if tag == "f" { Some(1) } else { None }, record: None, front: None, legacy: None, ways: vec![] });
         set(&mut g, Screen::End { victory: tag == "f" });
         snap(&mut g, dir, &format!("18_{tag}_end"), (700, 500));
         g.ending = None;
@@ -652,7 +658,13 @@ pub fn defense(demo: Demo, dir: &str) {
         // a clutch (its store of eggs) or the store (the longest words): else the last built
         let long = l.d.buildings.iter().position(|b| (b.key == "kladka" || b.key == "sklad") && !b.ruined);
         l.picked = Some(long.unwrap_or(l.d.buildings.len().saturating_sub(1).max(1).min(l.d.buildings.len() - 1)));
-        def_snap(&mut g, dir, &format!("83_def_{tag}_picked"), (800, 400), None);
+        def_snap(&mut g, dir, &format!("83_def_{tag}_picked"), (870, 420), None);
+        // a building at I: its two forks to choose from, the second's words under the mouse
+        let l = g.live.as_deref_mut().unwrap();
+        if let Some(b) = (1..l.d.buildings.len()).find(|&b| l.d.buildings[b].level == 1 && !l.d.buildings[b].ruined && !sim::data::building(&l.d.buildings[b].key).forks.is_empty()) {
+            l.picked = Some(b);
+            def_snap(&mut g, dir, &format!("83b_def_{tag}_fork"), (870, 400), None);
+        }
         // the help's pages over the defense: the keys, the battle, the defense
         for k in 0..3 {
             g.overlays.push(Overlay::Help);

@@ -166,7 +166,8 @@
     // `rich` times a wave broken; the night's trader brings rare goods and `night_arts` artifacts
     lull: (shifts: 3, sortie_base: 35, sortie_per: 15, rich: 2, night_arts: 4),
     // a building's level II and III cost its price again and twice again; each level half its health again
-    // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their body
+    // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their two
+    // forks at level II (`forks`: the first, the second — docs/DEFENSE.md, «Прогрессия фракций»), their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code
     // (sim/src/defense.rs, `Building`)
     buildings: [
@@ -175,31 +176,31 @@
             name: "Литейня", size: 7, hp: 400, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 4, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
-        (key: "stapel", class: "foundry", cost: 12, power: 2, body: (
+        (key: "stapel", class: "foundry", cost: 12, power: 2, forks: ["verf", "potok"], body: (
             name: "Стапель", size: 5, hp: 70, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
-        (key: "gorn", class: "foundry", cost: 8, power: 2, body: (
+        (key: "gorn", class: "foundry", cost: 8, power: 2, forks: ["domna", "tigel"], body: (
             name: "Горн", size: 5, hp: 80, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
-        (key: "bashnya", class: "foundry", cost: 10, power: 1, body: (
+        (key: "bashnya", class: "foundry", cost: 10, power: 1, forks: ["mortira", "garpun"], body: (
             name: "Орудийная башня", size: 5, hp: 80, die: 8, bonus: 2, dmg: Blunt, init: 3, armor: 3, morale: 99, speed: 0,
             range: 8, armor_type: Cast, golem: false,
             traits: [Building, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [PointBlank])),
-        (key: "stena", class: "foundry", cost: 5, power: 0, body: (
+        (key: "stena", class: "foundry", cost: 5, power: 0, forks: ["shipy", "zaval"], body: (
             name: "Стена", size: 5, hp: 120, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 5, morale: 99, speed: 0,
             range: 1, armor_type: Stone, golem: false,
             traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "sklad", class: "foundry", cost: 8, power: 1, body: (
+        (key: "sklad", class: "foundry", cost: 8, power: 1, forks: ["sort", "perekovka"], body: (
             name: "Склад лома", size: 5, hp: 70, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 2, morale: 99, speed: 0,
             range: 1, armor_type: Iron, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "yama", class: "foundry", cost: 8, power: 1, body: (
+        (key: "yama", class: "foundry", cost: 8, power: 1, forks: ["kran", "zapchasti"], body: (
             name: "Ремонтная яма", size: 5, hp: 60, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 2, morale: 99, speed: 0,
             range: 1, armor_type: Iron, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "generator", class: "foundry", cost: 10, power: -4, body: (
+        (key: "generator", class: "foundry", cost: 10, power: -4, forks: ["razryadnik", "akkum"], body: (
             name: "Генератор", size: 5, hp: 60, die: 1, bonus: 0, dmg: Blunt, init: 0, armor: 3, morale: 99, speed: 0,
             range: 1, armor_type: Cast, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable, FireResist75], abilities: [])),
@@ -230,23 +231,23 @@
             name: "Улей", size: 7, hp: 320, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 2, morale: 99, speed: 0,
             range: 1, armor_type: HeavyChitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "kladka", class: "swarm", cost: 8, power: 0, body: (
+        (key: "kladka", class: "swarm", cost: 8, power: 0, forks: ["skoro", "tyazh"], body: (
             name: "Кладка", size: 5, hp: 45, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "gnezdo", class: "swarm", cost: 6, power: 0, body: (
+        (key: "gnezdo", class: "swarm", cost: 6, power: 0, forks: ["podkop", "zasada"], body: (
             name: "Гнездо", size: 5, hp: 40, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "kormovaya", class: "swarm", cost: 8, power: 0, body: (
+        (key: "kormovaya", class: "swarm", cost: 8, power: 0, forks: ["peregnoy", "otkorm"], body: (
             name: "Кормовая камера", size: 5, hp: 45, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "val", class: "swarm", cost: 8, power: 0, body: (
+        (key: "val", class: "swarm", cost: 8, power: 0, forks: ["shipastyy", "polyy"], body: (
             name: "Хитиновый вал", size: 5, hp: 100, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 4, morale: 99, speed: 0,
             range: 1, armor_type: HeavyChitin, golem: false,
             traits: [Building, Wall, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),
-        (key: "zheleza", class: "swarm", cost: 10, power: 0, body: (
+        (key: "zheleza", class: "swarm", cost: 10, power: 0, forks: ["struya", "razliv"], body: (
             name: "Железа", size: 5, hp: 50, die: 1, bonus: 0, dmg: Pierce, init: 0, armor: 1, morale: 99, speed: 0,
             range: 1, armor_type: Chitin, golem: false,
             traits: [Building, NoAttack, Mindless, PoisonImmune, Unstoppable], abilities: [])),

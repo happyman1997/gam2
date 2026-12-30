@@ -1,0 +1,39 @@
+#![enable(implicit_some)]
+// Уклады героев (docs/DEFENSE.md, «Испытания героев и уклады»): по два у героя. Каждый открывает испытание — дело за
+// одну оборону (`deed`, сколько — `n`). Уклад выбирают на карте рубежей перед обороной; он даёт и берёт сразу:
+// `grow` — вершины путей героя с первой волны (growth.ron), `ban` — постройки, которые не строятся (defense.ron);
+// остальное, что он делает, — код обороны по его ключу (sim/src/defense.rs, `take_way`).
+(
+    ways: [
+        // ---- Отец колосса: Литейня проснулась — отливка, как у всех, Док даёт Колоссу вдвое меньше; Последний из рода —
+        // Колосс рангом крупнее, павший не возвращается
+        (key: "w_forge", leader: "otets_kolossa", deed: LeaderKills, n: 150),
+        (key: "w_last", leader: "otets_kolossa", deed: LeaderStreak, n: 10),
+        // ---- Изобретатель: Всё под током — Сеть на всю базу, без орудийных башен; Сырой прототип — Прототип, лидерство
+        // на одного меньше
+        (key: "w_current", leader: "izobretatel", deed: BuildingKills, n: 200, grow: ["inventor_grid"], ban: ["bashnya"]),
+        (key: "w_proto", leader: "izobretatel", deed: TopModules, n: 3, grow: ["inventor_prototype"]),
+        // ---- Маньяк: Всё на запчасти — «Это должно работать!», рухнувшая постройка отдаёт свою цену, руины не
+        // отстраиваются; Без тормозов — Мясорубка, без стен
+        (key: "w_scrap", leader: "manyak", deed: LostHeld, n: 10, grow: ["maniac_junk"]),
+        (key: "w_brakes", leader: "manyak", deed: LeaderKills, n: 100, grow: ["maniac_frenzy"], ban: ["stena"]),
+        // ---- Зодчий: Город-крепость — Бойницы, големы вдвое дороже; Артель — каменщик и Артель мастеров, без Бастиона
+        (key: "w_citadel", leader: "zodchiy", deed: WallDamage, n: 3000, grow: ["builder_loopholes"]),
+        (key: "w_artel", leader: "zodchiy", deed: Restored, n: 10, grow: ["builder_mason", "builder_guild"], ban: ["bastion"]),
+        // ---- Матка: Кочевой рой — улей выводит вокруг неё, вдвое быстрее, но не у себя; Кладка в падали — с первой
+        // волны, кладки кладут вдвое реже
+        (key: "w_nomad", leader: "matka", deed: LeaderStreak, n: 15),
+        (key: "w_carrion", leader: "matka", deed: Hatched, n: 1000, grow: ["matka_carrion"]),
+        // ---- Разум улья: Чужими руками — Захват, предел роя вчетверть меньше; Купол — Пси-купол, шпиль не помутняет
+        (key: "w_hands", leader: "razum", deed: Muddled, n: 300, grow: ["mind_capture"]),
+        (key: "w_dome", leader: "razum", deed: SpireHeld, grow: ["mind_dome"]),
+        // ---- Пожиратель: Сытый рой — не растёт, каждая его еда — две особи рядом; Голодный год — трупы платят вдвое,
+        // без корнеедов
+        (key: "w_sated", leader: "pozhiratel", deed: Meals, n: 100),
+        (key: "w_famine", leader: "pozhiratel", deed: ThirdStage, ban: ["korneed"]),
+        // ---- Чума: Мор — с первой волны, без Споровника; Чумной двор — личинок из заражённых вдвое, улей и кладки
+        // кладут вдвое реже
+        (key: "w_plague", leader: "kukushka", deed: Infected, n: 300, grow: ["plague_pestilence"], ban: ["sporovnik"]),
+        (key: "w_yard", leader: "kukushka", deed: PlagueLarvae, n: 200),
+    ],
+)

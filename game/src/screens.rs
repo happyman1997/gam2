@@ -42,6 +42,8 @@ pub enum Act {
     PickFront(String),
     /// The legacy the next defense takes (none: without).
     PickLegacy(Option<String>),
+    /// The way the next defense goes by (none: without).
+    PickWay(Option<String>),
     BackToLeaders(Class, usize),
     Road(usize),
     Take(usize),
@@ -1066,7 +1068,7 @@ impl Game {
                 Screen::Menu => menu(ui, cv, a, self.def_save.as_ref().map(|s| s.wave), &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
                 Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
-                Screen::Map { class, leader } => map(ui, cv, a, *class, *leader, (&self.front, self.legacy.as_deref()), &self.profile),
+                Screen::Map { class, leader } => map(ui, cv, a, *class, *leader, (&self.front, self.legacy.as_deref(), self.way.as_deref()), &self.profile),
                 Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
                 Screen::Battle { .. } => None,
                 Screen::Rewards { list, pick } => {
@@ -1305,6 +1307,10 @@ impl Game {
             }
             Act::PickLegacy(k) => {
                 self.legacy = k;
+                self.ui.sound("toggle");
+            }
+            Act::PickWay(k) => {
+                self.way = k;
                 self.ui.sound("toggle");
             }
             Act::BackToLeaders(c, l) => self.go(Screen::Leaders { class: c, chosen: l }),
@@ -1914,7 +1920,7 @@ fn front_lines(f: &sim::data::Frontier) -> Vec<(String, [u8; 3])> {
 
 /// The map of the frontiers: the frontiers and the roads between them — held (gold), open, shut (dark, locked); the
 /// one chosen lit, its panel at the right (its words, its land and rule, its record); the defense begun on it.
-fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chosen, legacy): (&str, Option<&str>), profile: &crate::game::Profile) -> Option<Act> {
+fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chosen, legacy, way): (&str, Option<&str>, Option<&str>), profile: &crate::game::Profile) -> Option<Act> {
     let all = &sim::data::frontiers().frontiers;
     let open = profile.fronts_open();
     let mut act = None;
@@ -2040,6 +2046,54 @@ fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chos
             text(cv, a, &l, panel.x + 14, y, goal.1, Align::Left);
             y += 18;
         }
+        // the hero's ways: none, the first, the second — a shut one's trial under the mouse
+        let ways = sim::data::ways_of(cls.leader_keys()[leader]);
+        let way = way.filter(|k| profile.way_open(k) && ways.iter().any(|w| w.key == *k));
+        let wy = top - 12 - 22;
+        cv.fill(panel.x + 14, wy - 6, panel.w - 28, 1, [120, 96, 70, 200]);
+        let mut x = panel.x + 14;
+        for (i, w) in std::iter::once(None).chain(ways.iter().map(Some)).enumerate() {
+            let label = if i == 0 { "—".to_string() } else { roman(i as u8) };
+            let r = Rect::new(x, wy, 30, 22);
+            let open = w.is_none_or(|w| profile.way_open(&w.key));
+            let on = way == w.map(|w| w.key.as_str());
+            cv.fill(r.x, r.y, r.w, r.h, if open { [30, 24, 30, 220] } else { [14, 12, 16, 200] });
+            if open {
+                a.fonts["text16"].draw(cv, &label, r.cx(), r.y + 3, if on { INK } else { PALE }, Some(EDGE), Align::Center, 1.0);
+            } else {
+                ui.icon(cv, a, "glyph/прикован", r.cx() - 8, r.y + 3, 1, 0.8);
+            }
+            if on {
+                frame_px(cv, r, lit);
+            }
+            let (over, _) = ui.hot(&format!("way_{i}"), r);
+            if over {
+                let tip = match w {
+                    None => vec![(t("map.way.free"), GOLD), (t("map.way.l"), INK)],
+                    Some(w) => {
+                        let mut tip = vec![(t(&format!("way.{}", w.key)), GOLD), (t(&format!("way.{}.l", w.key)), INK)];
+                        let trial = tf(&format!("way.{}.trial", w.key), &[("n", &w.n)]);
+                        tip.push((if open { tf("map.way.met", &[("t", &trial)]) } else { tf("map.way.trial", &[("t", &trial)]) }, if open { MUTED } else { RED }));
+                        tip
+                    }
+                };
+                ui.tooltip(tip);
+                if ui.clicked(r) {
+                    if open {
+                        act = Some(Act::PickWay(w.map(|w| w.key.clone())));
+                    } else {
+                        ui.sound("click");
+                    }
+                }
+            }
+            x += r.w + 6;
+        }
+        let name = match way {
+            Some(k) => t(&format!("way.{k}")),
+            None => t("map.way.none"),
+        };
+        text(cv, a, &tf("map.way", &[("w", &name)]), x + 4, wy + 3, if way.is_some() { GOLD } else { PALE }, Align::Left);
+        let top = wy;
         // the leader's legacies, one to take (none at first)
         let mine = profile.legacies(cls, leader);
         if !mine.is_empty() {
@@ -4619,6 +4673,7 @@ fn sheet(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, it: &SheetItem, r:
 /// What a key of the unlocks is: a leader, a module, a mutation, an artifact or an event.
 enum Unlock {
     Leader(Class, usize),
+    Building,
     Module,
     Mutation,
     Artifact(Artifact),
@@ -4630,6 +4685,9 @@ fn unlock_kind(key: &str) -> Unlock {
         if let Some(i) = cls.leader_keys().iter().position(|k| *k == key) {
             return Unlock::Leader(cls, i);
         }
+    }
+    if sim::data::defense().buildings.iter().any(|b| b.key == key) {
+        return Unlock::Building;
     }
     if sim::data::finds().modules.iter().any(|m| m.key == key) {
         return Unlock::Module;
@@ -4647,6 +4705,7 @@ fn unlock_kind(key: &str) -> Unlock {
 pub fn unlock_name(key: &str) -> String {
     match unlock_kind(key) {
         Unlock::Leader(cls, i) => t(&format!("leader.{}.{i}.name", ci(cls))),
+        Unlock::Building => t(&format!("bld.{key}")),
         Unlock::Module | Unlock::Mutation => t(&format!("find.{key}")),
         Unlock::Artifact(art) => t(&format!("art.{}", art.key())),
         Unlock::Event => t(&format!("event.{key}.title")),
@@ -4664,6 +4723,7 @@ fn unlock_chip(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, x: i32, y: i3
     let alpha = if on { 1.0 } else { 0.4 };
     match &kind {
         Unlock::Leader(..) => ui.icon(cv, a, "glyph/дух", x + 4, y + 2, 2, alpha),
+        Unlock::Building => ui.icon(cv, a, "glyph/стена", x + 4, y + 2, 2, alpha),
         Unlock::Module => ui.icon(cv, a, &format!("module/{key}"), x + 4, y + 3, 1, alpha),
         Unlock::Mutation => ui.icon(cv, a, &format!("swarm/{key}"), x + 4, y + 3, 1, alpha),
         Unlock::Artifact(art) => {
@@ -4678,6 +4738,7 @@ fn unlock_chip(ui: &mut Ui, cv: &mut Image, a: &Assets, key: &str, x: i32, y: i3
     if ui.hot(&format!("unl:{key}"), r).0 {
         let what = match kind {
             Unlock::Leader(cls, i) => (t(&format!("unlock.leader.{}", ci(cls))), t(&format!("leader.{}.{i}.rule", ci(cls)))),
+            Unlock::Building => (t("unlock.building"), t(&format!("bld.{key}.l"))),
             Unlock::Module => (t("unlock.module"), t(&format!("find.{key}.l"))),
             Unlock::Mutation => (t("unlock.mutation"), t(&format!("find.{key}.l"))),
             Unlock::Artifact(art) => (t("unlock.artifact"), art_line(art)),

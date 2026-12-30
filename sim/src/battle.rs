@@ -40,6 +40,19 @@ pub const SWEEP_ARC: usize = 2;
 pub const LOOPHOLE_WALL: u32 = 4;
 /// Захват (the Hive Mind's summit): how far his thought reaches.
 pub const CAPTURE_REACH: i32 = 4;
+/// What a side's army has done in a battle, for the defense's trials (docs/DEFENSE.md, «Испытания героев»): the enemies
+/// its leader and its buildings felled, the enemies it muddled and infected, the larvae out of its infected fallen, its
+/// Devourer's meals.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Tally {
+    pub leader_kills: u32,
+    pub building_kills: u32,
+    pub muddled: u32,
+    pub infected: u32,
+    pub plague_larvae: u32,
+    pub meals: u32,
+}
+
 /// The ground of a cell (`Battle::ground`): bare, the slime a fallen body of the swarm leaves, the oil a broken
 /// machine spills.
 pub const GOO: u8 = 1;
@@ -811,6 +824,12 @@ pub struct Battle {
     /// the puppeteer's, a parasite's), a web's cocoon, a viviparous body, a brood — and the points each side holds
     /// this round.
     pub cap: [Option<u32>; 2],
+    /// What each side's army has done in the battle (the defense's trials, docs/DEFENSE.md «Испытания героев»).
+    pub tally: [Tally; 2],
+    /// Сытый рой (the Devourer's way): the side's Devourer does not grow.
+    pub stunted: [bool; 2],
+    /// Чумной двор (the Plague's way): an infected enemy of the side's falling lets out twice the larvae.
+    pub yard: [bool; 2],
     held: [u32; 2],
     /// «В атаку!» (the defense): side 0's army goes for everyone a step faster — no line, no waiting behind walls
     /// or behind its own.
@@ -871,6 +890,9 @@ impl Battle {
             holding: false,
             began: 0,
             cap: [None, None],
+            tally: [Tally::default(); 2],
+            stunted: [false; 2],
+            yard: [false; 2],
             held: [0, 0],
             charge: false,
             dealt: vec![],
@@ -2900,7 +2922,7 @@ impl Battle {
                     self.ev(Event::Muddled { t: i });
                     if let (Some(k), true) = (own.filter(|&k| self.clear_headed(k)), self.side_level_any(other, Trait::Muddle) >= 3) {
                         if !self.steady(k) {
-                            self.units[k].muddled = self.units[k].muddled.max(self.round + 1);
+                            self.befuddle(k);
                         }
                     }
                     if let Some(k) = own {
@@ -3749,7 +3771,7 @@ impl Battle {
             self.units[t].x = self.units[i].x;
             self.units[t].y = self.units[i].y;
             self.kill(t);
-            self.units[i].kills += 1;
+            self.credit(i);
             self.ev(Event::Cast { u: i, kind: Cast::Devour, t });
             self.eaten[self.units[i].side as usize % 2].push(t);
             self.eat(i);
@@ -4994,7 +5016,7 @@ impl Battle {
         // also checks its nerve
         let lv = self.units[a].t.level(Trait::Muddle);
         if d > 0 && lv > 0 && self.units[t].hp > 0 && self.units[t].side != self.units[a].side && self.clear_headed(t) && self.rng.die(3) == 1 && !self.steady(t) {
-            self.units[t].muddled = self.round + 1;
+            self.befuddle(t);
             if lv >= 2 {
                 self.fear_check(t, 8);
             }
@@ -6112,7 +6134,7 @@ impl Battle {
         if !self.units[a].present() {
             return;
         }
-        self.units[a].kills += 1;
+        self.credit(a);
         // Кровавая чаша: a kill mends its own beside it
         if self.units[a].t.has(Trait::Chalice) {
             self.chalice(a, self.units[a].side);
@@ -6150,9 +6172,15 @@ impl Battle {
             u.hp = (u.hp + (u.t.hp / 4).max(1)).min(u.t.hp);
         }
         u.meals += 1;
-        // the third stage: grows on every meal, not every second, and one stage further
+        let (side, lead) = ((u.side % 2) as usize, u.t.has(Trait::Leader));
+        // the third stage: grows on every meal, not every second, and one stage further (Сытый рой: not at all)
         let (stages, every) = if third { (3, 1) } else { (2, 2) };
-        if u.t.has(Trait::Grows) && u.t.has(Trait::Leader) && u.meals.is_multiple_of(every) && u.growth < stages {
+        let stunted = self.stunted[side];
+        if lead {
+            self.tally[side].meals += 1;
+        }
+        let u = &mut self.units[a];
+        if u.t.has(Trait::Grows) && u.t.has(Trait::Leader) && !stunted && u.meals.is_multiple_of(every) && u.growth < stages {
             u.growth += 1;
             let gain = u.t.hp / 2;
             u.t.hp += gain;
@@ -6414,7 +6442,8 @@ impl Battle {
             } else {
                 None
             };
-            for _ in 0..2 {
+            // (Чумной двор: twice as many)
+            for _ in 0..if self.yard[(by % 2) as usize] { 4 } else { 2 } {
                 if !self.room(by) {
                     break;
                 }
@@ -6422,7 +6451,9 @@ impl Battle {
                 if lv >= 2 && !larva.traits.iter().any(|x| matches!(x, Trait::Venom { .. })) {
                     larva.traits.push(Trait::Venom { die: 3 });
                 }
-                self.spawn(by, larva, x, y);
+                if self.spawn(by, larva, x, y).is_some() {
+                    self.tally[(by % 2) as usize].plague_larvae += 1;
+                }
             }
             // Вспышка (the carriers' third level): the sickness leaps from the fallen to all its own beside it
             if self.side_level_any(by, Trait::Carriers) >= 3 {
@@ -6632,7 +6663,27 @@ impl Battle {
     /// itself.
     pub fn muddle(&mut self, t: usize) {
         if self.units[t].present() && self.clear_headed(t) && !self.steady(t) {
-            self.units[t].muddled = self.units[t].muddled.max(self.round + 1);
+            self.befuddle(t);
+        }
+    }
+
+    /// `t` muddled till the next round (counted for the other side, once a muddle).
+    fn befuddle(&mut self, t: usize) {
+        if self.units[t].muddled <= self.round {
+            self.tally[(1 - self.units[t].side % 2) as usize].muddled += 1;
+        }
+        self.units[t].muddled = self.units[t].muddled.max(self.round + 1);
+    }
+
+    /// A kill counted to `a` (and to its side's trials: its leader's, its buildings').
+    fn credit(&mut self, a: usize) {
+        self.units[a].kills += 1;
+        let s = (self.units[a].side % 2) as usize;
+        if self.units[a].t.has(Trait::Leader) {
+            self.tally[s].leader_kills += 1;
+        }
+        if self.units[a].t.has(Trait::Building) {
+            self.tally[s].building_kills += 1;
         }
     }
 
@@ -6645,6 +6696,9 @@ impl Battle {
     pub fn infect(&mut self, v: usize, by: u8) -> bool {
         if self.units[v].t.has(Trait::Undead) {
             return false;
+        }
+        if self.units[v].infected.is_none() {
+            self.tally[(by % 2) as usize].infected += 1;
         }
         self.units[v].infected = Some(by);
         true
@@ -7030,7 +7084,7 @@ impl Battle {
                 }
                 if self.units[j].hp <= 0 {
                     self.kill(j);
-                    self.units[inv].kills += 1;
+                    self.credit(inv);
                 }
             }
         }

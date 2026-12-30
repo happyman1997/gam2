@@ -126,6 +126,34 @@ mod tests {
         }
     }
 
+    /// Every building's fork and every hero's way have their words; a fork's name fits its half of the panel's button.
+    #[test]
+    fn every_fork_and_way_has_words() {
+        let assets = crate::assets::Assets::load().expect("assets");
+        let tb = super::TEXT.read().unwrap();
+        for b in &sim::data::defense().buildings {
+            for f in &b.forks {
+                for k in ["", ".l"] {
+                    let key = format!("bld.{}.f.{f}{k}", b.key);
+                    assert!(tb.base.contains_key(&key), "no words for {key}");
+                }
+                let name = &tb.base[&format!("bld.{}.f.{f}", b.key)];
+                assert!(assets.fonts["text16"].width(name) <= (290 - 32 - 8) / 2 - 8, "«{name}» does not fit its button");
+            }
+        }
+        // the line over the forks, its price at its longest
+        for c in 0..2 {
+            let line = super::tf("def.fork", &[("n", &999), ("cur", &super::t(&format!("cur.gen.{c}")))]);
+            assert!(assets.fonts["text16"].width(&line) <= 290 - 32, "«{line}» does not fit the panel");
+        }
+        for w in sim::data::ways() {
+            for k in ["", ".l", ".trial"] {
+                let key = format!("way.{}{k}", w.key);
+                assert!(tb.base.contains_key(&key), "no words for {key}");
+            }
+        }
+    }
+
     /// Every letter of every line is in each of the game's fonts (a missing one would not be drawn).
     #[test]
     fn every_letter_is_in_the_fonts() {

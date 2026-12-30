@@ -156,6 +156,10 @@ pub struct Profile {
     /// first, `LEGACY` at most), one of them taken into a defense of its.
     #[serde(default)]
     pub legacy: std::collections::BTreeMap<String, Vec<String>>,
+    /// Уклады (ways.ron, docs/DEFENSE.md «Испытания героев и уклады»): those whose trials a defense has met — open to
+    /// begin a defense with.
+    #[serde(default)]
+    pub ways: Vec<String>,
 }
 
 /// How many legacies a leader keeps.
@@ -205,7 +209,13 @@ impl Profile {
             .filter(|f| f.rule != sim::data::FrontRule::Last)
             .map(|f| (f.key.clone(), Front { best: crate::defense::HOLD, held: true }))
             .collect();
-        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default(), fronts, legacy: Default::default() }
+        let ways = sim::data::ways().iter().map(|w| w.key.clone()).collect();
+        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default(), fronts, legacy: Default::default(), ways }
+    }
+
+    /// Whether way `key` is open (its trial met once).
+    pub fn way_open(&self, key: &str) -> bool {
+        self.ways.iter().any(|k| k == key)
     }
 
     /// A leader's legacies (the newest first).
@@ -242,6 +252,8 @@ pub struct Ending {
     pub front: Option<(String, u32, bool, Vec<String>)>,
     /// What the defense left to its leader's next (a strain, a blueprint).
     pub legacy: Option<String>,
+    /// The ways whose trials it met first (ways.ron).
+    pub ways: Vec<String>,
 }
 
 /// What an event's option came to: the lines said (each good or bad), then what is left — the spoils to choose, an
@@ -397,6 +409,8 @@ pub struct Game {
     pub front: String,
     /// The legacy the next defense takes (the map's choice; one of its leader's).
     pub legacy: Option<String>,
+    /// The way the next defense goes by (the map's choice; one of its leader's, open).
+    pub way: Option<String>,
     /// The defense put away (defense.json; the tests keep it here only): «Продолжить» in the menu takes it up.
     pub def_save: Option<crate::defense::Saved>,
     /// The defense being taken up again in another thread: what it will hand over, the round it has come to, the
@@ -479,6 +493,7 @@ impl Game {
             pending_def: None,
             front: sim::data::frontiers().start.clone(),
             legacy: None,
+            way: None,
             def_save: load_defense(),
             resuming: None,
         };
@@ -570,7 +585,9 @@ impl Game {
                 }
                 // (a legacy not the leader's: none)
                 let legacy = self.legacy.clone().filter(|k| self.profile.legacies(c, l).contains(k));
-                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked(), &self.front, legacy.as_deref()));
+                // (a way not the leader's, or shut: none)
+                let way = self.way.clone().filter(|k| self.profile.way_open(k) && sim::data::way(k).is_some_and(|w| w.leader == c.leader_keys()[l]));
+                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked(), &self.front, legacy.as_deref(), way.as_deref()));
                 live.begin(&mut self.demo);
                 self.demo.view.speed = self.settings.speed.max(1);
                 self.battle_bodies = vec![];
@@ -671,6 +688,8 @@ impl Game {
         let victory = d.broken >= crate::defense::HOLD;
         let (class, heat, broken, key) = (d.run.class, d.run.heat, d.broken, d.front.clone());
         let (leader, legacy) = (d.run.leader, d.legacy());
+        // the trials met: their ways open, said once
+        let met: Vec<String> = d.trials_met().into_iter().filter(|k| !self.profile.way_open(k)).map(str::to_string).collect();
         self.overlays.clear();
         self.finish(class, heat, broken, victory);
         // the record: the waves broken, Heat multiplying them
@@ -711,10 +730,15 @@ impl Game {
             v.truncate(LEGACY);
             self.profile.save();
         }
+        if !met.is_empty() {
+            self.profile.ways.extend(met.iter().cloned());
+            self.profile.save();
+        }
         if let Some(e) = &mut self.ending {
             e.record = record;
             e.front = front;
             e.legacy = legacy;
+            e.ways = met;
         }
         self.go(Screen::End { victory });
     }
@@ -892,7 +916,7 @@ impl Game {
         }
         let after = self.profile.locked();
         let opened = before.into_iter().filter(|k| !after.contains(k)).collect();
-        self.ending = Some(Ending { xp, opened, heat_up, record: None, front: None, legacy: None });
+        self.ending = Some(Ending { xp, opened, heat_up, record: None, front: None, legacy: None, ways: vec![] });
         self.profile.save();
     }
 

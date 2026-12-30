@@ -6,7 +6,9 @@
 //! curve's; `HEAT=n` — at that level of Heat; `CURSE=dear` — that burden of Heat alone on; `PLAN=stena,val` — the
 //! bot builds these (round and round) instead of its class's plan and its leader's own building; `ONLY=3` — that
 //! leader of the class alone; `STRAT=miner` — the bot's strategy (`Strategy::key`); `FACTION=order` — every wave of
-//! that faction; `FRONT=pereval` — on that frontier (frontiers.ron); `PATH_FIRST=2` — the bot walks its hero's second path first (growth.ron).
+//! that faction; `FRONT=pereval` — on that frontier (frontiers.ron); `PATH_FIRST=2` — the bot walks its hero's second path first (growth.ron); `FORK=1` or `FORK=2` — the bot takes every
+//! building's first (second) fork at level II (defense.ron, `forks`); `WAY=1` or `WAY=2` — the defense goes by its
+//! hero's first (second) way (ways.ron), and the trials met are counted.
 
 use rayon::prelude::*;
 use sim::data;
@@ -15,6 +17,8 @@ use sim::run::Class;
 use std::time::Instant;
 
 struct Out {
+    /// Each of the hero's trials met.
+    trials: Vec<bool>,
     broken: u32,
     fell: Option<(u32, char)>,
     built: u32,
@@ -62,6 +66,13 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     if let Some(p) = std::env::var("PATH_FIRST").ok().and_then(|s| s.parse::<u8>().ok()) {
         d.path = p;
     }
+    if let Some(f) = std::env::var("FORK").ok().and_then(|s| s.parse::<u8>().ok()) {
+        d.forks = f;
+    }
+    if let Some(w) = std::env::var("WAY").ok().and_then(|s| s.parse::<usize>().ok()) {
+        let way = data::ways_of(d.leader())[w - 1];
+        assert!(d.take_way(&way.key), "the way taken");
+    }
     if let Ok(k) = std::env::var("STRAT") {
         d.strategy = *Strategy::ALL.iter().find(|s| s.key() == k).expect("a strategy's key");
     }
@@ -82,7 +93,9 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
             }
         }
     }
+    let trials = data::ways_of(d.leader()).iter().map(|w| d.trial(w).0 >= d.trial(w).1).collect();
     Out {
+        trials,
         dealt,
         income: d.stats.income,
         broken,
@@ -149,8 +162,10 @@ fn main() {
             let sums: Vec<f32> = (0..Src::ALL.len()).map(|i| outs.iter().map(|o| o.income[i]).sum::<f32>()).collect();
             let all: f32 = sums.iter().sum::<f32>().max(1.0);
             let income: Vec<String> = sums.iter().zip(names_src).filter(|(v, _)| **v > 0.0).map(|(v, k)| format!("{k} {:.0} %", v * 100.0 / all)).collect();
+            // how often each of the hero's trials was met
+            let trials: Vec<String> = (0..2).map(|i| format!("{:.0} %", outs.iter().filter(|o| o.trials.get(i) == Some(&true)).count() as f32 * 100.0 / n as f32)).collect();
             println!(
-                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {}",
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {} | trials {}",
                 waves[waves.len() / 2],
                 waves[0],
                 waves[waves.len() - 1],
@@ -166,7 +181,8 @@ fn main() {
                 falls.join(" "),
                 top.join(", "),
                 all / n as f32,
-                income.join(", ")
+                income.join(", "),
+                trials.join(" / ")
             );
         }
     }

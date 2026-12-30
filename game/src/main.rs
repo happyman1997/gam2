@@ -1152,6 +1152,67 @@ mod flow {
         assert_eq!(l.saved().legacy.as_deref(), Some(key.as_str()), "the save forgets the legacy");
     }
 
+    /// Прогрессия фракций: a building forked from its panel; a way shut until its trial is met — the end opens it, the
+    /// map takes it, the next defense of its hero goes by it and its save keeps it; another hero's way is not taken.
+    #[test]
+    fn a_fork_and_a_way() {
+        use crate::defense::Act as DAct;
+        let mut g = Game::new(crate::Demo::new(191).unwrap());
+        g.settings.hints = false;
+        g.profile = crate::game::Profile::default();
+        // a shut way asked for: none
+        g.apply(Act::PickWay(Some("w_forge".into())));
+        g.apply(Act::StartDefense(Class::Foundry, 0));
+        g.pending_def = Some((Class::Foundry, 0, 5));
+        settle(&mut g);
+        assert!(g.live.as_deref().unwrap().d.run.way.is_empty(), "a shut way taken");
+        // a tower forked from its panel
+        {
+            let l = g.live.as_deref_mut().unwrap();
+            l.d_mut().run.money += 500;
+            let (x, y) = (0..sim::battle::ZONE).flat_map(|x| (0..30).map(move |y| (x, y))).find(|&(x, y)| l.d.can_build("bashnya", x, y)).unwrap();
+            assert!(l.order(sim::defense::Order::Build { key: "bashnya".into(), x, y }));
+        }
+        let b = g.live.as_deref().unwrap().d.buildings.len() - 1;
+        g.defense_act(DAct::Pick(Some(b)));
+        for _ in 0..3 {
+            frame(&mut g);
+        }
+        g.defense_act(DAct::Fork(b, 1));
+        assert_eq!(g.live.as_deref().unwrap().d.fork_of(b), "mortira");
+        for _ in 0..3 {
+            frame(&mut g);
+        }
+        // the Colossus's kills: the trial met, the way open
+        g.live.as_deref_mut().unwrap().d_mut().bt.tally[0].leader_kills = 1000;
+        g.finish_defense();
+        assert!(g.profile.way_open("w_forge"), "the trial met opened nothing");
+        assert_eq!(g.ending.as_ref().map(|e| e.ways.clone()), Some(vec!["w_forge".to_string()]));
+        for _ in 0..4 {
+            frame(&mut g);
+        }
+        g.screen = Screen::Map { class: Class::Foundry, leader: 0 };
+        for _ in 0..4 {
+            frame(&mut g);
+        }
+        g.apply(Act::PickWay(Some("w_forge".into())));
+        // another hero: not his
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 6));
+        settle(&mut g);
+        assert!(g.live.as_deref().unwrap().d.run.way.is_empty(), "another hero took the way");
+        g.apply(Act::StartDefense(Class::Foundry, 0));
+        g.pending_def = Some((Class::Foundry, 0, 7));
+        settle(&mut g);
+        let l = g.live.as_deref().unwrap();
+        assert_eq!(l.d.run.way, "w_forge");
+        assert!(l.d.can_cast("mekhanik") || l.d.run.money < l.d.cast_price("mekhanik"), "the forge did not wake");
+        assert_eq!(l.saved().way.as_deref(), Some("w_forge"), "the save forgets the way");
+        for _ in 0..3 {
+            frame(&mut g);
+        }
+    }
+
     /// The defense on the screen, from the leaders' screen to its end: the field drawn with its bars, a building put
     /// down and standing in the picture the next round, a wave broken stopping the picture, the record's window kept
     /// short however long the battle, the core's fall ending it on its own screen with the profile's experience.

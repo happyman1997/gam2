@@ -499,6 +499,9 @@ pub struct Run {
     /// How the leader has grown after the bosses (keys of growth.ron).
     #[serde(default)]
     pub growth: Vec<String>,
+    /// Уклад (ways.ron): the hero's way the defense began with (empty — none).
+    #[serde(default)]
+    pub way: String,
     /// Память роя (the Hive Mind): the kinds of enemy the swarm remembers, `model::KNOWN` indexes, oldest first.
     #[serde(default)]
     pub memory: Vec<u8>,
@@ -562,6 +565,7 @@ impl Run {
             mutations: vec![],
             extra: 0,
             growth: vec![],
+            way: String::new(),
             memory: vec![],
             diet: vec![],
             artifacts: vec![],
@@ -798,10 +802,13 @@ impl Run {
     pub fn lead_cap(&self) -> u32 {
         let r = data::rules();
         let key = self.leader_key();
-        let start = r.lead_start.get(key).copied().unwrap_or(10);
+        // (Литейня проснулась, the Father's way: his foundry casts — and leads as the others' does)
+        let start = if self.way == "w_forge" { r.lead_start.values().copied().max().unwrap_or(10) } else { r.lead_start.get(key).copied().unwrap_or(10) };
         let lean = if self.burdened(Burden::Lean) { 2 } else { 0 };
         let cap = if r.lead_fixed.iter().any(|k| k == key) { start } else { start + r.lead_fight * self.fight + r.lead_boss * self.bosses_won() };
-        (cap as i32 + self.lead_bonus - lean).max(0) as u32
+        // Сырой прототип (the Inventor's way): one less
+        let proto = i32::from(self.way == "w_proto");
+        (cap as i32 + self.lead_bonus - lean - proto).max(0) as u32
     }
 
     /// What a body costs in leadership: a golem by its kind, a smaller frame one less; leaders and summons nothing.
@@ -821,7 +828,13 @@ impl Run {
         let r = data::rules();
         let start = r.limit_start.get(self.leader_key()).copied().unwrap_or(100);
         let lean = if self.burdened(Burden::Lean) { 10 } else { 0 };
-        (start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won() + self.extra).saturating_sub(lean)
+        let limit = (start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won() + self.extra).saturating_sub(lean);
+        // Чужими руками (the Hive Mind's way): a quarter less
+        if self.way == "w_hands" {
+            limit * 3 / 4
+        } else {
+            limit
+        }
     }
 
     /// What a body of the swarm costs of its limit: a body 1 (bigger ones — enemies and the balance tools' — 3, 6).
@@ -979,7 +992,7 @@ impl Run {
     }
 
     /// A member's lowest module a level up (the first of the lowest).
-    fn whet(&mut self, i: usize) -> bool {
+    pub fn whet(&mut self, i: usize) -> bool {
         if !self.whets(i) {
             return false;
         }

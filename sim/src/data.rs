@@ -546,6 +546,61 @@ fn whole() -> f32 {
     1.0
 }
 
+/// Уклады (ways.ron, docs/DEFENSE.md «Испытания героев и уклады»): a hero's rules to begin a defense with, each opened
+/// by a trial — a deed in one defense.
+#[derive(Debug, Deserialize)]
+pub struct Ways {
+    pub ways: Vec<Way>,
+}
+
+/// A way: its hero (units.ron), its trial — the deed and how much of it, the summits of the hero's paths it brings
+/// (growth.ron) and the buildings it shuts (defense.ron); the rest of what it does is the defense's code, by its key.
+#[derive(Debug, Deserialize)]
+pub struct Way {
+    pub key: String,
+    pub leader: String,
+    pub deed: Deed,
+    #[serde(default)]
+    pub n: u32,
+    #[serde(default)]
+    pub grow: Vec<String>,
+    #[serde(default)]
+    pub ban: Vec<String>,
+}
+
+/// What a trial counts in a defense (`Defense::trial`).
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
+pub enum Deed {
+    /// The enemies the leader felled.
+    LeaderKills,
+    /// Waves broken one after another with the leader never fallen.
+    LeaderStreak,
+    /// The enemies the buildings felled.
+    BuildingKills,
+    /// Modules of the third level in the army at once.
+    TopModules,
+    /// Buildings lost — and the frontier held (`HOLD` waves broken).
+    LostHeld,
+    /// The damage the walls took.
+    WallDamage,
+    /// Ruins built again.
+    Restored,
+    /// Bodies hatched.
+    Hatched,
+    /// Enemies muddled.
+    Muddled,
+    /// The frontier held with a psi spire built and none lost.
+    SpireHeld,
+    /// The Devourer's meals.
+    Meals,
+    /// The Devourer at his third stage.
+    ThirdStage,
+    /// Enemies infected.
+    Infected,
+    /// Larvae out of the infected fallen.
+    PlagueLarvae,
+}
+
 /// The map of the frontiers (frontiers.ron, docs/DEFENSE.md «Рубежи»): a defense is the defense of one of them; one
 /// held to the 15th wave opens those it leads to.
 #[derive(Debug, Deserialize)]
@@ -650,6 +705,10 @@ pub struct BuildingDef {
     pub cost: i32,
     pub power: i32,
     pub body: Template,
+    /// Развилки (docs/DEFENSE.md, «Прогрессия фракций»): its two ways at level II, the first and the second (none —
+    /// it has no fork); what each does is the defense's code.
+    #[serde(default)]
+    pub forks: Vec<String>,
 }
 
 struct Data {
@@ -666,6 +725,7 @@ struct Data {
     unlocks: Unlocks,
     defense: DefenseRules,
     frontiers: Frontiers,
+    ways: Ways,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> T {
@@ -686,6 +746,7 @@ static DATA: LazyLock<Data> = LazyLock::new(|| Data {
     unlocks: parse("unlocks.ron", include_str!("../data/unlocks.ron")),
     defense: parse("defense.ron", include_str!("../data/defense.ron")),
     frontiers: parse("frontiers.ron", include_str!("../data/frontiers.ron")),
+    ways: parse("ways.ron", include_str!("../data/ways.ron")),
 });
 
 /// The defense's rules and buildings (defense.ron).
@@ -696,6 +757,21 @@ pub fn defense() -> &'static DefenseRules {
 /// The map of the frontiers (frontiers.ron).
 pub fn frontiers() -> &'static Frontiers {
     &DATA.frontiers
+}
+
+/// The heroes' ways (ways.ron).
+pub fn ways() -> &'static [Way] {
+    &DATA.ways.ways
+}
+
+/// A way by its key.
+pub fn way(key: &str) -> Option<&'static Way> {
+    DATA.ways.ways.iter().find(|w| w.key == key)
+}
+
+/// A hero's ways (its key in units.ron), in their order.
+pub fn ways_of(leader: &str) -> Vec<&'static Way> {
+    DATA.ways.ways.iter().filter(|w| w.leader == leader).collect()
 }
 
 /// A frontier by its key (none: the open field of the tools and the tests).
@@ -1033,9 +1109,10 @@ fn check_unlocks() -> Result<(), String> {
                 || DATA.finds.modules.iter().any(|m| &m.key == k)
                 || DATA.finds.mutations.iter().any(|m| &m.key == k)
                 || crate::model::Artifact::ALL.iter().any(|a| a.key() == k)
-                || DATA.events.iter().any(|e| &e.key == k);
+                || DATA.events.iter().any(|e| &e.key == k)
+                || DATA.defense.buildings.iter().any(|b| &b.key == k && !b.core && b.leader.is_none());
             if !known {
-                return Err(format!("unlocks.ron: \"{k}\" is no leader, module, mutation, artifact or event"));
+                return Err(format!("unlocks.ron: \"{k}\" is no leader, module, mutation, artifact, event or building"));
             }
         }
     }

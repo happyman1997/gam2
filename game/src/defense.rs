@@ -27,7 +27,7 @@ const KEEP: usize = 3;
 /// How long a corpse lies in the picture (rounds): the dead of many waves would cover the field.
 const CORPSE: u32 = 16;
 /// The waves to hold for the line to count as held (DEFENSE.md: the third boss).
-pub const HOLD: u32 = 15;
+pub const HOLD: u32 = sim::defense::HOLD;
 /// The bottom bar's height and the top bar's (the field between them answers the mouse).
 pub const BAR: i32 = 104;
 const TOP: i32 = 44;
@@ -79,6 +79,9 @@ pub struct Saved {
     /// The legacy it began with (DEFENSE.md, «Наследие»: a strain, a blueprint).
     #[serde(default)]
     pub legacy: Option<String>,
+    /// The way it went by (ways.ron).
+    #[serde(default)]
+    pub way: Option<String>,
 }
 
 pub struct Live {
@@ -131,14 +134,18 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 
 /// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
 /// another defense.
-pub const SAVE_V: u32 = 5;
+pub const SAVE_V: u32 = 6;
 
 impl Live {
-    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>, front: &str, legacy: Option<&str>) -> Live {
-        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0, front: front.to_string(), legacy: legacy.map(str::to_string) };
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>, front: &str, legacy: Option<&str>, way: Option<&str>) -> Live {
+        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0, front: front.to_string(), legacy: legacy.map(str::to_string), way: way.map(str::to_string) };
         let mut d = Defense::for_game(class, leader, seed, heat, locked, front);
         if let Some(k) = legacy {
             d.inherit(k);
+        }
+        if let Some(k) = way {
+            d.take_way(k);
         }
         d.strategy = sim::defense::Strategy::Mixed;
         Live {
@@ -197,7 +204,7 @@ impl Live {
     /// to, for the screen that waits). The long dead stay out of the picture; a growth chosen after a boss and not
     /// yet taken is offered again. `begin` puts it in the picture.
     pub fn resume(s: &Saved, done: &std::sync::atomic::AtomicU32) -> Live {
-        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front, s.legacy.as_deref());
+        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front, s.legacy.as_deref(), s.way.as_deref());
         let mut orders = s.orders.iter().peekable();
         loop {
             while let Some((_, o)) = orders.next_if(|(r, _)| *r <= l.d.bt.round) {
@@ -475,6 +482,8 @@ pub enum Act {
     Build(String, i32, i32),
     Pick(Option<usize>),
     Upgrade(usize),
+    /// A building's fork taken at II (its first or second way).
+    Fork(usize, u8),
     Restore(usize),
     Cast(String),
     Charge,
@@ -820,12 +829,23 @@ fn picked_panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, b: usize) -> 
     let def = data::building(&bl.key);
     ui.at(cv, At::BottomRight);
     let font = &a.fonts["text16"];
+    // its fork's words after its own; at I, a line over the two forks to choose from
+    let fork = d.fork_of(b);
+    let choose = !bl.ruined && bl.level == 1 && def.forks.len() == 2;
+    let mut said = t(&format!("bld.{}.l", bl.key));
+    if !fork.is_empty() {
+        said = format!("{said} {}", t(&format!("bld.{}.f.{fork}.l", bl.key)));
+    }
     // the words whole: the panel grows up by the lines past three
-    let words = font.wrap(&t(&format!("bld.{}.l", bl.key)), 290 - 32);
-    let extra = 18 * (words.len() as i32 - 3).max(0);
+    let words = font.wrap(&said, 290 - 32);
+    let extra = 18 * (words.len() as i32 - 3).max(0) + if choose { 20 } else { 0 };
     let r = Rect::new(960 - 300, crate::render::H - BAR - 178 - extra, 290, 170 + extra);
     ui::plate(ui, cv, a, cls, r);
-    let title = format!("{} {}", t(&format!("bld.{}", bl.key)), crate::screens::roman(bl.level));
+    let title = if fork.is_empty() {
+        format!("{} {}", t(&format!("bld.{}", bl.key)), crate::screens::roman(bl.level))
+    } else {
+        format!("{} {} · {}", t(&format!("bld.{}", bl.key)), crate::screens::roman(bl.level), t(&format!("bld.{}.f.{fork}", bl.key)))
+    };
     let tf_ = if a.fonts["title16"].width(&title) <= r.w - 32 { &a.fonts["title16"] } else { font };
     tf_.draw(cv, &title, r.x + 16, r.y + 12, accent(cls), Some(EDGE), Align::Left, 1.0);
     let u = &d.bt.units[bl.unit];
@@ -856,11 +876,44 @@ fn picked_panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, b: usize) -> 
         }
     }
     let by = r.y + r.h - 44;
+    // level II is one of two ways: a button each, what it does under the mouse
+    if choose {
+        let p = d.upgrade_price(b);
+        let can = d.run.money >= p && !d.over;
+        font.draw(cv, &tf("def.fork", &[("n", &p), ("cur", &cur)]), r.x + 16, by - 20, if can { MUTED } else { RED }, Some(EDGE), Align::Left, 1.0);
+        let half = (r.w - 32 - 8) / 2;
+        for (i, f) in def.forks.iter().enumerate() {
+            let fr = Rect::new(r.x + 16 + i as i32 * (half + 8), by, half, 30);
+            let (over, k) = ui.hot(&format!("d_fork{i}"), fr);
+            cv.fill(fr.x, fr.y, fr.w, fr.h, if can { [60, 40, 28, (220.0 + 30.0 * k) as u8] } else { [30, 26, 30, 200] });
+            cv.fill(fr.x, fr.y + fr.h - 2, fr.w, 2, if can { [200, 140, 70, 255] } else { [60, 54, 56, 255] });
+            let name = t(&format!("bld.{}.f.{f}", bl.key));
+            font.draw(cv, &name, fr.cx(), fr.y + 6, if !can { PALE } else if over { GOLD } else { INK }, Some(EDGE), Align::Center, 1.0);
+            if over {
+                let mut tip = vec![(name.clone(), GOLD), (t(&format!("bld.{}.f.{f}.l", bl.key)), INK)];
+                if !can {
+                    tip.push((tf("def.no_money", &[("cur", &cur)]), RED));
+                }
+                ui.tooltip(tip);
+            }
+            if can && ui.clicked(fr) {
+                act = Some(Act::Fork(b, i as u8 + 1));
+            }
+        }
+        ui.at(cv, At::Middle);
+        return act;
+    }
     let br = Rect::new(r.x + 16, by, r.w - 32, 30);
     let (label, on, a2, why) = if bl.ruined {
         let p = d.restore_price(b);
         let can = d.restorable(b) && d.run.money >= p;
-        let why = if !d.restorable(b) { t("def.no_restore") } else if d.run.money < p { tf("def.no_money", &[("cur", &cur)]) } else { String::new() };
+        let why = if !d.restorable(b) {
+            t(if d.run.way == "w_scrap" || !d.allowed(&bl.key) { "def.no_restore.way" } else { "def.no_restore" })
+        } else if d.run.money < p {
+            tf("def.no_money", &[("cur", &cur)])
+        } else {
+            String::new()
+        };
         (tf("def.restore", &[("n", &p)]), can, Act::Restore(b), why)
     } else if bl.level < MAX_LEVEL && !def.core {
         let p = d.upgrade_price(b);
@@ -1211,6 +1264,11 @@ impl crate::game::Game {
                     snd = "toggle";
                 }
             }
+            Act::Fork(b, f) => {
+                if !l.order(Order::Fork { b, f }) {
+                    snd = "toggle";
+                }
+            }
             Act::Restore(b) => {
                 if !l.order(Order::Restore { b }) {
                     snd = "toggle";
@@ -1510,6 +1568,12 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
         if let Some(k) = &e.legacy {
             let line = tf(&format!("def.end.legacy.{}", ci(cls)), &[("what", &crate::screens::unlock_name(k))]);
             ui::text(cv, a, &line, 480, y, accent(cls), Align::Center);
+            y += 22;
+        }
+        // the trials met: their ways open
+        if !e.ways.is_empty() {
+            let what: Vec<String> = e.ways.iter().map(|k| t(&format!("way.{k}"))).collect();
+            ui::text(cv, a, &tf("def.end.ways", &[("what", &what.join(", "))]), 480, y, GOLD, Align::Center);
         }
     }
     crate::screens::bottom(ui, cv, a, cls);

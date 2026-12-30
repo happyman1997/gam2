@@ -67,7 +67,7 @@ fn a_boss_holds_the_next_wave_and_the_lull_follows_it() {
 /// no wave of which has come yet.
 #[test]
 fn a_boss_holds_the_next_wave_two_waves_rounds_at_most() {
-    let mut d = to_lull(Class::Swarm, 1, 10);
+    let mut d = to_lull(Class::Swarm, 1, 30);
     assert_eq!(d.wave, BOSS_EVERY + 1, "the boss stood past its hold: one wave came over it, and no more");
     assert_eq!(d.broken, BOSS_EVERY + 1);
     let mut s = d.clone();
@@ -124,7 +124,7 @@ fn rest_mends_the_base_and_the_army_and_brings_the_broken_out() {
 
 #[test]
 fn the_building_shift_pulls_down_for_what_was_paid_and_halves_the_levels() {
-    let mut d = to_lull(Class::Foundry, 0, 9);
+    let mut d = to_lull(Class::Foundry, 0, 10);
     let b = (1..d.buildings.len()).find(|&b| !d.buildings[b].ruined).expect("a building standing");
     assert!(!d.can_demolish(b), "no pulling down without the building shift");
     let up = d.upgrade_price(b);
@@ -158,7 +158,7 @@ fn the_night_trader_brings_a_full_cart() {
 
 #[test]
 fn the_scouting_turns_the_next_faction_its_sky_and_its_pay() {
-    let mut d = to_lull(Class::Foundry, 2, 1);
+    let mut d = to_lull(Class::Foundry, 2, 2);
     assert_eq!(d.wave, BOSS_EVERY, "no wave came over the boss: the next is the planned act's first");
     let planned = d.coming().faction;
     let last = d.run.acts[0].clone();
