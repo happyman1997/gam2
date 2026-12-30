@@ -323,7 +323,7 @@ pub enum Trait {
     /// Mends 2 a round (the Devourer who ate Mechanics).
     Regen,
     // ---- the swarm's mutations by its leader (CONCEPT.md, «Рой — масса и мутации»); a habit's level is its copies
-    // on the body (`Template::level`): each level a new trick, not a bigger number (what each does is in battle.rs)
+    // on the body (`Template::level`): each level a new trick, not a bigger number (what each does is in battle/)
     /// Скороспелки (the Mother's): her larvae pupate a round sooner (two at the second level).
     Ripen,
     /// Наследие (the Mother's): the side's larvae are born with the swarm's habits; at the second level its whole body,
@@ -535,9 +535,9 @@ pub enum Trait {
     /// Медвежий капкан (on the leader): the first enemy to come beside one of its army is caught — held 3 rounds,
     /// stunned once.
     Trap,
-    /// An artifact awoken: what it changes is in battle.rs (and `run::Artifact::apply`).
+    /// An artifact awoken: what it changes is in battle/ (and `run::Artifact::apply`).
     Awake { a: Artifact },
-    /// Two artifacts of a hidden pair together: their third effect (battle.rs).
+    /// Two artifacts of a hidden pair together: their third effect (battle/).
     Bond { p: Pair },
     // ---- the leaders' paths (growth.ron: two paths of three steps each; the third — the path's summit)
     /// Ярость машины (the Colossus): below half his health his quake comes every 2 rounds and a cell wider.
