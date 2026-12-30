@@ -1,0 +1,21 @@
+{
+ "menu": [
+  "music/menu_0.ogg"
+ ],
+ "foundry": [
+  "music/foundry_0.ogg",
+  "music/foundry_1.ogg",
+  "music/foundry_2.ogg"
+ ],
+ "swarm": [
+  "music/swarm_0.ogg",
+  "music/swarm_1.ogg",
+  "music/swarm_2.ogg"
+ ],
+ "boss": [
+  "music/boss_0.ogg"
+ ],
+ "lull": [
+  "music/lull_0.ogg"
+ ]
+}

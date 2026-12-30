@@ -640,7 +640,20 @@ pub fn defense(demo: Demo, dir: &str) {
             }
         }
         g.demo.view.paused = true;
+        // the hero's trials under the top bar: no way of his open yet
+        let ways = std::mem::take(&mut g.profile.ways);
         def_snap(&mut g, dir, &format!("80_def_{tag}_battle"), (48, 490), None);
+        def_snap(&mut g, dir, &format!("80b_def_{tag}_trial"), (60, 56), None);
+        // the first defense's lessons: the buildings at the bottom, the hero's trials, the army (its target framed)
+        // (the Father casts nothing: his army's lesson never comes)
+        let lessons = [(crate::game::hint::BUILD, "build"), (crate::game::hint::TRIALS, "trials"), (crate::game::hint::ARMY, "army")];
+        for (h, name) in lessons.into_iter().filter(|&(h, _)| h != crate::game::hint::ARMY || cls == Class::Swarm) {
+            g.overlays.push(crate::game::Overlay::Hint(h));
+            g.ui.opened = g.ui.t - 1.0;
+            def_snap(&mut g, dir, &format!("80c_def_{tag}_lesson_{name}"), (900, 30), None);
+            g.overlays.clear();
+        }
+        g.profile.ways = ways;
         // a building being placed by the core
         let l = g.live.as_deref_mut().unwrap();
         let key = l.d.buildable().into_iter().find(|b| !b.core && !b.mine && b.leader.is_none()).map(|b| b.key.clone()).unwrap();

@@ -98,7 +98,7 @@ fn the_rubble_of_a_fallen_wall_stands_three_rounds() {
 
 #[test]
 fn the_flow_line_casts_fast_and_cheap_the_slipway_casts_a_rank_up() {
-    // two golems queued: the foundry casts the first, the slipway the second
+    // two golems queued: the slipway casts the first, the foundry the second
     let cast = |f: u8| {
         let mut d = quiet(Class::Foundry, 1, 9);
         d.run.lead_bonus += 10;
@@ -122,6 +122,22 @@ fn the_flow_line_casts_fast_and_cheap_the_slipway_casts_a_rank_up() {
     let (slow, _, _, seasoned) = cast(1);
     assert_eq!(seasoned, 1, "the slipway casts a rank up");
     assert!(slow > fast, "and slower: {slow} against {fast}");
+    // one golem queued goes to the slipway, not to the foundry free beside it
+    let mut d = quiet(Class::Foundry, 1, 9);
+    forked(&mut d, "stapel", 1);
+    let army = d.run.army.len();
+    assert!(d.order(Order::Cast { key: "mekhanik".into() }));
+    for _ in 0..200 {
+        if d.run.army.len() > army {
+            break;
+        }
+        d.step();
+    }
+    assert!(d.run.army.len() > army && d.run.army[army].t.has(Trait::Seasoned), "the slipway took it");
+    // the Father's bot builds no slipway: his foundry casts nothing
+    let mut d = Defense::new(Class::Foundry, 0, 13);
+    d.play_bot(12, 900);
+    assert!(!d.buildings.iter().any(|b| b.key == "stapel"), "a slipway for the Father");
 }
 
 #[test]
@@ -403,4 +419,33 @@ fn the_trials_count_what_the_defense_did() {
     assert_eq!(d.trial(dome), (0, 1), "no spire built");
     d.broken = HOLD;
     assert_eq!(d.trial(dome), (0, 1), "held, but no spire built");
+}
+
+#[test]
+fn the_reforge_forges_the_lowest_module_of_the_army_wherever_its_golem_stands() {
+    let mut d = quiet(Class::Foundry, 1, 51);
+    let b = forked(&mut d, "sklad", 2);
+    // a module to forge, on the first of the army, wherever it stands; the yard's scrap enough for two levels and a half
+    d.run.army[0].mods.push("remont".into());
+    let paid = d.stats.income[Src::Loot as usize];
+    d.buildings[b].forged = 25.0;
+    d.step();
+    assert_eq!(d.run.raised, 2, "two levels forged");
+    assert!((d.buildings[b].forged - 5.0).abs() < 0.01, "the rest kept: {}", d.buildings[b].forged);
+    assert_eq!(d.stats.income[Src::Loot as usize], paid, "forged, not paid");
+    // nothing left to forge: the scrap is paid
+    for m in &mut d.run.army {
+        for j in 0..m.mods.len() {
+            while m.level(j) < 3 {
+                let lv = m.level(j) + 1;
+                while m.levels.len() < m.mods.len() {
+                    m.levels.push(1);
+                }
+                m.levels[j] = lv;
+            }
+        }
+    }
+    d.buildings[b].forged = 12.0;
+    d.step();
+    assert!(d.stats.income[Src::Loot as usize] > paid, "paid when nothing is left to forge");
 }

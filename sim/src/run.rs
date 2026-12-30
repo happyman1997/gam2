@@ -502,6 +502,9 @@ pub struct Run {
     /// Уклад (ways.ron): the hero's way the defense began with (empty — none).
     #[serde(default)]
     pub way: String,
+    /// The module levels raised — whetted, found again, melted into (Сырой прототип's trial).
+    #[serde(default)]
+    pub raised: u32,
     /// The Father's foundry awake (Литейня проснулась; Последний из рода, the Colossus fallen): it casts, and leads as
     /// the others' does.
     #[serde(default)]
@@ -571,6 +574,7 @@ impl Run {
             growth: vec![],
             way: String::new(),
             forge_awake: false,
+            raised: 0,
             memory: vec![],
             diet: vec![],
             artifacts: vec![],
@@ -1005,6 +1009,7 @@ impl Run {
         let Some(j) = (0..m.mods.len()).filter(|&j| m.level(j) < MAX_LEVEL).min_by_key(|&j| m.level(j)) else { return false };
         let lv = m.level(j) + 1;
         m.set_level(j, lv);
+        self.raised += 1;
         true
     }
 
@@ -1034,6 +1039,7 @@ impl Run {
                 let j = m.mods.iter().position(|x| x == k).unwrap();
                 let lv = m.level(j) + 1;
                 m.set_level(j, lv);
+                self.raised += 1;
                 true
             }
             (Find::Module(k), Some(Target::Member(i))) if *i < self.army.len() && self.fits(*i, k) => {
@@ -1095,6 +1101,7 @@ impl Run {
         self.money -= MELT;
         let lv = self.army[to].level(k) + 1;
         self.army[to].set_level(k, lv);
+        self.raised += 1;
         self.army[from].take_off(j);
         true
     }

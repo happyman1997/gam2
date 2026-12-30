@@ -17,8 +17,10 @@ use std::path::PathBuf;
 /// The player's settings, kept between games (settings.json in the game's folder of the user's data).
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
-    /// 0..=10: the whole game's; the battle's sounds and the interface's under it, each 0..=10 of the whole.
+    /// 0..=10: the whole game's; the music, the battle's sounds and the interface's under it, each 0..=10 of the whole.
     pub volume: u8,
+    #[serde(default = "music_default")]
+    pub music_vol: u8,
     #[serde(default = "full")]
     pub battle_vol: u8,
     #[serde(default = "full")]
@@ -46,6 +48,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             volume: 8,
+            music_vol: MUSIC_DEFAULT,
             battle_vol: 10,
             ui_vol: 10,
             lang: base_lang(),
@@ -73,6 +76,13 @@ fn yes() -> bool {
     true
 }
 
+/// The music a little under the battle at first: it plays under it all the time.
+const MUSIC_DEFAULT: u8 = 7;
+
+fn music_default() -> u8 {
+    MUSIC_DEFAULT
+}
+
 fn full() -> u8 {
     10
 }
@@ -81,8 +91,39 @@ fn base_lang() -> String {
     crate::text::BASE.into()
 }
 
-/// The screens with a first-time hint: the leaders, the fork, a battle, the spoils, the trader, the camp, the defense.
-pub const HINTS: u8 = 7;
+/// The first-time hints, a bit each in `Settings::hints_seen`: the leaders' screen, the run's (the fork, a battle, the
+/// spoils, the trader, the camp), then the defense's lessons — they come up one at a time as what each tells of first
+/// happens, so that the first defense teaches itself.
+pub mod hint {
+    pub const LEADERS: u8 = 0;
+    pub const FORK: u8 = 1;
+    pub const BATTLE: u8 = 2;
+    pub const SPOILS: u8 = 3;
+    pub const SHOP: u8 = 4;
+    pub const CAMP: u8 = 5;
+    /// The core and the waves; the buildings at the bottom (right after it).
+    pub const DEFENSE: u8 = 6;
+    pub const BUILD: u8 = 7;
+    /// The first wave's account.
+    pub const BROKEN: u8 = 8;
+    /// Money enough for a level.
+    pub const UPGRADE: u8 = 9;
+    /// A building in ruins.
+    pub const RUIN: u8 = 10;
+    /// The Foundry's casting (a golem can be cast), the swarm's limit (full).
+    pub const ARMY: u8 = 11;
+    /// The charge and the call, once a wave is broken and the charge is ready.
+    pub const CHARGE: u8 = 12;
+    pub const TRADER: u8 = 13;
+    pub const GROWTH: u8 = 14;
+    pub const LULL: u8 = 15;
+    /// The hero's trials, a way of his still shut.
+    pub const TRIALS: u8 = 16;
+}
+pub const HINTS: u8 = 17;
+
+/// Seconds between two of the defense's lessons that wait (all but the first two and those about a panel just open).
+pub const LESSON_GAP: f32 = 20.0;
 
 impl Settings {
     /// The camera's level now: 0 — the whole field (the camera off), 1..=4 — how close it may come.
@@ -357,6 +398,8 @@ pub struct Game {
     pub settings: Settings,
     /// How dark the picture is (a dip between screens), and the screen to go to at the bottom of the dip.
     pub(crate) fade: f32,
+    /// When the last first-time hint was put away (the interface's clock): the defense's next lesson waits.
+    pub hint_shut: f32,
     pub(crate) next: Option<Screen>,
     pub quit: bool,
     /// The window should go full screen (true) or windowed (false).
@@ -464,6 +507,7 @@ impl Game {
             run: None,
             settings,
             fade: 1.0,
+            hint_shut: f32::MIN,
             next: None,
             quit: false,
             want_fullscreen: None,
@@ -505,7 +549,7 @@ impl Game {
         #[cfg(feature = "audio")]
         if let Some(a) = &mut self.demo.audio {
             let s = &self.settings;
-            a.set_volume(s.volume as f32 / 10.0, s.battle_vol as f32 / 10.0, s.ui_vol as f32 / 10.0);
+            a.set_volume(s.volume as f32 / 10.0, s.music_vol as f32 / 10.0, s.battle_vol as f32 / 10.0, s.ui_vol as f32 / 10.0);
         }
     }
 
@@ -956,8 +1000,42 @@ impl Game {
 
     // ---------------------------------------------------------------- the frame
 
-    /// The battle's ticks (24 a second; only while a battle is on and not paused under an overlay).
+    /// The music the screen wants (`audio::MOODS`): the defense's own class's, a boss's while one stands on the field,
+    /// the lull's; the end's silence under its sting; the menus' everywhere else.
+    pub fn mood(&self) -> Option<&'static str> {
+        match &self.screen {
+            Screen::End { .. } => None,
+            Screen::Defense => {
+                let Some(l) = self.live.as_deref() else { return Some("menu") };
+                if l.panel == crate::defense::Panel::Lull || l.d.lull.is_some() {
+                    Some("lull")
+                } else if l.d.boss_standing() {
+                    Some("boss")
+                } else {
+                    Some(match l.class() {
+                        Class::Foundry => "foundry",
+                        Class::Swarm => "swarm",
+                    })
+                }
+            }
+            Screen::Battle { .. } => Some(match self.class() {
+                Class::Foundry => "foundry",
+                Class::Swarm => "swarm",
+            }),
+            _ => Some("menu"),
+        }
+    }
+
+    /// The battle's ticks (24 a second; only while a battle is on and not paused under an overlay); the music kept to
+    /// the screen.
     pub fn tick(&mut self) {
+        #[cfg(feature = "audio")]
+        {
+            let mood = self.mood();
+            if let Some(a) = &mut self.demo.audio {
+                a.music(mood);
+            }
+        }
         // a defense taken up again: in the picture once it has been fought over, stopped for the player to look
         if let Some(r) = &self.resuming {
             if let Ok(mut l) = r.got.try_recv() {
@@ -1093,20 +1171,52 @@ impl Game {
         }
         self.settings.hints_seen |= 1 << h;
         self.settings.save();
+        self.hint_shut = self.ui.t;
     }
 
-    /// The first-time hint the screen has, if it has one (and the battle's only while it plays).
+    /// The first-time hint the screen has, if it has one; the defense's — the first lesson not yet read whose moment
+    /// has come.
     pub fn hint_here(&self) -> Option<u8> {
         match self.screen {
-            Screen::Leaders { .. } => Some(0),
-            Screen::Fork => Some(1),
-            Screen::Battle { .. } => Some(2),
-            Screen::Rewards { pick: None, .. } => Some(3),
-            Screen::Shop(_) => Some(4),
-            Screen::Camp { .. } => Some(5),
-            Screen::Defense => Some(6),
+            Screen::Leaders { .. } => Some(hint::LEADERS),
+            Screen::Fork => Some(hint::FORK),
+            Screen::Battle { .. } => Some(hint::BATTLE),
+            Screen::Rewards { pick: None, .. } => Some(hint::SPOILS),
+            Screen::Shop(_) => Some(hint::SHOP),
+            Screen::Camp { .. } => Some(hint::CAMP),
+            Screen::Defense => self.lesson(),
             _ => None,
         }
+    }
+
+    /// The defense's lesson due now: the first two at once, those about a panel just open while it is, the rest each
+    /// as its moment comes and `LESSON_GAP` after the last one read.
+    fn lesson(&self) -> Option<u8> {
+        use crate::defense::Panel;
+        let l = self.live.as_deref()?;
+        let d = &l.d;
+        let seen = |h: u8| self.settings.hints_seen & (1 << h) != 0;
+        let rested = self.ui.t - self.hint_shut >= LESSON_GAP;
+        let fought = l.shown_broken >= 1 && l.panel == Panel::None;
+        let army = match l.class() {
+            sim::run::Class::Foundry => sim::defense::CASTABLE.iter().any(|k| d.can_cast(k)),
+            sim::run::Class::Swarm => d.bt.points_of(0) >= d.run.limit(),
+        };
+        let shut_way = sim::data::ways_of(d.leader()).iter().any(|w| !self.profile.way_open(&w.key));
+        let lessons = [
+            (hint::DEFENSE, true),
+            (hint::BUILD, true),
+            (hint::LULL, l.panel == Panel::Lull),
+            (hint::GROWTH, l.panel == Panel::Growth),
+            (hint::TRADER, d.shop.is_some() && l.panel == Panel::None),
+            (hint::BROKEN, l.told.is_some() && l.panel == Panel::None),
+            (hint::RUIN, rested && l.panel == Panel::None && d.buildings.iter().any(|b| b.ruined)),
+            (hint::UPGRADE, rested && fought && (0..d.buildings.len()).any(|b| !d.buildings[b].ruined && d.buildings[b].level < sim::defense::MAX_LEVEL && d.run.money >= d.upgrade_price(b))),
+            (hint::ARMY, rested && fought && army),
+            (hint::CHARGE, rested && fought && d.can_charge()),
+            (hint::TRIALS, rested && l.shown_broken >= 2 && l.panel == Panel::None && shut_way),
+        ];
+        lessons.into_iter().find(|&(h, now)| now && !seen(h)).map(|(h, _)| h)
     }
 
     /// A roster opened to look at: its title, its rows, the one picked first.

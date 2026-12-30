@@ -1146,7 +1146,7 @@ impl Game {
                 Overlay::Inspect => inspect.as_ref().and_then(|(title, items)| roster(ui, cv, a, cls, title, items, army_at.0, army_at.1, army_at.2, None)),
                 Overlay::Confirm(q) => confirm(ui, cv, a, cls, q),
                 Overlay::Help => help(ui, cv, a, cls, help_tab),
-                Overlay::Hint(h) => hint(ui, cv, a, cls, h),
+                Overlay::Hint(h) => hint(ui, cv, a, cls, h, self.live.as_deref()),
                 Overlay::About => about(ui, cv, a, cls),
                 Overlay::Unlocks => unlocks(ui, cv, a, cls, &self.profile),
             };
@@ -1585,7 +1585,8 @@ impl Game {
                 let s = &mut self.settings;
                 let v = match which {
                     0 => &mut s.volume,
-                    1 => &mut s.battle_vol,
+                    1 => &mut s.music_vol,
+                    2 => &mut s.battle_vol,
                     _ => &mut s.ui_vol,
                 };
                 *v = (*v as i32 + d).clamp(0, 10) as u8;
@@ -2046,23 +2047,38 @@ fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chos
             text(cv, a, &l, panel.x + 14, y, goal.1, Align::Left);
             y += 18;
         }
-        // the hero's ways: none, the first, the second — a shut one's trial under the mouse
+        // the hero's ways by name: none, the first, the second — a shut one's trial under the mouse; a row too narrow
+        // for them goes on in another
         let ways = sim::data::ways_of(cls.leader_keys()[leader]);
         let way = way.filter(|k| profile.way_open(k) && ways.iter().any(|w| w.key == *k));
-        let wy = top - 12 - 22;
+        let chips: Vec<(Option<&sim::data::Way>, String)> =
+            std::iter::once((None, t("map.way.free"))).chain(ways.iter().map(|w| (Some(*w), t(&format!("way.{}", w.key))))).collect();
+        let right = panel.x + panel.w - 14;
+        let mut at = vec![];
+        let (mut x, mut row) = (panel.x + 14, 0);
+        for (w, name) in &chips {
+            let lock = if w.is_some_and(|w| !profile.way_open(&w.key)) { 20 } else { 0 };
+            let cw = a.fonts["text16"].width(name) + 16 + lock;
+            if x + cw > right && x > panel.x + 14 {
+                (x, row) = (panel.x + 14, row + 1);
+            }
+            at.push((x, row, cw));
+            x += cw + 6;
+        }
+        let wy = top - 12 - 22 - 28 * row;
         cv.fill(panel.x + 14, wy - 6, panel.w - 28, 1, [120, 96, 70, 200]);
-        let mut x = panel.x + 14;
-        for (i, w) in std::iter::once(None).chain(ways.iter().map(Some)).enumerate() {
-            let label = if i == 0 { "—".to_string() } else { roman(i as u8) };
-            let r = Rect::new(x, wy, 30, 22);
+        for (i, ((w, name), (x, row, cw))) in chips.iter().zip(at).enumerate() {
+            let r = Rect::new(x, wy + 28 * row, cw, 22);
             let open = w.is_none_or(|w| profile.way_open(&w.key));
             let on = way == w.map(|w| w.key.as_str());
             cv.fill(r.x, r.y, r.w, r.h, if open { [30, 24, 30, 220] } else { [14, 12, 16, 200] });
-            if open {
-                a.fonts["text16"].draw(cv, &label, r.cx(), r.y + 3, if on { INK } else { PALE }, Some(EDGE), Align::Center, 1.0);
+            let tx = if open {
+                r.x + 8
             } else {
-                ui.icon(cv, a, "glyph/прикован", r.cx() - 8, r.y + 3, 1, 0.8);
-            }
+                ui.icon(cv, a, "glyph/прикован", r.x + 5, r.y + 3, 1, 0.8);
+                r.x + 26
+            };
+            a.fonts["text16"].draw(cv, name, tx, r.y + 3, if on { GOLD } else if open { PALE } else { MUTED }, Some(EDGE), Align::Left, 1.0);
             if on {
                 frame_px(cv, r, lit);
             }
@@ -2086,13 +2102,7 @@ fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chos
                     }
                 }
             }
-            x += r.w + 6;
         }
-        let name = match way {
-            Some(k) => t(&format!("way.{k}")),
-            None => t("map.way.none"),
-        };
-        text(cv, a, &tf("map.way", &[("w", &name)]), x + 4, wy + 3, if way.is_some() { GOLD } else { PALE }, Align::Left);
         let top = wy;
         // the leader's legacies, one to take (none at first)
         let mine = profile.legacies(cls, leader);
@@ -3900,21 +3910,50 @@ fn help(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, tab: usize) -> Opti
 }
 
 /// A first-time hint about the screen: what it is and what to do on it, «Понятно» (Enter, Esc) and it is gone for good.
-fn hint(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, h: u8) -> Option<Act> {
-    let r = Rect::new(250, 330 + ui.rise_from(ui.opened, 0), 460, 170);
-    plate(ui, cv, a, cls, r);
-    heading(cv, a, &t(&format!("hint.{h}.title")), r.cx(), r.y + 12, 16, cols(cls), Align::Center);
+/// A first-time hint: its plate out of the way of what it tells of, that part of the screen framed (at its edge of
+/// the window), in the class's own words where it has them.
+fn hint(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, h: u8, live: Option<&crate::defense::Live>) -> Option<Act> {
+    let c = ci(cls);
     let font = &a.fonts["text16"];
+    let lines = font.wrap(&t_of(&format!("hint.{h}"), c), 420);
+    let (top, aim) = hint_spot(h, cls, live);
+    if let Some((at, f)) = aim {
+        ui.at(cv, at);
+        let k = (ui.t * 4.0).sin() * 0.5 + 0.5;
+        let glow = [255, (190.0 + 50.0 * k) as u8, (90.0 + 80.0 * k) as u8];
+        frame_px(cv, f, glow);
+        frame_px(cv, Rect::new(f.x - 2, f.y - 2, f.w + 4, f.h + 4), glow);
+        ui.at(cv, At::Middle);
+    }
+    let r = Rect::new(250, top + ui.rise_from(ui.opened, 0), 460, 42 + 19 * lines.len() as i32 + 52);
+    plate(ui, cv, a, cls, r);
+    heading(cv, a, &t_of(&format!("hint.{h}.title"), c), r.cx(), r.y + 12, 16, cols(cls), Align::Center);
     let mut y = r.y + 42;
-    for l in font.wrap(&t(&format!("hint.{h}")), r.w - 40) {
-        if y + 18 > r.y + r.h - 44 {
-            break;
-        }
+    for l in lines {
         font.draw(cv, &l, r.x + 20, y, INK, Some(EDGE), Align::Left, 1.0);
         y += 19;
     }
-    let done = ui.minor(cv, a, cls, "hintok", r.cx() - 80, r.y + r.h - 42, &t("hint.ok"), true) || ui.key(Key::Enter);
+    let done = ui.minor(cv, a, cls, "hintok", r.cx() - 80, r.y + r.h - 44, &t("hint.ok"), true) || ui.key(Key::Enter);
     done.then_some(Act::HintDone(h))
+}
+
+/// Where a hint's plate stands (its top) and what of the screen it points at: the defense's lessons over the field,
+/// clear of the bar, the buttons and the trials they tell of; the rest over the lower half.
+fn hint_spot(h: u8, cls: Class, live: Option<&crate::defense::Live>) -> (i32, Option<(At, Rect)>) {
+    use crate::defense::BAR;
+    use crate::game::hint as k;
+    let y0 = crate::render::H - BAR;
+    // the bottom bar's cards, 60 apart from 10; the Foundry's casting after them
+    let cards = live.map_or(0, |l| l.d.buildable().len() as i32);
+    match h {
+        k::BUILD => (140, Some((At::BottomLeft, Rect::new(4, y0 + 4, 12 + 60 * cards, BAR - 8)))),
+        k::ARMY if cls == Class::Foundry => (140, Some((At::BottomLeft, Rect::new(14 + 60 * cards, y0 + 2, 230, BAR - 4)))),
+        k::CHARGE => (140, Some((At::BottomRight, Rect::new(780, y0 + 4, 174, 68)))),
+        k::TRADER => (140, Some((At::BottomRight, Rect::new(780, y0 + 68, 174, 36)))),
+        k::TRIALS => (140, Some((At::TopLeft, Rect::new(4, 45, 264, 58)))),
+        k::DEFENSE | k::BROKEN | k::UPGRADE | k::RUIN | k::ARMY => (140, None),
+        _ => (330, None),
+    }
 }
 
 /// «Are you sure?»: what will happen, yes or no (Enter — yes, Esc — no).
@@ -3971,8 +4010,9 @@ fn settings(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, s: &crate::game
     let lx = r.x + 36;
     let cx = r.x + 300;
     let mut y = r.y + 64;
-    // the loudness: the whole game's, the battle's and the interface's under it — ten notches each, arrows either side
-    let sliders = [("settings.volume", s.volume), ("settings.vol.battle", s.battle_vol), ("settings.vol.ui", s.ui_vol)];
+    // the loudness: the whole game's, the music's, the battle's and the interface's under it — ten notches each,
+    // arrows either side
+    let sliders = [("settings.volume", s.volume), ("settings.vol.music", s.music_vol), ("settings.vol.battle", s.battle_vol), ("settings.vol.ui", s.ui_vol)];
     for (i, (k, v)) in sliders.into_iter().enumerate() {
         text(cv, a, &t(k), lx, y + 2, INK, Align::Left);
         if arrow(ui, cv, a, &format!("vol{i}-"), cx - 30, y, true) {
@@ -3993,9 +4033,9 @@ fn settings(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, s: &crate::game
         if arrow(ui, cv, a, &format!("vol{i}+"), cx + 124, y, false) {
             act = Some(Act::Volume(i as u8, 1));
         }
-        y += 34;
+        y += 32;
     }
-    y += 10;
+    y += 6;
     let on_off = |b: bool| if b { t("settings.on") } else { t("settings.off") };
     let lang = crate::text::langs().into_iter().find(|(c, _)| *c == s.lang).map_or_else(|| t("lang.name"), |(_, n)| n);
     let rows: [(&str, String, Act); 6] = [
@@ -4019,7 +4059,7 @@ fn settings(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, s: &crate::game
             ui.sound("toggle");
             act = Some(a2);
         }
-        y += 38;
+        y += 34;
     }
     let done = match cls {
         Class::Foundry => ui.tag(cv, a, "done", r.cx() - 60, r.y + r.h - 58, &t("settings.done"), "brass", true),

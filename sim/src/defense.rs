@@ -473,8 +473,6 @@ pub struct Deeds {
     /// The damage the walls took, and each wall's health as last seen (by its body).
     pub wall_damage: u32,
     wall_seen: Vec<i32>,
-    /// The most modules of the third level the army had at once.
-    pub top_modules: u32,
     /// The Devourer at his third stage once.
     pub third: bool,
     /// Psi spires built, lost; the waves of Купол's trial broken with one built and none lost.
@@ -1774,7 +1772,7 @@ impl Defense {
             Deed::LeaderKills => (self.deeds.leader_kills, w.n),
             Deed::LeaderStreak => (self.deeds.best_streak.max(self.deeds.streak), w.n),
             Deed::BuildingKills => (t.building_kills, w.n),
-            Deed::TopModules => (self.deeds.top_modules, w.n),
+            Deed::Raised => (self.run.raised, w.n),
             // (the buildings lost; held — or as many as needed are not enough)
             Deed::LostHeld => (if held { self.stats.lost_buildings } else { self.stats.lost_buildings.min(w.n.saturating_sub(1)) }, w.n),
             Deed::WallDamage => (self.deeds.wall_damage, w.n),
@@ -2532,9 +2530,15 @@ impl Defense {
         }
         match self.run.class {
             Class::Foundry => {
-                for b in 0..self.buildings.len() {
+                // the slipways take the queue first, the forked ones before the plain, the foundry last: a golem went to
+                // the foundry while it was free, and a slipway's fork (a rank up, the fast and cheap casting) did
+                // next to nothing — the bot's results with either were the same to the tenth
+                let mut lines: Vec<usize> = (1..self.buildings.len()).filter(|&b| self.buildings[b].key == "stapel").collect();
+                lines.sort_by_key(|&b| (self.buildings[b].fork == 0, b));
+                lines.push(0);
+                for b in lines {
                     let bl = &self.buildings[b];
-                    if bl.ruined || !(b == 0 || bl.key == "stapel") || !self.bt.units[bl.unit].present() {
+                    if bl.ruined || !self.bt.units[bl.unit].present() {
                         continue;
                     }
                     let u = bl.unit;
@@ -2632,6 +2636,9 @@ impl Defense {
 
     /// The buildings' deeds before the round: their own, for their neighbours, and under a blow (an enemy beside).
     fn deeds(&mut self) {
+        // every body on the field counted first: one put there past the wave (a test's, a new mechanic's) is a corpse
+        // for the stomach and the scrap yard too, not past the end of `loot`
+        self.track();
         for u in &mut self.bt.units {
             u.aura = 0;
         }
@@ -2742,7 +2749,9 @@ impl Defense {
                 // the scrap yard: takes the trophies off the corpses within 4 and a cell a level — 3 a level a round,
                 // half again a level; its neighbours mended from scrap
                 // Сортировка: the corpses in iron and plate pay twice, the rest nothing; Перековка: the scrap is not paid
-                // but forged — every `FORGE` of its metal a module of a golem beside it a level up
+                // but forged — every `FORGE` of its metal the lowest module of the army's golems a level up (only a
+                // golem beside the yard, it forged next to never: they stand at the front — 10 % fewer waves than
+                // sorting with every leader)
                 "sklad" => {
                     for &k in &builds {
                         self.bt.mend(u, k, 2 * lv * times);
@@ -2752,13 +2761,14 @@ impl Defense {
                     if self.forked(b, "perekovka") {
                         self.buildings[b].forged += paid;
                         while self.buildings[b].forged >= FORGE {
-                            let at = golems.iter().filter_map(|&k| self.member_of[k]).find(|&m| self.run.whets(m));
+                            let lowest = |r: &Run, m: usize| (0..r.army[m].mods.len()).map(|j| r.army[m].level(j)).min().unwrap_or(u8::MAX);
+                            let at = (0..self.run.army.len()).filter(|&m| self.run.whets(m)).min_by_key(|&m| (lowest(&self.run, m), m));
                             let Some(m) = at else { break };
                             self.run.whet(m);
                             self.buildings[b].forged -= FORGE;
                             self.refit_all();
                         }
-                        // nothing to forge beside it: the scrap is paid after all
+                        // nothing left to forge: the scrap is paid after all
                         if self.buildings[b].forged >= FORGE {
                             let f = std::mem::take(&mut self.buildings[b].forged);
                             self.pay(f, Src::Loot);
@@ -3327,8 +3337,6 @@ impl Defense {
         }
         self.deeds.fell = false;
         self.deeds.best_streak = self.deeds.best_streak.max(self.deeds.streak);
-        let top = self.run.army.iter().map(|m| (0..m.mods.len()).filter(|&j| m.level(j) >= crate::run::MAX_LEVEL).count() as u32).sum::<u32>();
-        self.deeds.top_modules = self.deeds.top_modules.max(top);
         if data::way("w_dome").is_some_and(|w| self.broken == w.n.max(1)) && self.deeds.spires > 0 && self.deeds.spires_lost == 0 {
             self.deeds.dome = true;
         }
@@ -3799,7 +3807,9 @@ impl Defense {
                     1
                 }
             };
-            if n > standing(k) && self.allowed(k) && (!data::building(k).mine || self.spot(k).is_some() || (chain && !self.free_veins().is_empty())) {
+            // (no slipway for a foundry that does not cast: the Father's)
+            let casts = k != "stapel" || !data::defense().no_cast.iter().any(|l| l == self.leader()) || self.run.forge_awake;
+            if n > standing(k) && casts && self.allowed(k) && (!data::building(k).mine || self.spot(k).is_some() || (chain && !self.free_veins().is_empty())) {
                 (key, partner) = (k, p);
                 break;
             }

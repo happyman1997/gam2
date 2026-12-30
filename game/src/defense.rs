@@ -557,6 +557,39 @@ fn resuming(cv: &mut Image, a: &Assets, r: &crate::game::Resuming) {
     cv.fill(bar.x, bar.y, bar.w * p as i32 / 100, bar.h, [196, 150, 82, 255]);
 }
 
+/// The hero's trials not yet passed (`open` — the ways the profile has), under the top bar on the left: the way each
+/// opens and how far its deed is done this defense; under the mouse, the deed in words and what the way gives.
+fn trials(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, open: &[String]) {
+    ui.at(cv, At::TopLeft);
+    let d = &l.d;
+    let mut y = TOP + 8;
+    for w in data::ways_of(d.leader()) {
+        if open.contains(&w.key) {
+            continue;
+        }
+        let (have, need) = d.trial(w);
+        let met = have >= need;
+        let name = t(&format!("way.{}", w.key));
+        let s = if met { tf("def.trial.met", &[("w", &name)]) } else { tf("def.trial", &[("w", &name), ("n", &have.min(need)), ("all", &need)]) };
+        let tw = a.fonts["text16"].width(&s);
+        let r = Rect::new(8, y - 3, tw + 16, 24);
+        let (hot, _) = ui.hot(&format!("d_trial_{}", w.key), r);
+        cv.fill(r.x, r.y, r.w, r.h, [20, 16, 20, if hot { 230 } else { 170 }]);
+        ui::text(cv, a, &s, r.x + 8, y, if met { GOLD } else { MUTED }, Align::Left);
+        if hot {
+            let trial = tf(&format!("way.{}.trial", w.key), &[("n", &w.n)]);
+            ui.tooltip(vec![
+                (name.clone(), GOLD),
+                (tf("map.way.trial.now", &[("t", &trial)]), INK),
+                (t(&format!("way.{}.l", w.key)), MUTED),
+                (t(if met { "def.trial.tip.met" } else { "def.trial.tip" }), MUTED),
+            ]);
+        }
+        y += 28;
+    }
+    ui.at(cv, At::Top);
+}
+
 fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, speed: u32) -> Option<Act> {
     let cls = l.class();
     ui.at(cv, At::TopLeft);
@@ -624,7 +657,7 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, spee
     match cls {
         Class::Foundry => {
             let all = data::defense().power - if d.run.burdened(sim::run::Burden::Lean) { 2 } else { 0 };
-            let gen: i32 = d.buildings.iter().filter(|b| !b.ruined && data::building(&b.key).power < 0).map(|b| -data::building(&b.key).power).sum();
+            let gen: i32 = d.buildings.iter().filter(|b| !b.ruined && d.power_of(&b.key) < 0).map(|b| -d.power_of(&b.key)).sum();
             holds.push((tf("def.power", &[("n", &d.power_free()), ("all", &(all + gen))]), t("def.power.tip"), d.power_free() <= 0));
             holds.push((tf("bar.lead", &[("n", &d.run.lead_used()), ("all", &d.run.lead_cap())]), t("bar.lead.tip"), d.run.lead_used() >= d.run.lead_cap()));
         }
@@ -1122,6 +1155,9 @@ impl crate::game::Game {
         let mut act = top(ui, cv, a, l, paused, speed);
         let now = ui.t;
         ui.at(cv, At::Top);
+        if l.panel != Panel::Lull {
+            trials(ui, cv, a, l, &self.profile.ways);
+        }
         told(cv, a, l, now);
         let mut thumbs = std::mem::take(&mut self.thumbs);
         if l.panel != Panel::Lull {
@@ -1231,7 +1267,10 @@ impl crate::game::Game {
             self.defense_act(x);
         }
         self.camera_keys();
-        self.ui.keys.clear();
+        // the keys are the screen's only when nothing is over it (Enter puts a hint over it away)
+        if !self.ui.blocked {
+            self.ui.keys.clear();
+        }
     }
 
     pub(crate) fn defense_act(&mut self, x: Act) {

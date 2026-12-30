@@ -13,7 +13,7 @@
         // ---- Изобретатель: Всё под током — Сеть на всю базу, генераторы дают вдвое меньше; Сырой прототип — Прототип,
         // лидерство на одного меньше
         (key: "w_current", leader: "izobretatel", deed: BuildingKills, n: 300, grow: ["inventor_grid"]),
-        (key: "w_proto", leader: "izobretatel", deed: TopModules, n: 1, grow: ["inventor_prototype"]),
+        (key: "w_proto", leader: "izobretatel", deed: Raised, n: 10, grow: ["inventor_prototype"]),
         // ---- Маньяк: Всё на запчасти — «Это должно работать!», рухнувшая постройка отдаёт половину цены, руины не
         // отстраиваются; Без тормозов — Мясорубка, без стен
         (key: "w_scrap", leader: "manyak", deed: LostHeld, n: 100, grow: ["maniac_junk"]),

@@ -1435,6 +1435,114 @@ mod flow {
         }
     }
 
+    /// The music follows the screen: the menus' on the menus, each class's own under its defense, a boss's while one
+    /// stands, the lull's in the lull, silence under the end's sting.
+    #[test]
+    fn the_music_follows_the_screen() {
+        let mut g = Game::new(crate::Demo::new(188).unwrap());
+        g.settings.hints = false;
+        assert_eq!(g.mood(), Some("menu"));
+        for (cls, want) in [(Class::Foundry, "foundry"), (Class::Swarm, "swarm")] {
+            g.apply(Act::StartDefense(cls, 1));
+            g.pending_def = Some((cls, 1, 5));
+            settle(&mut g);
+            assert!(g.live.is_some(), "no defense");
+            assert_eq!(g.mood(), Some(want));
+            // a boss's wave on the field
+            {
+                let d = g.live.as_deref_mut().unwrap().d_mut();
+                while !d.boss_standing() && d.bt.round < 3000 && !d.over {
+                    d.bot();
+                    d.step();
+                }
+                assert!(d.boss_standing(), "no boss came");
+            }
+            assert_eq!(g.mood(), Some("boss"));
+            g.live.as_deref_mut().unwrap().panel = crate::defense::Panel::Lull;
+            assert_eq!(g.mood(), Some("lull"));
+            g.finish_defense();
+            settle(&mut g);
+            assert!(matches!(g.screen, Screen::End { .. }));
+            assert_eq!(g.mood(), None, "music over the end's sting");
+            g.back_to_menu();
+            settle(&mut g);
+            assert_eq!(g.mood(), Some("menu"));
+        }
+    }
+
+    /// The first defense teaches itself: its lessons come up one at a time as what each tells of first happens — the
+    /// core and the waves, then the buildings, at once; the wave's account as it shows; the rest only a while after
+    /// the last one read; none with the hints off. Each has its title and words for both classes.
+    #[test]
+    fn the_first_defense_teaches_itself() {
+        use crate::game::{hint, Overlay, HINTS, LESSON_GAP};
+        use crate::text::has;
+        use crate::ui::Key;
+        for h in 0..HINTS {
+            for c in 0..2 {
+                for k in [format!("hint.{h}"), format!("hint.{h}.title")] {
+                    assert!(has(&k) || has(&format!("{k}.{c}")), "{k}: no words for class {c}");
+                }
+            }
+        }
+        let tmp = std::env::temp_dir().join(format!("gam2-lessons-{}", std::process::id()));
+        std::env::set_var("APPDATA", &tmp);
+        let mut g = Game::new(crate::Demo::new(187).unwrap());
+        g.settings.hints = false;
+        g.apply(Act::StartDefense(Class::Foundry, 1));
+        g.pending_def = Some((Class::Foundry, 1, 5));
+        settle(&mut g);
+        assert!(g.live.is_some(), "no defense");
+        g.settings.hints = true;
+        g.settings.hints_seen = 0;
+        let read = |g: &mut Game| -> Option<u8> {
+            frame(g);
+            let h = match g.overlays.last() {
+                Some(Overlay::Hint(h)) => Some(*h),
+                _ => None,
+            };
+            if h.is_some() {
+                g.key(Key::Enter);
+                frame(g);
+            }
+            h
+        };
+        assert_eq!(read(&mut g), Some(hint::DEFENSE));
+        assert_eq!(read(&mut g), Some(hint::BUILD), "the buildings not right after");
+        assert_eq!(read(&mut g), None, "a lesson before its moment");
+        // the first wave's account: its lesson (and the trader's, if he came with it) at once
+        g.demo.view.speed = 4;
+        let mut came = vec![];
+        for i in 0..40_000 {
+            g.demo.view.paused = false;
+            g.tick();
+            if i % 24 == 0 || g.live.as_deref().is_some_and(|l| l.told.is_some()) {
+                while let Some(h) = read(&mut g) {
+                    came.push(h);
+                }
+            }
+            if came.contains(&hint::BROKEN) {
+                break;
+            }
+        }
+        assert!(came.contains(&hint::BROKEN), "no lesson on the wave's account: {came:?}");
+        assert!(came.iter().all(|h| [hint::BROKEN, hint::TRADER].contains(h)), "more than the account's: {came:?}");
+        // money for a level: nothing until a while has gone by, then a lesson
+        if let Some(l) = g.live.as_deref_mut() {
+            l.told = None;
+            l.d_mut().run.money = 2000;
+        }
+        assert_eq!(read(&mut g), None, "a lesson right after another");
+        g.hint_shut -= LESSON_GAP;
+        let next = read(&mut g);
+        assert!(next.is_some_and(|h| [hint::UPGRADE, hint::RUIN, hint::ARMY].contains(&h)), "no lesson after a while: {next:?}");
+        // hints off: none
+        g.settings.hints = false;
+        g.settings.hints_seen = 0;
+        assert_eq!(read(&mut g), None, "a lesson with the hints off");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
     /// First-time hints: one comes up over a screen it has, Enter (or Esc) puts it away for good, and with the hints
     /// off none comes; F1 opens the help from anywhere and closes it again; Alt names the icons.
     #[test]
@@ -1544,12 +1652,14 @@ mod flow {
             g.ui.mouse_up();
             frame(g);
         };
-        let (all, battle, ui) = (g.settings.volume, g.settings.battle_vol, g.settings.ui_vol);
-        // the battle's slider: its left arrow; the interface's: its left arrow twice
-        click(&mut g, 510, 124 + 10);
-        click(&mut g, 510, 158 + 10);
-        click(&mut g, 510, 158 + 10);
-        assert_eq!((g.settings.volume, g.settings.battle_vol, g.settings.ui_vol), (all, battle - 1, ui - 2));
+        let (all, music, battle, ui) = (g.settings.volume, g.settings.music_vol, g.settings.battle_vol, g.settings.ui_vol);
+        // the music's slider: its right arrow (up from its start); the battle's: its left arrow; the interface's: its
+        // left arrow twice
+        click(&mut g, 654 + 10, 122 + 10);
+        click(&mut g, 510, 154 + 10);
+        click(&mut g, 510, 186 + 10);
+        click(&mut g, 510, 186 + 10);
+        assert_eq!((g.settings.volume, g.settings.music_vol, g.settings.battle_vol, g.settings.ui_vol), (all, music + 1, battle - 1, ui - 2));
         // the hints: off, then on — every one of them again
         g.settings.hints = true;
         g.settings.hints_seen = 0b101;
@@ -1564,7 +1674,7 @@ mod flow {
         assert_eq!(crate::text::t("lang.name"), "Русский");
         assert_eq!(g.overlays.last(), Some(&Overlay::Settings), "a click closed the settings");
         let kept = Settings::load();
-        assert_eq!((kept.battle_vol, kept.ui_vol, kept.hints), (battle - 1, ui - 2, true));
+        assert_eq!((kept.music_vol, kept.battle_vol, kept.ui_vol, kept.hints), (music + 1, battle - 1, ui - 2, true));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

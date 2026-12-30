@@ -577,8 +577,8 @@ pub enum Deed {
     LeaderStreak,
     /// The enemies the buildings felled.
     BuildingKills,
-    /// Modules of the third level in the army at once.
-    TopModules,
+    /// Module levels raised (`Run::raised`: whetted, found again, melted into).
+    Raised,
     /// Buildings lost — and the frontier held (`HOLD` waves broken).
     LostHeld,
     /// The damage the walls took.
