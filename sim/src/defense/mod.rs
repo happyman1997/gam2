@@ -676,6 +676,11 @@ impl Defense {
         self.buildings[0].unit
     }
 
+    /// The member of the army a body of the battle is (a golem, the leader, a body of the swarm's army), if any.
+    pub fn member_of(&self, u: usize) -> Option<usize> {
+        self.member_of.get(u).copied().flatten()
+    }
+
     /// The leader's key (units.ron).
     pub fn leader(&self) -> &'static str {
         self.run.class.leader_keys()[self.run.leader]
@@ -712,15 +717,16 @@ impl Defense {
     }
 
     /// Member `m`'s body as it comes out: the run's, and the Colossus as strong as his dock makes him (half his health
-    /// again and +2 to his blow a level of it).
+    /// again and +2 to his blow a level of it; Литейня проснулась — a quarter of his health a level, the blow whole:
+    /// with the blow halved too the way held a fifth fewer waves than the Father without it).
     fn member_body(&self, m: usize) -> Template {
         let mut body = self.run.body(&self.run.army[m]);
         if self.run.is_leader(&self.run.army[m]) {
-            // (Литейня проснулась: half of it)
+            // (Литейня проснулась: half the health of it)
             if let Some(lv) = self.standing("dok") {
                 let half = if self.run.forge_awake { 2 } else { 1 };
                 body.hp += body.hp * lv as i32 / 2 / half;
-                body.bonus += 2 * lv as i32 / half;
+                body.bonus += 2 * lv as i32;
             }
         }
         body
@@ -950,11 +956,12 @@ impl Defense {
 /// The waves broken that hold a frontier (docs/DEFENSE.md, «Рубежи»): a win for Heat, the map, the trials.
 pub const HOLD: u32 = 15;
 
-/// Перековка: the trophies' metal that forges a module a level up; Перегной: the corpses that grow a chamber beside a
+/// Перековка: the trophies' metal that forges a module a level up (10 of it: the bot that always forged held a fifth
+/// fewer waves than the one that sorted, 5 — a tenth); Перегной: the corpses that grow a chamber beside a
 /// level; Откорм: the corpses that give the whole swarm a health; Струя: how far behind its target the spit runs;
 /// Завал: how many rounds a fallen wall's rubble stands; Тигель: the metal its scrap pays a level when no golem stands
 /// beside it.
-const FORGE: f32 = 10.0;
+const FORGE: f32 = 5.0;
 const ROT: u32 = 6;
 const FATTEN: u32 = 8;
 const JET: i32 = 6;

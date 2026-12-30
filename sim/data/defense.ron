@@ -169,7 +169,7 @@
     // the buildings: the class's (`class`; a leader's own, `leader` — one at a time), what they cost and eat, their two
     // forks at level II (`forks`: the first, the second — docs/DEFENSE.md, «Прогрессия фракций»), their body
     // on the field. What each does — its own deed, to its neighbours, under a blow — is the defense's code
-    // (sim/src/defense.rs, `Building`)
+    // (sim/src/defense/mod.rs, `Building`)
     buildings: [
         // ---- Литейщик
         (key: "liteynya", class: "foundry", core: true, cost: 0, power: 0, body: (

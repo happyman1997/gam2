@@ -1596,6 +1596,45 @@ mod flow {
         }
         assert_eq!((g.live.as_deref().unwrap().d.bt.round, g.demo.view.frame), (round, f), "the battle went on under the army");
         g.apply(Act::CloseOverlay);
+        // a fighter on the field, right-clicked: its side's roster, it picked, how it stands now
+        g.demo.view.paused = false;
+        g.demo.view.speed = 4;
+        let mut found = None;
+        for _ in 0..6000 {
+            g.tick();
+            let rec = &g.demo.rec;
+            let f = (g.demo.view.frame as i32).clamp(0, rec.frames() - 1);
+            let round = &rec.rounds[(f / crate::playback::FR) as usize];
+            found = (0..round.before.len().min(rec.units.len())).find(|&id| {
+                let (s, u) = (rec.state_at(id, f), &rec.units[id]);
+                let (a, b) = (round.before[id], round.after[id]);
+                // one standing still this round: where it is drawn is where it stands
+                u.side == 1 && s.present && s.alive && u.building.is_none() && !u.wall && !u.cloud && !u.ghost && s.x > 1 && s.x < 30 && (a.x, a.y) == (b.x, b.y)
+            });
+            if found.is_some() {
+                break;
+            }
+            g.demo.view.paused = false;
+        }
+        let u = found.expect("no enemy on the field");
+        g.demo.view.paused = true;
+        let rec = &g.demo.rec;
+        let f = (g.demo.view.frame as i32).clamp(0, rec.frames() - 1);
+        let round = &rec.rounds[(f / crate::playback::FR) as usize];
+        // (drawn past the round's middle nearer where it walks to)
+        let s = if f % crate::playback::FR >= crate::playback::FR / 2 { round.after[u] } else { round.before[u] };
+        let s = crate::playback::State { hp: rec.state_at(u, f).hp, ..s };
+        let c = |v: i32, fp: i32| v as f32 + fp as f32 / 2.0;
+        g.field_mouse = Some((crate::playback::X0 + c(s.x, s.fp) * crate::playback::CW, crate::playback::Y0 + c(s.y, s.fp) * crate::playback::CH));
+        rclick(&mut g, 480, 300);
+        assert_eq!(g.overlays.last(), Some(&Overlay::Inspect), "a right click on an enemy showed nothing");
+        let (title, items) = g.inspect.clone().unwrap();
+        assert_eq!(title, crate::text::t("inspect.enemy"));
+        let it = &items[g.army_sel];
+        assert!(it.foe, "the enemy's row is not the enemy's");
+        let (now, _) = it.state.clone().expect("the body looked at has no health shown");
+        assert!(now.contains(&s.hp.max(0).to_string()), "«{now}»: not its health {}", s.hp);
+        g.apply(Act::CloseOverlay);
         // to the menu asks first
         g.apply(Act::Ask(Ask::ToMenu));
         assert!(matches!(g.overlays.last(), Some(Overlay::Confirm(Ask::ToMenu))));

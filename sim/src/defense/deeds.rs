@@ -235,9 +235,8 @@ impl Defense {
                 // the scrap yard: takes the trophies off the corpses within 4 and a cell a level — 3 a level a round,
                 // half again a level; its neighbours mended from scrap
                 // Сортировка: the corpses in iron and plate pay twice, the rest nothing; Перековка: the scrap is not paid
-                // but forged — every `FORGE` of its metal the lowest module of the army's golems a level up (only a
-                // golem beside the yard, it forged next to never: they stand at the front — 10 % fewer waves than
-                // sorting with every leader)
+                // but forged — every `FORGE` of its metal the lowest module of the army's golems a level up, wherever
+                // the golem stands (only a golem beside the yard, it forged next to never: they stand at the front)
                 "sklad" => {
                     for &k in &builds {
                         self.bt.mend(u, k, 2 * lv * times);

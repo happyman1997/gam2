@@ -428,10 +428,10 @@ fn the_reforge_forges_the_lowest_module_of_the_army_wherever_its_golem_stands() 
     // a module to forge, on the first of the army, wherever it stands; the yard's scrap enough for two levels and a half
     d.run.army[0].mods.push("remont".into());
     let paid = d.stats.income[Src::Loot as usize];
-    d.buildings[b].forged = 25.0;
+    d.buildings[b].forged = 12.5;
     d.step();
     assert_eq!(d.run.raised, 2, "two levels forged");
-    assert!((d.buildings[b].forged - 5.0).abs() < 0.01, "the rest kept: {}", d.buildings[b].forged);
+    assert!((d.buildings[b].forged - 2.5).abs() < 0.01, "the rest kept: {}", d.buildings[b].forged);
     assert_eq!(d.stats.income[Src::Loot as usize], paid, "forged, not paid");
     // nothing left to forge: the scrap is paid
     for m in &mut d.run.army {

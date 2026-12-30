@@ -3,17 +3,17 @@
 // одну оборону (`deed`, сколько — `n`; пороги — около медианы бота за оборону до 40 волн, docs/BALANCE.md). Уклад
 // выбирают на карте рубежей перед обороной; он даёт и берёт сразу:
 // `grow` — вершины путей героя с первой волны (growth.ron), `ban` — постройки, которые не строятся (defense.ron);
-// остальное, что он делает, — код обороны по его ключу (sim/src/defense.rs, `take_way`).
+// остальное, что он делает, — код обороны по его ключу (sim/src/defense/orders.rs, `take_way`).
 (
     ways: [
-        // ---- Отец колосса: Литейня проснулась — отливка, как у всех, Док даёт Колоссу вдвое меньше; Последний из рода —
-        // Колосс рангом крупнее, павший возвращается на волну позже
-        (key: "w_forge", leader: "otets_kolossa", deed: LeaderKills, n: 150),
+        // ---- Отец колосса: Литейня проснулась — отливка, как у всех, Док даёт Колоссу вдвое меньше здоровья; Последний
+        // из рода — Колосс рангом крупнее, павший возвращается на волну позже
+        (key: "w_forge", leader: "otets_kolossa", deed: LeaderKills, n: 200),
         (key: "w_last", leader: "otets_kolossa", deed: LeaderStreak, n: 3),
         // ---- Изобретатель: Всё под током — Сеть на всю базу, генераторы дают вдвое меньше; Сырой прототип — Прототип,
         // лидерство на одного меньше
         (key: "w_current", leader: "izobretatel", deed: BuildingKills, n: 300, grow: ["inventor_grid"]),
-        (key: "w_proto", leader: "izobretatel", deed: Raised, n: 10, grow: ["inventor_prototype"]),
+        (key: "w_proto", leader: "izobretatel", deed: Raised, n: 3, grow: ["inventor_prototype"]),
         // ---- Маньяк: Всё на запчасти — «Это должно работать!», рухнувшая постройка отдаёт половину цены, руины не
         // отстраиваются; Без тормозов — Мясорубка, без стен
         (key: "w_scrap", leader: "manyak", deed: LostHeld, n: 100, grow: ["maniac_junk"]),
@@ -30,7 +30,7 @@
         (key: "w_dome", leader: "razum", deed: SpireHeld, n: 20, grow: ["mind_dome"]),
         // ---- Пожиратель: Сытый рой — не растёт, каждая его еда — две особи рядом; Голодный год — трупы платят вдвое,
         // без корнеедов
-        (key: "w_sated", leader: "pozhiratel", deed: Meals, n: 1000),
+        (key: "w_sated", leader: "pozhiratel", deed: Meals, n: 800),
         (key: "w_famine", leader: "pozhiratel", deed: ThirdStage, ban: ["korneed"]),
         // ---- Чума: Мор — с первой волны, без Споровника; Чумной двор — личинок из заражённых вдвое, улей и кладки
         // кладут вдвое реже

@@ -516,6 +516,28 @@ pub fn defense(demo: Demo, dir: &str) {
             l.picked = Some(b);
             def_snap(&mut g, dir, &format!("83b_def_{tag}_fork"), (870, 400), None);
         }
+        // a body on the field looked at (an enemy, else one of ours): its side's roster, how it stands now
+        let l = g.live.as_deref_mut().unwrap();
+        l.picked = None;
+        let look = {
+            let l = g.live.as_deref().unwrap();
+            let rec = &g.demo.rec;
+            let f = (g.demo.view.frame as i32).clamp(0, rec.frames() - 1);
+            let round = &rec.rounds[(f / crate::playback::FR) as usize];
+            let body = |side: u8| {
+                (0..round.before.len().min(rec.units.len())).find(|&id| {
+                    let (s, u) = (&round.before[id], &rec.units[id]);
+                    u.side == side && s.present && s.alive && u.building.is_none() && !u.wall && !u.cloud && !u.ghost
+                })
+            };
+            body(1).or_else(|| body(0)).map(|u| l.side_sheet(&g.demo, u))
+        };
+        if let Some((title, items, sel)) = look {
+            g.open_inspect(title, items, sel);
+            def_snap(&mut g, dir, &format!("84_def_{tag}_look"), (480, 300), None);
+            g.overlays.clear();
+            g.inspect = None;
+        }
         // the help's pages over the defense: the keys, the battle, the defense
         for k in 0..3 {
             g.overlays.push(Overlay::Help);
@@ -570,6 +592,14 @@ fn lull_snaps(g: &mut Game, dir: &str, tag: &str) {
     g.defense_act(Act::Page(Page::Deeds));
     g.defense_act(Act::Shift(Shift::Scout));
     def_snap(g, dir, &format!("92_def_{tag}_scout"), (300, 300), None);
+    // a road right-clicked: who walks it
+    let road = g.live.as_deref().and_then(|l| l.d.lull.as_ref()).and_then(|x| x.roads.first()).map(|r| r.faction.clone());
+    if let Some(f) = road {
+        g.defense_act(Act::Look(crate::text::t(&format!("faction.{f}")), crate::lull::road_sheet(&f), 0));
+        def_snap(g, dir, &format!("92b_def_{tag}_scout_look"), (300, 300), None);
+        g.overlays.clear();
+        g.inspect = None;
+    }
     g.defense_act(Act::Page(Page::Deeds));
     g.defense_act(Act::Shift(Shift::Workshop));
     def_snap(g, dir, &format!("93_def_{tag}_workshop"), (200, 200), None);

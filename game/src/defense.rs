@@ -420,6 +420,82 @@ impl Live {
         })
     }
 
+    /// The body (not a building, a wall, a cloud or a ghost) under a point of the field as the picture shows it now:
+    /// its index in the battle.
+    pub fn body_at(&self, demo: &Demo, fx: f32, fy: f32) -> Option<usize> {
+        let (cx, cy) = (((fx - playback::X0) / playback::CW).floor() as i32, ((fy - playback::Y0) / playback::CH).floor() as i32);
+        let rec = &demo.rec;
+        let f = (demo.view.frame as i32).clamp(0, rec.frames() - 1);
+        let round = rec.rounds.get((f / FR) as usize)?;
+        // where it is drawn: past the round's middle, nearer where it walks to
+        let at = |id: usize| if f % FR >= FR / 2 { round.after[id] } else { round.before[id] };
+        let shown = |id: usize| {
+            let info = &rec.units[id];
+            let s = rec.state_at(id, f);
+            info.building.is_none() && !info.wall && !info.cloud && !info.ghost && id < self.d.bt.units.len() && s.present && s.alive
+        };
+        // the biggest first: a leader over the bodies round its feet
+        (0..round.before.len().min(round.after.len()).min(rec.units.len()))
+            .filter(|&id| {
+                let s = at(id);
+                shown(id) && cx >= s.x && cx < s.x + s.fp.max(1) && cy >= s.y && cy < s.y + s.fp.max(1)
+            })
+            .max_by_key(|&id| (at(id).fp, rec.units[id].leader, std::cmp::Reverse(id)))
+    }
+
+    /// Every body of `u`'s side on the field as the picture shows it now, as a roster (the leader first, the rest a
+    /// row a kind and size), with how each of them alone in its row stands; and the row of `u`.
+    pub fn side_sheet(&self, demo: &Demo, u: usize) -> (String, Vec<crate::screens::SheetItem>, usize) {
+        use crate::screens::SheetItem;
+        let rec = &demo.rec;
+        let f = (demo.view.frame as i32).clamp(0, rec.frames() - 1);
+        let Some(round) = rec.rounds.get((f / FR) as usize) else { return (String::new(), vec![], 0) };
+        let side = rec.units[u].side;
+        let foe = side != 0;
+        let mut ids: Vec<usize> = (0..round.before.len().min(rec.units.len()).min(self.d.bt.units.len()))
+            .filter(|&id| {
+                let (s, info) = (rec.state_at(id, f), &rec.units[id]);
+                info.side == side && s.present && s.alive && info.building.is_none() && !info.wall && !info.cloud && !info.ghost
+            })
+            .collect();
+        ids.sort_by_key(|&id| (!rec.units[id].leader, std::cmp::Reverse(rec.units[id].max_hp), id));
+        // (row, its bodies)
+        let mut rows: Vec<(SheetItem, Vec<usize>)> = vec![];
+        for id in ids {
+            let body = &self.d.bt.units[id].t;
+            let member = self.d.member_of(id).filter(|&m| m < self.d.run.army.len());
+            // a golem is a row of its own (its modules its own); the rest by kind and size
+            let alone = body.golem || rec.units[id].leader;
+            if !alone {
+                if let Some(r) = rows.iter_mut().find(|(it, ids)| !ids.iter().any(|&j| rec.units[j].leader || self.d.bt.units[j].t.golem) && it.t.name == body.name && it.t.hp == body.hp) {
+                    r.0.n += 1;
+                    r.1.push(id);
+                    continue;
+                }
+            }
+            let mut it = SheetItem::of(body, 1, foe);
+            if let Some(m) = member {
+                it.carried = crate::screens::sheet_lines(&self.d.run, &self.d.run.army[m]);
+            }
+            rows.push((it, vec![id]));
+        }
+        let mut sel = 0;
+        for (k, (it, ids)) in rows.iter_mut().enumerate() {
+            if ids.contains(&u) {
+                sel = k;
+            }
+            // how it stands: the one looked at, or one alone in its row
+            let who = if ids.contains(&u) { Some(u) } else if ids.len() == 1 { Some(ids[0]) } else { None };
+            if let Some(id) = who {
+                let (hp, max) = (rec.state_at(id, f).hp.max(0), rec.units[id].max_hp.max(1));
+                let col = if hp * 3 < max { RED } else if hp * 3 < max * 2 { GOLD } else { INK };
+                it.state = Some((tf("sheet.now", &[("hp", &hp.to_string()), ("max", &max.to_string())]), col));
+            }
+        }
+        let title = if foe { t("inspect.enemy") } else { t("army.title") };
+        (title, rows.into_iter().map(|(it, _)| it).collect(), sel)
+    }
+
     /// The ghost of the building being placed at a point of the field.
     pub fn ghost(&self, fx: f32, fy: f32) -> Option<Place> {
         let key = self.placing.as_ref()?;
@@ -515,6 +591,8 @@ pub enum Act {
     Digest(String),
     /// The lull's building shift: a building pulled down.
     Demolish(usize),
+    /// A body on the field looked at: its side's roster (its title, its rows, the row of the body).
+    Look(String, Vec<crate::screens::SheetItem>, usize),
 }
 
 fn ci(c: Class) -> usize {
@@ -1278,10 +1356,16 @@ impl crate::game::Game {
                 act = Some(Act::Pick(l.building_at(fx, fy)));
             }
         }
-        if on_field && ui.rreleased_at() && (l.placing.is_some() || l.picked.is_some()) {
-            l.placing = None;
-            l.picked = None;
-            ui.sound("toggle");
+        if on_field && ui.rreleased_at() {
+            if l.placing.is_some() || l.picked.is_some() {
+                l.placing = None;
+                l.picked = None;
+                ui.sound("toggle");
+            } else if let Some(u) = self.field_mouse.and_then(|(fx, fy)| l.body_at(&self.demo, fx, fy)) {
+                // a body on the field looked at: its side's roster, it picked
+                let (title, items, sel) = l.side_sheet(&self.demo, u);
+                act = Some(Act::Look(title, items, sel));
+            }
         }
         self.demo.view.place = ghost;
         self.demo.view.fresh.clone_from(&l.fresh);
@@ -1307,6 +1391,13 @@ impl crate::game::Game {
     }
 
     pub(crate) fn defense_act(&mut self, x: Act) {
+        if let Act::Look(title, items, sel) = x {
+            if !items.is_empty() {
+                self.demo.ui_sound("toggle");
+                self.open_inspect(title, items, sel);
+            }
+            return;
+        }
         let Some(l) = self.live.as_deref_mut() else { return };
         let view = &mut self.demo.view;
         let mut snd = "click";
@@ -1489,6 +1580,7 @@ impl crate::game::Game {
                     snd = "toggle";
                 }
             }
+            Act::Look(..) => {}
         }
         self.demo.ui_sound(snd);
     }

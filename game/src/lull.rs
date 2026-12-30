@@ -431,11 +431,30 @@ fn scout(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
         if hit || ui.key(Key::Digit(i as u8 + 1)) {
             act = Some(Act::Road(i));
         }
+        // a right click: who walks that road — the faction's fighters, the most common first, its boss last
+        if ui.rclicked(r) {
+            act = Some(Act::Look(t(&format!("faction.{}", road.faction)), road_sheet(&road.faction), 0));
+        }
     }
     if back(ui, cv, a, cls, "lull_back", &t("lull.back")) || ui.key(Key::Enter) {
         act = Some(Act::Page(Page::Deeds));
     }
     act
+}
+
+/// A faction's fighters as a roster: the most common first, the boss and his guard last.
+pub fn road_sheet(faction: &str) -> Vec<crate::screens::SheetItem> {
+    let Some(f) = sim::data::faction(faction) else { return vec![] };
+    let mut units = f.units.clone();
+    units.sort_by_key(|(k, w)| (std::cmp::Reverse(*w), k.clone()));
+    let mut keys: Vec<&str> = units.iter().map(|(k, _)| k.as_str()).collect();
+    keys.push(f.boss.as_str());
+    for e in &f.escort {
+        if !keys.contains(&e.as_str()) {
+            keys.push(e.as_str());
+        }
+    }
+    keys.into_iter().map(|k| crate::screens::SheetItem::of(&sim::data::unit(k), 1, true)).collect()
 }
 
 // ---------------------------------------------------------------- the molt
