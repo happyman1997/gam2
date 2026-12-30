@@ -40,6 +40,8 @@ pub enum Act {
     /// The map of the frontiers for a class's leader; a frontier on it chosen; back to the leaders.
     ToMap(Class, usize),
     PickFront(String),
+    /// The legacy the next defense takes (none: without).
+    PickLegacy(Option<String>),
     BackToLeaders(Class, usize),
     Road(usize),
     Take(usize),
@@ -1064,7 +1066,7 @@ impl Game {
                 Screen::Menu => menu(ui, cv, a, self.def_save.as_ref().map(|s| s.wave), &self.profile),
                 Screen::Class => class_pick(ui, cv, a),
                 Screen::Leaders { class, chosen } => leaders(ui, cv, a, *class, chosen, &self.profile),
-                Screen::Map { class, leader } => map(ui, cv, a, *class, *leader, &self.front, &self.profile),
+                Screen::Map { class, leader } => map(ui, cv, a, *class, *leader, (&self.front, self.legacy.as_deref()), &self.profile),
                 Screen::Fork => run.and_then(|r| fork(ui, cv, a, r)),
                 Screen::Battle { .. } => None,
                 Screen::Rewards { list, pick } => {
@@ -1299,6 +1301,10 @@ impl Game {
             Act::ToMap(c, l) => self.go(Screen::Map { class: c, leader: l }),
             Act::PickFront(k) => {
                 self.front = k;
+                self.ui.sound("toggle");
+            }
+            Act::PickLegacy(k) => {
+                self.legacy = k;
                 self.ui.sound("toggle");
             }
             Act::BackToLeaders(c, l) => self.go(Screen::Leaders { class: c, chosen: l }),
@@ -1847,6 +1853,15 @@ fn leaders(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, chosen: &mut usi
 
 // ---------------------------------------------------------------- the map of the frontiers
 
+/// A one-pixel frame round `r` (a choice lit).
+fn frame_px(cv: &mut Image, r: Rect, c: [u8; 3]) {
+    let c = [c[0], c[1], c[2], 255];
+    cv.fill(r.x - 1, r.y - 1, r.w + 2, 1, c);
+    cv.fill(r.x - 1, r.y + r.h, r.w + 2, 1, c);
+    cv.fill(r.x - 1, r.y, 1, r.h, c);
+    cv.fill(r.x + r.w, r.y, 1, r.h, c);
+}
+
 /// Where a frontier lies on the map's picture: its column and row (frontiers.ron, `at`) in the map's panel.
 fn front_at(f: &sim::data::Frontier) -> (i32, i32) {
     (62 + f.at.0 * 43, 92 + f.at.1 * 56)
@@ -1899,7 +1914,7 @@ fn front_lines(f: &sim::data::Frontier) -> Vec<(String, [u8; 3])> {
 
 /// The map of the frontiers: the frontiers and the roads between them — held (gold), open, shut (dark, locked); the
 /// one chosen lit, its panel at the right (its words, its land and rule, its record); the defense begun on it.
-fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, chosen: &str, profile: &crate::game::Profile) -> Option<Act> {
+fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, (chosen, legacy): (&str, Option<&str>), profile: &crate::game::Profile) -> Option<Act> {
     let all = &sim::data::frontiers().frontiers;
     let open = profile.fronts_open();
     let mut act = None;
@@ -2019,10 +2034,46 @@ fn map(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, leader: usize, chose
             (tf("map.goal", &[("all", &crate::defense::HOLD)]), PALE)
         };
         let lines = a.fonts["text16"].wrap(&goal.0, panel.w - 28);
-        let mut y = panel.y + panel.h - 14 - 18 * lines.len() as i32;
+        let top = panel.y + panel.h - 14 - 18 * lines.len() as i32;
+        let mut y = top;
         for l in lines {
             text(cv, a, &l, panel.x + 14, y, goal.1, Align::Left);
             y += 18;
+        }
+        // the leader's legacies, one to take (none at first)
+        let mine = profile.legacies(cls, leader);
+        if !mine.is_empty() {
+            let mut y = top - 12 - 24 * (mine.len() as i32 + 1) - 22;
+            cv.fill(panel.x + 14, y - 6, panel.w - 28, 1, [120, 96, 70, 200]);
+            let head = Rect::new(panel.x + 14, y, panel.w - 28, 18);
+            text(cv, a, &t(&format!("map.legacy.{}", ci(cls))), head.x, y, GOLD, Align::Left);
+            if ui.hot("legacy_head", head).0 {
+                ui.tooltip(vec![(t(&format!("map.legacy.{}", ci(cls))), GOLD), (t(&format!("map.legacy.l.{}", ci(cls))), INK)]);
+            }
+            y += 22;
+            let none = t("map.legacy.none");
+            let w = a.fonts["text16"].width(&none) + 20;
+            let r = Rect::new(panel.x + 14, y, w, 22);
+            cv.fill(r.x, r.y, r.w, r.h, [14, 12, 16, 200]);
+            a.fonts["text16"].draw(cv, &none, r.x + 10, r.y + 3, if legacy.is_none() { INK } else { PALE }, Some(EDGE), Align::Left, 1.0);
+            if legacy.is_none() {
+                frame_px(cv, r, lit);
+            }
+            let (over, _) = ui.hot("legacy_none", r);
+            if over && ui.clicked(r) {
+                act = Some(Act::PickLegacy(None));
+            }
+            for k in mine {
+                y += 24;
+                let w = unlock_chip(ui, cv, a, k, panel.x + 14, y, true);
+                let r = Rect::new(panel.x + 14, y, w, 22);
+                if legacy == Some(k.as_str()) {
+                    frame_px(cv, r, lit);
+                }
+                if ui.clicked(r) {
+                    act = Some(Act::PickLegacy(Some(k.clone())));
+                }
+            }
         }
     }
     if foundry {
@@ -4195,6 +4246,7 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Pestilence => n("tr.pestilence", "tr.pestilence.l"),
         T::Rebirth => n("tr.rebirth", "tr.rebirth.l"),
         T::Thrall => n("tr.thrall", "tr.thrall.l"),
+        T::Seasoned => n("tr.seasoned", "tr.seasoned.l"),
         T::Knows { k } => {
             let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))

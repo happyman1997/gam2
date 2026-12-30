@@ -395,7 +395,8 @@ fn the_guild_builds_the_ruins_again() {
         d.step();
         assert!(d.buildings[b].ruined);
         while d.broken < 1 && !d.over {
-            d.next_wave = d.next_wave.min(d.bt.round + 1);
+            // one wave, now, and no other till it is broken
+            d.next_wave = if d.wave == 0 { d.next_wave.min(d.bt.round + 1) } else { u32::MAX };
             d.step();
         }
         d.stats.restored

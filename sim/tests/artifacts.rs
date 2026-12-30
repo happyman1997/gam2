@@ -129,6 +129,12 @@ fn the_drum_turns_the_ones_who_run() {
     assert!(relic(&bt, Artifact::Baraban), "the drum did not turn it");
     assert!(bt.units.iter().any(|u| u.side == 0 && u.alive && u.t.name == bt.units[wolf].t.name), "no wolf on the drum's side");
     assert!(bt.marks[0][Artifact::Baraban.idx()] > 0);
+    // till the battle is over: the defense's wave broken, it walks off (kept, the late waves' turncoats piled up into
+    // an army past any limit)
+    let turned = bt.units.iter().position(|u| u.side == 0 && u.alive && u.t.name == bt.units[wolf].t.name).unwrap();
+    assert!(bt.units[turned].t.has(Trait::Thrall), "the turncoat not marked");
+    bt.melt_ghosts();
+    assert!(!bt.units[turned].present(), "the turncoat stays past its battle");
 }
 
 /// The chain: whoever kills one of the army is chained where it stands.

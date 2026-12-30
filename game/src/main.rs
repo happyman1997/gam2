@@ -1112,6 +1112,46 @@ mod flow {
         }
     }
 
+    /// Наследие: a defense's end keeps its legacy for its leader (the swarm's first mutation), the map shows it, and
+    /// the next defense of the leader taken with it is born with it — the save too; another leader's is not taken.
+    #[test]
+    fn a_legacy_goes_on() {
+        let mut g = Game::new(crate::Demo::new(187).unwrap());
+        g.settings.hints = false;
+        g.profile = crate::game::Profile::default();
+        g.apply(Act::StartDefense(Class::Swarm, 0));
+        g.pending_def = Some((Class::Swarm, 0, 5));
+        settle(&mut g);
+        let key = {
+            let l = g.live.as_deref_mut().expect("no defense");
+            let k = sim::data::pool(l.d.run.leader_key()).find(|m| m.on.is_none()).unwrap().key.clone();
+            assert!(l.d_mut().run.mutate(&k));
+            k
+        };
+        g.finish_defense();
+        assert_eq!(g.profile.legacies(Class::Swarm, 0), std::slice::from_ref(&key));
+        assert_eq!(g.ending.as_ref().and_then(|e| e.legacy.clone()), Some(key.clone()));
+        for _ in 0..4 {
+            frame(&mut g);
+        }
+        g.screen = Screen::Map { class: Class::Swarm, leader: 0 };
+        for _ in 0..4 {
+            frame(&mut g);
+        }
+        g.apply(Act::PickLegacy(Some(key.clone())));
+        // another leader: not taken
+        g.apply(Act::StartDefense(Class::Swarm, 1));
+        g.pending_def = Some((Class::Swarm, 1, 6));
+        settle(&mut g);
+        assert!(g.live.as_deref().unwrap().d.run.mutations.is_empty(), "another leader took the legacy");
+        g.apply(Act::StartDefense(Class::Swarm, 0));
+        g.pending_def = Some((Class::Swarm, 0, 7));
+        settle(&mut g);
+        let l = g.live.as_deref().unwrap();
+        assert_eq!(l.d.run.mutations, vec![(key.clone(), 1)], "not born with its strain");
+        assert_eq!(l.saved().legacy.as_deref(), Some(key.as_str()), "the save forgets the legacy");
+    }
+
     /// The defense on the screen, from the leaders' screen to its end: the field drawn with its bars, a building put
     /// down and standing in the picture the next round, a wave broken stopping the picture, the record's window kept
     /// short however long the battle, the core's fall ending it on its own screen with the profile's experience.
@@ -1572,6 +1612,7 @@ mod flow {
             Trait::FireCore, Trait::VoltCore, Trait::BombCore,
             Trait::Fury, Trait::SecondHeart, Trait::Grid, Trait::Prototype, Trait::Frenzy, Trait::Junk, Trait::Loopholes, Trait::Guild,
             Trait::CarrionBrood, Trait::Reborn, Trait::Abyss, Trait::BellyBrood, Trait::Pestilence, Trait::Rebirth, Trait::Thrall,
+            Trait::Seasoned,
         ];
         let traits: Vec<Trait> = traits.into_iter().chain(sim::model::Build::ALL.map(|b| Trait::Build { b })).collect();
         // the artifacts: each awoken, each pair made — and every artifact's name, habit and awakening in words

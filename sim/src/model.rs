@@ -167,7 +167,8 @@ pub enum Trait {
     /// two actions tearing free and takes blows half as hard again; fire runs along the web.
     Spinner,
     /// Медовые соты: a wounded body next to its own mends a point a round; a dying one floods its cell and the cells
-    /// round it with honey — enemies standing in it strike weaker.
+    /// round it with honey — enemies standing in it strike weaker; at the second level (Вязкий мёд) they wade in it,
+    /// a step a round at most (`Battle::mired`); at the third the bite smears honey on the enemy.
     Honey,
     /// Почкование: wounded for the first time, it splits — a bud with half the health left steps out beside it.
     Buds,
@@ -570,9 +571,14 @@ pub enum Trait {
     Pestilence,
     /// Перерождение (the Plague): pupating, she lets out three larvae round her cocoon.
     Rebirth,
-    /// Захваченный (the Hive Mind's capture): an enemy's body fighting for the swarm till the battle is over; it does
-    /// not count toward the swarm's limit.
+    /// Захваченный (the Hive Mind's capture, the recruiting drum's turncoat): an enemy's body fighting for the side
+    /// that took it till the battle is over (the defense: its wave broken); it does not count toward the swarm's limit.
     Thrall,
+    /// Матёрый (a defense wave's body a rank up, once for each rank): its blow, having felled the one struck, goes on with
+    /// what is left into the enemies beside it — one at the first rank, three at the second, seven from the third
+    /// (`Battle::carry_on`); and its mind holds — the muddle and the chirr take it one time in its rank and one
+    /// (`Battle::steady`).
+    Seasoned,
 }
 
 /// What a construction module makes of a deployed golem (CONCEPT.md, «Зодчий»).

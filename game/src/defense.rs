@@ -76,6 +76,9 @@ pub struct Saved {
     /// The frontier defended (frontiers.ron; empty — the open field).
     #[serde(default)]
     pub front: String,
+    /// The legacy it began with (DEFENSE.md, «Наследие»: a strain, a blueprint).
+    #[serde(default)]
+    pub legacy: Option<String>,
 }
 
 pub struct Live {
@@ -128,12 +131,15 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 
 /// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
 /// another defense.
-pub const SAVE_V: u32 = 4;
+pub const SAVE_V: u32 = 5;
 
 impl Live {
-    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>, front: &str) -> Live {
-        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0, front: front.to_string() };
+    pub fn new(class: Class, leader: usize, seed: u64, heat: u8, locked: Vec<String>, front: &str, legacy: Option<&str>) -> Live {
+        let kept = Saved { v: SAVE_V, class, leader, seed, heat, locked: locked.clone(), orders: vec![], round: 0, wave: 0, front: front.to_string(), legacy: legacy.map(str::to_string) };
         let mut d = Defense::for_game(class, leader, seed, heat, locked, front);
+        if let Some(k) = legacy {
+            d.inherit(k);
+        }
         d.strategy = sim::defense::Strategy::Mixed;
         Live {
             d,
@@ -191,7 +197,7 @@ impl Live {
     /// to, for the screen that waits). The long dead stay out of the picture; a growth chosen after a boss and not
     /// yet taken is offered again. `begin` puts it in the picture.
     pub fn resume(s: &Saved, done: &std::sync::atomic::AtomicU32) -> Live {
-        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front);
+        let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front, s.legacy.as_deref());
         let mut orders = s.orders.iter().peekable();
         loop {
             while let Some((_, o)) = orders.next_if(|(r, _)| *r <= l.d.bt.round) {
@@ -813,17 +819,24 @@ fn picked_panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, b: usize) -> 
     let cls = l.class();
     let def = data::building(&bl.key);
     ui.at(cv, At::BottomRight);
-    let r = Rect::new(960 - 300, crate::render::H - BAR - 178, 290, 170);
-    ui::plate(ui, cv, a, cls, r);
     let font = &a.fonts["text16"];
+    // the words whole: the panel grows up by the lines past three
+    let words = font.wrap(&t(&format!("bld.{}.l", bl.key)), 290 - 32);
+    let extra = 18 * (words.len() as i32 - 3).max(0);
+    let r = Rect::new(960 - 300, crate::render::H - BAR - 178 - extra, 290, 170 + extra);
+    ui::plate(ui, cv, a, cls, r);
     let title = format!("{} {}", t(&format!("bld.{}", bl.key)), crate::screens::roman(bl.level));
     let tf_ = if a.fonts["title16"].width(&title) <= r.w - 32 { &a.fonts["title16"] } else { font };
     tf_.draw(cv, &title, r.x + 16, r.y + 12, accent(cls), Some(EDGE), Align::Left, 1.0);
     let u = &d.bt.units[bl.unit];
-    let state = if bl.ruined { t("def.ruin") } else { tf("def.hp", &[("n", &u.hp.max(0)), ("all", &u.t.hp)]) };
+    let mut state = if bl.ruined { t("def.ruin") } else { tf("def.hp", &[("n", &u.hp.max(0)), ("all", &u.t.hp)]) };
+    // a clutch's store of eggs till a wave is broken
+    if let Some(n) = d.eggs_left(b) {
+        state = format!("{state} · {}", tf("def.eggs", &[("n", &n)]));
+    }
     font.draw(cv, &state, r.x + 16, r.y + 34, if bl.ruined { RED } else { MUTED }, Some(EDGE), Align::Left, 1.0);
     let mut y = r.y + 56;
-    for line in font.wrap(&t(&format!("bld.{}.l", bl.key)), r.w - 32).into_iter().take(3) {
+    for line in words {
         font.draw(cv, &line, r.x + 16, y, INK, Some(EDGE), Align::Left, 1.0);
         y += 18;
     }
@@ -1444,7 +1457,7 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
         ui::heading(cv, a, &title, 480, 70 + p.img.h / 2 - 14, 24, c, Align::Center);
     }
     let record = ending.and_then(|e| e.record);
-    let panel = Rect::new(250, 176, 460, if record.is_some() { 224 } else { 186 });
+    let panel = Rect::new(250, 150, 460, if record.is_some() { 224 } else { 186 });
     ui::plate(ui, cv, a, cls, panel);
     let c = ci(cls);
     let mut rows = vec![
@@ -1471,6 +1484,7 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
     if let Some(e) = ending {
         let line = tf("end.xp", &[("n", &e.xp)]);
         a.fonts["title16"].draw(cv, &line, 480, panel.y + panel.h + 10, GOLD, Some(EDGE), Align::Center, 1.0);
+        let mut y = panel.y + panel.h + 32;
         let mut said: Vec<String> = e.opened.iter().map(|k| crate::screens::unlock_name(k)).collect();
         if let Some(h) = e.heat_up {
             said.push(tf("heat.name", &[("n", &crate::screens::roman(h))]));
@@ -1478,7 +1492,8 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
         if !said.is_empty() {
             let all = tf("end.opened", &[("what", &said.join(", "))]);
             let line = if a.fonts["text16"].width(&all) <= 700 { all } else { tf("end.opened.n", &[("n", &said.len())]) };
-            ui::text(cv, a, &line, 480, panel.y + panel.h + 32, ui::ACID2, Align::Center);
+            ui::text(cv, a, &line, 480, y, ui::ACID2, Align::Center);
+            y += 22;
         }
         // the frontier: taken now, or its record; the ones it opened
         if let Some((k, best, taken, opened)) = &e.front {
@@ -1488,7 +1503,13 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
                 let what: Vec<String> = opened.iter().map(|k| t(&format!("front.{k}"))).collect();
                 line = format!("{line} · {}", tf("def.end.front.opened", &[("what", &what.join(", "))]));
             }
-            ui::text(cv, a, &line, 480, panel.y + panel.h + 54, if *taken { GOLD } else { ui::PALE }, Align::Center);
+            ui::text(cv, a, &line, 480, y, if *taken { GOLD } else { ui::PALE }, Align::Center);
+            y += 22;
+        }
+        // the legacy left to the leader's next defense
+        if let Some(k) = &e.legacy {
+            let line = tf(&format!("def.end.legacy.{}", ci(cls)), &[("what", &crate::screens::unlock_name(k))]);
+            ui::text(cv, a, &line, 480, y, accent(cls), Align::Center);
         }
     }
     crate::screens::bottom(ui, cv, a, cls);
@@ -1497,7 +1518,8 @@ pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&cr
         act = Some(crate::screens::Act::ToMenu);
     }
     if crate::screens::on_sill(ui, cv, At::BottomRight, |ui, cv| ui.action(cv, a, cls, "again", 652, 478, &t("def.end.again"), true)) || ui.key(Key::Enter) {
-        act = Some(crate::screens::Act::NewRun);
+        // again: the map of the frontiers, the same leader
+        act = Some(crate::screens::Act::ToMap(cls, d.run.leader));
     }
     act
 }

@@ -152,7 +152,14 @@ pub struct Profile {
     /// The frontiers (frontiers.ron, docs/DEFENSE.md «Рубежи»): the most waves broken on each, whether it is held.
     #[serde(default)]
     pub fronts: std::collections::BTreeMap<String, Front>,
+    /// Наследие (docs/DEFENSE.md): each leader's legacies (its key in units.ron → strains or blueprints, the newest
+    /// first, `LEGACY` at most), one of them taken into a defense of its.
+    #[serde(default)]
+    pub legacy: std::collections::BTreeMap<String, Vec<String>>,
 }
+
+/// How many legacies a leader keeps.
+pub const LEGACY: usize = 3;
 
 /// A frontier as the player has it: the most waves broken on it, whether it is held (`defense::HOLD` broken on it
 /// once: the ones it leads to are open).
@@ -198,7 +205,12 @@ impl Profile {
             .filter(|f| f.rule != sim::data::FrontRule::Last)
             .map(|f| (f.key.clone(), Front { best: crate::defense::HOLD, held: true }))
             .collect();
-        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default(), fronts }
+        Profile { xp: max, heat_open: [h, h], heat: [0, 0], runs: 0, wins: 0, best: Default::default(), fronts, legacy: Default::default() }
+    }
+
+    /// A leader's legacies (the newest first).
+    pub fn legacies(&self, class: Class, leader: usize) -> &[String] {
+        self.legacy.get(class.leader_keys()[leader]).map_or(&[], |v| v.as_slice())
     }
 
     /// The frontiers held.
@@ -228,6 +240,8 @@ pub struct Ending {
     /// The frontier defended: its key, its record after the defense, whether it was taken now, the frontiers that
     /// opened with it.
     pub front: Option<(String, u32, bool, Vec<String>)>,
+    /// What the defense left to its leader's next (a strain, a blueprint).
+    pub legacy: Option<String>,
 }
 
 /// What an event's option came to: the lines said (each good or bad), then what is left — the spoils to choose, an
@@ -381,6 +395,8 @@ pub struct Game {
     pub(crate) pending_def: Option<(Class, usize, u64)>,
     /// The frontier the next defense is on (the map's choice; the first frontier at first).
     pub front: String,
+    /// The legacy the next defense takes (the map's choice; one of its leader's).
+    pub legacy: Option<String>,
     /// The defense put away (defense.json; the tests keep it here only): «Продолжить» in the menu takes it up.
     pub def_save: Option<crate::defense::Saved>,
     /// The defense being taken up again in another thread: what it will hand over, the round it has come to, the
@@ -462,6 +478,7 @@ impl Game {
             thumbs: vec![],
             pending_def: None,
             front: sim::data::frontiers().start.clone(),
+            legacy: None,
             def_save: load_defense(),
             resuming: None,
         };
@@ -551,7 +568,9 @@ impl Game {
                 if !self.profile.fronts_open().contains(&self.front.as_str()) {
                     self.front = sim::data::frontiers().start.clone();
                 }
-                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked(), &self.front));
+                // (a legacy not the leader's: none)
+                let legacy = self.legacy.clone().filter(|k| self.profile.legacies(c, l).contains(k));
+                let mut live = Box::new(crate::defense::Live::new(c, l, seed, heat, self.profile.locked(), &self.front, legacy.as_deref()));
                 live.begin(&mut self.demo);
                 self.demo.view.speed = self.settings.speed.max(1);
                 self.battle_bodies = vec![];
@@ -651,6 +670,7 @@ impl Game {
         let d = &l.d;
         let victory = d.broken >= crate::defense::HOLD;
         let (class, heat, broken, key) = (d.run.class, d.run.heat, d.broken, d.front.clone());
+        let (leader, legacy) = (d.run.leader, d.legacy());
         self.overlays.clear();
         self.finish(class, heat, broken, victory);
         // the record: the waves broken, Heat multiplying them
@@ -679,9 +699,22 @@ impl Game {
             }
             (key, best, taken || taken_now.is_some(), opened)
         });
+        // the map next shows the first frontier opened
+        if let Some(k) = front.as_ref().and_then(|f| f.3.first()) {
+            self.front = k.clone();
+        }
+        // the legacy: the leader's newest, once
+        if let Some(k) = &legacy {
+            let v = self.profile.legacy.entry(class.leader_keys()[leader].to_string()).or_default();
+            v.retain(|x| x != k);
+            v.insert(0, k.clone());
+            v.truncate(LEGACY);
+            self.profile.save();
+        }
         if let Some(e) = &mut self.ending {
             e.record = record;
             e.front = front;
+            e.legacy = legacy;
         }
         self.go(Screen::End { victory });
     }
@@ -859,7 +892,7 @@ impl Game {
         }
         let after = self.profile.locked();
         let opened = before.into_iter().filter(|k| !after.contains(k)).collect();
-        self.ending = Some(Ending { xp, opened, heat_up, record: None, front: None });
+        self.ending = Some(Ending { xp, opened, heat_up, record: None, front: None, legacy: None });
         self.profile.save();
     }
 

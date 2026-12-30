@@ -67,7 +67,7 @@ fn a_boss_holds_the_next_wave_and_the_lull_follows_it() {
 /// no wave of which has come yet.
 #[test]
 fn a_boss_holds_the_next_wave_two_waves_rounds_at_most() {
-    let mut d = to_lull(Class::Swarm, 1, 42);
+    let mut d = to_lull(Class::Swarm, 1, 10);
     assert_eq!(d.wave, BOSS_EVERY + 1, "the boss stood past its hold: one wave came over it, and no more");
     assert_eq!(d.broken, BOSS_EVERY + 1);
     let mut s = d.clone();
@@ -158,7 +158,8 @@ fn the_night_trader_brings_a_full_cart() {
 
 #[test]
 fn the_scouting_turns_the_next_faction_its_sky_and_its_pay() {
-    let mut d = to_lull(Class::Foundry, 2, 13);
+    let mut d = to_lull(Class::Foundry, 2, 1);
+    assert_eq!(d.wave, BOSS_EVERY, "no wave came over the boss: the next is the planned act's first");
     let planned = d.coming().faction;
     let last = d.run.acts[0].clone();
     assert!(d.order(Order::Shift { s: Shift::Scout }));

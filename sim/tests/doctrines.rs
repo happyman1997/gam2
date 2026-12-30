@@ -228,6 +228,18 @@ fn the_puppeteer_raises_the_fallen_machine() {
     assert!(larvae >= 2, "no larvae came out of the hull");
 }
 
+/// A puppet held by Крепкие нити fights to the end of its battle, not past it: the defense's wave broken, it falls
+/// apart (kept, the late waves' hulls, a rank up and up, piled into an army past any limit).
+#[test]
+fn a_puppet_lasts_its_battle_only() {
+    let mut bt = Battle::new(6).endless();
+    let p = bt.place(0, with(strazh(), Trait::Puppet), 10, 10);
+    let own = bt.place(0, soldat(), 4, 10);
+    bt.melt_ghosts();
+    assert!(!bt.units[p].present(), "the puppet stays past its battle");
+    assert!(bt.units[own].present(), "a body of the swarm's own went too");
+}
+
 /// Мираж: every second body gets a ghost twin as the battle begins; a ghost strikes no one and melts at the first blow.
 #[test]
 fn the_mirage_takes_the_blows() {

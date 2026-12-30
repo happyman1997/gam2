@@ -156,6 +156,9 @@ pub struct Building {
     pub grown: u32,
     /// What was paid for it: built, its levels, built again (the lull's building shift gives it back pulled down).
     pub paid: i32,
+    /// Запас яиц (a clutch, the Mother's incubator): the bodies it has laid since a wave was last broken — it lays
+    /// from a wave's store, `wave_rounds` rounds of its rate, filled again as a wave is broken.
+    pub laid: u32,
 }
 
 /// What the defense has done, for the tools and the end screen.
@@ -563,7 +566,7 @@ impl Defense {
         let core = r.buildings.iter().find(|b| b.core && b.class == class_key(d.run.class)).expect("defense.ron: no core for the class");
         let f = footprint(core.body.size);
         let u = d.bt.arrive(0, core.body.clone(), 0, (H - f) / 2, 0).expect("room for the core");
-        d.buildings.push(Building { key: core.key.clone(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid: 0 });
+        d.buildings.push(Building { key: core.key.clone(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid: 0, laid: 0 });
         // the veins: each in its columns, a row of its own (three apart)
         let mut vr = Rng::new(seed ^ 0x0FE1_A5ED);
         for v in &r.veins {
@@ -1574,7 +1577,7 @@ impl Defense {
     fn put(&mut self, key: &str, x: i32, y: i32, paid: i32) -> bool {
         let def = data::building(key);
         let Some(u) = self.bt.arrive(0, def.body.clone(), x, y, 0) else { return false };
-        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid });
+        self.buildings.push(Building { key: key.to_string(), unit: u, level: 1, casting: None, fired: false, ruined: false, grown: 0, paid, laid: 0 });
         self.track();
         if key == "dok" {
             self.refit_all();
@@ -1585,6 +1588,47 @@ impl Defense {
     /// The frontier defended (none: the open field).
     pub fn frontier(&self) -> Option<&'static Frontier> {
         data::frontier(&self.front)
+    }
+
+    /// Наследие (DEFENSE.md, «Наследие»): what this defense leaves to the next of its leader. The swarm — a strain:
+    /// the mutation it took first, it lived with it longest (a graft, which needs its mutation under it, never). The
+    /// Foundry — a blueprint: its best module (the highest level; of those, the first golem's first), not a core, not
+    /// a leader's own.
+    pub fn legacy(&self) -> Option<String> {
+        match self.run.class {
+            Class::Swarm => self.run.mutations.iter().map(|(k, _)| k).find(|k| data::mutation(k).is_some_and(|m| m.on.is_none())).cloned(),
+            Class::Foundry => {
+                let own = |k: &str| data::finds().modules.iter().any(|f| f.key == k && (f.core || f.leader.is_some()));
+                let mut best: Option<(u8, &String)> = None;
+                for m in &self.run.army {
+                    for (j, k) in m.mods.iter().enumerate() {
+                        if !own(k) && best.is_none_or(|(lv, _)| m.level(j) > lv) {
+                            best = Some((m.level(j), k));
+                        }
+                    }
+                }
+                best.map(|(_, k)| k.clone())
+            }
+        }
+    }
+
+    /// The defense begun with a legacy of its leader's (`legacy` of one before): the swarm born with the strain, the
+    /// leader golem — else the first golem it fits — with the blueprint, at the first level. False where it does not
+    /// fit (then nothing changes).
+    pub fn inherit(&mut self, key: &str) -> bool {
+        let find = match self.run.class {
+            Class::Swarm => Find::Mutation(key.to_string()),
+            Class::Foundry => Find::Module(key.to_string()),
+        };
+        let o = Offer { key: key.to_string(), units: vec![], price: 0, find };
+        let targets = self.run.targets(&o);
+        let leader = targets.iter().find(|t| matches!(t, Target::Member(i) if self.run.is_leader(&self.run.army[*i]))).cloned();
+        let Some(to) = leader.or_else(|| targets.first().cloned()) else { return false };
+        if !self.run.take_find(&o, Some(&to)) {
+            return false;
+        }
+        self.refit_all();
+        true
     }
 
     fn upgrade(&mut self, b: usize) -> bool {
@@ -1773,6 +1817,28 @@ impl Defense {
             self.returning.push((m, self.bt.round + 1));
         }
         u
+    }
+
+    /// What clutch or Mother's incubator `b` lays a round (none for another building, a ruin): a clutch its level,
+    /// one more beside a clutch, the incubators' levels beside it, one more beside a root-eater (Сытая кладка); an
+    /// incubator its level.
+    pub fn lay_rate(&self, b: usize) -> Option<u32> {
+        let bl = self.buildings.get(b)?;
+        if bl.ruined || !self.bt.units[bl.unit].present() {
+            return None;
+        }
+        match bl.key.as_str() {
+            "kladka" => Some(
+                bl.level as u32 + u32::from(self.beside(bl.unit, "kladka") > 0) + self.beside_levels(bl.unit, "inkubator") + u32::from(self.beside(bl.unit, "korneed") > 0),
+            ),
+            "inkubator" => Some(bl.level as u32),
+            _ => None,
+        }
+    }
+
+    /// Запас яиц: what clutch `b` has left to lay till a wave is broken — a wave's rounds of its rate, less what it laid.
+    pub fn eggs_left(&self, b: usize) -> Option<u32> {
+        Some((self.lay_rate(b)? * data::defense().wave_rounds).saturating_sub(self.buildings[b].laid))
     }
 
     /// One body of the swarm hatched: at the nest nearest the enemy, else at the hive.
@@ -2223,28 +2289,34 @@ impl Defense {
                 }
             }
             Class::Swarm => {
-                let clutches: u32 = self
-                    .buildings
-                    .iter()
-                    .filter(|b| !b.ruined && b.key == "kladka" && self.bt.units[b.unit].present())
-                    // a clutch beside a clutch lays one more; beside the Mother's incubator, its level more; Сытая
-                    // кладка: beside a root-eater, one more
-                    .map(|b| {
-                        b.level as u32 + u32::from(self.beside(b.unit, "kladka") > 0) + self.beside_levels(b.unit, "inkubator") + u32::from(self.beside(b.unit, "korneed") > 0)
-                    })
-                    .sum::<u32>()
-                    // the Mother's incubator hatches its level itself
-                    + self.buildings.iter().filter(|b| !b.ruined && b.key == "inkubator" && self.bt.units[b.unit].present()).map(|b| b.level as u32).sum::<u32>();
+                // what each clutch lays this round: a clutch beside a clutch lays one more; beside the Mother's
+                // incubator, its level more; Сытая кладка: beside a root-eater, one more; the Mother's incubator hatches
+                // its level itself. Запас яиц: each from its wave's store — a wave's rounds of its rate, filled again as
+                // a wave is broken: the clutches hatched as fast as a wave felled, and the front stood for hundreds of
+                // rounds, the waves piling up behind it; a wave not broken dries them up.
+                let lays: Vec<(usize, u32)> = (0..self.buildings.len())
+                    .filter_map(|i| Some((i, self.lay_rate(i)?.min(self.eggs_left(i)?))).filter(|x| x.1 > 0))
+                    .collect();
+                let clutches: u32 = lays.iter().map(|x| x.1).sum();
                 // the bodies bought and owed first (past the limit, as bought)
                 while self.owed > 0 && self.hatch_one().is_some() {
                     self.owed -= 1;
                 }
                 let limit = self.run.limit();
                 let pts = self.swarm_points();
+                let mut hatched: u32 = 0;
                 for p in pts..pts + r.hatch + clutches {
                     if p >= limit || self.hatch_one().is_none() {
                         break;
                     }
+                    hatched += 1;
+                }
+                // the hive's own first, then the clutches' in their order
+                let mut from_eggs = hatched.saturating_sub(r.hatch);
+                for (i, n) in lays {
+                    let n = n.min(from_eggs);
+                    self.buildings[i].laid += n;
+                    from_eggs -= n;
                 }
             }
         }
@@ -2483,16 +2555,25 @@ impl Defense {
                     }
                 }
                 // the Devourer's stomach: drags the dead round it in — each a meal for the Devourer, an enemy's
-                // trophies paid (beside the feeding chamber it reaches farther)
+                // trophies paid (beside the feeding chamber it reaches farther). Сытое брюхо: the Devourer grown as
+                // far as he grows, a meal of his goes to his swarm — a body hatched at the stomach, under the limit
+                // (his growth was the swarm's one way to keep up with the waves, and it stopped at the second stage)
                 "zheludok" => {
                     let reach = if self.beside(u, "kormovaya") > 0 { 6 } else { 4 };
                     let dev = self.leader_unit();
+                    let mut spare = 0;
                     for k in self.carcasses(u, reach, false).into_iter().take(((1 + lv) * times) as usize) {
                         self.bt.units[k].spent = true;
                         let w = std::mem::take(&mut self.loot[k]);
                         self.pay(w, Src::Loot);
                         if let Some(dv) = dev {
+                            spare += u32::from(self.bt.grown_full(dv));
                             self.bt.feed(dv);
+                        }
+                    }
+                    for _ in 0..spare {
+                        if self.swarm_points() >= self.run.limit() || self.hatch_at(u).is_none() {
+                            break;
                         }
                     }
                 }
@@ -2686,6 +2767,12 @@ impl Defense {
         let broke = !done.is_empty();
         if broke {
             self.pause = true;
+        }
+        if broke {
+            // Запас яиц: a wave broken, the clutches' stores fill again
+            for b in &mut self.buildings {
+                b.laid = 0;
+            }
         }
         for n in done {
             let boss = n.is_multiple_of(BOSS_EVERY);
@@ -3261,8 +3348,10 @@ impl Defense {
     }
 }
 
-/// A wave's body a rank up: twice the health, the blow's mean twice (the bonus up by the die's mean).
+/// A wave's body a rank up: twice the health, the blow's mean twice (the bonus up by the die's mean), and seasoned once
+/// more — what its blow does not need goes on into twice as many enemies beside the struck one (`Trait::Seasoned`).
 fn rank_up(t: &mut Template) {
     t.hp *= 2;
     t.bonus += crate::power::mean_raw(t.die, t.bonus).round() as i32;
+    t.traits.push(Trait::Seasoned);
 }
