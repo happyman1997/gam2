@@ -10,6 +10,10 @@ only the parts named (seconds for a glyph), each part timed:
     python3 tools/sprites/battle_bake.py                 -> game/assets/{ground*.png, icons/status.png, fx/…, sprites/…, assets.json}
     python3 tools/sprites/battle_bake.py status          -> icons/status.png alone (a new state glyph)
     python3 tools/sprites/battle_bake.py kits swarm enemies grounds status flames fx overlays walls base
+
+Run alone, the long parts (the swarm, the modules' layers, the walls, the buildings) are skipped when nothing they are
+made of has changed since they were last baked (bake_stamps.json: a fingerprint of each one's sources and the game data
+they read); BAKE_FORCE=1 bakes them all the same. The modules' layers bake in BAKE_JOBS processes (all the cores).
 """
 import json
 import os
@@ -246,15 +250,52 @@ STAGES = {
 }
 
 
-def bake(manifest, only=None):
-    """Every part (or the ones named in `only`), each timed: the whole takes many minutes, a glyph a second."""
+# the long parts and the module each is drawn by: what `bake(cache=True)` skips when nothing it is made of has changed
+HEAVY = {"swarm": "swarm_mutation_parts", "overlays": "module_overlays", "walls": "walls", "base": "base"}
+STAMPS = os.path.join(HERE, "bake_stamps.json")
+
+
+def fingerprint(module):
+    """What a part is made of: the source of its module and of every module of tools/sprites it imports (found in the
+    code, not run), and the game's data files (sim/data) their sources name — finds.ron for the swarm's organs, say."""
+    import hashlib
+    import modulefinder
+    f = modulefinder.ModuleFinder(path=[HERE])
+    f.run_script(os.path.join(HERE, module + ".py"))
+    files = sorted(m.__file__ for m in f.modules.values() if m.__file__ and os.path.dirname(os.path.abspath(m.__file__)) == HERE)
+    h = hashlib.sha256()
+    data = os.path.join(HERE, "..", "..", "sim", "data")
+    named = set()
+    for path in files:
+        src = open(path, "rb").read()
+        h.update(os.path.basename(path).encode() + b"\0" + src)
+        named |= {n for n in os.listdir(data) if n.encode() in src}
+    for n in sorted(named):
+        h.update(n.encode() + b"\0" + open(os.path.join(data, n), "rb").read())
+    return h.hexdigest()
+
+
+def bake(manifest, only=None, cache=False):
+    """Every part (or the ones named in `only`), each timed: the whole takes many minutes, a glyph a second. With
+    `cache` (battle_bake.py run alone, over the assets baked before) a long part whose fingerprint is the one it was
+    last baked with is skipped — its pictures and its lines of the manifest are those already there (BAKE_FORCE=1
+    bakes it all the same)."""
     import time
+    stamps = json.load(open(STAMPS)) if os.path.exists(STAMPS) else {}
+    force = os.environ.get("BAKE_FORCE") == "1"
     for name, part in STAGES.items():
         if only and name not in only:
+            continue
+        mark = fingerprint(HEAVY[name]) if name in HEAVY else None
+        if cache and mark and stamps.get(name) == mark and not force:
+            print(f"  {name}: unchanged, skipped", flush=True)
             continue
         t = time.time()
         part(manifest)
         print(f"  {name}: {time.time() - t:.1f} s", flush=True)
+        if mark:
+            stamps[name] = mark
+            json.dump(stamps, open(STAMPS, "w"), indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":
@@ -270,6 +311,6 @@ if __name__ == "__main__":
         import demo_bake as DB
         DB.MANIFEST = m
         DB.kits()
-    bake(m, [k for k in only if k != "kits"] or None)
+    bake(m, [k for k in only if k != "kits"] or None, cache=True)
     json.dump(m, open(path, "w"), ensure_ascii=False, indent=1)
     print("status", sum(1 for k in m["icons"] if k.startswith("status/")), "fx", len(m["fx"]))
