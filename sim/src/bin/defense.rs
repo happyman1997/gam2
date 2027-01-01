@@ -21,6 +21,8 @@ struct Out {
     /// Each of the hero's trials: how much of its deed was done, met.
     trials: Vec<(u32, bool)>,
     broken: u32,
+    /// Сход broken: the defense won.
+    won: bool,
     fell: Option<(u32, char)>,
     built: u32,
     cast: u32,
@@ -57,6 +59,9 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     }
     if let Some(x) = std::env::var("WAVES").ok().and_then(|s| s.parse::<f32>().ok()) {
         d.curve.first *= x;
+    }
+    if let Some(x) = std::env::var("FINAL").ok().and_then(|s| s.parse::<f32>().ok()) {
+        d.final_share = x;
     }
     if let Some(g) = std::env::var("GROWTH").ok().and_then(|s| s.parse::<f32>().ok()) {
         d.curve.growth = g;
@@ -103,6 +108,7 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
         dealt,
         income: d.stats.income,
         broken,
+        won: d.won,
         fell,
         built: d.stats.built,
         cast: d.stats.cast,
@@ -145,7 +151,7 @@ fn main() {
             let mut waves: Vec<u32> = outs.iter().map(|o| o.broken).collect();
             waves.sort();
             let mean = waves.iter().sum::<u32>() as f32 / n as f32;
-            let held15 = outs.iter().filter(|o| o.broken >= 15).count() as f32 / n as f32 * 100.0;
+            let held15 = outs.iter().filter(|o| o.won).count() as f32 / n as f32 * 100.0;
             let falls: Vec<String> = outs.iter().filter_map(|o| o.fell.map(|(w, c)| format!("{w}{c}"))).collect();
             let avg = |f: &dyn Fn(&Out) -> f32| outs.iter().map(f).sum::<f32>() / n as f32;
             // who did the most: the three kinds that dealt the most damage, their share
@@ -176,7 +182,7 @@ fn main() {
                 })
                 .collect();
             println!(
-                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; held 15: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {} | trials {}",
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; won: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {} | trials {}",
                 waves[waves.len() / 2],
                 waves[0],
                 waves[waves.len() - 1],

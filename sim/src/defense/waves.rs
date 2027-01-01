@@ -101,6 +101,22 @@ impl Defense {
         let won = self.run.fight;
         self.run.fight = n - 1;
         let mut army = self.run.wave_army_with(kind, budget, &more, &bias);
+        // Сход, the finale: the two other factions' bosses with it, each with its escort and its share of the wave
+        let mut whole = 1.0;
+        if n == HOLD && kind == Kind::Boss {
+            let own = self.run.acts[act].clone();
+            let others: Vec<String> = data::rules().factions.iter().map(|f| f.key.clone()).filter(|k| *k != own).collect();
+            for f in others {
+                let scale = r.wave_scale.get(class_key(self.run.class)).and_then(|m| m.get(&f)).copied().unwrap_or(1.0);
+                let b = self.budget(n, kind) * scale * self.final_share;
+                let more: Vec<(Template, u32, u32)> =
+                    r.tiers.get(&f).map(|v| v.iter().filter(|t| circle >= t.circle).map(|t| (data::unit(&t.unit), t.weight, t.steps)).collect()).unwrap_or_default();
+                self.run.acts[act] = f;
+                army.extend(self.run.wave_army_with(kind, b, &more, &Default::default()));
+                whole += self.final_share;
+            }
+            self.run.acts[act] = own;
+        }
         self.run.fight = won;
         // an elite wave has a face (Heat: twin — two); a tyrant boss's wave one of its own
         let mut faces = vec![];
@@ -162,7 +178,7 @@ impl Defense {
             }
         }
         // what its fallen pay, shared by their health
-        let pool = self.greed(r.bounty + r.bounty_growth * (n - 1) as f32);
+        let pool = self.greed((r.bounty + r.bounty_growth * (n - 1) as f32) * whole);
         let hp: f32 = army.iter().map(|t| t.hp.max(1) as f32).sum();
         for t in army {
             let w = pool * t.hp.max(1) as f32 / hp.max(1.0);
@@ -323,15 +339,23 @@ impl Defense {
     pub(super) fn bosses(&mut self) {
         let r = data::defense();
         let round = self.bt.round;
-        let standing: Vec<(u32, usize)> = self
+        // (Сход: three bosses in one wave, each by his own faction's way)
+        let standing: Vec<(u32, usize, String)> = self
             .waves
             .iter()
             .filter(|(n, _)| n.is_multiple_of(BOSS_EVERY))
-            .filter_map(|(n, ids)| ids.iter().copied().find(|&u| self.bt.units[u].present() && self.bt.units[u].t.has(Trait::Boss)).map(|u| (*n, u)))
+            .flat_map(|(n, ids)| ids.iter().copied().filter(|&u| self.bt.units[u].present() && self.bt.units[u].t.has(Trait::Boss)).map(|u| (*n, u)))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|(n, u)| {
+                let name = &self.bt.units[u].t.name;
+                let f = data::rules().factions.iter().find(|f| data::unit(&f.boss).name == *name).map(|f| f.key.clone());
+                (n, u, f.unwrap_or_else(|| self.faction_of(n)))
+            })
             .collect();
-        for (n, boss) in standing {
+        for (n, boss, faction) in standing {
             let rank = self.ranks.iter().find(|k| k.0 == n).map_or(0, |k| k.1);
-            match self.faction_of(n).as_str() {
+            match faction.as_str() {
                 "order" if round.is_multiple_of(r.muster_every) => {
                     for k in &r.muster {
                         let mut t = data::unit(k);

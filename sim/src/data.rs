@@ -439,6 +439,10 @@ pub struct DefenseRules {
     pub wave_rounds: u32,
     pub breather: u32,
     pub boss_hold: u32,
+    /// Сход (the finale, wave `defense::HOLD`): the two other factions' bosses come with the act's own, each with his
+    /// escort and this share of the wave's strength — by the class.
+    #[serde(default)]
+    pub final_share: std::collections::BTreeMap<String, f32>,
     pub hold_rounds: u32,
     pub rout: f32,
     /// The waves' own curve, by class (`foundry`, `swarm`).

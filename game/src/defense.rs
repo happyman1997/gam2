@@ -40,6 +40,8 @@ pub enum Panel {
     Growth,
     /// The lull after a boss (lull.rs): its deeds, or a deed's page.
     Lull,
+    /// Сход broken: the defense won — on for the record, or ended a victory.
+    Won,
 }
 
 /// The lull's panel: its deeds, or a deed's own page.
@@ -127,6 +129,8 @@ pub struct Live {
     pub field: bool,
     /// The frontier taken in this defense (its 15th wave broken in the picture): the frontiers it opened.
     pub front_taken: Option<Vec<String>>,
+    /// The victory's panel shown (Сход broken in the picture), once.
+    pub won_told: bool,
 }
 
 /// A defense's score: the waves broken, each level of Heat adding a tenth (Heat V — ×1.5).
@@ -165,6 +169,7 @@ impl Live {
             buying: None,
             told: None,
             front_taken: None,
+            won_told: false,
             fresh: vec![],
             shown_broken: 0,
             seed,
@@ -252,6 +257,7 @@ impl Live {
         l.pushed = CORPSE + 1;
         l.first = CORPSE + 1;
         l.shown_broken = l.d.broken;
+        l.won_told = l.d.won;
         if !l.d.growth.is_empty() {
             l.panel = Panel::Growth;
         } else if l.d.lull.is_some() {
@@ -410,7 +416,10 @@ impl Live {
                 if let Some(i) = self.d.summaries.len().checked_sub(1) {
                     self.told = Some((now, i, self.d.shop.is_some() && self.d.trader_until > self.d.bt.round));
                 }
-                if !self.d.growth.is_empty() {
+                if self.d.won && !self.won_told {
+                    self.won_told = true;
+                    self.panel = Panel::Won;
+                } else if !self.d.growth.is_empty() {
                     self.panel = Panel::Growth;
                 } else if self.d.lull.is_some() {
                     self.open_lull();
@@ -570,6 +579,9 @@ impl Live {
             sim::defense::ELITE_AT => Kind::Elite,
             _ => Kind::Fight,
         };
+        if n == HOLD {
+            return (t("def.final"), t("def.final.sub"));
+        }
         let act = ((n - 1) / BOSS_EVERY) as usize;
         let f = self.d.run.acts.get(act).cloned().unwrap_or_default();
         let mut sub = format!("{} · {}", t(&format!("faction.{f}")), kind(k));
@@ -624,6 +636,8 @@ pub enum Act {
     Demolish(usize),
     /// A body on the field looked at: its side's roster (its title, its rows, the row of the body).
     Look(String, Vec<crate::screens::SheetItem>, usize),
+    /// The victory: on for the record (true) or the defense ended a victory.
+    GoOn(bool),
 }
 
 fn ci(c: Class) -> usize {
@@ -745,8 +759,16 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, spee
     }
     let mut x = 838;
     // the line: the waves broken of fifteen, then the record
-    let held = if l.shown_broken >= HOLD { tf("def.record", &[("n", &l.shown_broken)]) } else { tf("def.held", &[("n", &l.shown_broken), ("all", &HOLD)]) };
-    ui::text(cv, a, &held, x, 14, if l.shown_broken >= HOLD { GOLD } else { MUTED }, Align::Right);
+    // (Сход broken — the defense won; waves after it broken while it stands — not yet)
+    let won = l.d.won && l.shown_broken >= HOLD;
+    let held = if won {
+        tf("def.record", &[("n", &l.shown_broken)])
+    } else if l.shown_broken >= HOLD {
+        tf("def.final.stands", &[("n", &l.shown_broken)])
+    } else {
+        tf("def.held", &[("n", &l.shown_broken), ("all", &HOLD)])
+    };
+    ui::text(cv, a, &held, x, 14, if won { GOLD } else { MUTED }, Align::Right);
     let hw = a.fonts["text16"].width(&held);
     if ui.hot("d_held", Rect::new(x - hw, 8, hw, 28)).0 {
         ui.tooltip(vec![(t("def.held.tip"), INK)]);
@@ -1288,6 +1310,39 @@ fn growth(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
     act
 }
 
+/// Сход broken: the defense won — the three lords down; on for the record, or ended here.
+fn won(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
+    let cls = l.class();
+    ui.at(cv, At::Middle);
+    ui::motes(cv, ui.t, Rect::new(0, 100, 960, 400), 30, cls, 0.8);
+    let c = match cls {
+        Class::Foundry => ui::TITLE_F,
+        Class::Swarm => ui::TITLE_S,
+    };
+    ui::heading(cv, a, &t("def.won"), 480, 104, 24, c, Align::Center);
+    let r = Rect::new(250, 146, 460, 140);
+    ui::plate(ui, cv, a, cls, r);
+    let font = &a.fonts["text16"];
+    let mut y = r.y + 24;
+    for line in font.wrap(&t("def.won.l"), r.w - 60) {
+        ui::text(cv, a, &line, 480, y, INK, Align::Center);
+        y += 22;
+    }
+    y += 8;
+    for line in font.wrap(&tf("def.won.on", &[("n", &l.d.broken)]), r.w - 60) {
+        ui::text(cv, a, &line, 480, y, MUTED, Align::Center);
+        y += 22;
+    }
+    let mut act = None;
+    if ui.action(cv, a, cls, "d_won_on", 480 - 150, 304, &t("def.won.go"), true) || ui.key(Key::Enter) {
+        act = Some(Act::GoOn(true));
+    }
+    if ui.minor(cv, a, cls, "d_won_end", 480 - 70, 372, &t("def.won.end"), true) {
+        act = Some(Act::GoOn(false));
+    }
+    act
+}
+
 impl crate::game::Game {
     /// The defense's screen: the bars, the panels; the field's own clicks (placing, picking).
     pub fn defense_screen(&mut self, cv: &mut Image) {
@@ -1350,6 +1405,13 @@ impl crate::game::Game {
             Panel::Lull => {
                 crate::lull::dusk(cv, TOP);
                 if let Some(x) = crate::lull::panel(ui, cv, a, l) {
+                    act = Some(x);
+                }
+            }
+            Panel::Won => {
+                let (x, y, w, h) = cv.all();
+                cv.fill(x, y + TOP, w, h - TOP - BAR, [6, 4, 8, 170]);
+                if let Some(x) = won(ui, cv, a, l) {
                     act = Some(x);
                 }
             }
@@ -1435,6 +1497,22 @@ impl crate::game::Game {
             if !items.is_empty() {
                 self.demo.ui_sound("toggle");
                 self.open_inspect(title, items, sel);
+            }
+            return;
+        }
+        if let Act::GoOn(on) = x {
+            self.demo.ui_sound("toggle");
+            if !on {
+                self.finish_defense();
+                return;
+            }
+            if let Some(l) = self.live.as_deref_mut() {
+                l.panel = Panel::None;
+                if !l.d.growth.is_empty() {
+                    l.panel = Panel::Growth;
+                } else if l.d.lull.is_some() {
+                    l.open_lull();
+                }
             }
             return;
         }
@@ -1620,7 +1698,7 @@ impl crate::game::Game {
                     snd = "toggle";
                 }
             }
-            Act::Look(..) => {}
+            Act::Look(..) | Act::GoOn(_) => {}
         }
         self.demo.ui_sound(snd);
     }
@@ -1703,7 +1781,7 @@ impl crate::game::Game {
 pub fn end(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, ending: Option<&crate::game::Ending>) -> Option<crate::screens::Act> {
     let cls = l.class();
     let d = &l.d;
-    let held = d.broken >= HOLD;
+    let held = d.won;
     if !held {
         cv.fill(0, 0, 960, 540, [20, 30, 50, 70]);
     }

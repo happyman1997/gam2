@@ -2036,3 +2036,64 @@ fn the_father_welds_his_leadership_onto_the_colossus() {
     assert_eq!(awake.welded(), awake.run.lead_cap(), "the foundry awake: the golems on top, the Colossus welded with the whole");
     assert_eq!(Defense::new(Class::Foundry, 1, 91).welded(), 0, "the Inventor casts");
 }
+
+// ---------------------------------------------------------------- Сход, the finale
+
+#[test]
+fn the_fifteenth_wave_is_the_gathering_of_the_three_bosses_and_broken_it_wins() {
+    use sim::defense::HOLD;
+    let mut d = Defense::new(Class::Foundry, 1, 83);
+    d.wave = HOLD - 1;
+    d.broken = HOLD - 1;
+    until_wave(&mut d, HOLD);
+    // the act's own boss and the two other factions' too, each with his escort
+    let bosses = |d: &Defense| -> Vec<String> {
+        let on = d.bt.units.iter().filter(|u| u.side == 1 && u.alive && u.t.has(Trait::Boss)).map(|u| u.t.name.to_string());
+        on.chain(d.pending.iter().filter(|p| p.0 == HOLD && p.1.has(Trait::Boss)).map(|p| p.1.name.to_string())).collect()
+    };
+    let came = bosses(&d);
+    assert_eq!(came.len(), 3, "{came:?}");
+    for f in &sim::data::rules().factions {
+        assert!(came.contains(&sim::data::unit(&f.boss).name.to_string()), "{} not at the Gathering: {came:?}", f.key);
+    }
+    assert!(!d.won, "won before it is broken");
+    // all of it slain: the defense is won
+    d.next_wave = u32::MAX;
+    for _ in 0..400 {
+        if d.won || d.over {
+            break;
+        }
+        for u in &mut d.bt.units {
+            if u.side == 1 && u.alive && u.on_field {
+                u.hp = 0;
+                u.alive = false;
+            }
+        }
+        d.step();
+    }
+    assert!(d.won && !d.over, "the Gathering slain, the defense not won");
+    assert_eq!(d.broken, HOLD);
+}
+
+#[test]
+fn a_boss_wave_before_the_gathering_has_its_own_boss_alone() {
+    let mut d = Defense::new(Class::Foundry, 1, 84);
+    d.wave = 9;
+    until_wave(&mut d, 10);
+    let n = d.bt.units.iter().filter(|u| u.side == 1 && u.alive && u.t.has(Trait::Boss)).count() + d.pending.iter().filter(|p| p.0 == 10 && p.1.has(Trait::Boss)).count();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn at_the_gathering_each_boss_goes_his_own_factions_way() {
+    use sim::defense::HOLD;
+    let mut d = Defense::new(Class::Foundry, 1, 85);
+    // the act's own faction the Graveyard's: the Master musters and the Thicket's roots break up all the same
+    d.run.acts[2] = "graveyard".into();
+    d.wave = HOLD - 1;
+    until_wave(&mut d, HOLD);
+    d.next_wave = u32::MAX;
+    steps(&mut d, 60);
+    assert!(d.stats.mustered > 0, "the Order's boss mustered no squad at the Gathering");
+    assert!(d.stats.rooted > 0, "the Thicket's boss put down no roots at the Gathering");
+}

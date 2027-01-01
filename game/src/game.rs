@@ -681,7 +681,7 @@ impl Game {
         self.forget_defense();
         let Some(l) = &self.live else { return };
         let d = &l.d;
-        let victory = d.broken >= crate::defense::HOLD;
+        let victory = d.won;
         let (class, heat, broken, key) = (d.run.class, d.run.heat, d.broken, d.front.clone());
         let (leader, legacy) = (d.run.leader, d.legacy());
         // the trials met: their ways open, said once
@@ -743,7 +743,7 @@ impl Game {
     /// held in the profile, the ones it leads to open, the wave's account says so.
     fn hold_front(&mut self) {
         let Some(l) = self.live.as_deref_mut() else { return };
-        if l.d.front.is_empty() || l.shown_broken < crate::defense::HOLD || l.front_taken.is_some() {
+        if l.d.front.is_empty() || l.shown_broken < crate::defense::HOLD || !l.d.won || l.front_taken.is_some() {
             return;
         }
         if self.profile.fronts.get(&l.d.front).is_some_and(|f| f.held) {

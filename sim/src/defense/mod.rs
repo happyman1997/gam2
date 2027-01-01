@@ -365,6 +365,10 @@ pub struct Defense {
     pub next_wave: u32,
     /// How strong the waves are: the class's curve (defense.ron); the tools may change it.
     pub curve: data::WaveCurve,
+    /// Сход broken: the defense won (wave `HOLD`); it may go on for the record.
+    pub won: bool,
+    /// Сход: each of the two other factions' share of the finale (defense.ron `final_share`); the tools may change it.
+    pub final_share: f32,
     /// The face of the last wave sent: its affixes (an elite's; a tyrant boss's) — for the game to say.
     pub faces: Vec<Affix>,
     /// The last wave's rank: how many times it was too many for the field (every other body gone, the rest twice
@@ -558,6 +562,7 @@ impl Defense {
 
     fn with(run: Run, bt: Battle, front: &str) -> Defense {
         let r = data::defense();
+        let final_share = r.final_share.get(class_key(run.class)).copied().unwrap_or(0.0);
         let seed = run.seed;
         let curve = r.curve[class_key(run.class)];
         let mut d = Defense {
@@ -568,6 +573,8 @@ impl Defense {
             broken: 0,
             next_wave: r.first_wave,
             curve,
+            won: false,
+            final_share,
             faces: vec![],
             rank: 0,
             fled: vec![],
@@ -995,7 +1002,8 @@ impl Defense {
 
 /// A wave's body a rank up: twice the health, the blow's mean twice (the bonus up by the die's mean), and seasoned once
 /// more — what its blow does not need goes on into twice as many enemies beside the struck one (`Trait::Seasoned`).
-/// The waves broken that hold a frontier (docs/DEFENSE.md, «Рубежи»): a win for Heat, the map, the trials.
+/// The waves broken that hold a frontier (docs/DEFENSE.md, «Рубежи»): a win for Heat, the map, the trials. Wave
+/// `HOLD` is the finale, Сход — the three factions' bosses at once; broken, the defense is won (`Defense::won`).
 pub const HOLD: u32 = 15;
 
 /// Перековка: the trophies' metal that forges a module a level up (10 of it: the bot that always forged held a fifth

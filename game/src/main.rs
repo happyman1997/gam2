@@ -563,9 +563,10 @@ mod flow {
         let r = g.the_run().unwrap();
         assert_eq!(r.heat, 1);
         assert_eq!(r.locked, shut);
-        // a held defense (15 waves broken): its experience, what it opened, the next level of Heat (above the highest
+        // a held defense (Сход broken, 15 waves): its experience, what it opened, the next level of Heat (above the highest
         // open, 2? no — it went at 1)
         g.live.as_deref_mut().unwrap().d_mut().broken = 15;
+        g.live.as_deref_mut().unwrap().d_mut().won = true;
         g.finish_defense();
         settle(&mut g);
         assert!(matches!(g.screen, Screen::End));
@@ -591,6 +592,7 @@ mod flow {
         settle(&mut g);
         assert_eq!(g.the_run().unwrap().heat, 2);
         g.live.as_deref_mut().unwrap().d_mut().broken = 15;
+        g.live.as_deref_mut().unwrap().d_mut().won = true;
         g.finish_defense();
         settle(&mut g);
         assert_eq!(g.ending.as_ref().unwrap().heat_up, Some(3));
@@ -739,10 +741,11 @@ mod flow {
         // held: the ones it leads to open, the end says so
         let hold = crate::defense::HOLD;
         let next = sim::data::frontier(&start).unwrap().next.clone();
-        // taken as the 15th wave breaks in the picture (the defense not yet over)
+        // taken as Сход, the 15th wave, breaks in the picture (the defense not yet over)
         {
             let l = g.live.as_deref_mut().unwrap();
             l.d_mut().broken = hold;
+            l.d_mut().won = true;
             l.shown_broken = hold;
         }
         g.tick();

@@ -12,6 +12,12 @@
     // a boss's wave holds the next back as long as this (two waves' rounds), not for ever: a swarm grinding a boss it
     // could not break hatched itself whole again and again — its defenses went on past wave 30 (docs/DEFENSE.md, «Этап 4»)
     boss_hold: 32,
+    // Сход — the finale, the 15th wave: the act's boss and the two other factions' too; each of the two others brings
+    // this share of the wave's own strength (his escort first). Broken, the defense is won (docs/DEFENSE.md, «Сход»).
+    // The Foundry 0.15 each — the Gathering ×1.3 of a boss's wave: the bot broke it in 73 % of its defenses (56–81 % by
+    // the leader; at 0.2 — 53 %, 31–88 %). The swarm none — the two bosses alone, no escort: 58 % (56–62 %; at 0.1 —
+    // 50 %): big bodies the swarm's many small ones are slow to bring down, the Foundry barely felt them (94–100 %)
+    final_share: {"foundry": 0.15, "swarm": 0.0},
     // the army holds its line for `hold_rounds` as a wave comes on; after that it goes out after those standing off
     hold_rounds: 8,
     // a wave is broken when no more than this share of the bodies it came with stand, and none is still to come: the

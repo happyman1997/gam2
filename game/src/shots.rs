@@ -492,6 +492,20 @@ pub fn defense(demo: Demo, dir: &str) {
             g.overlays.clear();
         }
         g.profile.ways = ways;
+        // Сход broken: the victory's panel (put back as it was)
+        {
+            let l = g.live.as_deref_mut().unwrap();
+            let was = (l.d.broken, l.shown_broken);
+            l.d_mut().won = true;
+            l.d_mut().broken = crate::defense::HOLD;
+            l.shown_broken = crate::defense::HOLD;
+            l.panel = Panel::Won;
+            def_snap(&mut g, dir, &format!("86_def_{tag}_won"), (480, 380), None);
+            let l = g.live.as_deref_mut().unwrap();
+            l.panel = Panel::None;
+            l.d_mut().won = false;
+            (l.d_mut().broken, l.shown_broken) = was;
+        }
         // a building being placed by the core
         let l = g.live.as_deref_mut().unwrap();
         let key = l.d.buildable().into_iter().find(|b| !b.core && !b.mine && b.leader.is_none()).map(|b| b.key.clone()).unwrap();

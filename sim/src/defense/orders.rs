@@ -256,13 +256,14 @@ impl Defense {
     /// A trial (ways.ron): how much of its deed this defense has done, and how much it needs.
     pub fn trial(&self, w: &data::Way) -> (u32, u32) {
         let t = &self.bt.tally[0];
-        let held = self.broken >= HOLD;
+        // (held: Сход broken)
+        let held = self.won;
         match w.deed {
             Deed::LeaderKills => (self.deeds.leader_kills, w.n),
             Deed::LeaderStreak => (self.deeds.best_streak.max(self.deeds.streak), w.n),
             Deed::BuildingKills => (t.building_kills, w.n),
             Deed::Raised => (self.run.raised, w.n),
-            // (the buildings lost; held — or as many as needed are not enough)
+            // (the buildings lost; Сход broken — or as many as needed are not enough)
             Deed::LostHeld => (if held { self.stats.lost_buildings } else { self.stats.lost_buildings.min(w.n.saturating_sub(1)) }, w.n),
             Deed::WallDamage => (self.deeds.wall_damage, w.n),
             Deed::Restored => (self.stats.restored, w.n),

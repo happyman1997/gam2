@@ -418,6 +418,7 @@ fn the_trials_count_what_the_defense_did() {
     let mut d = Defense::new(Class::Swarm, 1, 49);
     assert_eq!(d.trial(dome), (0, 1), "no spire built");
     d.broken = HOLD;
+    d.won = true;
     assert_eq!(d.trial(dome), (0, 1), "held, but no spire built");
 }
 

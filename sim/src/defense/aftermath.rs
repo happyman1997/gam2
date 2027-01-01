@@ -181,6 +181,10 @@ impl Defense {
         for n in done {
             let boss = n.is_multiple_of(BOSS_EVERY);
             self.broken += 1;
+            // Сход broken: the defense is won
+            if n == HOLD {
+                self.won = true;
+            }
             self.run.fight = self.broken;
             let elite = n % BOSS_EVERY == ELITE_AT;
             // Запас: the metal unspent pays a little
