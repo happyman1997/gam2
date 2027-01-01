@@ -1041,6 +1041,10 @@ fn picked_panel(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, b: usize) -> 
     if !fork.is_empty() {
         said = format!("{said} {}", t(&format!("bld.{}.f.{fork}.l", bl.key)));
     }
+    // Куча хлама: what the Maniac's heap has piled up to hurl
+    if bl.key == "svalka" {
+        said = format!("{said} {}", tf("def.heap", &[("n", &bl.grown), ("max", &sim::defense::HEAP_MAX)]));
+    }
     // the words whole: the panel grows up by the lines past three
     let words = font.wrap(&said, 290 - 32);
     let extra = 18 * (words.len() as i32 - 3).max(0) + if choose { 20 } else { 0 };

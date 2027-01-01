@@ -33,6 +33,12 @@ pub const ELITE_AT: u32 = 3;
 pub const TESLA_HUB: i32 = 2;
 /// Это должно работать! (the Maniac's summit): how far a fallen building's parts fly.
 pub const JUNK_REACH: i32 = 2;
+/// Куча хлама: the parts the Maniac's scrap heap piles up at most (those with no room beside it) — each one more to
+/// what it hurls.
+pub const HEAP_MAX: u32 = 10;
+/// Куча хлама: how far the heap hurls, and at how many besides the one it aims at (within a cell of it).
+pub const HEAP_REACH: i32 = 6;
+pub const HEAP_SPLASH: usize = 3;
 /// Руины (a frontier's rule): the walls standing at the zone's front from the start — the Foundry's walls (a cell
 /// each) in their rows, the swarm's ramparts (two by two) from these rows down.
 pub const RUIN_ROWS_FOUNDRY: [i32; 10] = [4, 5, 6, 10, 11, 18, 19, 23, 24, 25];
@@ -882,7 +888,9 @@ impl Defense {
         let bl = &self.buildings[b];
         let base = data::building(&bl.key).body.clone();
         let mut body = base.clone();
-        body.hp = base.hp + base.hp * (bl.level as i32 - 1) / 2 + base.hp * bl.grown as i32 / 10;
+        // (Корни: a rampart's growth a tenth of its health; the scrap heap's `grown` is its pile, no health)
+        let thick = if bl.key == "val" { bl.grown as i32 } else { 0 };
+        body.hp = base.hp + base.hp * (bl.level as i32 - 1) / 2 + base.hp * thick / 10;
         // Пси-купол (the Hive Mind's summit): his spires hold the dome over the swarm beside them too
         if bl.key == "psi" && self.grown("mind_dome") {
             body.traits.push(Trait::Dome);
@@ -938,10 +946,11 @@ impl Defense {
         }
     }
 
-    /// A building's price as the leader and the burdens make it: the Architect builds a quarter cheaper; Heat: dear —
-    /// `heat.dear` tenths of it.
+    /// A building's price as the leader and the burdens make it: the Architect builds a quarter cheaper, rounded (the
+    /// fraction dropped made it up to two fifths — a wall 3 for 5, a tower 7 for 10 — and he held the Gathering in 64 %
+    /// of the defenses, the other three in 47–50 %); Heat: dear — `heat.dear` tenths of it.
     fn building_price(&self, c: i32) -> i32 {
-        self.dear(if self.leader() == "zodchiy" { c * 3 / 4 } else { c })
+        self.dear(if self.leader() == "zodchiy" { (c * 3 + 2) / 4 } else { c })
     }
 
     /// Heat's dear on the base's prices: `heat.dear` tenths, the fraction dropped — a price under ten stays as it was

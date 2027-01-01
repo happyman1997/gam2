@@ -1256,10 +1256,12 @@ fn the_architects_walls_do_not_wall_up_the_base() {
         d.step();
         most = most.max(laid(&d));
     }
-    assert!(most > 4 && most <= sim::battle::WALLS_STANDING, "his blueprint and masons' walls standing at most: {most}");
-    // and he builds a quarter cheaper
+    // (a golem's Щитовая стена, bought at the trader, lays its two past the limit: it is the module's, once)
+    assert!(most > 4 && most <= sim::battle::WALLS_STANDING + 2, "his blueprint and masons' walls standing at most: {most}");
+    // and he builds a quarter cheaper, rounded: a tower 8 for 10, a wall 4 for 5
     let other = Defense::new(Class::Foundry, 1, 53);
-    assert_eq!(d.price("bashnya"), other.price("bashnya") * 3 / 4);
+    assert_eq!((d.price("bashnya"), d.price("stena")), (8, 4));
+    assert_eq!((other.price("bashnya"), other.price("stena")), (10, 5));
 }
 
 // ---------------------------------------------------------------- the waves grow: roles, ranks, the factions' growth
@@ -1628,6 +1630,71 @@ fn the_inventors_tesla_tower_makes_the_gun_towers_near_it_arresters() {
     // the tower's own shot, the bolt and its leap
     let hurt = foes.iter().filter(|&&f| d.bt.units[f].hp < 1000).count();
     assert!(hurt >= 2, "{hurt} of them hurt");
+}
+
+#[test]
+fn a_gun_tower_fed_by_a_generator_and_the_tesla_tower_bolts_twice() {
+    // what the tower does to three dummies in 6 rounds: fed by a generator alone, by it and the tesla tower
+    let dealt = |tesla: bool| {
+        let mut d = Defense::new(Class::Foundry, 1, 13);
+        d.next_wave = u32::MAX;
+        d.run.money = 1000;
+        let tower = build(&mut d, "bashnya", 10, 4);
+        let (x, y) = beside_of(&d, "generator", tower);
+        build(&mut d, "generator", x, y);
+        if tesla {
+            let (x, y) = beside_of(&d, "tesla", tower);
+            build(&mut d, "tesla", x, y);
+        }
+        army_off(&mut d);
+        let foes: Vec<usize> = [4, 3, 5].into_iter().map(|y| dummy(&mut d, 13, y)).collect();
+        steps(&mut d, 6);
+        foes.iter().map(|&f| 1000 - d.bt.units[f].hp).sum::<i32>()
+    };
+    let (one, both) = (dealt(false), dealt(true));
+    assert!(both > one * 5 / 4, "fed twice, the tower did {both} to {one}");
+}
+
+#[test]
+fn the_scrap_heap_piles_what_finds_no_room_and_hurls_it() {
+    use sim::defense::HEAP_MAX;
+    // what the heap hurls at four dummies in 8 rounds, its pile as given
+    let hurled = |pile: u32| {
+        let mut d = Defense::new(Class::Foundry, 2, 55);
+        d.next_wave = u32::MAX;
+        d.run.money = 1000;
+        build(&mut d, "svalka", 8, 2);
+        let b = d.buildings.len() - 1;
+        d.buildings[b].grown = pile;
+        army_off(&mut d);
+        let foes: Vec<usize> = [(13, 2), (13, 3), (14, 2), (14, 3)].into_iter().map(|(x, y)| dummy(&mut d, x, y)).collect();
+        steps(&mut d, 8);
+        (foes.iter().filter(|&&f| d.bt.units[f].hp < 1000).count(), foes.iter().map(|&f| 1000 - d.bt.units[f].hp).sum::<i32>())
+    };
+    let (bare, full) = (hurled(0), hurled(HEAP_MAX));
+    assert!(bare.0 >= 3, "the heap hurls at the one it aims at and those beside it: {bare:?}");
+    assert!(full.1 > bare.1 * 2, "a pile of {HEAP_MAX}, a harder throw: {full:?} to {bare:?}");
+    // no room on any body of the base: every part goes on the pile, `HEAP_MAX` at most
+    let mut d = Defense::new(Class::Foundry, 2, 55);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    build(&mut d, "svalka", 8, 2);
+    let b = d.buildings.len() - 1;
+    for u in &mut d.bt.units {
+        if u.side == 0 {
+            u.trophies = 2;
+        }
+    }
+    for k in 0..HEAP_MAX + 2 {
+        let foe = d.bt.arrive(1, sim::data::unit("volk"), 12, 2 + (k as i32 % 3), 3).unwrap();
+        d.step();
+        d.bt.hurt(foe, 100_000, sim::model::Dmg::Blunt);
+        d.step();
+    }
+    assert_eq!(d.buildings[b].grown, HEAP_MAX, "the pile at most {HEAP_MAX}");
+    // a level up keeps the pile
+    assert!(d.order(Order::Upgrade { b }));
+    assert_eq!(d.buildings[b].grown, HEAP_MAX);
 }
 
 #[test]

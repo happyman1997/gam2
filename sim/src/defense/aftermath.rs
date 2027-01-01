@@ -363,9 +363,11 @@ impl Defense {
     }
 
     /// The Maniac's scrap heap: an enemy fallen within 4 of it leaves a part — bolted on a building or golem beside
-    /// the heap (two at most a body; the golems' are gone with the battle, the buildings' stay).
+    /// the heap (two at most a body; the golems' are gone with the battle, the buildings' stay); Куча хлама — no room
+    /// beside it, on its pile (`HEAP_MAX` at most): the heap hurls it, a part one more to its throw.
     pub(super) fn scrap(&mut self, fallen: usize) {
-        let Some(heap) = self.buildings.iter().find(|b| !b.ruined && b.key == "svalka" && self.bt.units[b.unit].present() && self.bt.dist(b.unit, fallen) <= 4).map(|b| b.unit) else { return };
+        let Some(b) = self.buildings.iter().position(|b| !b.ruined && b.key == "svalka" && self.bt.units[b.unit].present() && self.bt.dist(b.unit, fallen) <= 4) else { return };
+        let heap = self.buildings[b].unit;
         let g = self
             .bt
             .live()
@@ -376,6 +378,8 @@ impl Defense {
             .min_by_key(|&k| (self.bt.dist(heap, k), k));
         if let Some(g) = g {
             self.bt.bolt_on(g, fallen, heap);
+        } else if self.buildings[b].grown < HEAP_MAX {
+            self.buildings[b].grown += 1;
         }
     }
 

@@ -1093,7 +1093,8 @@ impl Battle {
         self.grid.add(side, ps, px, py);
     }
 
-    /// Трофеи: an enemy fell near the Maniac — a part of it on the golem of his nearest to it (within 3 of him).
+    /// Трофеи: an enemy fell near the Maniac — a part of it on the golem of his nearest to it (within 3 of him); none
+    /// with room, on himself (two at most, as on a golem).
     pub(super) fn trophy(&mut self, fallen: usize) {
         let fside = self.units[fallen].side;
         let Some(m) = self.live.iter().copied().find(|&k| {
@@ -1110,6 +1111,7 @@ impl Battle {
             })
             .filter(|&k| self.dist(k, m) <= 3)
             .min_by_key(|&k| (self.dist(k, fallen), k))
+            .or(Some(m).filter(|&m| self.units[m].trophies < 2))
         else {
             return;
         };

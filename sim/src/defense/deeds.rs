@@ -223,8 +223,11 @@ impl Defense {
                             }
                         }
                     }
+                    // Разрядник: fed by a generator beside it or the Inventor's tesla tower within `TESLA_HUB`, the
+                    // nearest within 8 bolted and one within 2 of it; Двойное питание — fed by both, twice
                     let tesla = self.buildings.iter().any(|b| !b.ruined && b.key == "tesla" && self.bt.units[b.unit].present() && self.bt.dist(b.unit, u) <= TESLA_HUB);
-                    if self.beside(u, "generator") > 0 || tesla {
+                    let fed = u32::from(self.beside(u, "generator") > 0) + u32::from(tesla);
+                    for _ in 0..fed {
                         if let Some(t) = nearest(self, u, 8, None) {
                             let raw = self.rng.damage(6, lv);
                             self.bt.hurt_by(u, t, raw, Dmg::Shock);
@@ -232,6 +235,21 @@ impl Defense {
                                 let raw = self.rng.damage(6, lv);
                                 self.bt.hurt_by(u, t2, raw, Dmg::Shock);
                             }
+                        }
+                    }
+                }
+                // Куча хлама: every other round the scrap heap hurls at the nearest enemy within `HEAP_REACH` and
+                // `HEAP_SPLASH` within a cell of it — 1–6, its level and a part of its pile one more
+                "svalka" if self.bt.round.is_multiple_of(2) => {
+                    let Some(t) = self.bt.live().filter(|&k| self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.dist(u, k) <= HEAP_REACH).min_by_key(|&k| (self.bt.dist(u, k), k)) else { continue };
+                    let hit: Vec<usize> = std::iter::once(t)
+                        .chain(self.bt.live().filter(|&k| k != t && self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.dist(t, k) <= 1).take(HEAP_SPLASH))
+                        .collect();
+                    let pile = self.buildings[b].grown as i32;
+                    for _ in 0..times {
+                        for &k in &hit {
+                            let raw = self.rng.damage(6, lv + pile);
+                            self.bt.hurt_by(u, k, raw, Dmg::Blunt);
                         }
                     }
                 }
