@@ -679,6 +679,9 @@ impl Defense {
         for u in first..d.bt.units.len() {
             if let Some(s) = d.bt.units[u].src {
                 d.member_of[u] = Some(idx[s]);
+                // the body as the defense makes it (the Father's welding, `member_body`)
+                let t = d.member_body(idx[s]);
+                d.bt.refit(u, t);
             }
         }
         d.track();
@@ -732,8 +735,9 @@ impl Defense {
     }
 
     /// Member `m`'s body as it comes out: the run's, and the Colossus as strong as his dock makes him (half his health
-    /// again and +2 to his blow a level of it). (Литейня проснулась paid with half the dock's health once — the bot
-    /// held 13 % fewer waves with it than without; it pays with the gate now, `deeds`.)
+    /// again and +2 to his blow a level of it) and as his welding (`welded`: `WELD_HP` health a point of it, +1 to his
+    /// blow every `WELD_BLOW`). (Литейня проснулась paid with half the dock's health once — the bot held 13 % fewer
+    /// waves with it than without; it pays with the gate now, `deeds`.)
     fn member_body(&self, m: usize) -> Template {
         let mut body = self.run.body(&self.run.army[m]);
         if self.run.is_leader(&self.run.army[m]) {
@@ -741,8 +745,27 @@ impl Defense {
                 body.hp += body.hp * lv as i32 / 2;
                 body.bonus += 2 * lv as i32;
             }
+            let w = self.welded() as i32;
+            body.hp += WELD_HP * w;
+            body.bonus += w / WELD_BLOW;
         }
         body
+    }
+
+    /// Наплавка: the Father's foundry casts nothing — what it would cast is welded onto the Colossus, the leadership no
+    /// golem holds (it grows with every wave broken and a boss, as the others'), a point of it a layer. With the
+    /// foundry awake (Литейня проснулась) it casts golems on top, and the Colossus stays welded with the whole of it:
+    /// the way's price is the gate. (With the golems taking theirs off him the Father awake held 17 waves against
+    /// 23 without the way: the bot cast at once, the Colossus was bare at the start, and the 5th and the 7th wave broke
+    /// him.)
+    pub fn welded(&self) -> u32 {
+        if self.run.class != Class::Foundry || !data::defense().no_cast.iter().any(|k| k == self.leader()) {
+            return 0;
+        }
+        if self.run.forge_awake {
+            return self.run.lead_cap();
+        }
+        self.run.lead_cap().saturating_sub(self.run.lead_used())
     }
 
     /// The Foundry's power left: the foundry's own (Heat: lean — 2 less), less what the standing buildings eat (a
@@ -981,6 +1004,10 @@ pub const HOLD: u32 = 15;
 /// Завал: how many rounds a fallen wall's rubble stands; Тигель: the metal its scrap pays a level when no golem stands
 /// beside it.
 const FORGE: f32 = 5.0;
+/// Наплавка (`welded`): the Colossus's health a point of the leadership welded onto him, and the points for +1 to his
+/// blow — a golem's worth of leadership (a Mechanic's 3) about a Mechanic's health on him.
+const WELD_HP: i32 = 10;
+const WELD_BLOW: i32 = 3;
 const ROT: u32 = 6;
 const FATTEN: u32 = 8;
 const JET: i32 = 6;

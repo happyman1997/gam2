@@ -760,7 +760,15 @@ fn top(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &mut Live, paused: bool, spee
             let all = data::defense().power - if d.run.burdened(sim::run::Burden::Lean) { 2 } else { 0 };
             let gen: i32 = d.buildings.iter().filter(|b| !b.ruined && d.power_of(&b.key) < 0).map(|b| -d.power_of(&b.key)).sum();
             holds.push((tf("def.power", &[("n", &d.power_free()), ("all", &(all + gen))]), t("def.power.tip"), d.power_free() <= 0));
-            holds.push((tf("bar.lead", &[("n", &d.run.lead_used()), ("all", &d.run.lead_cap())]), t("bar.lead.tip"), d.run.lead_used() >= d.run.lead_cap()));
+            // the Father: his leadership welded onto the Colossus (Наплавка); a count of golems only with his foundry
+            // awake (the golems it casts take theirs off him)
+            let father = data::defense().no_cast.iter().any(|k| k == d.leader());
+            if !father || d.run.forge_awake {
+                holds.push((tf("bar.lead", &[("n", &d.run.lead_used()), ("all", &d.run.lead_cap())]), t("bar.lead.tip"), d.run.lead_used() >= d.run.lead_cap()));
+            }
+            if father {
+                holds.push((tf("bar.weld", &[("n", &d.welded())]), t("bar.weld.tip"), false));
+            }
         }
         Class::Swarm => {
             let n = d.bt.points_of(0);

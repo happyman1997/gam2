@@ -314,6 +314,9 @@ pub struct RunRules {
     pub limit_start: BTreeMap<String, u32>,
     pub limit_fight: u32,
     pub limit_boss: u32,
+    /// The leaders whose limit grows half as fast (the Plague: her swarm is the enemy's bodies).
+    #[serde(default)]
+    pub limit_slow: Vec<String>,
     pub clutch: usize,
     pub eaten_per_biomass: u32,
     /// How many enemies the Devourer's swarm must kill in a run before it is fed (Голод).

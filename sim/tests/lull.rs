@@ -67,7 +67,7 @@ fn a_boss_holds_the_next_wave_and_the_lull_follows_it() {
 /// no wave of which has come yet.
 #[test]
 fn a_boss_holds_the_next_wave_two_waves_rounds_at_most() {
-    let mut d = to_lull(Class::Swarm, 1, 19);
+    let mut d = to_lull(Class::Swarm, 1, 9);
     assert_eq!(d.wave, BOSS_EVERY + 1, "the boss stood past its hold: one wave came over it, and no more");
     assert_eq!(d.broken, BOSS_EVERY + 1);
     let mut s = d.clone();

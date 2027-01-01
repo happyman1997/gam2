@@ -21,8 +21,10 @@
     // (curve.ron: Forges, swarm points) — the first wave `first`, every next `growth` times the one before; an elite
     // and a boss more as in the run. A curve of one growth makes a burden of Heat that strengthens the enemy cost the
     // same number of waves wherever the defense falls. Fitted by the `defense` tool's bot (docs/BALANCE.md). The
-    // swarm's grows faster: its limit grows with every wave, and the Foundry's base no quicker than its waves
-    curve: {"foundry": (first: 6.0, growth: 1.15), "swarm": (first: 120.0, growth: 1.2)},
+    // swarm's grows faster: its limit grows with every wave, and the Foundry's base no quicker than its waves. With
+    // 6 and 120 the swarm held 23,8 waves to the Foundry's 18,6: the Foundry's first wave a sixth lighter (5), the
+    // swarm's a sixth heavier (140; at 160 the Hive Mind fell to 12,8 — his start breaks first)
+    curve: {"foundry": (first: 5.0, growth: 1.15), "swarm": (first: 140.0, growth: 1.2)},
     // a wave of more bodies than `wave_cap` comes as every other of them twice as strong — health and blow — a rank up,
     // as many times as it takes: the late waves are stronger, not longer (the boss stays, a rank up with them)
     wave_cap: 100,

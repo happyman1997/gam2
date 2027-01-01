@@ -21,6 +21,10 @@ fn load(lang: &str) -> HashMap<String, String> {
     std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
+/// The tests that change the language hold it: the lines are one for the whole process, and the tests run side by side.
+#[cfg(test)]
+pub static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 static TEXT: LazyLock<RwLock<Table>> =
     LazyLock::new(|| RwLock::new(Table { lang: BASE.into(), lines: HashMap::new(), base: load(BASE) }));
 
@@ -221,13 +225,21 @@ mod tests {
         }
     }
 
-    /// The languages: Russian first, by its own name; a language with no file — its lines are Russian.
+    /// The languages: Russian first, by its own name; English by its own; a language with no file — its lines are
+    /// Russian; a body's name put in the language (`name`).
     #[test]
     fn the_languages() {
+        let _held = super::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let l = super::langs();
         assert_eq!(l[0].0, super::BASE);
         assert_eq!(l[0].1, super::t("lang.name"));
         let ru = super::t("menu.help");
+        assert_eq!(super::name("Страж"), "Страж", "Russian: the sim's names as they are");
+        super::set_lang("en");
+        assert_eq!(super::t("lang.name"), "English");
+        assert_ne!(super::t("menu.help"), ru);
+        assert_eq!(super::name("Страж"), "Warden");
+        assert_eq!(super::name("Муравей (рабочая)"), "Ant (worker)", "a form and its caste, each");
         super::set_lang("xx");
         assert_eq!(super::t("menu.help"), ru);
         super::set_lang(super::BASE);

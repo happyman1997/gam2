@@ -752,7 +752,9 @@ impl Run {
         let r = data::rules();
         let start = r.limit_start.get(self.leader_key()).copied().unwrap_or(100);
         let lean = if self.burdened(Burden::Lean) { 10 } else { 0 };
-        let limit = (start + r.limit_fight * self.fight + r.limit_boss * self.bosses_won() + self.extra).saturating_sub(lean);
+        // (the Plague's grows half as fast: her swarm is the enemy's bodies)
+        let slow = if r.limit_slow.iter().any(|k| k == self.leader_key()) { 2 } else { 1 };
+        let limit = (start + (r.limit_fight * self.fight + r.limit_boss * self.bosses_won()) / slow + self.extra).saturating_sub(lean);
         // Чужими руками (the Hive Mind's way): a quarter less
         if self.way == "w_hands" {
             limit * 3 / 4

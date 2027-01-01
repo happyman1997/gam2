@@ -886,7 +886,7 @@ mod flow {
             frame(&mut g);
             g.apply(Act::StartDefense(cls, leader));
             // (one seed: the same defense every time, its core falling within the test's ticks)
-            g.pending_def = Some((cls, leader, 7));
+            g.pending_def = Some((cls, leader, 9));
             settle(&mut g);
             assert!(matches!(g.screen, Screen::Defense), "{cls:?}: no defense screen");
             assert!(g.on_field());
@@ -948,7 +948,7 @@ mod flow {
             assert!(most <= 5, "{cls:?}: the record's window grew to {most} rounds");
             let l = g.live.as_deref().unwrap();
             assert_eq!(stops as u32, l.d.broken, "{cls:?}: a stop for each wave broken");
-            assert!(g.ending.as_ref().is_some_and(|e| e.xp > 0), "{cls:?}: no experience");
+            assert!(g.ending.as_ref().is_some_and(|e| e.xp > 0), "{cls:?}: no experience (broken {}, wave {}, round {}, over {})", l.d.broken, l.d.wave, l.d.bt.round, l.d.over);
             frame(&mut g);
             g.apply(Act::ToMenu);
             settle(&mut g);
@@ -1401,10 +1401,15 @@ mod flow {
         click(&mut g, 587, 364);
         assert!(g.settings.hints);
         assert_eq!(g.settings.hints_seen, 0);
-        // the language: Russian, the only one
+        // the language: Russian, English, Russian again (the lines are the process's: held from the other tests)
+        let held = crate::text::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        click(&mut g, 587, 402);
+        assert_eq!(g.settings.lang, "en");
+        assert_eq!(crate::text::t("lang.name"), "English");
         click(&mut g, 587, 402);
         assert_eq!(g.settings.lang, crate::text::BASE);
         assert_eq!(crate::text::t("lang.name"), "Русский");
+        drop(held);
         assert_eq!(g.overlays.last(), Some(&Overlay::Settings), "a click closed the settings");
         let kept = Settings::load();
         assert_eq!((kept.music_vol, kept.battle_vol, kept.ui_vol, kept.hints), (music + 1, battle - 1, ui - 2, true));

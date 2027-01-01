@@ -770,12 +770,14 @@ fn the_fathers_foundry_casts_nothing_his_dock_makes_the_colossus() {
     let colossus = |d: &Defense| (0..d.bt.units.len()).find(|&u| d.bt.units[u].present() && d.bt.units[u].t.name == "Отец колосса").unwrap();
     let c = colossus(&d);
     let (hp, bonus) = (d.bt.units[c].t.hp, d.bt.units[c].t.bonus);
+    // the dock makes half his own health again (the welding, on top, is not made more)
+    let own = sim::data::unit("otets_kolossa").hp;
     let (x, y) = free(&d, "dok");
     assert!(d.order(Order::Build { key: "dok".into(), x, y }));
-    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp / 2, bonus + 2), "the dock I: half his health again, +2 to his blow");
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + own / 2, bonus + 2), "the dock I: half his health again, +2 to his blow");
     let b = d.buildings.iter().position(|b| b.key == "dok").unwrap();
     assert!(d.order(Order::Upgrade { b }));
-    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + hp * 2 / 2, bonus + 4), "the dock II");
+    assert_eq!((d.bt.units[c].t.hp, d.bt.units[c].t.bonus), (hp + own * 2 / 2, bonus + 4), "the dock II");
     let u = d.buildings[b].unit;
     d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
     d.step();
@@ -2011,4 +2013,26 @@ fn the_colossus_holds_the_gate_while_his_dock_stands() {
     d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
     d.step();
     assert_eq!(d.bt.hold_of(colossus), bare, "the dock ruined");
+}
+
+/// Наплавка: the Father's foundry casts no golems — the leadership no golem holds is welded onto the Colossus, 10
+/// health a point and +1 to his blow every three; with the foundry awake the golems come on top of the whole; none for
+/// the other leaders.
+#[test]
+fn the_father_welds_his_leadership_onto_the_colossus() {
+    let d = Defense::new(Class::Foundry, 0, 91);
+    let colossus = d.leader_unit().expect("the Colossus");
+    let w = d.welded();
+    assert!(w > 0, "leadership free at the start: {w}");
+    assert_eq!(w, d.run.lead_cap() - d.run.lead_used());
+    let base = sim::data::unit("otets_kolossa");
+    let t = &d.bt.units[colossus].t;
+    assert_eq!(t.hp, base.hp + 10 * w as i32, "10 health a point");
+    assert_eq!(t.bonus, base.bonus + w as i32 / 3, "+1 to the blow every three");
+    let mut awake = Defense::new(Class::Foundry, 0, 91);
+    awake.run.forge_awake = true;
+    awake.run.money = 100;
+    assert!(awake.order(Order::Cast { key: "strazh".into() }), "the foundry awake casts");
+    assert_eq!(awake.welded(), awake.run.lead_cap(), "the foundry awake: the golems on top, the Colossus welded with the whole");
+    assert_eq!(Defense::new(Class::Foundry, 1, 91).welded(), 0, "the Inventor casts");
 }
