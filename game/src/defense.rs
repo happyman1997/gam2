@@ -58,7 +58,9 @@ pub enum Do {
 }
 
 /// A defense put away (defense.json beside the settings): how it began and every order given, with the round it was
-/// given in. The defense is deterministic: taken up again, it is fought over without a picture up to `round`.
+/// given in. Its state itself is put away beside it (defense.state, `Game::saver`) and is what is taken up; the
+/// orders are the way back when there is no state — the defense is deterministic, fought over without a picture up to
+/// `round` it comes where it was, under the rules it was put away with.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Saved {
     /// The save's make: one of another (the rules changed under it) is not taken up.
@@ -132,8 +134,8 @@ pub fn score(broken: u32, heat: u8) -> u32 {
     broken * (10 + heat as u32) / 10
 }
 
-/// The make of a defense's save (`Saved::v`): up by one whenever the rules change so that old orders would play
-/// another defense.
+/// The make of a defense's orders (`Saved::v`): up by one whenever the rules change so that old orders would play
+/// another defense (its state is taken up under any rules: a field the sim gained since is as a new defense has it).
 pub const SAVE_V: u32 = 8;
 
 impl Live {
@@ -200,9 +202,23 @@ impl Live {
         m != std::mem::replace(&mut self.saved_mark, m)
     }
 
-    /// A defense put away, fought over again without a picture up to where it was (`done`: the round it has come
-    /// to, for the screen that waits). The long dead stay out of the picture; a growth chosen after a boss and not
-    /// yet taken is offered again. `begin` puts it in the picture.
+    /// A defense put away, taken up again: from its state as it stood (defense.state — under any rules since), else
+    /// fought over from its orders if they still play the same defense; neither — none. `begin` puts it in the
+    /// picture.
+    pub fn take_up(s: &Saved, state: Option<Defense>, done: &std::sync::atomic::AtomicU32) -> Option<Live> {
+        match state {
+            Some(d) => {
+                let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front, s.legacy.as_deref(), s.way.as_deref());
+                l.d = d;
+                Some(l.taken_up())
+            }
+            None if s.v == SAVE_V => Some(Live::resume(s, done)),
+            None => None,
+        }
+    }
+
+    /// A defense put away with no state, fought over again from its orders without a picture up to where it was
+    /// (`done`: the round it has come to, for the screen that waits) — only under the rules it was put away with.
     pub fn resume(s: &Saved, done: &std::sync::atomic::AtomicU32) -> Live {
         let mut l = Live::new(s.class, s.leader, s.seed, s.heat, s.locked.clone(), &s.front, s.legacy.as_deref(), s.way.as_deref());
         let mut orders = s.orders.iter().peekable();
@@ -223,6 +239,13 @@ impl Live {
             }
             done.store(l.d.bt.round, std::sync::atomic::Ordering::Relaxed);
         }
+        l.taken_up()
+    }
+
+    /// A defense taken up, made ready for the picture: the long dead stay out of it; a growth chosen after a boss and
+    /// not yet taken is offered again, the lull's panel opened again.
+    fn taken_up(mut self) -> Live {
+        let l = &mut self;
         l.d.pause = false;
         l.saved_mark = (l.d.orders.len(), l.d.broken);
         l.died = l.d.bt.units.iter().map(|u| (!u.alive).then_some(0)).collect();
@@ -234,7 +257,7 @@ impl Live {
         } else if l.d.lull.is_some() {
             l.open_lull();
         }
-        l
+        self
     }
 
     /// The picture begun: an empty record, the first round fought.

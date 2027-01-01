@@ -232,7 +232,7 @@ def main():
     bake_screens.main(write_manifest=False)
     MANIFEST["bg"] = bake_screens.MANIFEST["bg"]
     MANIFEST["ui"].update(bake_screens.MANIFEST["ui"])
-    # after the screens: the camp's scenes take the anvil they bake
+    # after the screens: the battle's glyphs, effects, layers and the world's enemies
     import battle_bake
     battle_bake.bake(MANIFEST)
     json.dump(MANIFEST, open(os.path.join(DST, "assets.json"), "w"), ensure_ascii=False, indent=1)

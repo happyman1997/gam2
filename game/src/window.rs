@@ -253,6 +253,7 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => {
                 self.game.save_defense();
+                self.game.saver.flush();
                 el.exit();
             }
             WindowEvent::Resized(s) => self.fit(s.width, s.height),
@@ -337,6 +338,7 @@ impl ApplicationHandler for App {
                 }
                 self.draw(now);
                 if self.game.quit {
+                    self.game.saver.flush();
                     el.exit();
                 }
                 if let Some(full) = self.game.want_fullscreen.take() {

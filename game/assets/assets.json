@@ -86246,34 +86246,6 @@
     48
    ],
    "pad": 2
-  },
-  "camp_rest_0": {
-   "file": "ui/camp_rest_0.png",
-   "size": [
-    260,
-    128
-   ]
-  },
-  "camp_up_0": {
-   "file": "ui/camp_up_0.png",
-   "size": [
-    260,
-    128
-   ]
-  },
-  "camp_rest_1": {
-   "file": "ui/camp_rest_1.png",
-   "size": [
-    260,
-    128
-   ]
-  },
-  "camp_up_1": {
-   "file": "ui/camp_up_1.png",
-   "size": [
-    260,
-    128
-   ]
   }
  },
  "icons": {

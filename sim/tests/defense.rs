@@ -1888,3 +1888,35 @@ fn those_off_the_field_alive_are_let_go() {
     assert!(fled > 0, "some ran off the field");
 }
 
+
+/// A defense put away as it stands (serde: the battle, the base, the run — not the orders that made it) and taken up
+/// again goes on as if it had never been put away: the same rounds, the same waves, to the last die.
+#[test]
+fn a_defense_put_away_as_it_stands_goes_on_as_the_same() {
+    for (class, leader, seed) in [(Class::Swarm, 2, 41), (Class::Foundry, 0, 43)] {
+        let mut d = Defense::with_log(class, leader, seed);
+        while d.broken < 2 && !d.over {
+            d.bot();
+            d.step();
+        }
+        // mid-wave: the swarm on the field, the enemy coming
+        while d.bt.round % 7 != 3 {
+            d.step();
+        }
+        let kept = serde_json::to_string(&d).expect("a defense put away");
+        let mut back: Defense = serde_json::from_str(&kept).expect("a defense taken up");
+        assert!(back.bt.log.is_some(), "its events told as they were");
+        assert_eq!(serde_json::to_string(&back).unwrap(), kept, "taken up as it was put away");
+        for _ in 0..240 {
+            for x in [&mut d, &mut back] {
+                x.bot();
+                x.step();
+                if let Some(g) = x.bt.log.as_mut() {
+                    g.clear();
+                }
+            }
+        }
+        assert_eq!(serde_json::to_string(&back).unwrap(), serde_json::to_string(&d).unwrap(), "{class:?}: went on as the same defense");
+        assert!(d.bt.round > 240);
+    }
+}

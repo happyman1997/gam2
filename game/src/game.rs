@@ -368,14 +368,19 @@ pub struct Game {
     pub way: Option<String>,
     /// The defense put away (defense.json; the tests keep it here only): «Продолжить» in the menu takes it up.
     pub def_save: Option<crate::defense::Saved>,
+    /// The defense's state as last put away — the tests keep it here; the game writes it to defense.state through
+    /// `saver`.
+    pub def_state: Option<Box<sim::defense::Defense>>,
+    /// The writer of the defense's state.
+    pub saver: Saver,
     /// The defense being taken up again in another thread: what it will hand over, the round it has come to, the
     /// round it goes to.
     pub resuming: Option<Resuming>,
 }
 
-/// A defense being fought over again to where it was put away.
+/// A defense being taken up again to where it was put away (none: it could not be — put away under other rules).
 pub struct Resuming {
-    pub got: std::sync::mpsc::Receiver<Box<crate::defense::Live>>,
+    pub got: std::sync::mpsc::Receiver<Option<Box<crate::defense::Live>>>,
     pub done: std::sync::Arc<std::sync::atomic::AtomicU32>,
     pub to: u32,
 }
@@ -384,12 +389,117 @@ fn def_save_path() -> PathBuf {
     data_dir().join("defense.json")
 }
 
+fn def_state_path() -> PathBuf {
+    data_dir().join("defense.state")
+}
+
+/// The defense's state put away (defense.state: gzip over JSON, the seed of the defense first, so a state left from
+/// another defense is never taken for this one's): written beside and then put in place, never half a file.
+fn write_state(seed: u64, d: &sim::defense::Defense) {
+    let _ = std::fs::create_dir_all(data_dir());
+    write_state_at(&def_state_path(), seed, d);
+}
+
+pub(crate) fn write_state_at(path: &std::path::Path, seed: u64, d: &sim::defense::Defense) {
+    use std::io::Write;
+    let tmp = path.with_extension("state.tmp");
+    let written = (|| -> std::io::Result<()> {
+        let mut z = flate2::write::GzEncoder::new(std::io::BufWriter::new(std::fs::File::create(&tmp)?), flate2::Compression::fast());
+        serde_json::to_writer(&mut z, &(seed, d)).map_err(std::io::Error::other)?;
+        z.finish()?.flush()
+    })();
+    if written.is_ok() {
+        let _ = std::fs::rename(&tmp, path);
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// The defense's state as put away, if it is the defense of `seed` and the game still reads it (a field it does not
+/// know any more is passed over, one it did not have yet is as a new defense has it — serde's default).
+fn read_state(seed: u64) -> Option<sim::defense::Defense> {
+    read_state_at(&def_state_path(), seed)
+}
+
+pub(crate) fn read_state_at(path: &std::path::Path, seed: u64) -> Option<sim::defense::Defense> {
+    let f = std::fs::File::open(path).ok()?;
+    let z = flate2::read::GzDecoder::new(std::io::BufReader::new(f));
+    let (s, d): (u64, sim::defense::Defense) = serde_json::from_reader(std::io::BufReader::new(z)).ok()?;
+    (s == seed).then_some(d)
+}
+
+/// The writer of the defense's state: a thread of its own, so a late swarm's thousands of bodies go to the disk
+/// without the picture stopping. The last job handed over is the one done (a state not written yet gives way to a
+/// newer one); `flush` waits until it is done.
+pub struct Saver {
+    slot: std::sync::Arc<(std::sync::Mutex<SaverSlot>, std::sync::Condvar)>,
+}
+
+#[derive(Default)]
+struct SaverSlot {
+    job: Option<SaveJob>,
+    busy: bool,
+}
+
+enum SaveJob {
+    Write(u64, Box<sim::defense::Defense>),
+    Remove,
+}
+
+impl Saver {
+    fn new() -> Saver {
+        let slot = std::sync::Arc::new((std::sync::Mutex::new(SaverSlot::default()), std::sync::Condvar::new()));
+        let at = slot.clone();
+        std::thread::spawn(move || loop {
+            let (m, cv) = &*at;
+            let job = {
+                let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
+                loop {
+                    if let Some(j) = g.job.take() {
+                        g.busy = true;
+                        break j;
+                    }
+                    g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
+                }
+            };
+            match job {
+                SaveJob::Write(seed, d) => write_state(seed, &d),
+                SaveJob::Remove => {
+                    let _ = std::fs::remove_file(def_state_path());
+                }
+            }
+            m.lock().unwrap_or_else(|e| e.into_inner()).busy = false;
+            cv.notify_all();
+        });
+        Saver { slot }
+    }
+
+    fn hand(&self, job: SaveJob) {
+        let (m, cv) = &*self.slot;
+        m.lock().unwrap_or_else(|e| e.into_inner()).job = Some(job);
+        cv.notify_all();
+    }
+
+    /// Back once the last job handed over is on the disk (before the game shuts, before a state is read).
+    pub fn flush(&self) {
+        let (m, cv) = &*self.slot;
+        let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
+        while g.job.is_some() || g.busy {
+            g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+}
+
 /// The defense put away, if there is one (never in the tests: theirs is kept in the game).
 fn load_defense() -> Option<crate::defense::Saved> {
     if cfg!(test) {
         return None;
     }
-    std::fs::read_to_string(def_save_path()).ok().and_then(|s| serde_json::from_str::<crate::defense::Saved>(&s).ok()).filter(|s| s.v == crate::defense::SAVE_V)
+    // its state, or orders that still play the same defense
+    std::fs::read_to_string(def_save_path())
+        .ok()
+        .and_then(|s| serde_json::from_str::<crate::defense::Saved>(&s).ok())
+        .filter(|s| def_state_path().exists() || s.v == crate::defense::SAVE_V)
 }
 
 impl Game {
@@ -428,6 +538,8 @@ impl Game {
             legacy: None,
             way: None,
             def_save: load_defense(),
+            def_state: None,
+            saver: Saver::new(),
             resuming: None,
         };
         g.apply_volume();
@@ -526,9 +638,13 @@ impl Game {
             return;
         }
         let s = l.saved();
-        if !cfg!(test) {
+        let state = Box::new(l.d.clone());
+        if cfg!(test) {
+            self.def_state = Some(state);
+        } else {
             let _ = std::fs::create_dir_all(data_dir());
             let _ = std::fs::write(def_save_path(), serde_json::to_string(&s).unwrap_or_default());
+            self.saver.hand(SaveJob::Write(s.seed, state));
         }
         self.def_save = Some(s);
     }
@@ -536,8 +652,10 @@ impl Game {
     fn forget_defense(&mut self) {
         if !cfg!(test) {
             let _ = std::fs::remove_file(def_save_path());
+            self.saver.hand(SaveJob::Remove);
         }
         self.def_save = None;
+        self.def_state = None;
     }
 
     /// The defense put away taken up again: fought over in another thread while the screen waits (`tick` puts it
@@ -547,8 +665,12 @@ impl Game {
         let done = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
         let (tx, got) = std::sync::mpsc::channel();
         let (d, to) = (done.clone(), s.round);
+        // its state as it stood (the last one written first); without one, its orders fought over
+        self.saver.flush();
+        let kept = self.def_state.take();
         std::thread::spawn(move || {
-            let _ = tx.send(Box::new(crate::defense::Live::resume(&s, &d)));
+            let state = kept.map(|b| *b).or_else(|| if cfg!(test) { None } else { read_state(s.seed) });
+            let _ = tx.send(crate::defense::Live::take_up(&s, state, &d).map(Box::new));
         });
         self.resuming = Some(Resuming { got, done, to });
         self.live = None;
@@ -716,12 +838,21 @@ impl Game {
         }
         // a defense taken up again: in the picture once it has been fought over, stopped for the player to look
         if let Some(r) = &self.resuming {
-            if let Ok(mut l) = r.got.try_recv() {
-                self.resuming = None;
-                l.begin(&mut self.demo);
-                self.demo.view.speed = self.settings.speed.max(1);
-                self.demo.view.paused = true;
-                self.live = Some(l);
+            match r.got.try_recv() {
+                Ok(Some(mut l)) => {
+                    self.resuming = None;
+                    l.begin(&mut self.demo);
+                    self.demo.view.speed = self.settings.speed.max(1);
+                    self.demo.view.paused = true;
+                    self.live = Some(l);
+                }
+                // put away under other rules and no state to go by: forgotten, back to the menu
+                Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.resuming = None;
+                    self.forget_defense();
+                    self.go(Screen::Menu);
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
         let free = self.overlays.is_empty() && self.next.is_none();

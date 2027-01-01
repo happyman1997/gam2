@@ -124,7 +124,8 @@ impl Shift {
 
 /// A road the scouting found: the next five waves' faction, the sky they come under, whether they pay `lull.rich`
 /// times as they are broken.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Default, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Road {
     pub faction: String,
     pub weather: Weather,
@@ -132,7 +133,8 @@ pub struct Road {
 }
 
 /// The lull going on: the field quiet, the next wave waiting for its dawn.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Lull {
     /// The shifts left till dawn; the deeds taken, in order.
     pub left: u8,
@@ -155,7 +157,8 @@ impl Lull {
 }
 
 /// A building standing (or fallen) on the field.
-#[derive(Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Building {
     pub key: String,
     /// Its body in the battle.
@@ -182,7 +185,8 @@ pub struct Building {
 }
 
 /// What the defense has done, for the tools and the end screen.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct DefStats {
     pub kills: u32,
     pub earned: i32,
@@ -205,7 +209,7 @@ pub struct DefStats {
 }
 
 /// Where the defense's metal / biomass comes from (DEFENSE.md, «Экономика»).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Src {
     /// A fallen enemy's share paid at once (and one eaten whole — all of it).
     Kills,
@@ -230,9 +234,10 @@ impl Src {
 
 /// The bot's way to hold the line (DEFENSE.md, «Шаг 4»): what it builds and beside what, what it raises a level first,
 /// how it spends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Strategy {
     /// A little of everything (the bot of stage 1).
+    #[default]
     Mixed,
     /// Шахтёр: the veins first and the pairs on the mines (the swarm chains its chambers to the far ones).
     Miner,
@@ -333,7 +338,8 @@ pub struct Coming {
 
 /// A wave's battle told: how long it took; what it cost and paid, who did the most since the last wave was broken.
 /// For the screen after a wave and for the tools.
-#[derive(Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Summary {
     pub wave: u32,
     pub rounds: u32,
@@ -345,7 +351,8 @@ pub struct Summary {
     pub dealt: Vec<(String, i32)>,
 }
 
-#[derive(Clone)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Defense {
     pub run: Run,
     pub bt: Battle,
@@ -481,7 +488,8 @@ pub struct Defense {
 }
 
 /// The defense's deeds for the trials (docs/DEFENSE.md, «Испытания героев»; the rest is in the battle's `tally`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Deeds {
     /// The enemies the leader felled, and its body and its kills as last seen.
     pub leader_kills: u32,

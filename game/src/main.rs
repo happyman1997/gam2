@@ -641,6 +641,9 @@ mod flow {
             assert!(matches!(g.screen, Screen::Menu) && g.live.is_none());
             let wave = g.def_save.as_ref().expect("not put away").wave;
             assert_eq!(wave, s.wave);
+            assert!(g.def_state.is_some(), "{cls:?}: its state not put away");
+            // put away under rules since changed: its state is taken up all the same
+            g.def_save.as_mut().unwrap().v = crate::defense::SAVE_V - 1;
             frame(&mut g);
             g.apply(Act::ContinueDefense);
             settle(&mut g);
@@ -661,7 +664,46 @@ mod flow {
             g.apply(Act::Confirmed(crate::game::Ask::Surrender));
             settle(&mut g);
             assert!(matches!(g.screen, Screen::End) && g.def_save.is_none(), "{cls:?}: given up, not forgotten");
+            // orders of other rules and no state: not taken up, forgotten, back to the menu
+            let stale = crate::defense::Saved { v: 0, ..s.clone() };
+            assert!(Live::take_up(&stale, None, &std::sync::atomic::AtomicU32::new(0)).is_none());
+            g.go(Screen::Menu);
+            settle(&mut g);
+            g.def_save = Some(stale);
+            g.apply(Act::ContinueDefense);
+            let t = std::time::Instant::now();
+            while !matches!(g.screen, Screen::Menu) || g.resuming.is_some() || g.next.is_some() {
+                frame(&mut g);
+                g.tick();
+                g.step_fade(0.1);
+                assert!(t.elapsed().as_secs() < 60, "{cls:?}: a save it cannot take up never let go");
+            }
+            assert!(g.def_save.is_none() && g.live.is_none(), "{cls:?}: a save it cannot take up kept");
         }
+    }
+
+    /// The defense's state on the disk: squeezed (a late swarm's tens of megabytes of JSON), read back as it was
+    /// written; a state of another defense (another seed), or none, is not taken for this one.
+    #[test]
+    fn the_state_put_away_is_read_back_as_it_was() {
+        let mut d = sim::defense::Defense::with_log(Class::Swarm, 0, 9);
+        while d.broken < 1 && !d.over {
+            d.bot();
+            d.step();
+        }
+        let dir = std::env::temp_dir().join(format!("gam2-state-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("defense.state");
+        crate::game::write_state_at(&path, 9, &d);
+        let back = crate::game::read_state_at(&path, 9).expect("not read back");
+        assert_eq!(serde_json::to_string(&back).unwrap(), serde_json::to_string(&d).unwrap());
+        let json = serde_json::to_string(&(9u64, &d)).unwrap().len() as u64;
+        let size = std::fs::metadata(&path).unwrap().len();
+        assert!(size * 5 < json, "not squeezed: {size} of {json}");
+        assert!(crate::game::read_state_at(&path, 10).is_none(), "another defense's state taken");
+        assert!(!path.with_extension("state.tmp").exists(), "the half-written file left");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(crate::game::read_state_at(&path, 9).is_none());
     }
 
     /// The map of the frontiers: the leaders' screen goes to it; a player with nothing held has the first frontier
@@ -1684,8 +1726,8 @@ mod finds {
     }
 
     /// Everything the battle draws on and over its bodies is baked: each state's glyph, the body fire, every effect a
-    /// cast or a blow shows, the Devourer at each stage in each pose, the elite's and the boss's ground, the camp's
-    /// scenes; and each module a golem can wear has its layer over each pose its frame is drawn in.
+    /// cast or a blow shows, the Devourer at each stage in each pose, the elite's and the boss's ground; and each
+    /// module a golem can wear has its layer over each pose its frame is drawn in.
     #[test]
     fn the_battle_art_is_all_there() {
         let a = crate::assets::Assets::load().unwrap();
@@ -1727,11 +1769,6 @@ mod finds {
             }
             let nm = crate::render::building_sprite(&b.key, 1, true);
             assert!(a.sprites.contains_key(&nm), "no ruin {nm}");
-        }
-        for c in 0..2 {
-            for k in ["rest", "up"] {
-                assert!(a.ui.contains_key(&format!("camp_{k}_{c}")), "no camp scene {k} {c}");
-            }
         }
         // the modules drawn on frames: every module the run can put on a body (finds.ron, as `Run::fits` reads it — the
         // frames named, or any golem; the cast core is the bare breast and has none), seen at rest, at each level, on each size

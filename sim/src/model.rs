@@ -17,8 +17,9 @@ pub enum Dmg {
 }
 
 /// Armor types: what the protection is made of.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArmorType {
+    #[default]
     None,
     Soft,
     Leather,
@@ -1163,7 +1164,7 @@ impl Ability {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
 pub struct Template {
     pub name: std::borrow::Cow<'static, str>,
     pub size: u32,

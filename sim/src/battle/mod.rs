@@ -56,7 +56,8 @@ pub const CAPTURE_REACH: i32 = 4;
 /// What a side's army has done in a battle, for the defense's trials (docs/DEFENSE.md, «Испытания героев»): the enemies
 /// its buildings felled, the enemies it muddled and infected, the larvae out of its infected fallen, its Devourer's
 /// meals.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Tally {
     pub building_kills: u32,
     pub muddled: u32,
@@ -205,7 +206,7 @@ fn center_d2(ax: i32, ay: i32, af: i32, bx: i32, by: i32, bf: i32) -> i32 {
 }
 
 /// What a unit is for, read from its numbers and traits — where the automatic formation stands it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Role {
     /// A big leader who fights in melee and keeps up (Пожиратель): first, in the middle of the front.
     LeaderFront,
@@ -247,7 +248,8 @@ pub fn role(t: &Template) -> Role {
 
 const DIRS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
-#[derive(Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Unit {
     pub id: usize,
     pub side: u8,
@@ -595,7 +597,8 @@ pub struct Outcome {
     pub hp_left: [f32; 2],
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 struct Grid {
     used: Vec<u8>,
     side: Vec<i8>,
@@ -702,7 +705,8 @@ impl Grid {
 }
 
 /// Бомба с фитилём: a bomb lying on the cell `(x, y)`, its fuse hissing till round `at`; thrown by `by` of `side`.
-#[derive(Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 struct Bomb {
     x: i32,
     y: i32,
@@ -714,7 +718,8 @@ struct Bomb {
 }
 
 /// Огненный смерч: a firestorm on the cell `(x, y)`, raised by `by` of `side`, `left` rounds more to roam.
-#[derive(Clone, Debug)]
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 struct Storm {
     x: i32,
     y: i32,
@@ -749,7 +754,8 @@ struct Hit {
 /// as many as stand round a body.
 pub const SEASONED_MOST: u32 = 3;
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Battle {
     pub units: Vec<Unit>,
     /// The units still alive, in their order — a superset (it is thinned at each round's start; the dead never come
@@ -763,6 +769,7 @@ pub struct Battle {
     grid: Grid,
     rng: Rng,
     pub round: u32,
+    #[serde(with = "log_on")]
     pub log: Option<Vec<Event>>,
     /// Target marked by each side's Hive Mind.
     mark: [Option<usize>; 2],
@@ -852,6 +859,29 @@ pub struct Battle {
     /// Бомба с фитилём: the bombs lying on the field, their fuses hissing.
     bombs: Vec<Bomb>,
     storms: Vec<Storm>,
+}
+
+/// A battle put away keeps whether its events were being told, not the events (a round's, let go as it is shown).
+mod log_on {
+    use super::Event;
+    pub fn serialize<S: serde::Serializer>(l: &Option<Vec<Event>>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_bool(l.is_some())
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<Event>>, D::Error> {
+        Ok(<bool as serde::Deserialize>::deserialize(d)?.then(Vec::new))
+    }
+}
+
+impl Default for Grid {
+    fn default() -> Self {
+        Grid::new()
+    }
+}
+
+impl Default for Battle {
+    fn default() -> Self {
+        Battle::new(0)
+    }
 }
 
 impl Battle {

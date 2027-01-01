@@ -23,8 +23,9 @@ pub const FIGHTS: u32 = 15;
 pub const SWARM: &str = "*";
 pub const BOSS_EVERY: u32 = 5;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Class {
+    #[default]
     Foundry,
     Swarm,
 }
@@ -134,7 +135,8 @@ pub fn room_cost(t: &Template) -> i32 {
 }
 
 /// One of the player's army.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Member {
     pub id: u32,
     pub t: Template,
@@ -214,7 +216,8 @@ pub fn form_of(t: &Template) -> &str {
 
 /// Something to take into the army: a golem, a flock of the swarm. `key` names it for the game (the portrait, the
 /// name): a unit's key in units.ron, or «form.caste» of the swarm.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Offer {
     pub key: String,
     pub units: Vec<Template>,
@@ -239,6 +242,7 @@ pub enum Reward {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Stats {
     pub won: u32,
     pub kills: u32,
@@ -247,7 +251,8 @@ pub struct Stats {
 }
 
 /// The defense's trader (the lull): goods and artifacts (each sold once), the goods drawn anew for a price.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Shop {
     pub offers: Vec<(Offer, bool)>,
     pub artifacts: Vec<(Artifact, i32, bool)>,
@@ -355,7 +360,8 @@ pub const HEAT: [Burden; 8] = [Burden::Twin, Burden::Storms, Burden::Dear, Burde
 pub const CURSES: [Burden; 5] = [Burden::Greed, Burden::Dear, Burden::Scarce, Burden::Frail, Burden::Twin];
 
 /// What an event's option came to, for the game to say and do next.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct EventOut {
     /// An option of chance: whether luck was with it.
     pub lucky: Option<bool>,
@@ -388,7 +394,8 @@ pub struct BattleResult {
     pub marks: Vec<u32>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Run {
     pub class: Class,
     pub leader: usize,

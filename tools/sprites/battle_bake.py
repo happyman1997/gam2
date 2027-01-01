@@ -200,8 +200,6 @@ def module_fx(manifest):
 
 
 def bake(manifest):
-    import camp_scenes
-    camp_scenes.bake(manifest, DST)
     import swarm_mutation_parts                     # the swarm's bugs, larva, leaders (swarm_bugs.py)
     swarm_mutation_parts.bake_into(manifest)
     import world_enemies                            # the world's enemies: the Order, the Graveyard, the Thicket

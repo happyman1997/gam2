@@ -620,6 +620,7 @@ dependencies = [
 name = "game"
 version = "0.2.0"
 dependencies = [
+ "flate2",
  "kira",
  "pixels",
  "png",

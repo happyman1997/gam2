@@ -683,7 +683,7 @@ pub struct VeinDef {
 
 /// How strong the defense's waves are, in the class's reference army (as the run's curve, curve.ron): the first
 /// `first`, every next `growth` times the one before.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Default, Clone, Copy, Debug, Deserialize, serde::Serialize)]
 pub struct WaveCurve {
     pub first: f32,
     pub growth: f32,
