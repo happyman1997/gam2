@@ -919,7 +919,8 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
         x += 60;
     }
     // the Foundry's casting: a golem each, its price, the queue
-    if cls == Class::Foundry && !data::defense().no_cast.iter().any(|k| k == d.leader()) {
+    // (the Father's foundry casts only awake — Литейня проснулась)
+    if cls == Class::Foundry && (!data::defense().no_cast.iter().any(|k| k == d.leader()) || d.run.forge_awake) {
         x += 10;
         let font = &a.fonts["text16"];
         font.draw(cv, &t("def.cast"), x, y0 + 6, MUTED, Some(EDGE), Align::Left, 1.0);
