@@ -90,6 +90,9 @@ impl ArmorType {
 pub enum Trait {
     /// Adjacent enemies must hit this unit first (Страж).
     Zaslon,
+    /// Обложен (the Warden's weakness): every enemy close to it beyond `BESET_FREE` takes a point off its armor while it
+    /// stands there — the screen that pulls them all on itself breaks when they come from every side (Страж).
+    Oblozhen,
     /// Blows ignore half of the target's armor (a module: no frame has it now).
     Probivnoy,
     /// A mage: its weapon is a spell — no far-half loss, no secondary weapon; with an enemy adjacent

@@ -147,6 +147,8 @@ pub const QUAKE_EVERY: u32 = 4;
 pub const RIFTS: u32 = 3;
 /// Кегли: how many bodies a knocked one can bowl over in a row.
 pub const BOWL: u32 = 3;
+/// Обложен: how many enemies close to the Warden cost it no armor; every one more takes a point off.
+pub const BESET_FREE: usize = 2;
 /// The block an army of the usual size stands in: as deep and as tall as the whole zone once was. A bigger army
 /// widens it in the same proportions, up to the whole zone.
 pub const BLOCK: (i32, i32) = (6, 14);

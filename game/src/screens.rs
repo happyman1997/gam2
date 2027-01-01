@@ -2540,6 +2540,7 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
     let n = |k: &str, l: &str| (t(k), t(l));
     match *tr {
         T::Zaslon => n("tr.zaslon", "tr.zaslon.l"),
+        T::Oblozhen => n("tr.oblozhen", "tr.oblozhen.l"),
         T::Probivnoy => n("tr.probivnoy", "tr.probivnoy.l"),
         T::Caster => n("tr.caster", "tr.caster.l"),
         T::Pitanie => n("tr.pitanie", "tr.pitanie.l"),

@@ -4,7 +4,7 @@
 
 use sim::battle::{Battle, Cast, Event, W};
 use sim::data::*;
-use sim::model::{Ability, Build, Template, Trait};
+use sim::model::{Ability, Build, Dmg, Template, Trait};
 use sim::run::{Class, Member, Run};
 
 fn still(mut t: Template) -> Template {
@@ -432,4 +432,30 @@ fn the_grown_devourer_takes_more_ground() {
     bt.units[d].growth = 2;
     bt.step();
     assert_eq!(bt.units[d].fp(), 2, "he grew into his own");
+}
+
+// ---------------------------------------------------------------- Обложен
+/// Обложен: the Warden's screen pulls them all on itself — two close cost it nothing, every one more a point of armor.
+#[test]
+fn the_warden_beset_from_every_side_loses_armor() {
+    let mut bt = Battle::new(1);
+    let w = bt.place(0, still(unit("strazh")), 10, 10);
+    let mut taken = vec![bt.calc(w, 10, Dmg::Blunt, false)];
+    // close to its corner whether it stands on one cell or four
+    for (x, y) in [(9, 9), (9, 10), (10, 9), (11, 9), (9, 11)] {
+        let e = bt.place(1, still(unit("skelet")), x, y);
+        assert!(bt.dist(e, w) <= 1, "({x}, {y}) is not close");
+        taken.push(bt.calc(w, 10, Dmg::Blunt, false));
+    }
+    assert_eq!(taken[2], taken[0], "two close already cost it armor: {taken:?}");
+    assert_eq!(taken[3], taken[0] + 1, "the third took no armor: {taken:?}");
+    assert_eq!(taken[5], taken[0] + 3, "five close: {taken:?}");
+    // a golem without the weakness stands as it did
+    let mut bt = Battle::new(1);
+    let g = bt.place(0, still(unit("gorn")), 10, 10);
+    let alone = bt.calc(g, 10, Dmg::Blunt, false);
+    for (x, y) in [(9, 9), (9, 10), (10, 9), (11, 9), (9, 11)] {
+        bt.place(1, still(unit("skelet")), x, y);
+    }
+    assert_eq!(bt.calc(g, 10, Dmg::Blunt, false), alone);
 }

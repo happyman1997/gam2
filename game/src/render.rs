@@ -212,12 +212,14 @@ fn rift_line(cv: &mut Image, col: i32) {
 /// dotted line of foam where it meets the dry (`water_glints` makes it glint frame by frame).
 fn water(cv: &mut Image, land: &[u8]) {
     let (cols, rows) = (sim::battle::W, sim::battle::H);
-    let wet = |x: i32, y: i32| x < 0 || y < 0 || x >= cols || y >= rows || land[(y * cols + x) as usize] == sim::battle::WATER;
+    let (ex, ey) = beyond(cv);
+    let at = |x: i32, y: i32| land[(y.clamp(0, rows - 1) * cols + x.clamp(0, cols - 1)) as usize];
+    let wet = |x: i32, y: i32| x < -ex || y < -ey || x >= cols + ex || y >= rows + ey || at(x, y) == sim::battle::WATER;
     // how far the dry ground reaches in over the edge: lumpy, in runs of four pixels
     let reach = |k: i32, side: i32| (cell_hash((k.div_euclid(4) * 7919 + side * 104_729) as usize) % 5) as i32;
-    for y in 0..rows {
-        for x in 0..cols {
-            if land[(y * cols + x) as usize] != sim::battle::WATER {
+    for y in -ey..rows + ey {
+        for x in -ex..cols + ex {
+            if at(x, y) != sim::battle::WATER {
                 continue;
             }
             let (x0, y0) = ((X0 + x as f32 * CW) as i32, (Y0 + y as f32 * CH) as i32);
@@ -283,11 +285,19 @@ fn water_glints(cv: &mut Image, rec: &Record, r: usize, ff: f32) {
     }
 }
 
+/// How many cells past the field's edge its ground shows, each way (the margin round the cells, and a screen wider or
+/// taller than the battle's own): a frontier's rock or water on the edge goes on to the screen's, not cut off at it.
+fn beyond(cv: &Image) -> (i32, i32) {
+    (((cv.ox as f32 + X0) / CW).ceil() as i32, ((cv.oy as f32 + Y0) / CH).ceil() as i32)
+}
+
 /// A frontier's rock: a heap of boulders (each lit from the upper left, dark cracks between them), a ragged edge where
 /// it meets the ground, a dark face of strata where it drops to the ground below, its shadow on the ground under it.
 fn rocks(cv: &mut Image, land: &[u8]) {
     let (cols, rows) = (sim::battle::W, sim::battle::H);
-    let solid = |x: i32, y: i32| x < 0 || y < 0 || x >= cols || y >= rows || land[(y * cols + x) as usize] == sim::battle::ROCK;
+    let (ex, ey) = beyond(cv);
+    let at = |x: i32, y: i32| land[(y.clamp(0, rows - 1) * cols + x.clamp(0, cols - 1)) as usize];
+    let solid = |x: i32, y: i32| x < -ex || y < -ey || x >= cols + ex || y >= rows + ey || at(x, y) == sim::battle::ROCK;
     // the boulders: a jittered point every G pixels, each pixel to its nearest (and how near the next one is)
     const G: i32 = 17;
     let seed = |gx: i32, gy: i32| cell_hash((gx.rem_euclid(4096) * 7907 + gy.rem_euclid(4096) * 131) as usize);
@@ -311,9 +321,9 @@ fn rocks(cv: &mut Image, land: &[u8]) {
         }
         (best, d2 - d1)
     };
-    for y in 0..rows {
-        for x in 0..cols {
-            if land[(y * cols + x) as usize] != sim::battle::ROCK {
+    for y in -ey..rows + ey {
+        for x in -ex..cols + ex {
+            if at(x, y) != sim::battle::ROCK {
                 continue;
             }
             let (x0, y0) = ((X0 + x as f32 * CW) as i32, (Y0 + y as f32 * CH) as i32);

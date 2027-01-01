@@ -205,8 +205,11 @@ fn main() {
         return;
     }
     if let Some(i) = args.iter().position(|a| a == "--defense") {
-        // the defense's screen, each class, to PNGs (shots.rs)
+        // the defense's screen, each class, to PNGs (shots.rs), at the window's size if asked: 3440x1440
         let dir = args.get(i + 1).cloned().unwrap_or_else(|| "screens".into());
+        if let Some((w, h)) = args.get(i + 2).and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))) {
+            shots::size(w, h);
+        }
         shots::defense(demo, &dir);
         return;
     }
@@ -1493,7 +1496,7 @@ mod flow {
         use sim::run::{Find, Offer};
         // the words: none left as its key
         let traits = [
-            Trait::Zaslon, Trait::Probivnoy, Trait::Caster, Trait::Pitanie, Trait::Zamykanie, Trait::ZharGorna, Trait::Navodka,
+            Trait::Zaslon, Trait::Oblozhen, Trait::Probivnoy, Trait::Caster, Trait::Pitanie, Trait::Zamykanie, Trait::ZharGorna, Trait::Navodka,
             Trait::Naladka, Trait::NoAttack, Trait::FireResist75, Trait::Mindless, Trait::PoisonImmune, Trait::Unstoppable,
             Trait::Fear { die: 8, radius: 2 }, Trait::Leader, Trait::Staya, Trait::Devour, Trait::Stroy, Trait::Flyer,
             Trait::Venom { die: 4 }, Trait::BurstAcid { die: 4 }, Trait::Charge, Trait::Thorns { die: 3 }, Trait::CurlUp, Trait::Leap,

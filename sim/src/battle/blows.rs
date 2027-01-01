@@ -506,7 +506,14 @@ impl Battle {
         } else {
             0
         };
-        crate::model::mitigate(raw, dmg, &t.t, t.armor + shell + wall, t.stunned, probivnoy)
+        // Обложен: every enemy close to it beyond the first `BESET_FREE` takes a point off (to no armor at most)
+        let beset = if t.t.has(Trait::Oblozhen) {
+            let near = self.live.iter().copied().filter(|&k| self.units[k].side != t.side && self.units[k].present() && self.dist(k, target) <= 1).count();
+            near.saturating_sub(BESET_FREE) as i32
+        } else {
+            0
+        };
+        crate::model::mitigate(raw, dmg, &t.t, (t.armor + shell + wall - beset).max(0), t.stunned, probivnoy)
     }
 
     pub(super) fn apply(&mut self, h: Hit) {

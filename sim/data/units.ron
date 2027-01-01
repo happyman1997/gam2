@@ -17,7 +17,7 @@
         range: 1,
         armor_type: Cast,
         golem: true,
-        traits: [FireResist75, Mindless, PoisonImmune, Zaslon],
+        traits: [FireResist75, Mindless, PoisonImmune, Zaslon, Oblozhen],
         abilities: [],
     ),
     "mudrets": (
