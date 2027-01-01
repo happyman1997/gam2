@@ -462,32 +462,30 @@ impl Defense {
         }
     }
 
-    /// The trophies off the corpses within `reach` of `u`, `n` at most, `mult` times their worth (Сортировка, `sort`:
-    /// those in iron and plate twice, the rest nothing); what they are worth (the caller pays it).
-    pub(super) fn take_trophies(&mut self, u: usize, reach: i32, n: i32, mult: f32, sort: bool) -> f32 {
+    /// The trophies off the corpses within `reach` of `u`, `n` at most, `mult` times their worth: what those in metal
+    /// (plate, mail, iron, cast) are worth and what the rest are (the caller pays it — the scrap yard's forks part them).
+    pub(super) fn take_trophies(&mut self, u: usize, reach: i32, n: i32, mult: f32) -> (f32, f32) {
         let (ux, uy, uf) = (self.bt.units[u].x, self.bt.units[u].y, self.bt.units[u].fp());
         let mut took = 0;
-        let mut paid = 0.0;
+        let (mut metal, mut rest) = (0.0, 0.0);
         for &k in &self.trophies {
             if took >= n {
                 break;
             }
             let v = &self.bt.units[k];
             if self.loot[k] > 0.0 && rect_dist(v.x, v.y, v.fp(), ux, uy, uf) <= reach {
-                let by = if !sort {
-                    1.0
-                } else if matches!(v.t.armor_type, ArmorType::Plate | ArmorType::Chain | ArmorType::Iron | ArmorType::Cast) {
-                    2.0
+                let worth = self.loot[k] * mult;
+                if matches!(v.t.armor_type, ArmorType::Plate | ArmorType::Chain | ArmorType::Iron | ArmorType::Cast) {
+                    metal += worth;
                 } else {
-                    0.0
-                };
-                paid += self.loot[k] * mult * by;
+                    rest += worth;
+                }
                 self.loot[k] = 0.0;
                 self.bt.units[k].spent = true;
                 took += 1;
             }
         }
-        paid
+        (metal, rest)
     }
 
     /// Откорм: the whole swarm a health more, for good — the bodies on the field and every one to hatch.

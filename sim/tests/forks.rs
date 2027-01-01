@@ -449,3 +449,38 @@ fn the_reforge_forges_the_lowest_module_of_the_army_wherever_its_golem_stands() 
     d.step();
     assert!(d.stats.income[Src::Loot as usize] > paid, "paid when nothing is left to forge");
 }
+
+/// Перековка, the sorting's mirror: the corpse in mail goes to the forge, the wolf's hide pays as ever.
+#[test]
+fn the_reforge_forges_the_metal_and_pays_the_rest() {
+    let take = |fork: u8| {
+        let mut d = quiet(Class::Foundry, 1, 53);
+        let b = forked(&mut d, "sklad", fork);
+        d.run.army[0].mods.push("remont".into());
+        let (yx, yy, yf) = {
+            let u = &d.bt.units[d.buildings[b].unit];
+            (u.x, u.y, u.fp())
+        };
+        let mail = dummy(&mut d, yx + yf, yy);
+        let mut wolf = data::unit("volk");
+        wolf.speed = 0;
+        let wolf = d.bt.arrive(1, wolf, yx + yf, yy + 2, 3).expect("room for the wolf");
+        d.set_worth(mail, 10.0);
+        d.set_worth(wolf, 10.0);
+        d.step();
+        for k in [mail, wolf] {
+            d.bt.hurt(k, 100_000, Dmg::Pierce);
+        }
+        let paid = d.stats.income[Src::Loot as usize];
+        let forged = d.buildings[b].forged;
+        d.step();
+        d.step();
+        assert!(d.bt.units[mail].spent && d.bt.units[wolf].spent, "both taken");
+        (d.stats.income[Src::Loot as usize] - paid, d.buildings[b].forged - forged + d.run.raised as f32 * 5.0)
+    };
+    let (sort_paid, sort_forged) = take(1);
+    let (re_paid, re_forged) = take(2);
+    assert!(sort_paid > 0.0 && sort_forged == 0.0, "the sorting pays for the mail: {sort_paid}, {sort_forged}");
+    assert!(re_forged > 0.0, "the mail forged: {re_forged}");
+    assert!(re_paid > 0.0 && re_paid < sort_paid, "the hide paid, less than the mail twice: {re_paid} vs {sort_paid}");
+}

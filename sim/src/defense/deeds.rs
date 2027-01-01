@@ -6,6 +6,12 @@ use super::*;
 /// bodies, the Mother's way, not the Devourer's).
 const FEAST_EGG: u32 = 2;
 
+/// Колосс держит ворота: the most cells the Father's dock widens his Colossus's hold by (a level a cell).
+const GATE_MOST: i32 = 2;
+
+/// Одна глотка (Пир): a meal of his swarm eaten within as many cells of the Devourer is his too.
+const GULLET: i32 = 3;
+
 impl Defense {
     /// The base makes the army: the fallen come back, the Foundry casts, the swarm hatches.
     pub(super) fn produce(&mut self) {
@@ -132,6 +138,9 @@ impl Defense {
         for u in &mut self.bt.units {
             u.aura = 0;
         }
+        // Колосс держит ворота (the Father's dock): while it stands, his Colossus holds a cell wider a level of it —
+        // not once the forge has woken (Литейня проснулась: he is one of many, no longer the gate)
+        self.bt.gate = self.standing("dok").filter(|_| !self.run.forge_awake).and_then(|lv| self.leader_unit().map(|c| (c, (lv as i32).min(GATE_MOST))));
         for b in 0..self.buildings.len() {
             let (key, u, lv) = {
                 let bl = &self.buildings[b];
@@ -238,17 +247,20 @@ impl Defense {
                 }
                 // the scrap yard: takes the trophies off the corpses within 4 and a cell a level — 3 a level a round,
                 // half again a level; its neighbours mended from scrap
-                // Сортировка: the corpses in iron and plate pay twice, the rest nothing; Перековка: the scrap is not paid
-                // but forged — every `FORGE` of its metal the lowest module of the army's golems a level up, wherever
-                // the golem stands (only a golem beside the yard, it forged next to never: they stand at the front)
+                // Сортировка: the corpses in metal pay twice, the rest nothing; Перековка, its mirror: the metal is
+                // not paid but forged — every `FORGE` of it the lowest module of the army's golems a level up, wherever
+                // the golem stands (only a golem beside the yard, it forged next to never: they stand at the front) —
+                // and the rest pays as ever (all of it forged, the fork held 11 % fewer waves than the sorting)
                 "sklad" => {
                     for &k in &builds {
                         self.bt.mend(u, k, 2 * lv * times);
                     }
-                    let sort = self.forked(b, "sort");
-                    let paid = self.take_trophies(u, 4 + lv, 3 * lv * times, 1.0 + 0.5 * (lv - 1) as f32, sort);
-                    if self.forked(b, "perekovka") {
-                        self.buildings[b].forged += paid;
+                    let (metal, rest) = self.take_trophies(u, 4 + lv, 3 * lv * times, 1.0 + 0.5 * (lv - 1) as f32);
+                    if self.forked(b, "sort") {
+                        self.pay(2.0 * metal, Src::Loot);
+                    } else if self.forked(b, "perekovka") {
+                        self.pay(rest, Src::Loot);
+                        self.buildings[b].forged += metal;
                         while self.buildings[b].forged >= FORGE {
                             let lowest = |r: &Run, m: usize| (0..r.army[m].mods.len()).map(|j| r.army[m].level(j)).min().unwrap_or(u8::MAX);
                             let at = (0..self.run.army.len()).filter(|&m| self.run.whets(m)).min_by_key(|&m| (lowest(&self.run, m), m));
@@ -263,7 +275,7 @@ impl Defense {
                             self.pay(f, Src::Loot);
                         }
                     } else {
-                        self.pay(paid, Src::Loot);
+                        self.pay(metal + rest, Src::Loot);
                     }
                 }
                 // the mine: pays as every wave comes (`send_wave`). Плавка: beside a forge, enemies at it burn
@@ -587,11 +599,19 @@ impl Defense {
     /// more, healed by as much, +2 to its blow; as many stages as the stomach's level, till the wave is broken. What
     /// is eaten is laid again: every `FEAST_EGG` meals a body out of the hive, under the limit. The corpse is gone: it
     /// rises no more, the necromancer has it not; an enemy's trophies on it are paid as gnawed.
+    /// He eats at it himself (a meal of his own: healed, grown every second one), and every meal eaten within
+    /// `GULLET` cells of him is his too (Одна глотка): the feast round him swells him in the wave. The corpses left are
+    /// laid out for the battle (`Battle::larder`): the hungry with no enemy near go to them (Голод ведёт).
     /// (His growth was his alone: his swarm held the fewest waves of the four, its bodies falling faster than the hive
     /// hatched them — through a wave it stood at two thirds of its limit, the Mother's at five sixths. A body ate
-    /// about once before it fell, so the stages alone held a tenth more waves; laid again, the meals a fifth.)
+    /// about once before it fell, so the stages alone held a tenth more waves; laid again, the meals a fifth. The
+    /// swarm held its line while the meat lay ahead of it, where the fight had been — eight bodies of 231 beside a
+    /// corpse — and he himself did a twentieth of its harm: so the hunger leads, and the feast is his.)
     fn banquet(&mut self) {
-        let Some(stages) = self.standing("zheludok") else { return };
+        let Some(stages) = self.standing("zheludok") else {
+            self.bt.larder.clear();
+            return;
+        };
         // the corpses by the cells they lie on
         let mut at: std::collections::HashMap<(i32, i32), usize> = std::collections::HashMap::new();
         for &k in &self.dead {
@@ -604,24 +624,33 @@ impl Defense {
                 }
             }
         }
-        if at.is_empty() {
-            return;
-        }
+        let devourer = self.bt.live().find(|&k| {
+            let u = &self.bt.units[k];
+            u.side == 0 && u.present() && u.t.has(Trait::Grows) && u.t.has(Trait::Leader)
+        });
         let eaters: Vec<usize> = self.bt.live().filter(|&k| {
             let u = &self.bt.units[k];
             u.side == 0 && u.present() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Thrall) && u.growth < stages
-        }).collect();
+        }).chain(devourer).collect();
         let (mut paid, mut meals) = (0.0, 0);
         for e in eaters {
             let (x, y, f) = (self.bt.units[e].x, self.bt.units[e].y, self.bt.units[e].fp());
             let meal = (x - 1..=x + f).flat_map(|cx| (y - 1..=y + f).map(move |cy| (cx, cy))).find_map(|c| at.get(&c).copied().filter(|&k| self.bt.corpse(k)));
             let Some(k) = meal else { continue };
             paid += std::mem::take(&mut self.loot[k]) * data::defense().gnaw;
+            meals += 1;
+            if Some(e) == devourer {
+                self.bt.devour_corpse(e, k);
+                continue;
+            }
             // half of its own health a stage, not of what it has eaten already
             let gain = ((self.bt.units[e].t.hp - self.fed[e]) / 2).max(1);
             self.fed[e] += gain;
             self.bt.feast_on(e, k, gain);
-            meals += 1;
+            // Одна глотка: eaten beside him, eaten by him
+            if let Some(d) = devourer.filter(|&d| self.bt.dist(d, e) <= GULLET) {
+                self.bt.feed(d);
+            }
         }
         self.pay(paid, Src::Loot);
         // laid again: past the limit, no more than one body waits
@@ -630,5 +659,14 @@ impl Defense {
             self.feast_eggs -= FEAST_EGG;
         }
         self.feast_eggs = self.feast_eggs.min(FEAST_EGG);
+        // what is left, laid out for the hungry
+        let mut larder = vec![-1; (crate::battle::W * crate::battle::H) as usize];
+        for (&(cx, cy), &k) in &at {
+            if self.bt.corpse(k) && (0..crate::battle::W).contains(&cx) && (0..crate::battle::H).contains(&cy) {
+                larder[(cy * crate::battle::W + cx) as usize] = k as i32;
+            }
+        }
+        self.bt.larder = larder;
+        self.bt.larder_stages = stages;
     }
 }

@@ -89,8 +89,7 @@ fn base_lang() -> String {
     crate::text::BASE.into()
 }
 
-/// The first-time hints, a bit each in `Settings::hints_seen`: the leaders' screen, the run's (the fork, a battle, the
-/// spoils, the trader, the camp), then the defense's lessons — they come up one at a time as what each tells of first
+/// The first-time hints, a bit each in `Settings::hints_seen`: the leaders' screen, then the defense's lessons — they come up one at a time as what each tells of first
 /// happens, so that the first defense teaches itself.
 pub mod hint {
     pub const LEADERS: u8 = 0;
@@ -156,7 +155,7 @@ impl Settings {
     }
 }
 
-/// What the player has made of all the runs (profile.json beside the settings): the experience that opens what was
+/// What the player has made of all the defenses (profile.json beside the settings): the experience that opens what was
 /// shut (CONCEPT.md, «Открытия»), the levels of Heat each class has opened by winning (CONCEPT.md, «Жар»).
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Profile {
@@ -350,9 +349,9 @@ pub struct Game {
     pub help_tab: usize,
     /// How far down the picked body's sheet is scrolled (lines).
     pub sheet_top: usize,
-    /// The player's experience and Heat, kept between runs.
+    /// The player's experience and Heat, kept between defenses.
     pub profile: Profile,
-    /// What the run that just ended brought (for the end's screen).
+    /// What the defense that just ended brought (for the end's screen).
     pub ending: Option<Ending>,
     /// The defense going on (or just ended, for its end screen).
     pub live: Option<Box<crate::defense::Live>>,

@@ -4,9 +4,12 @@ the heads (the concept's set, tools/sprites/swarm_status.py, and the states it h
 the Hive Mind's mark, blinded, hooked by the Puppeteer, the starving Devourer, a body fed at the feast) and the flames on a burning body
 (the concept's running torches, tools/sprites/swarm_fire.py).
 
-demo_bake.main calls bake(MANIFEST); run alone it updates the assets already baked:
+demo_bake.main calls bake(MANIFEST); run alone it updates the assets already baked — all of them (many minutes), or
+only the parts named (seconds for a glyph), each part timed:
 
-    python3 tools/sprites/battle_bake.py   -> game/assets/{ground*.png, icons/status.png, fx/…, sprites/mod/…, sprites/Стена_*, ui/camp_*, assets.json}
+    python3 tools/sprites/battle_bake.py                 -> game/assets/{ground*.png, icons/status.png, fx/…, sprites/…, assets.json}
+    python3 tools/sprites/battle_bake.py status          -> icons/status.png alone (a new state glyph)
+    python3 tools/sprites/battle_bake.py kits swarm enemies grounds status flames fx overlays walls base
 """
 import json
 import os
@@ -199,9 +202,7 @@ def module_fx(manifest):
                                                    fps=meta["fps"] / step)
 
 
-def bake(manifest):
-    import swarm_mutation_parts                     # the swarm's bugs, larva, leaders (swarm_bugs.py)
-    swarm_mutation_parts.bake_into(manifest)
+def _enemies(manifest):
     import world_enemies                            # the world's enemies: the Order, the Graveyard, the Thicket
     sprites = manifest.setdefault("sprites", {})
 
@@ -209,25 +210,66 @@ def bake(manifest):
         Image.fromarray(rgba, "RGBA").save(os.path.join(DST, "sprites", nm + ".png"))
         sprites[nm] = dict(file=f"sprites/{nm}.png", w=int(rgba.shape[1]), h=int(rgba.shape[0]), ox=ox, oy=oy)
     world_enemies.bake_into(save)
-    grounds()
-    status(manifest)
-    flames(manifest)
-    module_fx(manifest)
-    import module_overlays
+
+
+def _swarm(manifest):
+    import swarm_mutation_parts                     # the swarm's bugs, larva, leaders (swarm_bugs.py)
+    swarm_mutation_parts.bake_into(manifest)
+
+
+def _overlays(manifest):
+    import module_overlays                          # the modules' layers over each frame's poses
     module_overlays.bake(manifest)
-    import walls
+
+
+def _walls(manifest):
+    import walls                                    # the Architect's walls and their rubble
     walls.bake(manifest, DST)
+
+
+def _base(manifest):
     import base                                     # the defense's buildings, a sprite a level, and the ruins
     base.bake(manifest)
 
 
+# the parts in the order they are baked; `battle_bake.py status walls` bakes those alone
+STAGES = {
+    "swarm": _swarm,
+    "enemies": _enemies,
+    "grounds": lambda m: grounds(),
+    "status": status,
+    "flames": flames,
+    "fx": module_fx,
+    "overlays": _overlays,
+    "walls": _walls,
+    "base": _base,
+}
+
+
+def bake(manifest, only=None):
+    """Every part (or the ones named in `only`), each timed: the whole takes many minutes, a glyph a second."""
+    import time
+    for name, part in STAGES.items():
+        if only and name not in only:
+            continue
+        t = time.time()
+        part(manifest)
+        print(f"  {name}: {time.time() - t:.1f} s", flush=True)
+
+
 if __name__ == "__main__":
+    import sys
+    only = sys.argv[1:]
+    unknown = [k for k in only if k not in STAGES and k != "kits"]
+    if unknown:
+        sys.exit(f"no such part: {' '.join(unknown)}; the parts: kits {' '.join(STAGES)}")
     path = os.path.join(DST, "assets.json")
     m = json.load(open(path))
     # the engine kits and icon atlases again (a new icon drawn since), then the battle's own pieces over them
-    import demo_bake as DB
-    DB.MANIFEST = m
-    DB.kits()
-    bake(m)
+    if not only or "kits" in only:
+        import demo_bake as DB
+        DB.MANIFEST = m
+        DB.kits()
+    bake(m, [k for k in only if k != "kits"] or None)
     json.dump(m, open(path, "w"), ensure_ascii=False, indent=1)
     print("status", sum(1 for k in m["icons"] if k.startswith("status/")), "fx", len(m["fx"]))

@@ -1,8 +1,8 @@
 // A shipped Windows build opens as a game, without a console window beside it (a debug build keeps its console).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! gam2: the game's skeleton — the menu, the class and the leader, a run of fifteen battles with its forks, spoils,
-//! trader, events and camps (game.rs, screens.rs; the run itself is sim::run) — drawn with the game's pixel art at
-//! 960×540, scaled by a whole factor. The tech demo's battle (the Inventor's start against the Devourer's) stays for
+//! gam2: the game — the menu, the class and the leader, the map of the frontiers, the endless defense of the base
+//! against the waves with its lulls, sorties, trader and growth (game.rs, screens.rs, defense.rs; the defense itself
+//! is sim::defense) — drawn with the game's pixel art at 960×540, scaled by a whole factor. The tech demo's battle (the Inventor's start against the Devourer's) stays for
 //! the tools below.
 //!
 //!   cargo run -p game --release                       the game, full screen (Esc pause, F11 or Alt+Enter a window;
@@ -1706,9 +1706,10 @@ mod finds {
         }
     }
 
-    /// Пир: a body of the Devourer's swarm grown on the field wears a bone over its head, the Devourer none.
+    /// Пир: a body of the Devourer's swarm grown on the field is marked fed — drawn flushed with blood, not by a glyph
+    /// over its head (`S_ON_BODY`); the Devourer not (his growth is his sprite).
     #[test]
-    fn a_body_fed_at_the_feast_wears_its_bone() {
+    fn a_body_fed_at_the_feast_is_flushed_with_blood() {
         use sim::model::Trait;
         let mut d = sim::defense::Defense::new(sim::run::Class::Swarm, 2, 73);
         let of = |lead: bool| (0..d.bt.units.len()).find(|&u| {
@@ -1721,7 +1722,7 @@ mod finds {
         d.bt.units[body].growth = 1;
         d.bt.units[lead].growth = 1;
         let st = crate::playback::states(&d.bt);
-        assert_ne!(st[body].flags & crate::playback::S_FED, 0, "a bone over a fed head");
+        assert_ne!(st[body].flags & crate::playback::S_FED, 0, "a fed body marked");
         assert_eq!(st[lead].flags & crate::playback::S_FED, 0, "the Devourer's growth is his sprite");
     }
 

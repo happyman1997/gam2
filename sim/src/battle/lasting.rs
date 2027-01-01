@@ -6,6 +6,9 @@ use super::*;
 impl Battle {
     // ---------------------------------------------------------------- lasting effects
     pub(super) fn persistent(&mut self) {
+        for s in 0..2u8 {
+            self.plague_up[s as usize] = self.live.iter().any(|&k| self.units[k].side == s && self.units[k].present() && self.units[k].t.has(Trait::Contagion));
+        }
         self.tesla();
         self.ground_round();
         for i in 0..self.units.len() {
@@ -131,9 +134,19 @@ impl Battle {
         u.growth += 1;
     }
 
-    /// `v` infected by side `by` (not the undead); whether it took.
+    /// Пир: the Devourer `d` eats corpse `k` where it lies — a meal of his own (healed, grown every second one). The
+    /// corpse is gone as any eaten at the feast.
+    pub fn devour_corpse(&mut self, d: usize, k: usize) {
+        self.units[k].spent = true;
+        self.units[k].on_field = false;
+        self.ev(Event::Cast { u: d, kind: Cast::Devour, t: k });
+        self.eat(d);
+    }
+
+    /// `v` infected by side `by` (not the undead — Мёртвое гниёт: but for the Plague's, while she stands; against the
+    /// Graveyard alone her sickness took nothing, and the bot fell at whatever wave it came, 11 to 40); whether it took.
     pub fn infect(&mut self, v: usize, by: u8) -> bool {
-        if self.units[v].t.has(Trait::Undead) {
+        if self.units[v].t.has(Trait::Undead) && !self.plague_up[(by % 2) as usize] {
             return false;
         }
         if self.units[v].infected.is_none() {
@@ -529,12 +542,13 @@ impl Battle {
         }
     }
 
-    /// Эпидемия: while the Plague stands, each infected enemy passes it on to one of its own beside it, one time in three.
+    /// Эпидемия: while the Plague stands, each infected enemy passes it on to one of its own beside it, one time in three
+    /// — a living one (Мёртвое гниёт: the dead do not breathe — the sickness lies on them, they pass it to no one).
     pub(super) fn contagion(&mut self) {
         for side in 0..2u8 {
             // Носители: the infection runs without the Plague too, one time in three — in two, every round
             let lv = self.side_level(side, Trait::Carriers);
-            if lv == 0 && !self.live.iter().map(|&k| &self.units[k]).any(|u| u.side == side && u.present() && u.t.has(Trait::Contagion)) {
+            if lv == 0 && !self.plague_up[side as usize] {
                 continue;
             }
             let chance = match lv {
@@ -542,7 +556,7 @@ impl Battle {
                 2 => 2,
                 _ => 1,
             };
-            let carriers: Vec<usize> = self.live.iter().copied().filter(|&j| self.units[j].side != side && self.units[j].present() && self.units[j].infected == Some(side)).collect();
+            let carriers: Vec<usize> = self.live.iter().copied().filter(|&j| self.units[j].side != side && self.units[j].present() && self.units[j].infected == Some(side) && !self.units[j].t.has(Trait::Undead)).collect();
             for c in carriers {
                 if self.rng.die(chance) != 1 {
                     continue;

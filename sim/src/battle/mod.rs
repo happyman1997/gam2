@@ -754,6 +754,12 @@ struct Hit {
 /// as many as stand round a body.
 pub const SEASONED_MOST: u32 = 3;
 
+/// Голод ведёт (Пир): how far a hungry body looks for meat, how far past the line it goes for it, and how near an
+/// enemy must be to keep it at its fight instead.
+pub const LARDER_REACH: i32 = 4;
+pub const LARDER_PAST: i32 = 3;
+pub const LARDER_CALM: i32 = 3;
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Battle {
@@ -847,8 +853,19 @@ pub struct Battle {
     pub tally: [Tally; 2],
     /// Сытый рой (the Devourer's way): the side's Devourer does not grow.
     pub stunted: [bool; 2],
+    /// Пир (the defense, the Devourer's stomach): the corpses lying on the field by cell (-1: none), laid out by the
+    /// defense before each round while the feast is on (empty: it is not) — the hungry of side 0 go to them
+    /// (Голод ведёт, `go_to_larder`).
+    pub larder: Vec<i32>,
+    /// Пир: the stages a body may grow at the feast (the stomach's level) — one grown as far goes for no more meat.
+    pub larder_stages: u32,
+    /// Колосс держит ворота (the defense, the Father's dock): this body holds the enemies this many cells further than
+    /// `HOLD` — the wave cannot slip past the giant to the towers behind him.
+    pub gate: Option<(usize, i32)>,
     /// Чумной двор (the Plague's way): an infected enemy of the side's falling lets out twice the larvae.
     pub yard: [bool; 2],
+    /// Мёртвое гниёт: the side's Plague stands (as the round's end found it) — her sickness takes the undead too.
+    pub plague_up: [bool; 2],
     held: [u32; 2],
     /// «В атаку!» (the defense): side 0's army goes for everyone a step faster — no line, no waiting behind walls
     /// or behind its own.
@@ -934,7 +951,11 @@ impl Battle {
             cap: [None, None],
             tally: [Tally::default(); 2],
             stunted: [false; 2],
+            larder: vec![],
+            larder_stages: 0,
+            gate: None,
             yard: [false; 2],
+            plague_up: [false; 2],
             held: [0, 0],
             charge: false,
             dealt: vec![],

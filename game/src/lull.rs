@@ -245,7 +245,7 @@ fn sortie(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
                         }
                         let mb = &d.run.army[m];
                         let n = d.run.army[..m].iter().filter(|x| x.t.name == mb.t.name).count() + 1;
-                        let name = format!("{} {n}", mb.t.name);
+                        let name = format!("{} {n}", crate::text::name(&mb.t.name));
                         font.draw(cv, &name, row.x + 22, row.y + 1, if inside { GOLD } else { INK }, Some(EDGE), Align::Left, 1.0);
                         if !mb.mods.is_empty() {
                             font.draw(cv, &tf("def.mods", &[("n", &mb.mods.len())]), row.x + row.w - 6, row.y + 1, MUTED, Some(EDGE), Align::Right, 1.0);
@@ -373,7 +373,7 @@ fn finds(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, x: i32, y: i32) -> O
                     Target::Member(m) => {
                         let mb = &run.army[*m];
                         let n = run.army[..*m].iter().filter(|x| x.t.name == mb.t.name).count() + 1;
-                        format!("{} {n} · {}", mb.t.name, tf("def.mods", &[("n", &mb.mods.len())]))
+                        format!("{} {n} · {}", crate::text::name(&mb.t.name), tf("def.mods", &[("n", &mb.mods.len())]))
                     }
                     Target::Form(f) => f.clone(),
                 };

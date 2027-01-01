@@ -968,6 +968,70 @@ fn the_devourers_swarm_eats_its_fallen_where_they_lie_while_the_stomach_stands()
     }
 }
 
+/// A cell no one stands on, `r` cells off `(x, y, f)`'s footprint.
+fn empty_near(d: &Defense, x: i32, y: i32, f: i32, r: i32) -> (i32, i32) {
+    (x - r..x + f + r).flat_map(|cx| (y - r..y + f + r).map(move |cy| (cx, cy))).find(|&(cx, cy)| {
+        (1..sim::battle::W - 1).contains(&cx) && (1..sim::battle::H - 1).contains(&cy)
+            && sim::battle::rect_dist(x, y, f, cx, cy, 1) == r
+            && d.bt.units.iter().all(|u| !u.present() || sim::battle::rect_dist(cx, cy, 1, u.x, u.y, u.fp()) > 0)
+    }).expect("room near")
+}
+
+/// Голод ведёт: with no enemy near, a hungry body of the Devourer's swarm goes for a corpse lying within four cells and
+/// eats it; the Devourer eats at the feast himself, and a meal of his swarm eaten beside him is his too (Одна глотка).
+#[test]
+fn the_hungry_go_to_the_meat_and_the_devourer_eats_with_his_swarm() {
+    let mut d = Defense::new(Class::Swarm, 2, 83);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let (x, y) = free(&d, "zheludok");
+    assert!(d.order(Order::Build { key: "zheludok".into(), x, y }));
+    let stomach = d.buildings.last().unwrap().unit;
+    d.step();
+    assert!(!d.bt.larder.is_empty(), "the feast laid out for the battle");
+    // a body three cells off a corpse walks to it and eats it
+    let (x, y) = lonely(&d, Some(stomach));
+    let meat = d.bt.place(1, sim::data::unit("mechnik"), x + 1, y);
+    d.bt.hurt(meat, 100_000, sim::model::Dmg::Blunt);
+    let body = d.bt.place(0, sim::data::osob(), x - 2, y);
+    let far = |d: &Defense| sim::battle::rect_dist(d.bt.units[body].x, d.bt.units[body].y, 1, x + 1, y, 1);
+    let was = far(&d);
+    d.step();
+    assert!(far(&d) < was, "the hungry body went for the meat: {} → {}", was, far(&d));
+    for _ in 0..4 {
+        d.step();
+    }
+    assert!(d.bt.units[meat].spent, "the meat eaten");
+    // the Devourer at the feast: a corpse beside him his meal, and one eaten by his swarm beside him his too
+    let dv = (0..d.bt.units.len()).find(|&k| d.bt.units[k].present() && d.bt.units[k].side == 0 && d.bt.units[k].t.has(Trait::Leader)).unwrap();
+    // his swarm round him taken off the field, to make room at his table
+    for u in 0..d.bt.units.len() {
+        let v = &d.bt.units[u];
+        if v.side == 0 && v.present() && v.t.is_army() && !v.t.has(Trait::Leader) && d.bt.dist(dv, u) <= 5 {
+            d.bt.withdraw(u);
+        }
+    }
+    let (vx, vy, vf) = (d.bt.units[dv].x, d.bt.units[dv].y, d.bt.units[dv].fp());
+    let (cx, cy) = empty_near(&d, vx, vy, vf, 1);
+    // (one of his own: an enemy falling beside him he eats as it falls, the feast or not)
+    let his = d.bt.place(0, sim::data::osob(), cx, cy);
+    d.bt.hurt(his, 100_000, sim::model::Dmg::Blunt);
+    let (ex, ey) = empty_near(&d, vx, vy, vf, 3);
+    let (mx, my) = empty_near(&d, ex, ey, 1, 1);
+    let theirs = d.bt.place(1, sim::data::unit("mechnik"), mx, my);
+    d.bt.hurt(theirs, 100_000, sim::model::Dmg::Blunt);
+    let eater = d.bt.place(0, sim::data::osob(), ex, ey);
+    let meals = d.bt.units[dv].meals;
+    d.step();
+    assert!(d.bt.units[his].spent && d.bt.units[theirs].spent, "both eaten");
+    assert_eq!(d.bt.units[eater].growth, 1);
+    assert_eq!(d.bt.units[dv].meals, meals + 2, "his meal and his swarm's beside him");
+    // the stomach ruined: the feast over, nothing laid out
+    d.bt.hurt(stomach, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert!(d.bt.larder.is_empty(), "no stomach, no feast");
+}
+
 #[test]
 fn the_feast_is_digested_with_its_wave() {
     let mut d = Defense::new(Class::Swarm, 2, 77);
@@ -1919,4 +1983,32 @@ fn a_defense_put_away_as_it_stands_goes_on_as_the_same() {
         assert_eq!(serde_json::to_string(&back).unwrap(), serde_json::to_string(&d).unwrap(), "{class:?}: went on as the same defense");
         assert!(d.bt.round > 240);
     }
+}
+
+/// Колосс держит ворота: while the Father's dock stands, his Colossus holds the enemies a cell further a level of it (two
+/// at most) — the wave cannot slip past him to the towers; the dock ruined, as any.
+#[test]
+fn the_colossus_holds_the_gate_while_his_dock_stands() {
+    let mut d = Defense::new(Class::Foundry, 0, 91);
+    d.next_wave = u32::MAX;
+    d.run.money = 1000;
+    let colossus = d.leader_unit().expect("the Colossus");
+    d.step();
+    let bare = d.bt.hold_of(colossus);
+    assert_eq!(bare, sim::battle::HOLD);
+    let (x, y) = free(&d, "dok");
+    assert!(d.order(Order::Build { key: "dok".into(), x, y }));
+    let dok = d.buildings.iter().position(|b| b.key == "dok").unwrap();
+    d.step();
+    assert_eq!(d.bt.hold_of(colossus), bare + 1, "a cell further at level I");
+    for _ in 0..3 {
+        d.order(Order::Upgrade { b: dok });
+    }
+    d.step();
+    assert_eq!(d.buildings[dok].level, 3);
+    assert_eq!(d.bt.hold_of(colossus), bare + 2, "two at most");
+    let u = d.buildings[dok].unit;
+    d.bt.hurt(u, 100_000, sim::model::Dmg::Blunt);
+    d.step();
+    assert_eq!(d.bt.hold_of(colossus), bare, "the dock ruined");
 }

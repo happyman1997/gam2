@@ -136,7 +136,7 @@ pub fn score(broken: u32, heat: u8) -> u32 {
 
 /// The make of a defense's orders (`Saved::v`): up by one whenever the rules change so that old orders would play
 /// another defense (its state is taken up under any rules: a field the sim gained since is as a new defense has it).
-pub const SAVE_V: u32 = 8;
+pub const SAVE_V: u32 = 9;
 
 impl Live {
     #[allow(clippy::too_many_arguments)]
@@ -933,7 +933,7 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
             if over {
                 let lead = sim::run::Run::lead_cost(&body);
                 ui.tooltip(vec![
-                    (body.name.to_string(), GOLD),
+                    (crate::text::name(&body.name), GOLD),
                     (tf("def.cast.tip", &[("n", &p), ("cur", &t("cur.gen.0")), ("lead", &lead)]), INK),
                 ]);
             }
@@ -1230,7 +1230,7 @@ fn trader(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
                     Target::Member(m) => {
                         let mb = &run.army[*m];
                         let n = run.army[..*m].iter().filter(|x| x.t.name == mb.t.name).count() + 1;
-                        format!("{} {n} · {}", mb.t.name, tf("def.mods", &[("n", &mb.mods.len())]))
+                        format!("{} {n} · {}", crate::text::name(&mb.t.name), tf("def.mods", &[("n", &mb.mods.len())]))
                     }
                     Target::Form(f) => f.clone(),
                 };

@@ -4,7 +4,7 @@
 
 use crate::assets::{Align, Assets, Font};
 use crate::gfx::Image;
-use crate::playback::{Effect, Lying, Number, NumStyle, Pose, Record, CH, CW, FLY, FR, S_BURN, STATUS_GLYPHS, X0, Y0};
+use crate::playback::{Effect, Lying, Number, NumStyle, Pose, Record, CH, CW, FLY, FR, GLYPHS_OVER, S_BURN, S_FED, S_ON_BODY, STATUS_GLYPHS, X0, Y0};
 use sim::Event;
 use std::sync::OnceLock;
 
@@ -1604,6 +1604,12 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
                     cv.blit(&g.img, gx, gy, (n % 2 == 0) ^ flip, 1.0);
                 }
             }
+        } else if rec.state_at(s.id, f).flags & S_FED != 0 {
+            // Пир: a body grown at the feast, flushed with the blood it ate
+            cv.blit_tint(&spr.img, sx, sy, flip, [200, 28, 36], 0.24);
+            for (o, ox, oy) in &mods {
+                cv.blit_tint(&o.img, *ox, *oy, flip, [200, 28, 36], 0.24);
+            }
         } else {
             cv.blit(&spr.img, sx, sy, flip, 1.0);
             for (o, ox, oy) in &mods {
@@ -1731,10 +1737,10 @@ pub fn draw_field(cv: &mut Image, a: &Assets, rec: &Record, sparks: &(Vec<Number
     for n in &sparks.0 {
         number(cv, a, rec, n, f, &bars);
     }
-    // the glyphs of what is on them, in a row over the head (no more than four: the worst first), over the numbers:
-    // a number flies off, the state stays
-    for m in marked.iter().filter(|m| m.row != 0) {
-        let keys: Vec<&str> = STATUS_GLYPHS.iter().filter(|(bit, _)| m.row & bit != 0).map(|&(_, k)| k).take(4).collect();
+    // the glyphs of what is on them, in a row over the head (the two that matter most; what is shown on the body, not
+    // over it), over the numbers: a number flies off, the state stays
+    for m in marked.iter().filter(|m| m.row & !S_ON_BODY != 0) {
+        let keys: Vec<&str> = STATUS_GLYPHS.iter().filter(|(bit, _)| m.row & bit & !S_ON_BODY != 0).map(|&(_, k)| k).take(GLYPHS_OVER).collect();
         let rects: Vec<(&Image, [i32; 4])> = keys
             .iter()
             .filter_map(|k| a.icons.get(*k).and_then(|(atlas, r)| a.atlases.get(atlas).map(|img| (img, *r))))
@@ -1866,7 +1872,7 @@ pub fn draw_hud(cv: &mut Image, a: &Assets, rec: &Record, view: &View) {
     let nf = rec.units.iter().filter(|u| u.side == forge && !u.wall).count();
     // the world's faction without its boss goes by its own name
     let faction = world(forge).map(|f| crate::text::t(&format!("faction.{}", f.key)));
-    let leader = rec.units.iter().find(|u| u.side == forge && u.leader).map(|u| u.name.clone()).or(faction).unwrap_or_else(|| "Литейщик".to_string());
+    let leader = rec.units.iter().find(|u| u.side == forge && u.leader).map(|u| crate::text::name(&u.name)).or(faction).unwrap_or_else(|| crate::text::t("class.foundry"));
     // the leader's name and his army's count, short enough to leave room for the turn before the buttons
     text.draw(cv, &format!("{leader} {}/{nf}", alive(forge)), 530, 9, [214, 196, 150], Some([16, 12, 16]), Align::Left, 1.0);
     let turn = (f / FR + 1).min(rec.rounds.len() as i32);

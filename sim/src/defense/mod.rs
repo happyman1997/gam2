@@ -727,20 +727,18 @@ impl Defense {
     }
 
     /// The leader's body on the field, if it is there.
-    fn leader_unit(&self) -> Option<usize> {
+    pub fn leader_unit(&self) -> Option<usize> {
         self.bt.live().find(|&k| self.bt.units[k].present() && self.member_of.get(k).copied().flatten().is_some_and(|m| self.run.is_leader(&self.run.army[m])))
     }
 
     /// Member `m`'s body as it comes out: the run's, and the Colossus as strong as his dock makes him (half his health
-    /// again and +2 to his blow a level of it; Литейня проснулась — a quarter of his health a level, the blow whole:
-    /// with the blow halved too the way held a fifth fewer waves than the Father without it).
+    /// again and +2 to his blow a level of it). (Литейня проснулась paid with half the dock's health once — the bot
+    /// held 13 % fewer waves with it than without; it pays with the gate now, `deeds`.)
     fn member_body(&self, m: usize) -> Template {
         let mut body = self.run.body(&self.run.army[m]);
         if self.run.is_leader(&self.run.army[m]) {
-            // (Литейня проснулась: half the health of it)
             if let Some(lv) = self.standing("dok") {
-                let half = if self.run.forge_awake { 2 } else { 1 };
-                body.hp += body.hp * lv as i32 / 2 / half;
+                body.hp += body.hp * lv as i32 / 2;
                 body.bonus += 2 * lv as i32;
             }
         }
@@ -801,6 +799,12 @@ impl Defense {
     /// The trophies still on corpse `k` to take (scrap, a carcass — the game shows them).
     pub fn trophy(&self, k: usize) -> f32 {
         self.loot.get(k).copied().unwrap_or(0.0)
+    }
+
+    /// An enemy put on the field by hand (a test's) worth `w` as a wave's body is: it pays so much falling.
+    pub fn set_worth(&mut self, k: usize, w: f32) {
+        self.track();
+        self.worth[k] = w;
     }
 
     /// The vein under a building of footprint `f` at `(x, y)`, if one is there: its index in `veins`.

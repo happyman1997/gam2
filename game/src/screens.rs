@@ -289,7 +289,8 @@ fn unit_card(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, id: &str, r: R
     let mut pic = Image::clear(inner.w, pedestal - inner.y + 6);
     portrait(ui, &mut pic, a, t, r.cx() - inner.x, pedestal - inner.y, 1.0, false);
     cv.blit(&pic, inner.x, inner.y, false, if on { 1.0 } else { 0.5 });
-    let name = t.name.as_ref();
+    let shown = crate::text::name(&t.name);
+    let name = shown.as_str();
     let font = &a.fonts["text16"];
     let title_col = if cls == Class::Foundry { [255, 214, 150] } else { ACID2 };
     let mut y = pedestal + 30;
@@ -348,7 +349,7 @@ fn module_for(key: &str) -> String {
     if f.frames.is_empty() {
         return t("find.any");
     }
-    let names: Vec<String> = f.frames.iter().map(|k| sim::data::unit(k).name.to_string()).collect();
+    let names: Vec<String> = f.frames.iter().map(|k| crate::text::name(&sim::data::unit(k).name)).collect();
     tf("find.for", &[("who", &names.join(", "))])
 }
 
@@ -1506,7 +1507,7 @@ pub fn fx_line(cls: Class, fx: &[Effect]) -> String {
                 Effect::Find => t(&format!("fx.find.{c}")),
                 Effect::Grow => t("fx.grow"),
                 Effect::Recruit => t(&format!("fx.recruit.{c}")),
-                Effect::Ally(k) => tf("fx.ally", &[("name", &sim::data::unit(k).name)]),
+                Effect::Ally(k) => tf("fx.ally", &[("name", &crate::text::name(&sim::data::unit(k).name))]),
                 Effect::Lead(n) => tf(&format!("fx.lead.{c}"), &[("n", &if cls == Class::Swarm { 5 * n } else { *n })]),
                 Effect::Feast(n) => tf(&format!("fx.feast.{c}"), &[("n", n)]),
                 Effect::Repair => t(&format!("fx.repair.{c}")),
@@ -2745,7 +2746,7 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Thrall => n("tr.thrall", "tr.thrall.l"),
         T::Seasoned => n("tr.seasoned", "tr.seasoned.l"),
         T::Knows { k } => {
-            let who = sim::model::KNOWN.get(k as usize).map(|key| sim::data::unit(key).name.to_string()).unwrap_or_default();
+            let who = sim::model::KNOWN.get(k as usize).map(|key| crate::text::name(&sim::data::unit(key).name)).unwrap_or_default();
             (t("tr.knows"), tf("tr.knows.l", &[("u", &who)]))
         }
     }
@@ -2961,7 +2962,7 @@ fn roster(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, title: &str, item
         let mut pic = Image::clear(44, 34);
         small(&mut pic, a, &it.t, 22, 32, it.foe, it.broken);
         cv.blit(&pic, row.x + 4, row.y + 1, false, 1.0);
-        let name = if it.t.has(sim::model::Trait::Leader) { format!("{} · {}", it.t.name, t("sheet.leader")) } else { it.t.name.to_string() };
+        let name = if it.t.has(sim::model::Trait::Leader) { format!("{} · {}", crate::text::name(&it.t.name), t("sheet.leader")) } else { crate::text::name(&it.t.name) };
         let col = if it.broken || it.state.as_ref().is_some_and(|s| s.1 == RED) {
             MUTED
         } else if it.foe {

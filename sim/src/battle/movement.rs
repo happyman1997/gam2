@@ -490,7 +490,12 @@ impl Battle {
             self.grid.add(side, size, x, y);
             return;
         }
-        let Some((tj, d)) = self.goal(i) else { return };
+        let goal = self.goal(i);
+        // Голод ведёт (Пир): no enemy close, a hungry body of the Devourer's swarm goes for the meat lying near
+        if self.hungry(i, goal.map(|(_, d)| d)) && self.go_to_larder(i) {
+            return;
+        }
+        let Some((tj, d)) = goal else { return };
         // Гусеницы: small enemies in its way — the one it goes for too — are rolled over, not walked round
         if self.units[i].t.has(Trait::Tracks) {
             let (tx, ty, tf) = (self.units[tj].x, self.units[tj].y, self.units[tj].fp());
@@ -614,6 +619,64 @@ impl Battle {
         }
     }
 
+    /// Голод ведёт (Пир, while the defense lays out its `larder`): a body of side 0 that may still grow at the feast —
+    /// or the Devourer, who always may — with no enemy within `LARDER_CALM` cells (`d`: the nearest it goes for) and no
+    /// «В атаку!» sounding.
+    pub(super) fn hungry(&self, i: usize, d: Option<i32>) -> bool {
+        if self.larder.is_empty() || self.charge || d.is_some_and(|d| d <= LARDER_CALM) {
+            return false;
+        }
+        let u = &self.units[i];
+        let devourer = u.t.has(Trait::Grows) && u.t.has(Trait::Leader);
+        u.side == 0 && u.t.is_army() && !u.t.has(Trait::Thrall) && !u.fleeing && (devourer || (!u.t.has(Trait::Leader) && u.growth < self.larder_stages))
+    }
+
+    /// Голод ведёт: a step to the nearest corpse within `LARDER_REACH` cells — past the line no further than
+    /// `LARDER_PAST` (the meat lies where the fight was, ahead of it); beside one it waits to eat (the defense feeds it
+    /// before the next round). None near — false: it goes about its fight.
+    pub(super) fn go_to_larder(&mut self, i: usize) -> bool {
+        let (side, size, x, y, f) = {
+            let u = &self.units[i];
+            (u.side, u.t.size, u.x, u.y, u.fp())
+        };
+        let r = LARDER_REACH;
+        let mut meat = None;
+        for cy in (y - r).max(0)..(y + f + r).min(H) {
+            for cx in (x - r).max(0)..(x + f + r).min(W) {
+                if self.larder[Grid::idx(cx, cy)] < 0 || (self.holding && cx >= HOLD_X + LARDER_PAST) {
+                    continue;
+                }
+                let key = (rect_dist(x, y, f, cx, cy, 1), center_d2(x, y, f, cx, cy, 1), cx, cy);
+                if key.0 <= r && meat.is_none_or(|m| key < m) {
+                    meat = Some(key);
+                }
+            }
+        }
+        let Some((d, _, tx, ty)) = meat else { return false };
+        if d <= 1 {
+            return true;
+        }
+        self.grid.sub(size, x, y);
+        let mut best = (d, center_d2(x, y, f, tx, ty, 1), x, y);
+        for (dx, dy) in DIRS {
+            let (nx, ny) = (x + dx, y + dy);
+            if self.grid.can_place(side, size, nx, ny) {
+                let key = (rect_dist(nx, ny, f, tx, ty, 1), center_d2(nx, ny, f, tx, ty, 1));
+                if key < (best.0, best.1) {
+                    best = (key.0, key.1, nx, ny);
+                }
+            }
+        }
+        if (best.2, best.3) != (x, y) {
+            self.move_to(i, best.2, best.3);
+            true
+        } else {
+            // the way to it shut: about its fight
+            self.grid.add(side, size, x, y);
+            false
+        }
+    }
+
     /// Гарнизон: the side's Architect with his blueprint stands, and a wall of his still stands — up to round
     /// `GARRISON_ROUNDS`, then his army goes out whatever stands.
     pub(super) fn garrisoned(&self, side: u8) -> bool {
@@ -638,13 +701,11 @@ impl Battle {
         !(u.fleeing || u.t.has(Trait::Flyer) || u.t.has(Trait::Unstoppable) || u.t.has(Trait::Cloud) || self.has_set(u.side, Element::Wing))
     }
 
-    /// How far `j`'s side holds: a cell farther with the iron set (Стальная стена).
-    pub(super) fn hold_of(&self, j: usize) -> i32 {
-        if self.has_set(self.units[j].side, Element::Iron) {
-            HOLD + 1
-        } else {
-            HOLD
-        }
+    /// How far `j` holds the enemies near it (Удержание): a cell farther with the iron set (Стальная стена), the
+    /// Father's Colossus farther by his dock (`gate`).
+    pub fn hold_of(&self, j: usize) -> i32 {
+        let gate = self.gate.filter(|&(g, _)| g == j).map_or(0, |(_, w)| w);
+        gate + if self.has_set(self.units[j].side, Element::Iron) { HOLD + 1 } else { HOLD }
     }
 
     /// The enemy that holds `i` in place, if one does: the nearest of the enemy's close fighters within `HOLD` cells.

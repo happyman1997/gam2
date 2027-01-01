@@ -118,23 +118,30 @@ pub const S_WEB: u16 = 1 << 9;
 pub const S_SHRED: u16 = 1 << 10;
 pub const S_STALL: u16 = 1 << 11;
 pub const S_HUNGRY: u16 = 1 << 12;
-/// Пир: a body of the Devourer's swarm grown a stage on the field (its own glyph; the Devourer's growth is his sprite).
+/// Пир: a body of the Devourer's swarm grown a stage on the field — flushed with blood, no glyph over its head (a fed
+/// swarm is a third of the field: a bone over every head was noise); the Devourer's growth is his sprite.
 pub const S_FED: u16 = 1 << 13;
-/// The glyph of each state, in the order they stand in a row over a head (the worst first).
+/// What is not shown by a glyph over the head but on the body itself.
+pub const S_ON_BODY: u16 = S_FED;
+/// The most glyphs over one head (or one pack): the two that matter most; the rest is in the sheet.
+pub const GLYPHS_OVER: usize = 2;
+/// The glyph of each state, in the order of how much it matters to the player (the first `GLYPHS_OVER` of a body's
+/// stand over its head): out of the fight first (stunned, hooked, afraid, stuck, blind), then what burns and marks it,
+/// the Devourer starving, then what wears it down; the fed body's glyph is kept for the sheet's legend.
 pub const STATUS_GLYPHS: [(u16, &str); 14] = [
-    (S_HUNGRY, "status/hunger"),
-    (S_BURN, "status/burn"),
     (S_STUN, "status/stun"),
-    (S_FEAR, "status/fear"),
-    (S_MARK, "status/mark"),
     (S_HOOK, "status/hook"),
-    (S_INFECT, "status/infected"),
-    (S_POISON, "status/poison"),
-    (S_BLIND, "status/blind"),
+    (S_FEAR, "status/fear"),
     (S_GLUE, "status/glued"),
     (S_WEB, "status/web"),
-    (S_STALL, "status/stall"),
+    (S_BLIND, "status/blind"),
+    (S_BURN, "status/burn"),
+    (S_MARK, "status/mark"),
+    (S_HUNGRY, "status/hunger"),
+    (S_POISON, "status/poison"),
+    (S_INFECT, "status/infected"),
     (S_SHRED, "status/shred"),
+    (S_STALL, "status/stall"),
     (S_FED, "status/fed"),
 ];
 

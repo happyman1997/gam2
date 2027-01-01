@@ -111,34 +111,58 @@ def overlay(with_, without):
     return rgba, int(with_.ox - x0), int(with_.oy - y0)
 
 
+def _bake_pose(job):
+    """One frame in one pose, every module and level of it: the layers saved, their manifest entries in order."""
+    name, size, pose, keys = job
+    import demo_bake as DB
+    import weapon_modules as WM
+    k = DB.OWN_K.get(name, DB.GOLEM_K.get(size))
+    S = DB.foundry_spec(name)
+    A = poses_of(name, S)[0][1] if pose == "deploy" else dict(poses_of(name, S))[pose]
+    out = []
+    for key in mods_of(name):
+        if keys and key not in keys or pose == "deploy" and key not in WM.DEPLOYED:
+            continue
+        for t in (1, 2, 3):
+            got = overlay(*render_pair(name, key, t, A, k, pose=pose))
+            if got is None:
+                continue
+            rgba, ox, oy = got
+            nm = f"mod/{name}_{size}_{key}_{t}_{pose}"
+            Image.fromarray(rgba, "RGBA").save(os.path.join(DST, "sprites", nm + ".png"))
+            out.append((nm, dict(file=f"sprites/{nm}.png", w=rgba.shape[1], h=rgba.shape[0], ox=ox, oy=oy)))
+    return out
+
+
 def bake(manifest, only=None, keys=None, poses=None):
+    """Every frame's module layers, a frame's pose to a process (`BAKE_JOBS` of them, the cores by default: thousands
+    of renders, over 20 minutes in one); the manifest's entries in the same order whatever the processes."""
     import demo_bake as DB
     import weapon_modules as WM
     sprites = manifest.setdefault("sprites", {})
     os.makedirs(os.path.join(DST, "sprites", "mod"), exist_ok=True)
-    n = 0
+    jobs = []
     for name, size in DB.FOUNDRY:
         if not mods_of(name) or (only and name not in only):
             continue
-        k = DB.OWN_K.get(name, DB.GOLEM_K.get(size))
         S = DB.foundry_spec(name)
         # a construction golem deployed stands at rest, its building unfolded round it: that building's own layer
-        deploy = [("deploy", poses_of(name, S)[0][1])] if any(key in WM.DEPLOYED for key in mods_of(name)) else []
-        for pose, A in poses_of(name, S) + deploy:
-            if poses and pose not in poses:
-                continue
-            for key in mods_of(name):
-                if keys and key not in keys or pose == "deploy" and key not in WM.DEPLOYED:
-                    continue
-                for t in (1, 2, 3):
-                    got = overlay(*render_pair(name, key, t, A, k, pose=pose))
-                    if got is None:
-                        continue
-                    rgba, ox, oy = got
-                    nm = f"mod/{name}_{size}_{key}_{t}_{pose}"
-                    Image.fromarray(rgba, "RGBA").save(os.path.join(DST, "sprites", nm + ".png"))
-                    sprites[nm] = dict(file=f"sprites/{nm}.png", w=rgba.shape[1], h=rgba.shape[0], ox=ox, oy=oy)
-                    n += 1
+        deploy = ["deploy"] if any(key in WM.DEPLOYED for key in mods_of(name)) else []
+        for pose in [p for p, _ in poses_of(name, S)] + deploy:
+            if not poses or pose in poses:
+                jobs.append((name, size, pose, keys))
+    n_jobs = int(os.environ.get("BAKE_JOBS", os.cpu_count() or 1))
+    if n_jobs > 1 and len(jobs) > 1:
+        import multiprocessing as mp
+        with mp.get_context("fork").Pool(min(n_jobs, len(jobs))) as pool:
+            done = pool.map(_bake_pose, jobs, chunksize=1)
+    else:
+        done = [_bake_pose(j) for j in jobs]
+    n = 0
+    for entries in done:
+        for nm, e in entries:
+            sprites[nm] = e
+            n += 1
     return n
 
 

@@ -54,6 +54,28 @@ pub fn langs() -> Vec<(String, String)> {
     v
 }
 
+/// A body's name as the sim has it (Russian, the data's) in the language: `name.<unit key>` if the language has it,
+/// a building's body — its `bld.<key>`; a name with its caste in brackets — each part; else the name as it is.
+pub fn name(n: &str) -> String {
+    if TEXT.read().unwrap_or_else(|e| e.into_inner()).lang == BASE {
+        return n.to_string();
+    }
+    if let Some((form, caste)) = n.split_once(" (") {
+        return format!("{} ({})", name(form), name(caste.trim_end_matches(')')));
+    }
+    let own = |key: String| {
+        let tb = TEXT.read().unwrap_or_else(|e| e.into_inner());
+        tb.lines.get(&key).cloned()
+    };
+    if let Some(line) = sim::data::unit_key(n).and_then(|k| own(format!("name.{k}"))) {
+        return line;
+    }
+    if let Some(line) = sim::data::defense().buildings.iter().find(|b| b.body.name == n).and_then(|b| own(format!("bld.{}", b.key))) {
+        return line;
+    }
+    own(format!("name.{n}")).unwrap_or_else(|| n.to_string())
+}
+
 pub fn t(key: &str) -> String {
     let tb = TEXT.read().unwrap_or_else(|e| e.into_inner());
     tb.lines.get(key).or_else(|| tb.base.get(key)).cloned().unwrap_or_else(|| key.to_string())
@@ -159,12 +181,43 @@ mod tests {
     fn every_letter_is_in_the_fonts() {
         let assets = crate::assets::Assets::load().expect("assets");
         let tb = super::TEXT.read().unwrap();
-        let mut chars: Vec<char> = tb.base.values().flat_map(|v| v.chars()).filter(|c| *c != '\n').collect();
+        // every language's letters, not only Russian's
+        let others: Vec<String> = super::langs().into_iter().filter(|(c, _)| c != super::BASE).flat_map(|(c, _)| super::load(&c).into_values()).collect();
+        let mut chars: Vec<char> = tb.base.values().chain(others.iter()).flat_map(|v| v.chars()).filter(|c| *c != '\n').collect();
         chars.sort_unstable();
         chars.dedup();
         for (name, font) in &assets.fonts {
             let missing: String = chars.iter().filter(|c| !font.glyphs.contains_key(c)).collect();
             assert!(missing.is_empty(), "{name} has no glyph for «{missing}»");
+        }
+    }
+
+    /// Every other language has every line Russian has, with the same `{values}` in it and as many lines; and the
+    /// bodies' names of units.ron — `name.<key>` (the sim's are Russian, `name` puts them in the language).
+    #[test]
+    fn every_language_has_every_line_and_name() {
+        let base = super::TEXT.read().unwrap().base.clone();
+        let marks = |s: &str| {
+            let mut v: Vec<String> = s.match_indices('{').filter_map(|(i, _)| s[i..].find('}').map(|j| s[i..i + j + 1].to_string())).collect();
+            v.sort();
+            v.dedup();
+            v
+        };
+        let units = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../sim/data/units.ron")).unwrap();
+        let keys: Vec<&str> = units.lines().filter_map(|l| l.strip_prefix("    \"")?.split_once("\": (").map(|(k, _)| k)).collect();
+        assert!(keys.len() > 40, "units.ron read: {}", keys.len());
+        let langs = super::langs();
+        assert!(langs.iter().any(|(c, _)| c == "en"), "English is there");
+        for (code, _) in langs.into_iter().filter(|(c, _)| c != super::BASE) {
+            let lines = super::load(&code);
+            for (k, v) in &base {
+                let w = lines.get(k).unwrap_or_else(|| panic!("{code}: no line for {k}"));
+                assert_eq!(marks(v), marks(w), "{code}: the values in {k}");
+                assert_eq!(v.matches('\n').count(), w.matches('\n').count(), "{code}: the lines of {k}");
+            }
+            for k in &keys {
+                assert!(lines.contains_key(&format!("name.{k}")), "{code}: no name for {k}");
+            }
         }
     }
 

@@ -1,16 +1,9 @@
-//! A run (поход): the class and leader chosen, fifteen battles, a boss every fifth; before each step a choice of two
-//! or three roads — a battle (the enemy's whole army in view, its reward), an elite, the trader, an event, a camp.
-//! Between battles: the spoils (currency, a find — one of three recruits, an artifact from an elite or a boss).
-//!
-//! Who the enemy is stays an open question of the concept; for now each class fights the other (the only armies
-//! the game can draw). The enemy is fitted to the player's army: candidates of growing strength are played out a
-//! few dozen times and the strongest one still beaten often enough is taken — the share falls from about 85 % at
-//! the start to about 65 % by the end, 60 % for an elite, 50 % for a boss. These numbers are a frame to play in,
-//! not balance.
-//!
-//! Losses stay: a golem killed in battle is broken (it sits battles out until repaired — at a camp or the trader);
-//! a creature of the swarm killed is gone (the swarm grows back at the hive). A leader always comes back.
-//! A battle lost ends the run.
+//! The army and what it owns (`Run`): the class and leader chosen, the army (golems with their cores and modules, the
+//! swarm's bodies, its genome and limit), the money, the artifacts, the curses and the Heat's burdens — what the
+//! defense (defense/) fights with and keeps from wave to wave. The game is the endless defense (DEFENSE.md); what is
+//! left here of the campaign it was first written for is what the defense still uses: the trader's goods and the
+//! finds of the lull, the events of the sortie (`events_fit`), the leader's growth after a boss, the world's armies
+//! fitted to a wave (`wave_army`), the artifacts waking.
 
 use crate::battle::Battle;
 use crate::data::{self, Caste, Form};

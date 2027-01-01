@@ -236,7 +236,8 @@ pub enum Trait {
     Metamorph,
     /// Эпидемия (the Plague): every fourth round she spits spores at the nearest enemy, however far — it is infected;
     /// and while she stands, the infection runs on its own — every round an infected enemy passes it to one of its own
-    /// beside it, one time in three.
+    /// beside it, one time in three. Мёртвое гниёт: while she stands, her sickness takes the undead too — they rot, but
+    /// pass it to no one (`Battle::plague_up`).
     Contagion,
     /// Память роя (the Hive Mind, its run's rule): the swarm remembers the kind of enemy (index `k` into `KNOWN`) that
     /// killed the most of it in a battle, and goes for it first for the rest of the run.

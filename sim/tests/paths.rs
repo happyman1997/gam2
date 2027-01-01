@@ -446,3 +446,40 @@ fn the_dome_goes_up_over_the_spire() {
     assert_ne!(again, spire);
     assert!(d.bt.units[again].t.has(Trait::Dome), "the spire built again has no dome");
 }
+
+/// Мёртвое гниёт: the dead take no sickness — but the Plague's, while she stands; and the sickness on them runs to no
+/// one (the dead do not breathe), while on the living it runs on.
+#[test]
+fn the_plague_rots_the_dead_who_pass_it_to_no_one() {
+    // the dead: not without the Plague, yes while she stands
+    let mut bt = Battle::new(23);
+    let bones = bt.place(1, dummy(unit("skelet")), 30, 10);
+    assert!(!bt.infect(bones, 0), "the dead sick with no Plague");
+    let p = bt.place(0, still(kukushka()), 2, 2);
+    bt.place(0, dummy(rabochaya()), 2, 14);
+    bt.step();
+    assert!(bt.infect(bones, 0), "the Plague's sickness did not take the dead");
+    bt.hurt(p, 10_000, Dmg::Blunt);
+    bt.step();
+    let more = bt.place(1, dummy(unit("skelet")), 30, 14);
+    assert!(!bt.infect(more, 0), "the dead sick with the Plague fallen");
+    // a sick dead one beside the dead and the living passes it to no one; a sick living one does
+    let spread = |dead: bool| {
+        let mut bt = Battle::new(29).with_log();
+        bt.place(0, dummy(kukushka()), 2, 2);
+        let body = |d: bool| if d { dummy(unit("skelet")) } else { dummy(kopeyshchik()) };
+        let c = bt.place(1, body(dead), 30, 10);
+        for (x, y, d) in [(31, 10, true), (29, 10, false), (30, 11, true), (30, 9, false)] {
+            bt.place(1, body(d), x, y);
+        }
+        bt.step();
+        assert!(bt.infect(c, 0));
+        for _ in 0..12 {
+            bt.step();
+        }
+        // passed on by the sick one itself (her spit every fourth round aside)
+        casts(&bt, c, Cast::Contagion)
+    };
+    assert_eq!(spread(true), 0, "the dead passed the sickness on");
+    assert!(spread(false) > 0, "the living did not pass it on");
+}
