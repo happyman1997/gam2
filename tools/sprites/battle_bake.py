@@ -311,6 +311,12 @@ if __name__ == "__main__":
         import demo_bake as DB
         DB.MANIFEST = m
         DB.kits()
+    order = {k: list(v) for k, v in m.items() if isinstance(v, dict)}
     bake(m, [k for k in only if k != "kits"] or None, cache=True)
+    # the lines in the order they had (a part run alone re-adds its own at the end): the same pictures, the same file
+    for k, keys in order.items():
+        v = m.get(k)
+        if isinstance(v, dict):
+            m[k] = {**{n: v[n] for n in keys if n in v}, **{n: x for n, x in v.items() if n not in keys}}
     json.dump(m, open(path, "w"), ensure_ascii=False, indent=1)
     print("status", sum(1 for k in m["icons"] if k.startswith("status/")), "fx", len(m["fx"]))
