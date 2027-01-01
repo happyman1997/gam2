@@ -322,10 +322,9 @@ fn unit_card(ui: &mut Ui, cv: &mut Image, a: &Assets, cls: Class, id: &str, r: R
     if !abil.is_empty() && y + 16 <= r.y + r.h - 6 {
         let s = abil.join(" · ");
         let w = r.w - 16;
-        for l in font.wrap(&s, w).into_iter().take(2) {
-            if y + 16 > r.y + r.h - 6 {
-                break;
-            }
+        // as many lines as the card has room for (two at most), the last cut with «…»
+        let room = ((r.y + r.h - 6 - 16 - y).div_euclid(18) + 1).clamp(0, 2) as usize;
+        for l in font.wrap_max(&s, w, room) {
             font.draw(cv, &l, r.cx(), y, if on { BLUE } else { PALE }, Some(EDGE), Align::Center, 1.0);
             y += 18;
         }
@@ -419,7 +418,7 @@ pub(crate) fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id:
         Find::Mutation(k) if sim::data::finds().mutations.iter().any(|m| &m.key == k && m.personal) => format!("{} · {genome}", t("find.personal")),
         _ => format!("{genome}{set}"),
     };
-    for l in font.wrap(&kind, r.w - 16).into_iter().take(2) {
+    for l in font.wrap_max(&kind, r.w - 16, 2) {
         font.draw(cv, &l, r.cx(), y, if on { MUTED } else { PALE }, Some(EDGE), Align::Center, 1.0);
         y += 18;
     }
@@ -429,10 +428,8 @@ pub(crate) fn offer_card(ui: &mut Ui, cv: &mut Image, a: &Assets, run: &Run, id:
         1 => t(&format!("find.{key}.l")),
         n => t(&format!("find.{key}.l{n}")),
     };
-    for l in font.wrap(&line, r.w - 16).into_iter().take(3) {
-        if y + 16 > r.y + r.h - 4 {
-            break;
-        }
+    let fit = ((r.y + r.h - 4 - 16 - y).div_euclid(18) + 1).clamp(0, 3) as usize;
+    for l in font.wrap_max(&line, r.w - 16, fit) {
         font.draw(cv, &l, r.cx(), y, if room { BLUE } else { RED }, Some(EDGE), Align::Center, 1.0);
         y += 18;
     }

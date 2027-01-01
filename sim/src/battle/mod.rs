@@ -145,6 +145,9 @@ pub const FUSE: u32 = 2;
 pub const STRIKES: u32 = 2;
 pub const QUAKE_EVERY: u32 = 4;
 pub const RIFTS: u32 = 3;
+/// Зов стаи: how many wolves one caller keeps on the field at once — a boss no one breaks does not pour them in behind
+/// the defense without end.
+pub const CALLED: usize = 4;
 /// Кегли: how many bodies a knocked one can bowl over in a row.
 pub const BOWL: u32 = 3;
 /// Обложен: how many enemies close to the Warden cost it no armor; every one more takes a point off.
@@ -334,6 +337,9 @@ pub struct Unit {
     pub last_dmg: Option<Dmg>,
     /// A corpse used up: raised by the Necromancer, or eaten.
     pub spent: bool,
+    /// Зов стаи: the one that called it onto the field (the Master of the Thicket's wolves) — `CALLED` of them at most
+    /// alive at once.
+    pub called_by: Option<usize>,
     /// Цепь каторжника: chained up to this round (it killed one that carried the chain).
     pub shackled: u32,
     /// Its modules a level up from an Inventor's augment (once: a new battle's start does not raise them again).
@@ -1294,6 +1300,7 @@ impl Battle {
             last_dmg: None,
             spent: false,
             shackled: 0,
+            called_by: None,
             augmented: false,
             focus: None,
             hearted: false,

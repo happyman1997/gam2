@@ -351,3 +351,25 @@ fn a_wounded_beast_rages_and_a_ghoul_smells_blood() {
     assert!(dealt("vepr", true, false) > dealt("vepr", false, false) * 6 / 5, "a wounded boar does not rage");
     assert!(dealt("upyr", false, true) > dealt("upyr", false, false) * 6 / 5, "a ghoul does not go for the wounded");
 }
+
+/// Зов стаи: the Master of the Thicket calls two wolves in behind the enemy every fourth round — four of them alive
+/// at most, the next ones as those fall (a boss no one breaks does not pour them onto the core without end).
+#[test]
+fn the_masters_call_keeps_four_wolves_at_most() {
+    let mut bt = Battle::new(5);
+    let host = bt.place(1, dummy(unit("khozyain")), 30, 10);
+    // what it calls them behind: a wall of bodies that strike no one and cannot be hurt
+    for y in 4..16 {
+        bt.place(0, dummy(unit("strazh")), 4, y);
+    }
+    let mut most = 0;
+    let mut called = 0;
+    for _ in 0..40 {
+        bt.step();
+        let pack = bt.units.iter().filter(|u| u.called_by == Some(host) && u.alive).count();
+        most = most.max(pack);
+        called = called.max(bt.units.iter().filter(|u| u.called_by == Some(host)).count());
+    }
+    assert!(called >= 4, "it called {called}");
+    assert!(most <= sim::battle::CALLED, "{most} of its wolves alive at once");
+}

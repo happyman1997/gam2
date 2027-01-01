@@ -191,6 +191,24 @@ impl Font {
         out
     }
 
+    /// `wrap` to `n` lines at most: cut, the last ends in «…» (words off it till it fits) — a text cut mid-sentence
+    /// shows that it goes on (its whole in the card's tooltip), not that it ends there.
+    pub fn wrap_max(&self, text: &str, w: i32, n: usize) -> Vec<String> {
+        let mut out = self.wrap(text, w);
+        if out.len() <= n {
+            return out;
+        }
+        out.truncate(n);
+        if let Some(last) = out.last_mut() {
+            let mut words: Vec<&str> = last.split(' ').collect();
+            while words.len() > 1 && self.width(&format!("{}…", words.join(" "))) > w {
+                words.pop();
+            }
+            *last = format!("{}…", words.join(" ").trim_end_matches([',', ';', ':', '—', ' ']));
+        }
+        out
+    }
+
     /// A title: the letters running from `top` to `bot` down their height, a dark outline and a shadow under them
     /// (the mockups' cast-metal headings).
     #[allow(clippy::too_many_arguments)]

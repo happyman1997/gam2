@@ -164,7 +164,10 @@ fn a_crowd_still_gets_round_a_lone_guard() {
     let (mut reached, mut battles) = (0, 0);
     for seed in 0..20 {
         let mut bt = Battle::new(seed);
-        bt.add_armies(&many(soldat(), 24), &[strazh()]);
+        // the going round, not the armor: without Обложен (beset, he falls before they are round him)
+        let mut guard = strazh();
+        guard.traits.retain(|t| *t != Trait::Oblozhen);
+        bt.add_armies(&many(soldat(), 24), &[guard]);
         let g = bt.units.iter().position(|u| u.side == 1).unwrap();
         let mut back = false;
         loop {

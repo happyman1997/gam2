@@ -129,7 +129,7 @@ fn deeds(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
         a.fonts["title16"].draw(cv, &deed_word(s, cls, ""), r.x + 54, r.y + 18, if on || done { GOLD } else { PALE }, Some(EDGE), Align::Left, 1.0);
         a.fonts["title16"].draw(cv, &(i + 1).to_string(), r.x + r.w - 14, r.y + 12, if on { MUTED } else { PALE }, Some(EDGE), Align::Right, 1.0);
         let mut y = r.y + 52;
-        for line in font.wrap(&deed_word(s, cls, ".l"), r.w - 28).into_iter().take(3) {
+        for line in font.wrap_max(&deed_word(s, cls, ".l"), r.w - 28, 3) {
             font.draw(cv, &line, r.x + 14, y, if on || done { INK } else { MUTED }, Some(EDGE), Align::Left, 1.0);
             y += 19;
         }
@@ -276,7 +276,7 @@ fn sortie(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
                     let way = t(&format!("sortie.way.{}", d.sortie_way(&[])));
                     let mut cs = way.chars();
                     let way: String = cs.next().map(|f| f.to_lowercase().chain(cs).collect()).unwrap_or_default();
-                    for (k, ln) in font.wrap(&tf("lull.way", &[("way", &way)]), sq.w - 28).into_iter().take(2).enumerate() {
+                    for (k, ln) in font.wrap_max(&tf("lull.way", &[("way", &way)]), sq.w - 28, 2).into_iter().enumerate() {
                         font.draw(cv, &ln, sq.x + 14, sq.y + 146 + 19 * k as i32, MUTED, Some(EDGE), Align::Left, 1.0);
                     }
                 }
@@ -412,7 +412,7 @@ fn scout(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live) -> Option<Act> {
         font.draw(cv, &tf("scout.sky", &[("w", &sky)]), r.x + 18, y, [170, 190, 240], Some(EDGE), Align::Left, 1.0);
         y += 20;
         if road.weather != sim::model::Weather::Clear {
-            for ln in font.wrap(&t(&format!("weather.{}.l", road.weather.key())), r.w - 36).into_iter().take(3) {
+            for ln in font.wrap_max(&t(&format!("weather.{}.l", road.weather.key())), r.w - 36, 3) {
                 font.draw(cv, &ln, r.x + 18, y, MUTED, Some(EDGE), Align::Left, 1.0);
                 y += 18;
             }

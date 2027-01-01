@@ -677,8 +677,11 @@ impl Battle {
         let rear = self.enemies_of(i).filter(|&j| !self.is_wall(j)).max_by_key(|&j| if side == 0 { self.units[j].x } else { -self.units[j].x });
         let Some(j) = rear else { return };
         let (x, y) = (self.units[j].x, self.units[j].y);
-        for _ in 0..n {
+        // its pack: `CALLED` alive at most — the rest come as those fall
+        let alive = self.live.iter().filter(|&&k| self.units[k].called_by == Some(i) && self.units[k].alive).count();
+        for _ in 0..(n as usize).min(CALLED.saturating_sub(alive)) {
             if let Some(w) = self.spawn(side, crate::data::unit("volk"), x, y) {
+                self.units[w].called_by = Some(i);
                 self.ev(Event::Cast { u: i, kind: Cast::Call, t: w });
             }
         }

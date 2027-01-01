@@ -225,6 +225,26 @@ mod tests {
         }
     }
 
+    /// Every deed of the lull, in every language, in its card's three lines (lull.rs: cards 282 wide, 14 in each side)
+    /// — not cut with «…».
+    #[test]
+    fn every_deed_fits_its_card() {
+        let _held = super::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let assets = crate::assets::Assets::load().expect("assets");
+        let font = &assets.fonts["text16"];
+        for (lang, _) in super::langs() {
+            super::set_lang(&lang);
+            for s in sim::defense::Shift::ALL {
+                for c in [sim::run::Class::Foundry, sim::run::Class::Swarm] {
+                    let line = crate::lull::deed_word(s, c, ".l");
+                    let n = font.wrap(&line, 282 - 28).len();
+                    assert!(n <= 3, "{lang}: «{line}» takes {n} lines");
+                }
+            }
+        }
+        super::set_lang(super::BASE);
+    }
+
     /// The languages: Russian first, by its own name; English by its own; a language with no file — its lines are
     /// Russian; a body's name put in the language (`name`).
     #[test]
