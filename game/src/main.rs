@@ -246,6 +246,16 @@ fn main() {
     eprintln!("собрано без окна: --shot N file.png или --strip file.png");
 }
 
+/// The tests that keep their settings and saves under a folder of their own (APPDATA) take turns: the variable is the
+/// process's, and one test set it under another's feet (a hint read was kept where the other looked for nothing).
+#[cfg(test)]
+pub(crate) fn appdata(dir: &std::path::Path) -> std::sync::MutexGuard<'static, ()> {
+    static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let g = ENV.lock().unwrap_or_else(|e| e.into_inner());
+    std::env::set_var("APPDATA", dir);
+    g
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{camera, gfx, playback, render};
@@ -372,7 +382,7 @@ mod flow {
         assert_eq!(Frame::fit(1920, 1080).over(render::FW, render::FH).fw, render::FW);
 
         let tmp = std::env::temp_dir().join(format!("gam2-wide-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.settings.hints = false;
         g.apply(Act::StartDefense(Class::Foundry, 1));
@@ -444,7 +454,7 @@ mod flow {
     fn monkey() {
         use crate::ui::Key;
         let tmp = std::env::temp_dir().join(format!("gam2-monkey-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let runs: u64 = std::env::var("GAME_MONKEY").ok().and_then(|s| s.parse().ok()).unwrap_or(2);
         let keys = [
             Key::Enter,
@@ -534,7 +544,7 @@ mod flow {
         use crate::game::{Overlay, Profile};
         use crate::ui::Key;
         let tmp = std::env::temp_dir().join(format!("gam2-unlocks-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.profile = Profile::default();
         let shut = g.profile.locked();
@@ -885,7 +895,7 @@ mod flow {
         use crate::defense::{Act as DAct, Panel};
         use sim::defense::Order;
         let tmp = std::env::temp_dir().join(format!("gam2-defense-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         for (cls, leader) in [(Class::Foundry, 0), (Class::Swarm, 0)] {
             let mut g = Game::new(crate::Demo::new(184).unwrap());
             g.settings.hints = false;
@@ -1224,7 +1234,7 @@ mod flow {
             }
         }
         let tmp = std::env::temp_dir().join(format!("gam2-lessons-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(187).unwrap());
         g.settings.hints = false;
         g.apply(Act::StartDefense(Class::Foundry, 1));
@@ -1288,7 +1298,7 @@ mod flow {
         use crate::game::{hint, Overlay, Settings};
         use crate::ui::Key;
         let tmp = std::env::temp_dir().join(format!("gam2-hints-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.settings.hints = true;
         g.settings.hints_seen = 0;
@@ -1379,7 +1389,7 @@ mod flow {
     fn the_settings() {
         use crate::game::{Overlay, Settings};
         let tmp = std::env::temp_dir().join(format!("gam2-settings-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.screen = Screen::Menu;
         g.overlays.push(Overlay::Settings);
@@ -1431,7 +1441,7 @@ mod flow {
         use crate::game::ZOOMS;
         use crate::ui::Key;
         let tmp = std::env::temp_dir().join(format!("gam2-zoom-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.apply(Act::StartDefense(Class::Foundry, 1));
         g.pending_def = Some((Class::Foundry, 1, 3));
@@ -1567,7 +1577,7 @@ mod flow {
         }
         // a swarm of many kinds: more rows than the list shows
         let tmp = std::env::temp_dir().join(format!("gam2-army-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         g.apply(Act::StartDefense(Class::Swarm, 0));
         g.pending_def = Some((Class::Swarm, 0, 3));
@@ -1613,7 +1623,7 @@ mod flow {
     fn everything_can_be_looked_at() {
         use crate::game::{Ask, Overlay};
         let tmp = std::env::temp_dir().join(format!("gam2-look-{}", std::process::id()));
-        std::env::set_var("APPDATA", &tmp);
+        let _env = crate::appdata(&tmp);
         let mut g = Game::new(crate::Demo::new(184).unwrap());
         let rclick = |g: &mut Game, x: i32, y: i32| {
             g.ui.mouse_at(x, y);
@@ -1814,6 +1824,19 @@ mod finds {
                         assert!(!build || a.sprites.contains_key(&d), "no deployed building {d}");
                     }
                 }
+            }
+        }
+        // the leaders' own bodies (defense.ron, own_units): a golem in each of its poses at its size, a bug of the swarm
+        // in its four variants
+        for key in sim::data::defense().own_units.values().flatten() {
+            let t = sim::data::unit(key);
+            let poses: Vec<String> = if t.golem {
+                ["idle", "attack", "broken", "walk0", "walk1", "walk2", "walk3"].iter().map(|p| format!("{}_{}_{p}", t.name, t.size)).collect()
+            } else {
+                (0..4).flat_map(|v| ["idle", "attack", "dead", "walk0", "walk1"].map(|p| format!("{}_{v}_{p}", t.name))).collect()
+            };
+            for n in poses {
+                assert!(a.sprites.contains_key(&n), "no own body {n}");
             }
         }
         // a swarm leader's own grafts (`personal`): a layer over him in each pose, at each stage of the Devourer

@@ -39,6 +39,15 @@ pub const AURA_COVER: u8 = 2;
 pub const AURA_FIRE: u8 = 4;
 /// Тесла-сеть: how far apart two golems of the Inventor's can be for the lightning to run between them, and its die.
 pub const TESLA_REACH: i32 = 5;
+/// Свита: how far from its side's leader a retinue body keeps (the Father's plate-bearer, the Mother's nurse and
+/// praetorian, the Mind's relay).
+pub const RETINUE: i32 = 2;
+/// Подносчик плит: the most plates it bolts on its leader.
+pub const PLATED_MOST: u32 = 6;
+/// Мясной мешок: how near its side's Devourer it must fall to be his meal.
+pub const LARDER_EAT: i32 = 3;
+/// Сборный: the trophies it takes (any other golem two).
+pub const HOARD: u8 = 4;
 pub const TESLA_DIE: u32 = 4;
 /// How many walls a mason lays in a battle (Кладка стены).
 pub const LAY_MAX: u8 = 3;
@@ -1350,9 +1359,23 @@ impl Battle {
         base + if self.hive(u.side) { 4 } else { self.allies_adjacent(j).min(4) as u32 }
     }
 
-    /// Whether `side`'s Hive Mind stands on the field.
+    /// Whether `side`'s Hive Mind stands on the field — or a relay of his (Ретранслятор) holds his bond.
     fn hive(&self, side: u8) -> bool {
-        self.keys.iter().copied().any(|k| self.units[k].side == side && self.units[k].present() && self.units[k].t.has(Trait::HiveMind))
+        self.keys.iter().copied().any(|k| self.units[k].side == side && self.units[k].present() && (self.units[k].t.has(Trait::HiveMind) || self.units[k].t.has(Trait::Relay)))
+    }
+
+    /// `side`'s leader on the field (the Father in his Colossus too, no «leader» to the battle: a tank, not one who
+    /// stands at the back).
+    pub(super) fn leader_on(&self, side: u8) -> Option<usize> {
+        self.live.iter().copied().find(|&k| {
+            let u = &self.units[k];
+            u.side == side && u.present() && (u.t.has(Trait::Leader) || crate::data::unit_key(&u.t.name) == Some("otets_kolossa"))
+        })
+    }
+
+    /// Наследник: `i` an heir whose side's leader is off the field — its blows twice as hard.
+    pub(super) fn orphaned(&self, i: usize) -> bool {
+        self.units[i].t.has(Trait::Heir) && self.leader_on(self.units[i].side).is_none()
     }
 
     /// Free spot for a unit of `size` near `(x, y)`, closest first.

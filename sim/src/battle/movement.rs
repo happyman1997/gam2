@@ -509,6 +509,21 @@ impl Battle {
         if d <= reach {
             return;
         }
+        // Свита: it keeps within `RETINUE` cells of its side's leader — back to him when further, and out to no enemy but
+        // one come close (with him fallen, about its fight; a relay of the Mind holds where it stands)
+        if self.units[i].t.has(Trait::Retinue) && !(self.charge && side == 0) {
+            match self.leader_on(side) {
+                Some(l) if self.dist(i, l) > RETINUE => {
+                    let (lx, ly, lf) = (self.units[l].x, self.units[l].y, self.units[l].fp());
+                    if self.step_to(i, lx, ly, lf) {
+                        return;
+                    }
+                }
+                Some(_) if d > 2 => return,
+                None if d > 2 && self.units[i].t.has(Trait::Relay) => return,
+                _ => {}
+            }
+        }
         let siege = self.besieges(i);
         // the defense: nothing has come as far as the line yet — hold it, and step back to it from beyond
         if self.holding && side == 0 && self.units[tj].x >= HOLD_X && d > HOLD {
@@ -672,6 +687,32 @@ impl Battle {
             true
         } else {
             // the way to it shut: about its fight
+            self.grid.add(side, size, x, y);
+            false
+        }
+    }
+
+    /// One step of `i` closer to the rectangle at `(tx, ty)` of footprint `tf`; false if none closes in.
+    pub(super) fn step_to(&mut self, i: usize, tx: i32, ty: i32, tf: i32) -> bool {
+        let (side, size, x, y, f) = {
+            let u = &self.units[i];
+            (u.side, u.t.size, u.x, u.y, u.fp())
+        };
+        self.grid.sub(size, x, y);
+        let mut best = (rect_dist(x, y, f, tx, ty, tf), center_d2(x, y, f, tx, ty, tf), x, y);
+        for (dx, dy) in DIRS {
+            let (nx, ny) = (x + dx, y + dy);
+            if self.grid.can_place(side, size, nx, ny) {
+                let key = (rect_dist(nx, ny, f, tx, ty, tf), center_d2(nx, ny, f, tx, ty, tf));
+                if key < (best.0, best.1) {
+                    best = (key.0, key.1, nx, ny);
+                }
+            }
+        }
+        if (best.2, best.3) != (x, y) {
+            self.move_to(i, best.2, best.3);
+            true
+        } else {
             self.grid.add(side, size, x, y);
             false
         }

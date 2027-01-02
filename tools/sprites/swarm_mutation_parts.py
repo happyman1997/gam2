@@ -155,6 +155,9 @@ def bake_into(manifest):
                     layers += graft_layers(save, leader, key, v, pose, gs)
     import swarm_leaders_flat
     leaders = swarm_leaders_flat.bake_into(save)
+    # the leaders' own bugs (own_bugs.py)
+    import own_bugs
+    own_bugs.bake(manifest, DST)
     print(f"swarm: {bodies} bodies, {layers} layers, {leaders} leader sprites")
 
 

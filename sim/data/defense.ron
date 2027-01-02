@@ -157,6 +157,22 @@
     stipend: 3,
     // the leaders whose foundry casts nothing: the Father of the Colossus — his metal goes into the Colossus (the dock)
     no_cast: ["otets_kolossa"],
+    // свои бойцы лидеров (DEFENSE.md, «Свои бойцы лидеров»): каждого льёт (Литейщик) или выводит за металл (рой) только
+    // его лидер; общие у фракции — пять фреймов Литейщика и особь роя с личинками — у всех. Отец колосса льёт своих и без
+    // проснувшейся литейни: их лидерство снято с наплавки. Рой платит за своего `own_price` за очко предела и ещё столько
+    // же; одного вида на поле — не больше `own_most`
+    own_units: {
+        "otets_kolossa": ["podnoschik", "naslednik"],
+        "izobretatel": ["podopytny", "dinamo"],
+        "manyak": ["sborny", "smertnik"],
+        "zodchiy": ["kamenshchik", "trebushet"],
+        "matka": ["kormilitsa", "pretorianka"],
+        "razum": ["psi_kleshch", "retranslyator"],
+        "pozhiratel": ["myasnoy_meshok", "glotka"],
+        "kukushka": ["nositel", "kukushonok"],
+    },
+    own_price: 3,
+    own_most: 8,
     // Heat (CONCEPT.md, «Жар»): the run's burdens, where the defense's economy and waves would make one level a cliff
     // and another nothing, made to steps as equal as the bot tells them (DEFENSE.md, «Жар в обороне»): dear — prices
     // `dear` tenths of themselves, the base's with the fraction dropped (rounded up, the walls and the golems came a

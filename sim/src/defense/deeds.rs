@@ -61,6 +61,7 @@ impl Defense {
                             self.buildings[b].casting = None;
                             self.run.add(data::unit(&k));
                             let m = self.run.army.len() - 1;
+                            self.outfit(m);
                             // Верфь: the golem a rank up — twice as strong, for good
                             if verf {
                                 rank_up(&mut self.run.army[m].t);
@@ -82,9 +83,15 @@ impl Defense {
                 let lays: Vec<(usize, u32)> = (0..self.buildings.len())
                     .filter_map(|i| Some((i, self.lay_rate(i)?.min(self.eggs_left(i)?))).filter(|x| x.1 > 0))
                     .collect();
-                // the bodies bought and owed first (past the limit, as bought)
+                // the bodies bought and owed first (past the limit, as bought), the leader's own ordered with them
                 while self.owed > 0 && self.hatch_one().is_some() {
                     self.owed -= 1;
+                }
+                while let Some(k) = self.queue.first().cloned() {
+                    if self.hatch_own(&k).is_none() {
+                        break;
+                    }
+                    self.queue.remove(0);
                 }
                 let limit = self.run.limit();
                 let mut pts = self.swarm_points();

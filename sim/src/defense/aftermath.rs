@@ -258,6 +258,7 @@ impl Defense {
                 v.hp = (v.hp - g).max(1);
             }
         }
+        self.experiment();
         self.refit_all();
         for k in self.bt.live().collect::<Vec<_>>() {
             let u = &mut self.bt.units[k];

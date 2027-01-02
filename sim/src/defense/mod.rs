@@ -9,7 +9,7 @@
 //! The parts: `lull` (the lull after a boss), `sortie`, `orders` (the player's), `waves` (the round and its waves),
 //! `deeds` (what the base makes every round), `aftermath` (after the round), `bot`.
 
-use crate::battle::{footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE, AURA_REACH, H, ZONE};
+use crate::battle::{body_points, footprint, machine, rect_dist, Battle, AURA_COVER, AURA_FIRE, AURA_REACH, H, ZONE};
 use crate::data::{self, BuildingDef, Deed, FrontRule, Frontier};
 use crate::model::{Ability, Affix, ArmorType, Dmg, Template, Trait, Weather};
 use crate::rng::Rng;
@@ -23,8 +23,21 @@ mod orders;
 mod sortie;
 mod waves;
 
-/// Golems the foundry can cast (units.ron keys), plain — their modules come from the trader.
+/// Golems the foundry can cast (units.ron keys), plain — their modules come from the trader: the Foundry's own, every
+/// leader's (each has his own besides, `own_units`).
 pub const CASTABLE: [&str; 5] = ["strazh", "mudrets", "gorn", "orudie", "mekhanik"];
+/// Подопытный (the Inventor's): the augments it is cast with, and the most it carries (one more a wave broken).
+pub const SUBJECT_START: usize = 2;
+pub const SUBJECT_MOST: usize = 4;
+/// Сборный (the Maniac's): the most parts of a scrap heap's pile it is bolted out of, and the health each gives (the
+/// blow: +1 each).
+pub const HOARD_PARTS: u32 = 4;
+pub const HOARD_HP: i32 = 8;
+
+/// Свои бойцы лидеров: the bodies only `leader` casts or hatches for metal (units.ron keys; defense.ron, `own_units`).
+pub fn own_units(leader: &str) -> Vec<String> {
+    data::defense().own_units.get(leader).cloned().unwrap_or_default()
+}
 /// The highest level of a building.
 pub const MAX_LEVEL: u8 = 3;
 /// The elite of a faction's five waves (the third): the whole wave with a face — an affix (Heat: two).
@@ -54,7 +67,7 @@ pub enum Order {
     Upgrade { b: usize },
     /// Развилка: building `b` from I to II taking fork `f` (1 or 2) of its `forks`, for the price of a level.
     Fork { b: usize, f: u8 },
-    /// The Foundry: a golem of `key` (`CASTABLE`) into the casting queue.
+    /// A body of `key` (`Defense::castable`) ordered: the Foundry's into the casting queue, the swarm's hatched.
     Cast { key: String },
     /// The trader's offer `i`, put to `to` (a module's golem, the swarm).
     Buy { i: usize, to: Option<Target> },
@@ -983,19 +996,45 @@ impl Defense {
 
     /// What casting a golem of `key` costs (Heat: dear — `heat.dear` tenths of it, the fraction dropped).
     pub fn cast_price(&self, key: &str) -> i32 {
+        let r = data::defense();
+        if self.run.class == Class::Swarm {
+            // a swarm's own: `own_price` a point of the limit it takes, and as much again
+            return self.dear(r.own_price * (body_points(&data::unit(key)) as i32 + 1));
+        }
         // (Город-крепость: twice)
         let twice = if self.way("w_citadel") { 2 } else { 1 };
-        self.dear(twice * data::defense().cast_price * Run::lead_cost(&data::unit(key)) as i32)
+        self.dear(twice * r.cast_price * Run::lead_cost(&data::unit(key)) as i32)
     }
 
-    /// Whether a golem of `key` can be queued: the Foundry, the money, the leadership.
+    /// What can be ordered now, in its order: the Foundry — its five frames (not the Father's while his foundry sleeps:
+    /// his metal is the Colossus's) and the leader's own; the swarm — its leader's own (its bodies the hive hatches
+    /// itself).
+    pub fn castable(&self) -> Vec<String> {
+        let mut v: Vec<String> = vec![];
+        if self.run.class == Class::Foundry && (!data::defense().no_cast.iter().any(|k| k == self.leader()) || self.run.forge_awake) {
+            v.extend(CASTABLE.iter().map(|k| k.to_string()));
+        }
+        v.extend(own_units(self.leader()));
+        v
+    }
+
+    /// How many bodies of `key` the swarm has on the field and ordered.
+    pub fn own_count(&self, key: &str) -> u32 {
+        let name = data::unit(key).name;
+        let on = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.units[k].t.name == name).count();
+        (on + self.queue.iter().filter(|k| *k == key).count()) as u32
+    }
+
+    /// Whether a body of `key` can be ordered: one of `castable`, the money; the Foundry's leadership — the swarm's
+    /// `own_most` of a kind (it hatches past the limit, as bought: the hive hatches the fewer after).
     pub fn can_cast(&self, key: &str) -> bool {
-        self.run.class == Class::Foundry
-            && !self.over
-            && (!data::defense().no_cast.iter().any(|k| k == self.leader()) || self.run.forge_awake)
-            && CASTABLE.contains(&key)
-            && self.run.money >= self.cast_price(key)
-            && self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap()
+        if self.over || !self.castable().iter().any(|k| k == key) || self.run.money < self.cast_price(key) {
+            return false;
+        }
+        match self.run.class {
+            Class::Foundry => self.lead_held() + Run::lead_cost(&data::unit(key)) <= self.run.lead_cap(),
+            Class::Swarm => self.own_count(key) < data::defense().own_most,
+        }
     }
 
     /// Whether «В атаку!» can be ordered now.

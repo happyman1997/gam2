@@ -556,6 +556,17 @@ impl Battle {
                 t = k;
             }
         }
+        // Преторианка: beside her side's leader, she takes the blow meant for him (once a round)
+        if self.units[t].t.has(Trait::Leader) {
+            let side = self.units[t].side;
+            let guard = self.live.iter().copied().find(|&k| {
+                k != t && self.units[k].side == side && self.units[k].present() && !self.units[k].intercept_used && self.units[k].t.has(Trait::Praetorian) && self.dist(k, t) <= 1
+            });
+            if let Some(k) = guard {
+                self.units[k].intercept_used = true;
+                t = k;
+            }
+        }
         // Живой щит: a body of the Mother's beside her takes the blow meant for her
         let guarded = self.units[t].t.has(Trait::Grows) && self.units[t].t.has(Trait::Leader) && self.side_level(self.units[t].side, Trait::Bodyguard) > 0;
         if self.units[t].t.has(Trait::Escort) || guarded {
@@ -600,7 +611,8 @@ impl Battle {
             self.apply(Hit { attacker: t, target: a0, raw: h.raw, dmg: h.dmg, melee: h.melee, ..Default::default() });
             return;
         }
-        let mut raw = if self.units[h.attacker].overloaded == self.round { h.raw * 2 } else { h.raw };
+        // (Перегрузка; Наследник, his leader fallen)
+        let mut raw = if self.units[h.attacker].overloaded == self.round || self.orphaned(h.attacker) { h.raw * 2 } else { h.raw };
         // Отбойник: the blow knocks the struck one back — with no room behind it (a wall, the field's edge, a body) it is
         // crushed against it instead, the blow double
         if h.breaker && self.units[t].side != self.units[a0].side && !self.rooted(t) && !self.is_wall(t) && !self.units[t].t.has(Trait::Building) {

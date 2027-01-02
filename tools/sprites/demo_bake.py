@@ -14,6 +14,7 @@ from kit import Scene, hexc
 import battle as BT
 import frames as F
 import leaders_h as LH
+import own_golems as OG
 import swarm_ui as UI
 import swarm_hud as SH
 import pxfx
@@ -46,8 +47,9 @@ def save_sprite(name, spr, emit=None):
 GOLEM_K = {3: BT.GK[4] * 0.88, 4: BT.GK[4], 5: BT.GK[5], 6: BT.GK[6]}
 FOUNDRY = [("Страж", 6), ("Страж", 5), ("Мудрец", 5), ("Мудрец", 4), ("Горн", 5), ("Горн", 4), ("Орудие", 5),
            ("Орудие", 4), ("Механик", 4), ("Механик", 3), ("Каменщик", 2), ("Отец колосса", 7), ("Изобретатель", 3),
-           ("Маньяк", 4), ("Зодчий", 4)]
-OWN_K = {"Каменщик": 0.85, "Отец колосса": 3.2, "Изобретатель": 1.05, "Маньяк": 1.3, "Зодчий": 1.05}
+           ("Маньяк", 4), ("Зодчий", 4)] + [(S["name"], OG.SIZE[S["name"]]) for S in OG.ROSTER]
+OWN_K = {"Каменщик": 0.85, "Отец колосса": 3.2, "Изобретатель": 1.05, "Маньяк": 1.3, "Зодчий": 1.05,
+         **{S["name"]: S["k"] for S in OG.ROSTER}}          # the leaders' own golems (own_golems.py) at their own
 # the swarm's forms: the trait that makes each (swarm1.PLANS), the ant has none
 
 
@@ -58,7 +60,7 @@ def foundry_spec(name):
         return LH.INVENTOR
     if name == "Зодчий":
         return LH.ZODCHIY
-    return LH.GH.BY_NAME.get(name)
+    return LH.GH.BY_NAME.get(name) or OG.BY_NAME.get(name)
 
 
 def foundry_build(name, pose, k):
@@ -68,12 +70,14 @@ def foundry_build(name, pose, k):
     return LH.GH.build(S, pose, k)
 
 
-def units():
+def units(only=None):
     """Every body a battle can show: the Foundry's frames, the Mason and the leaders (idle, attack — the casters'
     with the point their bolt leaves from — broken, four frames of a walk), each form of the swarm as worker and
     soldier in four variants (idle, attack, dead, two frames of a walk), the swarm's leaders (the Devourer at each
     growth step) and the larva."""
     for name, size in FOUNDRY:
+        if only is not None and name not in only:
+            continue
         k = OWN_K.get(name, GOLEM_K.get(size))
         S = foundry_spec(name)
         key = f"{name}_{size}"

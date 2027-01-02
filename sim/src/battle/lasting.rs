@@ -481,10 +481,12 @@ impl Battle {
     /// Тесла-сеть: lightning between the Inventor's golems, a jolt for every enemy standing on a line between two.
     pub(super) fn tesla(&mut self) {
         for side in 0..2u8 {
-            let Some(inv) = self.live.iter().copied().find(|&k| {
+            // the Inventor's the net is, his towers' or, while it stands, a dynamo's (Динамо) — his before theirs
+            let source = |k: usize| {
                 let u = &self.units[k];
-                u.side == side && u.present() && u.t.has(Trait::Tesla) && u.silenced_until < self.round
-            }) else {
+                u.side == side && u.present() && (u.t.has(Trait::Tesla) || u.t.has(Trait::Dynamo)) && u.silenced_until < self.round
+            };
+            let Some(inv) = self.live.iter().copied().filter(|&k| source(k)).min_by_key(|&k| (!self.units[k].t.has(Trait::Leader), k)) else {
                 continue;
             };
             // Сеть на всю базу: his base's buildings are nodes too
@@ -493,7 +495,7 @@ impl Battle {
                 .filter(|&k| {
                     let u = &self.units[k];
                     // the golems and the net's own (the Inventor; the defense's tesla towers)
-                    u.side == side && u.present() && ((u.t.golem && u.t.is_army()) || k == inv || u.t.has(Trait::Tesla) || (grid && u.t.has(Trait::Building)))
+                    u.side == side && u.present() && ((u.t.golem && u.t.is_army()) || k == inv || u.t.has(Trait::Tesla) || u.t.has(Trait::Dynamo) || (grid && u.t.has(Trait::Building)))
                 })
                 .collect();
             let mut links: Vec<(usize, usize)> = vec![];

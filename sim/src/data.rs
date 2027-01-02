@@ -503,6 +503,17 @@ pub struct DefenseRules {
     pub stipend: i32,
     /// The leaders whose foundry casts nothing (their metal goes into their own building).
     pub no_cast: Vec<String>,
+    /// Свои бойцы лидеров: the bodies only each leader's foundry casts (the Foundry) or hive hatches for metal (the
+    /// swarm) — by the leader's key; the faction's own (the Foundry's five frames, the swarm's body and larvae) are
+    /// every leader's.
+    #[serde(default)]
+    pub own_units: std::collections::BTreeMap<String, Vec<String>>,
+    /// What a swarm's own body costs: this for each point of the limit it takes, and as much again.
+    #[serde(default)]
+    pub own_price: i32,
+    /// At most this many of one own kind of the swarm's on the field.
+    #[serde(default)]
+    pub own_most: u32,
     pub heat: DefenseHeat,
     pub lull: LullRules,
     pub buildings: Vec<BuildingDef>,

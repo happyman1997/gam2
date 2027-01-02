@@ -1160,6 +1160,31 @@ impl Battle {
                 self.eat(k);
             }
         }
+        // Мясной мешок: fallen near its side's Devourer, it is his meal — two meals, healed by all its health
+        if on && self.units[t].t.has(Trait::Larder) {
+            let dev = self.live.iter().copied().find(|&k| {
+                let u = &self.units[k];
+                u.side == side && u.present() && u.t.has(Trait::Grows) && u.t.has(Trait::Leader) && self.dist(k, t) <= LARDER_EAT
+            });
+            if let Some(k) = dev {
+                self.ev(Event::Cast { u: k, kind: Cast::Devour, t });
+                self.units[t].spent = true;
+                self.eat(k);
+                self.eat(k);
+                let full = self.units[t].t.hp;
+                self.units[k].hp = (self.units[k].hp + full).min(self.units[k].t.hp);
+            }
+        }
+        // Носитель: it bursts — every enemy within two cells infected, and 1–4 acid
+        if on && self.units[t].t.has(Trait::Carrier) {
+            self.ev(Event::Cast { u: t, kind: Cast::Contagion, t });
+            let near: Vec<usize> = self.live.iter().copied().filter(|&v| self.units[v].side != side && self.units[v].present() && self.units[v].t.is_army() && self.dist(t, v) <= 2).collect();
+            for v in near {
+                self.infect(v, side);
+                let raw = self.rng.damage(4, 0);
+                self.apply(Hit { attacker: t, target: v, raw, dmg: Dmg::Acid, ..Default::default() });
+            }
+        }
         // Каменный дождь: an Architect's wall falls on the enemies beside it
         if self.units[t].t.has(Trait::Wall) && self.live.iter().map(|&k| &self.units[k]).any(|u| u.side == side && u.present() && u.t.has(Trait::Rubble)) {
             self.ev(Event::Cast { u: t, kind: Cast::Quake, t });

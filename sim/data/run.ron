@@ -14,8 +14,10 @@
     lead_fixed: [],
     lead_fight: 1,
     lead_boss: 3,
-    // цена голема в лидерстве; малый фрейм (на размер меньше) — на 1 дешевле; лидеры и каменщики (призыв) — даром
-    lead_cost: {"strazh": 7, "mudrets": 5, "gorn": 5, "orudie": 5, "mekhanik": 3},
+    // цена голема в лидерстве; малый фрейм (на размер меньше) — на 1 дешевле; лидеры — даром;
+    // свои бойцы лидеров (defense.ron, own_units) — тоже здесь
+    lead_cost: {"strazh": 7, "mudrets": 5, "gorn": 5, "orudie": 5, "mekhanik": 3, "kamenshchik": 2, "podnoschik": 3, "naslednik": 6, "podopytny": 5,
+        "dinamo": 4, "sborny": 5, "smertnik": 2, "trebushet": 6},
 
     // ---- Рой: предел роя в очках
     // особь стоит очков по размеру: особь (1) — 1 (крупные — у врагов и в проверках: 2 — 3, 3 — 6); лидер — даром

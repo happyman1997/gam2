@@ -584,6 +584,38 @@ pub enum Trait {
     /// (`Battle::carry_on`); and its mind holds — the muddle and the chirr take it one time in its rank and one
     /// (`Battle::steady`).
     Seasoned,
+    // ---- the leaders' own bodies (docs/DEFENSE.md, «Свои бойцы лидеров»)
+    /// Свита (the Father's plate-bearer, the Mother's praetorian): it keeps within `RETINUE` cells of its side's leader
+    /// and goes to him before the enemy, fighting only what comes at it there.
+    Retinue,
+    /// Наследник (the Father's): while its side's leader is off the field (fallen), its blows are twice as hard and it
+    /// is not to be stopped.
+    Heir,
+    /// Подопытный (the Inventor's): cast with two of his augments drawn at random, one more for each wave broken while it
+    /// stands, `SUBJECT_MOST` at most (the defense, `Defense::experiment`).
+    Subject,
+    /// Динамо (the Inventor's): while it stands, the net runs though the Inventor has fallen — it is the net's source.
+    Dynamo,
+    /// Сборный (the Maniac's): it takes `HOARD` trophies, not two; cast while a scrap heap stands, it is bolted together
+    /// out of its pile (the defense: `HOARD` parts of it at most — +1 to its blow and `HOARD_HP` health each).
+    Hoard,
+    /// Смертник (the Maniac's): with two enemies beside it, or one and itself below half its health, it blows up — 2–12
+    /// fire to everyone within a cell, its own too (Без техники безопасности), set alight; it is gone.
+    Bomber,
+    /// Требушет (the Architect's): beside a wall of its side its volley +2; it does not throw it within two cells.
+    Trebuchet,
+    /// Преторианка (the Mother's): beside its side's leader it takes the blow meant for her (once a round).
+    Praetorian,
+    /// Ретранслятор (the Hive Mind's): while it stands, the Mind's bond holds — every ally has the full «Стая» — though
+    /// the Mind has fallen.
+    Relay,
+    /// Мясной мешок (the Devourer's): fallen within `LARDER_EAT` cells of its side's Devourer, it is his meal — two
+    /// meals, healed by all its health.
+    Larder,
+    /// Носитель (the Plague's): falling, it bursts — every enemy within two cells is infected and takes 1–4 acid.
+    Carrier,
+    /// Кукушонок (the Plague's): the defense hatches it in the enemy's rear, behind the wave.
+    Rear,
 }
 
 /// What a construction module makes of a deployed golem (CONCEPT.md, «Зодчий»).
@@ -1062,6 +1094,11 @@ pub enum Ability {
     /// Захват (the Hive Mind's summit): every `every` rounds the strongest enemy within 4 cells of him (not a boss, not
     /// the dead, not a building) is his — it fights for the swarm till its wave is broken.
     Capture { every: u32 },
+    /// Подносчик плит (the Father's plate-bearer): every `every` rounds, within `RETINUE` cells of its side's leader, it
+    /// bolts a plate on him — a whole blow taken — up to `PLATED_MOST` plates on him.
+    Plating { every: u32 },
+    /// Пси-клещ (the Hive Mind's): every `every` rounds the nearest enemy within `range` is muddled — it strikes its own.
+    Muddle { every: u32, range: i32 },
 }
 
 impl Ability {
@@ -1120,6 +1157,8 @@ impl Ability {
             Weld { every, amount } => Weld { every: sooner(every), amount: amount + 2 },
             OilTank { every } => OilTank { every: sooner(every) },
             Hoist { n } => Hoist { n: n + 1 },
+            Plating { every } => Plating { every: sooner(every) },
+            Muddle { every, range } => Muddle { every: sooner(every), range },
             other => other,
         }
     }
@@ -1162,7 +1201,9 @@ impl Ability {
             | Ability::Grease { every }
             | Ability::Weld { every, .. }
             | Ability::OilTank { every }
-            | Ability::Capture { every } => Some(every),
+            | Ability::Capture { every }
+            | Ability::Plating { every }
+            | Ability::Muddle { every, .. } => Some(every),
             _ => None,
         }
     }

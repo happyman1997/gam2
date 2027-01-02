@@ -573,6 +573,84 @@ impl Defense {
         Some(u)
     }
 
+    /// The swarm leader's own body of `key` hatched (its own body, none of the swarm's mutations; the feast's health
+    /// on it too): where the hive hatches — a cuckoo's chick (`Rear`) behind the wave's backs, the hindmost of it.
+    pub(super) fn hatch_own(&mut self, key: &str) -> Option<usize> {
+        let mut body = data::unit(key);
+        body.hp += self.feast;
+        let rear = body.has(Trait::Rear).then(|| self.bt.live().filter(|&k| self.bt.units[k].side == 1 && self.bt.units[k].present() && self.bt.units[k].t.is_army()).max_by_key(|&k| (self.bt.units[k].x, k))).flatten();
+        let (x, y) = match rear {
+            Some(k) => (self.bt.units[k].x + self.bt.units[k].fp() + 1, self.bt.units[k].y),
+            None => {
+                let at = self
+                    .buildings
+                    .iter()
+                    .filter(|b| !b.ruined && b.key == "gnezdo" && self.bt.units[b.unit].present())
+                    .max_by_key(|b| (self.bt.units[b.unit].x, b.unit))
+                    .map(|b| b.unit)
+                    .unwrap_or(self.core());
+                let (x, y, f) = (self.bt.units[at].x, self.bt.units[at].y, self.bt.units[at].fp());
+                (x + f, y + f / 2)
+            }
+        };
+        let u = self.bt.arrive(0, body, x.min(crate::battle::W - 2), y, 5)?;
+        self.track();
+        self.stats.hatched += 1;
+        Some(u)
+    }
+
+    /// A golem just cast made what its kind is made: Подопытный — with `SUBJECT_START` of the Inventor's augments drawn at
+    /// random; Сборный — bolted out of the fullest scrap heap's pile, `HOARD_PARTS` parts of it at most.
+    pub(super) fn outfit(&mut self, m: usize) {
+        let t = self.run.army[m].t.clone();
+        if t.has(Trait::Subject) {
+            for _ in 0..SUBJECT_START {
+                self.experiment_on(m);
+            }
+        }
+        if t.has(Trait::Hoard) {
+            if let Some(b) = (1..self.buildings.len()).filter(|&b| self.buildings[b].key == "svalka" && !self.buildings[b].ruined).max_by_key(|&b| (self.buildings[b].grown, b)) {
+                let n = self.buildings[b].grown.min(HOARD_PARTS);
+                self.buildings[b].grown -= n;
+                let t = &mut self.run.army[m].t;
+                t.bonus += n as i32;
+                t.hp += HOARD_HP * n as i32;
+            }
+        }
+    }
+
+    /// Подопытный: one more of the Inventor's augments on it (`SUBJECT_MOST` at most), drawn from those it has not.
+    pub(super) fn experiment_on(&mut self, m: usize) {
+        let mem = &self.run.army[m];
+        if mem.mods.len() >= SUBJECT_MOST {
+            return;
+        }
+        let frame = data::unit_key(&mem.t.name).unwrap_or("");
+        let pool: Vec<String> = data::finds()
+            .modules
+            .iter()
+            .filter(|f| !f.core && f.leader.as_deref() == Some(self.leader()) && (f.frames.is_empty() || f.frames.iter().any(|x| x == frame)))
+            .filter(|f| !mem.mods.contains(&f.key))
+            .map(|f| f.key.clone())
+            .collect();
+        if pool.is_empty() {
+            return;
+        }
+        let k = pool[(self.rng.next_u64() % pool.len() as u64) as usize].clone();
+        let mem = &mut self.run.army[m];
+        mem.mods.push(k);
+        mem.levels.push(1);
+    }
+
+    /// A wave broken: every Подопытный standing (not broken) takes one more augment.
+    pub(super) fn experiment(&mut self) {
+        for m in 0..self.run.army.len() {
+            if !self.run.army[m].broken && self.run.army[m].t.has(Trait::Subject) {
+                self.experiment_on(m);
+            }
+        }
+    }
+
     /// A body of the swarm of kind `kind`: its body, a larva (a worker — none of the swarm's mutations), a rank up.
     pub(super) fn brood(&mut self, kind: Brood) -> Template {
         match kind {

@@ -18,7 +18,7 @@ use crate::ui::{self, At, Key, Rect, Ui, EDGE, GOLD, INK, MUTED, PALE, RED};
 use crate::Demo;
 use std::sync::mpsc;
 use sim::data;
-use sim::defense::{Defense, Order, Shift, CASTABLE, MAX_LEVEL};
+use sim::defense::{Defense, Order, Shift, MAX_LEVEL};
 use sim::model::Trait;
 use sim::run::{Class, Find, Kind, Target, BOSS_EVERY};
 
@@ -893,9 +893,20 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
     let mut act = None;
     let d = &l.d;
     let mut x = 10;
+    // the cards squeezed to leave the orders' column room (the layout's, pressed to the right edge)
+    let kinds = d.castable();
+    let (nb, nc) = (d.buildable().len() as i32, kinds.len() as i32);
+    let room = cv.w - (960 - 784) - 8;
+    let need = 10 + nb * 60 + if nc > 0 { 10 + nc * 44 } else { 0 };
+    let (bstep, cstep) = if need <= room {
+        (60, 44)
+    } else {
+        let k = room as f32 / need as f32;
+        (((60.0 * k) as i32).max(46), ((44.0 * k) as i32).max(34))
+    };
     for def in d.buildable() {
         let key = def.key.as_str();
-        let r = Rect::new(x, y0 + 10, 56, 86);
+        let r = Rect::new(x, y0 + 10, bstep - 4, 86);
         let price = d.price(key);
         let money = d.run.money >= price;
         let power = cls != Class::Foundry || d.power_free() >= d.power_of(key);
@@ -938,22 +949,25 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
         if hit {
             act = Some(Act::Place(key.to_string()));
         }
-        x += 60;
+        x += bstep;
     }
-    // the Foundry's casting: a golem each, its price, the queue
-    // (the Father's foundry casts only awake — Литейня проснулась)
-    if cls == Class::Foundry && (!data::defense().no_cast.iter().any(|k| k == d.leader()) || d.run.forge_awake) {
+    // the Foundry's casting, the swarm's hatching for metal: a body each — the faction's shared (the Foundry's five
+    // frames; not the Father's while his foundry sleeps) and the leader's own — its price, the queue
+    if !kinds.is_empty() {
         x += 10;
         let font = &a.fonts["text16"];
-        font.draw(cv, &t("def.cast"), x, y0 + 6, MUTED, Some(EDGE), Align::Left, 1.0);
-        if !d.queue.is_empty() || d.buildings.iter().any(|b| b.casting.is_some()) {
+        font.draw(cv, &t(if cls == Class::Foundry { "def.cast" } else { "def.hatch" }), x, y0 + 6, MUTED, Some(EDGE), Align::Left, 1.0);
+        if cls == Class::Foundry && (!d.queue.is_empty() || d.buildings.iter().any(|b| b.casting.is_some())) {
             let n = d.queue.len() + d.buildings.iter().filter(|b| b.casting.is_some()).count();
-            font.draw(cv, &tf("def.queue", &[("n", &n)]), x + CASTABLE.len() as i32 * 44 - 4, y0 + 6, GOLD, Some(EDGE), Align::Right, 1.0);
+            font.draw(cv, &tf("def.queue", &[("n", &n)]), x + nc * cstep - 4, y0 + 6, GOLD, Some(EDGE), Align::Right, 1.0);
         }
-        for (i, key) in CASTABLE.iter().enumerate() {
-            let r = Rect::new(x + i as i32 * 44, y0 + 26, 40, 70);
+        let own = sim::defense::own_units(d.leader());
+        for (i, key) in kinds.iter().enumerate() {
+            let key = key.as_str();
+            let r = Rect::new(x + i as i32 * cstep, y0 + 26, cstep - 4, 70);
             let on = d.can_cast(key);
             let body = data::unit(key);
+            let mine = own.iter().any(|k| k == key);
             let (over, _, hit) = ui.card(cv, a, cls, &format!("c_{key}"), r, if on { "normal" } else { "locked" }, on);
             let mut pic = Image::clear(r.w - 6, r.h - 22);
             let (pw, ph) = (pic.w, pic.h);
@@ -961,12 +975,25 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
             cv.blit(&pic, r.x + 3, r.y + 3, false, 1.0);
             let p = d.cast_price(key);
             a.fonts["text16"].draw(cv, &p.to_string(), r.cx(), r.y + r.h - 20, if d.run.money >= p { GOLD } else { RED }, Some(EDGE), Align::Center, 1.0);
+            // a leader's own marked on its card: a notch of his colour in the corner
+            if mine {
+                cv.fill(r.x + r.w - 9, r.y + 3, 6, 6, [214, 170, 80, 255]);
+                cv.fill(r.x + r.w - 8, r.y + 4, 4, 4, [120, 40, 30, 255]);
+            }
             if over {
-                let lead = sim::run::Run::lead_cost(&body);
-                ui.tooltip(vec![
-                    (crate::text::name(&body.name), GOLD),
-                    (tf("def.cast.tip", &[("n", &p), ("cur", &t("cur.gen.0")), ("lead", &lead)]), INK),
-                ]);
+                let mut tip = vec![(crate::text::name(&body.name), GOLD)];
+                if mine {
+                    tip.push((tf("def.own", &[("who", &crate::text::name(&data::unit(d.leader()).name))]), MUTED));
+                    tip.push((t(&format!("own.{key}.l")), INK));
+                }
+                tip.push(match cls {
+                    Class::Foundry => (tf("def.cast.tip", &[("n", &p), ("cur", &t("cur.gen.0")), ("lead", &sim::run::Run::lead_cost(&body))]), INK),
+                    Class::Swarm => (
+                        tf("def.hatch.tip", &[("n", &p), ("cur", &t("cur.gen.1")), ("pts", &sim::battle::body_points(&body)), ("have", &d.own_count(key)), ("most", &data::defense().own_most)]),
+                        INK,
+                    ),
+                });
+                ui.tooltip(tip);
             }
             if hit {
                 act = Some(Act::Cast(key.to_string()));

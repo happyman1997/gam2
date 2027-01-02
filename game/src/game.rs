@@ -979,7 +979,7 @@ impl Game {
         let rested = self.ui.t - self.hint_shut >= LESSON_GAP;
         let fought = l.shown_broken >= 1 && l.panel == Panel::None;
         let army = match l.class() {
-            sim::run::Class::Foundry => sim::defense::CASTABLE.iter().any(|k| d.can_cast(k)),
+            sim::run::Class::Foundry => d.castable().iter().any(|k| d.can_cast(k)),
             sim::run::Class::Swarm => d.bt.points_of(0) >= d.run.limit(),
         };
         let shut_way = sim::data::ways_of(d.leader()).iter().any(|w| !self.profile.way_open(&w.key));

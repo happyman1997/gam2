@@ -176,6 +176,14 @@ impl Battle {
         if self.units[i].silenced_until >= round {
             return; // Замыкание: the windings are shorted
         }
+        // Смертник: two enemies beside it, or one and itself below half its health — it blows up
+        if self.units[i].t.has(Trait::Bomber) {
+            let adj = self.adjacent_enemies(i).len();
+            if adj >= 2 || (adj >= 1 && self.units[i].hp * 2 < self.units[i].t.hp) {
+                self.blow_up(i);
+                return;
+            }
+        }
         // a spinner spins every fourth round: to catch an enemy beside it not in the web yet, or when it has nothing to
         // strike at anyway (a shooter with a target in range shoots, one beside webbed enemies strikes them)
         if self.units[i].t.has(Trait::Spinner) && round % 4 == 1 {
@@ -444,7 +452,10 @@ impl Battle {
                     }
                 }
                 Ability::Volley { every, die, bonus, dmg } if round.is_multiple_of(every_of(every, dmg)) && !(doused && dmg == Dmg::Fire) => {
-                    if let Some(tj) = self.ranged_target(i, self.units[i].t.range) {
+                    // Требушет: not within two cells; beside a wall of its side +2
+                    let treb = self.units[i].t.has(Trait::Trebuchet);
+                    let bonus = bonus + if treb && self.beside_wall(i) { 2 } else { 0 };
+                    if let Some(tj) = self.ranged_target(i, self.units[i].t.range).filter(|&tj| !treb || self.dist(i, tj) > 2) {
                         self.ev(Event::Cast { u: i, kind: Cast::Volley, t: tj });
                         let victims: Vec<usize> = self.enemies_of(i).filter(|&v| self.dist(v, tj) <= 1).collect();
                         for v in victims {
@@ -552,6 +563,24 @@ impl Battle {
                 }
                 Ability::Capture { every } if round.is_multiple_of(every) => {
                     if self.capture(i) {
+                        return;
+                    }
+                }
+                Ability::Plating { every } if round.is_multiple_of(every) => {
+                    if let Some(l) = self.leader_on(self.units[i].side).filter(|&l| self.dist(i, l) <= RETINUE && self.units[l].plates < PLATED_MOST) {
+                        self.units[l].plates += 1;
+                        self.ev(Event::Cast { u: i, kind: Cast::Weld, t: l });
+                        return;
+                    }
+                }
+                Ability::Muddle { every, range } if round.is_multiple_of(every) => {
+                    let near = self
+                        .enemies_of(i)
+                        .filter(|&j| self.units[j].t.is_army() && self.clear_headed(j) && self.dist(i, j) <= range)
+                        .min_by_key(|&j| (self.dist(i, j), j));
+                    if let Some(j) = near {
+                        self.ev(Event::Cast { u: i, kind: Cast::Poker, t: j });
+                        self.muddle(j);
                         return;
                     }
                 }
@@ -1095,6 +1124,31 @@ impl Battle {
 
     /// Трофеи: an enemy fell near the Maniac — a part of it on the golem of his nearest to it (within 3 of him); none
     /// with room, on himself (two at most, as on a golem).
+    /// Смертник blows up: 2–12 fire to everyone within a cell of it — its own too, not the walls, not its side's
+    /// buildings — set alight; it is gone.
+    pub(super) fn blow_up(&mut self, i: usize) {
+        let side = self.units[i].side;
+        self.ev(Event::Cast { u: i, kind: Cast::CoreBlast, t: i });
+        let near: Vec<usize> = self
+            .live
+            .iter()
+            .copied()
+            .filter(|&v| v != i && self.units[v].present() && !self.is_wall(v) && !(self.units[v].side == side && self.units[v].t.has(Trait::Building)))
+            .filter(|&v| self.dist(i, v) <= 1)
+            .collect();
+        for v in near {
+            let raw = self.rng.damage(6, 0) + self.rng.damage(6, 0);
+            self.apply(Hit { attacker: i, target: v, raw, dmg: Dmg::Fire, ignite: true, ..Default::default() });
+        }
+        self.kill(i);
+    }
+
+    /// Whether a wall of `i`'s side stands beside it.
+    pub(super) fn beside_wall(&self, i: usize) -> bool {
+        let side = self.units[i].side;
+        self.live.iter().copied().any(|k| k != i && self.units[k].side == side && self.units[k].present() && self.is_wall(k) && self.dist(i, k) <= 1)
+    }
+
     pub(super) fn trophy(&mut self, fallen: usize) {
         let fside = self.units[fallen].side;
         let Some(m) = self.live.iter().copied().find(|&k| {
@@ -1107,7 +1161,7 @@ impl Battle {
         let Some(g) = self.live.iter().copied()
             .filter(|&k| {
                 let u = &self.units[k];
-                u.side == side && u.present() && u.t.golem && !u.t.has(Trait::Puppet) && u.trophies < 2
+                u.side == side && u.present() && u.t.golem && !u.t.has(Trait::Puppet) && u.trophies < if u.t.has(Trait::Hoard) { HOARD } else { 2 }
             })
             .filter(|&k| self.dist(k, m) <= 3)
             .min_by_key(|&k| (self.dist(k, fallen), k))
