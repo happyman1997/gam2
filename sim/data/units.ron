@@ -499,7 +499,7 @@
     ),
     // ---- Рой: свои бойцы лидеров — каждого выводит только его улей за металл, в предел роя по размеру; общие у роя — особь
     // с её породой и личинки
-    // Матки: держится у Матки и каждый третий ход выводит двух личинок
+    // Матки: держится у Матки и каждый третий ход выводит личинку — каста, как она сама: сверх предела, и особь из неё тоже
     "kormilitsa": (
         name: "Кормилица",
         size: 2,
@@ -514,8 +514,8 @@
         range: 1,
         armor_type: Chitin,
         golem: false,
-        traits: [Staya, Devour, Retinue],
-        abilities: [Brood(every: 3, n: 2)],
+        traits: [Staya, Devour, Kept, Retinue],
+        abilities: [Brood(every: 3, n: 1)],
     ),
     // Матки: держится у Матки и принимает удар, направленный в неё, раз в ход
     "pretorianka": (
@@ -532,7 +532,7 @@
         range: 1,
         armor_type: HeavyChitin,
         golem: false,
-        traits: [Staya, Devour, Retinue, Praetorian],
+        traits: [Staya, Devour, Kept, Retinue, Praetorian],
         abilities: [],
     ),
     // Разума улья: каждый третий ход ближний враг в трёх клетках помутнён — бьёт своих
@@ -550,7 +550,7 @@
         range: 1,
         armor_type: Chitin,
         golem: false,
-        traits: [Staya, Devour],
+        traits: [Staya, Devour, Kept],
         abilities: [Muddle(every: 3, range: 3)],
     ),
     // Разума улья: держится у Разума; пока стоит, связь Разума держится и без него — у каждого полная Стая
@@ -568,7 +568,7 @@
         range: 1,
         armor_type: Chitin,
         golem: false,
-        traits: [Staya, Devour, Retinue, Relay],
+        traits: [Staya, Devour, Kept, Retinue, Relay],
         abilities: [],
     ),
     // Пожирателя: павший в трёх клетках от Пожирателя — его обед: две трапезы и всё своё здоровье
@@ -586,7 +586,7 @@
         range: 1,
         armor_type: Soft,
         golem: false,
-        traits: [Staya, Devour, Larder],
+        traits: [Staya, Devour, Kept, Larder],
         abilities: [],
     ),
     // Пожирателя: каждый третий ход глотает мелкого врага рядом целиком
@@ -604,7 +604,7 @@
         range: 1,
         armor_type: Chitin,
         golem: false,
-        traits: [Staya, Devour],
+        traits: [Staya, Devour, Kept],
         abilities: [Swallow(every: 3)],
     ),
     // Чумы: павший, лопается — все враги в двух клетках заражены и получают 1–4 кислотой
@@ -622,7 +622,7 @@
         range: 1,
         armor_type: Soft,
         golem: false,
-        traits: [Staya, Devour, Carrier],
+        traits: [Staya, Devour, Kept, Carrier],
         abilities: [],
     ),
     // Чумы: вылупляется в тылу волны, за её спинами, и летает; его удар заражает
@@ -640,7 +640,7 @@
         range: 1,
         armor_type: Chitin,
         golem: false,
-        traits: [Staya, Devour, Flyer, Infects, Rear],
+        traits: [Staya, Devour, Kept, Flyer, Infects, Rear],
         abilities: [],
     ),
     // ---- Враги мира (CONCEPT.md, «Враги»): с ними, а не с другим классом, воюют и Литейщик, и рой. Три фракции, у

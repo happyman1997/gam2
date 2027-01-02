@@ -595,7 +595,6 @@ impl Defense {
         };
         let u = self.bt.arrive(0, body, x.min(crate::battle::W - 2), y, 5)?;
         self.track();
-        self.stats.hatched += 1;
         Some(u)
     }
 

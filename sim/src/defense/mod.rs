@@ -440,6 +440,10 @@ pub struct Defense {
     pub queue: Vec<String>,
     /// The swarm's bodies bought that found no room to hatch: they hatch first, as soon as there is.
     pub owed: u32,
+    /// The swarm's leader's own the hive keeps, of each kind: ordered once, laid again as they fall.
+    pub castes: std::collections::BTreeMap<String, u32>,
+    /// The swarm's own fallen: the kind and the round the hive lays it again (`return_rounds` after).
+    pub relaying: Vec<(String, u32)>,
     /// Members hauled back after falling: (member, the round they come out again).
     pub returning: Vec<(usize, u32)>,
     /// Each body of the battle: the run's member it is, if it is one (golems and leaders).
@@ -622,6 +626,8 @@ impl Defense {
             queue: vec![],
             owed: 0,
             returning: vec![],
+            castes: Default::default(),
+            relaying: vec![],
             member_of: vec![],
             seen: vec![],
             body: None,
@@ -1020,9 +1026,14 @@ impl Defense {
 
     /// How many bodies of `key` the swarm has on the field and ordered.
     pub fn own_count(&self, key: &str) -> u32 {
+        let queued = self.queue.iter().filter(|k| *k == key).count() as u32;
+        if self.run.class == Class::Swarm {
+            // the hive's: what it keeps (laid again as they fall)
+            return self.castes.get(key).copied().unwrap_or(0) + queued;
+        }
         let name = data::unit(key).name;
         let on = self.bt.live().filter(|&k| self.bt.units[k].side == 0 && self.bt.units[k].present() && self.bt.units[k].t.name == name).count();
-        (on + self.queue.iter().filter(|k| *k == key).count()) as u32
+        on as u32 + queued
     }
 
     /// Whether a body of `key` can be ordered: one of `castable`, the money; the Foundry's leadership — the swarm's

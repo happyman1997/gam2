@@ -989,7 +989,7 @@ fn bottom(ui: &mut Ui, cv: &mut Image, a: &Assets, l: &Live, thumbs: &mut Vec<(S
                 tip.push(match cls {
                     Class::Foundry => (tf("def.cast.tip", &[("n", &p), ("cur", &t("cur.gen.0")), ("lead", &sim::run::Run::lead_cost(&body))]), INK),
                     Class::Swarm => (
-                        tf("def.hatch.tip", &[("n", &p), ("cur", &t("cur.gen.1")), ("pts", &sim::battle::body_points(&body)), ("have", &d.own_count(key)), ("most", &data::defense().own_most)]),
+                        tf("def.hatch.tip", &[("n", &p), ("cur", &t("cur.gen.1")), ("have", &d.own_count(key)), ("most", &data::defense().own_most), ("r", &data::defense().return_rounds)]),
                         INK,
                     ),
                 });

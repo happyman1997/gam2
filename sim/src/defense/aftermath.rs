@@ -67,6 +67,12 @@ impl Defense {
             if !alive && self.bt.units[u].t.is_army() && !self.bt.units[u].t.has(Trait::Thrall) {
                 self.stats.lost += 1;
             }
+            // the swarm's leader's own fallen: the hive lays it again `return_rounds` later
+            if !alive && self.run.class == Class::Swarm && self.member_of[u].is_none() && !self.bt.units[u].t.has(Trait::Thrall) {
+                if let Some(k) = data::unit_key(&self.bt.units[u].t.name).filter(|k| self.castes.contains_key(*k)) {
+                    self.relaying.push((k.to_string(), round + r.return_rounds));
+                }
+            }
             if let Some(m) = self.member_of[u] {
                 // a golem broken, a leader fallen: hauled back, out again later (the repair pit makes it twice as soon)
                 let lead = self.run.is_leader(&self.run.army[m]);
@@ -82,6 +88,8 @@ impl Defense {
                 let wait = if spares && !lead { wait / 2 } else { wait };
                 // Запчасти (a repair pit's fork): twice as soon again
                 let wait = if !lead && self.any_fork("zapchasti") { wait / 2 } else { wait };
+                // Без техники безопасности: a new barrel rolls out of the pit a whole wave later, whatever hauls the others
+                let wait = if self.bt.units[u].t.has(Trait::Bomber) { r.wave_rounds } else { wait };
                 if lead && self.bt.units[u].t.has(Trait::Grows) {
                     self.kept = Some((m, self.bt.units[u].growth, self.bt.units[u].meals));
                 }

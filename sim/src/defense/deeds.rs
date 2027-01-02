@@ -92,6 +92,19 @@ impl Defense {
                         break;
                     }
                     self.queue.remove(0);
+                    *self.castes.entry(k).or_default() += 1;
+                    // (ordered: counted as the Foundry's casts are)
+                    self.stats.cast += 1;
+                }
+                // the own fallen, laid again as their time comes
+                let now = self.bt.round;
+                let mut i = 0;
+                while i < self.relaying.len() {
+                    if self.relaying[i].1 <= now && self.hatch_own(&self.relaying[i].0.clone()).is_some() {
+                        self.relaying.remove(i);
+                    } else {
+                        i += 1;
+                    }
                 }
                 let limit = self.run.limit();
                 let mut pts = self.swarm_points();

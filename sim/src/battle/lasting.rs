@@ -607,7 +607,11 @@ impl Battle {
                 })
                 .collect();
             for l in larvae {
-                let body = self.units[best].t.clone();
+                let mut body = self.units[best].t.clone();
+                // grown out of a caste's larva (Кормилица's), still over the limit
+                if self.units[l].t.has(Trait::Kept) && !body.has(Trait::Kept) {
+                    body.traits.push(Trait::Kept);
+                }
                 let (ls, lx, ly) = (self.units[l].t.size, self.units[l].x, self.units[l].y);
                 self.grid.sub(ls, lx, ly);
                 let Some((nx, ny)) = self.free_spot_near(side, body.size, lx, ly, 2) else {

@@ -585,8 +585,8 @@ pub enum Trait {
     /// (`Battle::steady`).
     Seasoned,
     // ---- the leaders' own bodies (docs/DEFENSE.md, «Свои бойцы лидеров»)
-    /// Свита (the Father's plate-bearer, the Mother's praetorian): it keeps within `RETINUE` cells of its side's leader
-    /// and goes to him before the enemy, fighting only what comes at it there.
+    /// Свита (the Father's plate-bearer, the Mother's praetorian): it keeps within `RETINUE` cells of its side's leader —
+    /// strayed further, it goes back to him before the enemy.
     Retinue,
     /// Наследник (the Father's): while its side's leader is off the field (fallen), its blows are twice as hard and it
     /// is not to be stopped.
@@ -616,6 +616,9 @@ pub enum Trait {
     Carrier,
     /// Кукушонок (the Plague's): the defense hatches it in the enemy's rear, behind the wave.
     Rear,
+    /// Каста (kept apart): a swarm leader's own — over the swarm's limit, the hive keeps it apart and lays it again
+    /// as it falls.
+    Kept,
 }
 
 /// What a construction module makes of a deployed golem (CONCEPT.md, «Зодчий»).

@@ -2639,6 +2639,7 @@ pub fn trait_words(tr: &sim::model::Trait) -> (String, String) {
         T::Larder => (t("tr.larder"), tf("tr.larder.l", &[("r", &sim::battle::LARDER_EAT)])),
         T::Carrier => n("tr.carrier", "tr.carrier.l"),
         T::Rear => n("tr.rear", "tr.rear.l"),
+        T::Kept => n("tr.caste", "tr.caste.l"),
         T::Rally => n("tr.rally", "tr.rally.l"),
         T::MindWard => n("tr.mindward", "tr.mindward.l"),
         T::Belch => n("tr.belch", "tr.belch.l"),

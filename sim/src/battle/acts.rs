@@ -498,11 +498,16 @@ impl Battle {
                         Some((j, _)) => (self.units[i].side, self.units[j].x, self.units[j].y),
                         None => (self.units[i].side, self.units[i].x, self.units[i].y),
                     };
+                    // a caste's brood (Кормилица) is of the caste too: over the limit
+                    let caste = self.units[i].t.has(Trait::Kept);
                     for _ in 0..n {
-                        if !self.room(side) {
+                        if !caste && !self.room(side) {
                             break;
                         }
-                        let larva = self.larva(side);
+                        let mut larva = self.larva(side);
+                        if caste {
+                            larva.traits.push(Trait::Kept);
+                        }
                         self.spawn(side, larva, x, y);
                     }
                 }

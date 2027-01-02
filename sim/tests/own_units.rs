@@ -166,6 +166,32 @@ fn the_bomber_blows_up_among_the_enemies() {
 }
 
 #[test]
+fn a_new_barrel_rolls_out_a_wave_later() {
+    let mut d = quiet(Class::Foundry, 2, 13);
+    assert!(d.order(Order::Cast { key: "smertnik".into() }));
+    let mut s = None;
+    for _ in 0..40 {
+        d.step();
+        s = named(&d, "smertnik").first().copied();
+        if s.is_some() {
+            break;
+        }
+    }
+    let s = s.expect("cast");
+    let (x, y) = (d.bt.units[s].x, d.bt.units[s].y);
+    dummy(&mut d, x + 1, y);
+    dummy(&mut d, x - 1, y);
+    let round = d.bt.round;
+    for _ in 0..3 {
+        d.step();
+    }
+    assert!(!d.bt.units[s].alive, "it blew up");
+    let wave = data::defense().wave_rounds;
+    let back = d.returning.iter().map(|&(_, at)| at).max().expect("hauled back");
+    assert!(back >= round + wave, "back at {back}, a wave ({wave}) after {round}");
+}
+
+#[test]
 fn the_swarm_hatches_its_leaders_own_for_metal_a_few_of_a_kind() {
     let mut d = quiet(Class::Swarm, 0, 15);
     let price = d.cast_price("kormilitsa");
@@ -180,6 +206,31 @@ fn the_swarm_hatches_its_leaders_own_for_metal_a_few_of_a_kind() {
     }
     assert!(!d.order(Order::Cast { key: "kormilitsa".into() }), "{most} of a kind at most");
     assert!(d.order(Order::Cast { key: "pretorianka".into() }), "another kind is another count");
+}
+
+#[test]
+fn the_hive_lays_its_own_fallen_again() {
+    let mut d = quiet(Class::Swarm, 0, 15);
+    assert!(d.order(Order::Cast { key: "pretorianka".into() }));
+    d.step();
+    let k = named(&d, "pretorianka")[0];
+    let money = d.run.money;
+    d.bt.units[k].hp = 0;
+    d.bt.units[k].alive = false;
+    d.step();
+    assert!(named(&d, "pretorianka").is_empty(), "fallen");
+    let back = data::defense().return_rounds;
+    for _ in 0..back + 1 {
+        d.step();
+    }
+    assert_eq!(named(&d, "pretorianka").len(), 1, "laid again, {back} rounds after");
+    let k = named(&d, "pretorianka")[0];
+    assert!(d.bt.units[k].t.has(sim::model::Trait::Kept));
+    let pts = d.bt.points_of(0);
+    d.bt.units[k].alive = false;
+    assert_eq!(d.bt.points_of(0), pts, "a caste over the limit");
+    assert_eq!(d.run.money, money, "for nothing");
+    assert_eq!(d.own_count("pretorianka"), 1, "one kept, as ordered");
 }
 
 #[test]

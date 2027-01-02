@@ -2,9 +2,11 @@
 
 use super::*;
 
-/// The bot's swarm orders its leader's own only with this much metal left over after (a building's worth: spent on
-/// the bodies first, the base was never built).
-const OWN_SPARE: i32 = 20;
+/// The bot's swarm orders its leader's own once its base has this many buildings (the core counted), one each
+/// `OWN_EVERY` waves broken: its purse is thin (10–20 a wave in the middle of a defense), and with one a wave from
+/// eight buildings its base stood at eight for ten waves.
+const OWN_BASE: usize = 12;
+const OWN_EVERY: usize = 2;
 
 impl Defense {
     // ---------------------------------------------------------------- the bot
@@ -82,14 +84,17 @@ impl Defense {
         }
         // golems: the Foundry casts what its leadership holds, the kinds in turn (its five frames and its leader's own) —
         // the next in turn that fits (waiting for room for a guard, the bot left its leadership idle and cast one or two
-        // golems a defense); the swarm hatches its leader's own in turn, once its army is whole and the metal past a
-        // building's worth (`OWN_SPARE`)
+        // golems a defense); the swarm orders its leader's own in turn once its base stands (`OWN_BASE` buildings), one each
+        // `OWN_EVERY` waves broken (ordered whenever it had the metal, they took all of it and the base stood at five)
         let kinds = self.castable();
-        if !kinds.is_empty() && self.queue.is_empty() && (self.run.class == Class::Foundry || ready) {
-            let (from, spare) = match self.run.class {
-                Class::Foundry => (self.stats.cast as usize, reserve),
-                Class::Swarm => (kinds.iter().map(|k| self.own_count(k) as usize).sum(), reserve + OWN_SPARE),
+        let owns: usize = kinds.iter().map(|k| self.own_count(k) as usize).sum();
+        let swarm_may = self.buildings.len() >= OWN_BASE && owns * OWN_EVERY < self.broken as usize;
+        if !kinds.is_empty() && self.queue.is_empty() && (self.run.class == Class::Foundry || swarm_may) {
+            let from = match self.run.class {
+                Class::Foundry => self.stats.cast as usize,
+                Class::Swarm => owns,
             };
+            let spare = reserve;
             // the Father keeps his starting leadership welded on the Colossus (his own cast with what it grew by: with half
             // of it cast, the Colossus bare, the core fell before the first boss)
             let weld = if self.welded() > 0 && !self.run.forge_awake { data::rules().lead_start.get(self.leader()).copied().unwrap_or(0) } else { 0 };

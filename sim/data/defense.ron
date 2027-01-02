@@ -159,8 +159,10 @@
     no_cast: ["otets_kolossa"],
     // свои бойцы лидеров (DEFENSE.md, «Свои бойцы лидеров»): каждого льёт (Литейщик) или выводит за металл (рой) только
     // его лидер; общие у фракции — пять фреймов Литейщика и особь роя с личинками — у всех. Отец колосса льёт своих и без
-    // проснувшейся литейни: их лидерство снято с наплавки. Рой платит за своего `own_price` за очко предела и ещё столько
-    // же; одного вида на поле — не больше `own_most`
+    // проснувшейся литейни: их лидерство снято с наплавки. Свои роя — каста сверх предела: заказ навсегда, павшего улей
+    // кладёт снова через `return_rounds`; платит `own_price` за очко тела и ещё столько же (тело размера 2 — 3 очка, 8 металла;
+    // размер 1 — 4); одного вида — не больше `own_most`. При цене 3 и с местом в пределе свои отнимали у роя треть
+    // дохода ранних волн и сидели у лидера вместо особей (DEFENSE.md)
     own_units: {
         "otets_kolossa": ["podnoschik", "naslednik"],
         "izobretatel": ["podopytny", "dinamo"],
@@ -171,7 +173,7 @@
         "pozhiratel": ["myasnoy_meshok", "glotka"],
         "kukushka": ["nositel", "kukushonok"],
     },
-    own_price: 3,
+    own_price: 2,
     own_most: 8,
     // Heat (CONCEPT.md, «Жар»): the run's burdens, where the defense's economy and waves would make one level a cliff
     // and another nothing, made to steps as equal as the bot tells them (DEFENSE.md, «Жар в обороне»): dear — prices

@@ -184,7 +184,8 @@ impl Battle {
         self.live
             .iter()
             .map(|&k| &self.units[k])
-            .filter(|u| u.side == side && u.present() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Thrall))
+            // (a leader's own caste is over the limit)
+            .filter(|u| u.side == side && u.present() && u.t.is_army() && !u.t.has(Trait::Leader) && !u.t.has(Trait::Thrall) && !u.t.has(Trait::Kept))
             .map(|u| body_points(&u.t))
             .sum()
     }

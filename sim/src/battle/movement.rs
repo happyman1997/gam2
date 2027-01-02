@@ -509,8 +509,9 @@ impl Battle {
         if d <= reach {
             return;
         }
-        // Свита: it keeps within `RETINUE` cells of its side's leader — back to him when further, and out to no enemy but
-        // one come close (with him fallen, about its fight; a relay of the Mind holds where it stands)
+        // Свита: it keeps within `RETINUE` cells of its side's leader — back to him when further, about its fight within
+        // (with him fallen, about its fight; a relay of the Mind holds where it stands). Held still beside him, the
+        // Mother's retinue stood on the cells by the hive where its bodies hatch, and the hive laid the fewer
         if self.units[i].t.has(Trait::Retinue) && !(self.charge && side == 0) {
             match self.leader_on(side) {
                 Some(l) if self.dist(i, l) > RETINUE => {
@@ -519,7 +520,6 @@ impl Battle {
                         return;
                     }
                 }
-                Some(_) if d > 2 => return,
                 None if d > 2 && self.units[i].t.has(Trait::Relay) => return,
                 _ => {}
             }
