@@ -246,14 +246,13 @@ fn main() {
     eprintln!("собрано без окна: --shot N file.png или --strip file.png");
 }
 
-/// The tests that keep their settings and saves under a folder of their own (APPDATA) take turns: the variable is the
-/// process's, and one test set it under another's feet (a hint read was kept where the other looked for nothing).
+/// A test that keeps its settings and saves under a folder of its own: the folder is its thread's (`game::data_dir`),
+/// for as long as the guard lives. It was the process's APPDATA, which one test set under another's feet (a hint read
+/// was kept where the other looked for nothing), and then under a lock the four longest tests took turns on — 54 s of
+/// the game's tests, where they now run side by side.
 #[cfg(test)]
-pub(crate) fn appdata(dir: &std::path::Path) -> std::sync::MutexGuard<'static, ()> {
-    static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let g = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    std::env::set_var("APPDATA", dir);
-    g
+pub(crate) fn appdata(dir: &std::path::Path) -> game::DataDirGuard {
+    game::DataDirGuard::set(dir)
 }
 
 #[cfg(test)]
@@ -411,7 +410,14 @@ mod flow {
         }
         click(&mut g, (cw - render::W) / 2 + 450, (ch - render::H) / 2 + 162);
         assert!(g.overlays.is_empty(), "the pause's button in the middle of the canvas did not answer");
-        // a monkey on the grown canvases
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// A monkey on a grown canvas: 400 random clicks and keys, every frame drawn at that size. One test a canvas, so
+    /// the three run side by side (together they were the game's longest test, 28 s).
+    fn monkey_on(cw: i32, ch: i32) {
+        let tmp = std::env::temp_dir().join(format!("gam2-wide-{cw}-{}", std::process::id()));
+        let _env = crate::appdata(&tmp);
         let mut x: u64 = 0x2545_F491_4F6C_DD1D;
         let mut rnd = move |n: u64| {
             x ^= x << 13;
@@ -419,7 +425,7 @@ mod flow {
             x ^= x << 17;
             x % n.max(1)
         };
-        for (cw, ch) in [(1720, 720), (960, 600), (1280, 720)] {
+        {
             let mut g = Game::new(crate::Demo::new(184).unwrap());
             for _ in 0..400 {
                 match rnd(10) {
@@ -444,6 +450,21 @@ mod flow {
             }
         }
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn a_monkey_on_21_9() {
+        monkey_on(1720, 720);
+    }
+
+    #[test]
+    fn a_monkey_on_16_10() {
+        monkey_on(960, 600);
+    }
+
+    #[test]
+    fn a_monkey_on_1440p() {
+        monkey_on(1280, 720);
     }
 
     /// A monkey at the keyboard and the mouse: random clicks all over the screen, random keys, battles wound to their

@@ -799,10 +799,18 @@ pub struct Battle {
     /// Якорь: whether a side has an anchor on the field (read as the battle begins).
     anchored: [bool; 2],
     /// The way-finding's own scratch (kept to spare an allocation a step): what each place costs to fight from, the
-    /// first step of the way to each place.
+    /// first step of the way to each place; between two ways all of it blank (only the places a way `touched` are
+    /// blanked after it — blanking the whole field each time was a tenth of a defense). Not saved.
+    #[serde(skip)]
     aim: Vec<u8>,
+    #[serde(skip)]
     hold: Vec<u8>,
+    #[serde(skip)]
     first: Vec<(i32, i32)>,
+    #[serde(skip)]
+    touched: Vec<usize>,
+    #[serde(skip)]
+    ways: std::collections::VecDeque<(i32, i32, i32)>,
     /// Bodies that died live-bearing, per side: every third gives a larva (a whole swarm of them would double itself).
     births: [u32; 2],
     /// Midge bodies fallen, per side: every third becomes a cloud.
@@ -935,6 +943,8 @@ impl Battle {
             aim: vec![],
             hold: vec![],
             first: vec![],
+            touched: vec![],
+            ways: Default::default(),
             births: [0, 0],
             clouds: [0, 0],
             risen: [0, 0],

@@ -769,42 +769,53 @@ impl Battle {
         }
         let (side, size, f, x, y) = (self.units[i].side, self.units[i].t.size, self.units[i].fp(), self.units[i].x, self.units[i].y);
         let n = (W * H) as usize;
+        if self.aim.len() != n {
+            self.aim = vec![u8::MAX; n];
+            self.hold = vec![u8::MAX; n];
+            self.first = vec![(-1, -1); n];
+        }
         let mut aim = std::mem::take(&mut self.aim);
         let mut first = std::mem::take(&mut self.first);
-        aim.clear();
-        aim.resize(n, u8::MAX);
-        first.clear();
-        first.resize(n, (-1, -1));
-        // what a place next to an enemy costs, by where it is on the enemy: its back 0, its side 1, its front 3
+        let mut touched = std::mem::take(&mut self.touched);
+        touched.clear();
+        // the way goes at most `limit` steps, so no place farther than that from the unit is ever looked at: the field
+        // is marked only that far (marking round every enemy on the field was half of a defense's time)
+        let (x0, x1) = ((x - limit).max(0), (x + limit).min(W - f));
+        let (y0, y1) = ((y - limit).max(0), (y + limit).min(H - f));
+        // what a place next to an enemy costs, by where it is on the enemy: its back 0, its side 1, its front 3 (the
+        // place's middle, `nx + f / 2`, by the enemy's: doubled, to stay in whole numbers); every place of the box
+        // round the enemy is within `reach` of it
         for &j in goals {
             let t = &self.units[j];
             let (tf, tx, ty) = (t.fp(), t.x, t.y);
-            for ny in (ty - f - reach + 1).max(0)..=(ty + tf + reach - 1).min(H - f) {
-                for nx in (tx - f - reach + 1).max(0)..=(tx + tf + reach - 1).min(W - f) {
-                    if rect_dist(nx, ny, f, tx, ty, tf) <= reach {
-                        let c = nx as f32 + f as f32 / 2.0;
-                        let (back, front) = if t.side == 0 { (c <= tx as f32, c >= (tx + tf) as f32) } else { (c >= (tx + tf) as f32, c <= tx as f32) };
-                        let cost = if back { 0 } else if front { 3 } else { 1 };
-                        let k = Grid::idx(nx, ny);
-                        aim[k] = aim[k].min(cost);
+            for ny in (ty - f - reach + 1).max(y0)..=(ty + tf + reach - 1).min(y1) {
+                for nx in (tx - f - reach + 1).max(x0)..=(tx + tf + reach - 1).min(x1) {
+                    let c = 2 * nx + f;
+                    let (back, front) = if t.side == 0 { (c <= 2 * tx, c >= 2 * (tx + tf)) } else { (c >= 2 * (tx + tf), c <= 2 * tx) };
+                    let cost = if back { 0 } else if front { 3 } else { 1 };
+                    let k = Grid::idx(nx, ny);
+                    if aim[k] == u8::MAX {
+                        touched.push(k);
                     }
+                    aim[k] = aim[k].min(cost);
                 }
             }
         }
         // Удержание: the ground within `HOLD` of the enemy's close fighters is held — a way that has come into it goes
         // on only closer to them, not along their line nor past them (no slipping round to their flank or their back)
         let mut hold = std::mem::take(&mut self.hold);
-        hold.clear();
-        hold.resize(n, u8::MAX);
         if held && self.holdable(i) {
             let holders: Vec<(i32, i32, i32, i32)> =
                 self.enemies_of(i).filter(|&j| self.holds(j)).map(|j| (self.units[j].x, self.units[j].y, self.units[j].fp(), self.hold_of(j))).collect();
             for (hx, hy, hf, reach) in holders {
-                for ny in (hy - f - reach + 1).max(0)..=(hy + hf + reach - 1).min(H - f) {
-                    for nx in (hx - f - reach + 1).max(0)..=(hx + hf + reach - 1).min(W - f) {
+                for ny in (hy - f - reach + 1).max(y0)..=(hy + hf + reach - 1).min(y1) {
+                    for nx in (hx - f - reach + 1).max(x0)..=(hx + hf + reach - 1).min(x1) {
                         let d = rect_dist(nx, ny, f, hx, hy, hf);
                         if d <= reach {
                             let k = Grid::idx(nx, ny);
+                            if hold[k] == u8::MAX {
+                                touched.push(k);
+                            }
                             hold[k] = hold[k].min(d as u8);
                         }
                     }
@@ -813,7 +824,10 @@ impl Battle {
         }
         let mut best: Option<(i32, (i32, i32))> = None;
         first[Grid::idx(x, y)] = (x, y);
-        let mut queue = VecDeque::from([(x, y, 0)]);
+        touched.push(Grid::idx(x, y));
+        let mut queue = std::mem::take(&mut self.ways);
+        queue.clear();
+        queue.push_back((x, y, 0));
         while let Some((cx, cy, depth)) = queue.pop_front() {
             // nothing farther can beat what is found
             if depth >= limit || best.is_some_and(|b| depth + 1 >= b.0) {
@@ -821,13 +835,15 @@ impl Battle {
             }
             for (dx, dy) in DIRS {
                 let (nx, ny) = (cx + dx, cy + dy);
-                if nx < 0 || ny < 0 || nx + f > W || ny + f > H || first[Grid::idx(nx, ny)].0 >= 0 {
+                // a place already reached, or already found shut (it stays shut for this way)
+                if nx < 0 || ny < 0 || nx + f > W || ny + f > H || first[Grid::idx(nx, ny)].0 != -1 {
                     continue;
                 }
                 let held = hold[Grid::idx(cx, cy)];
                 if held != u8::MAX && hold[Grid::idx(nx, ny)] >= held {
                     continue; // in held ground a way only closes in
                 }
+                touched.push(Grid::idx(nx, ny));
                 if !self.grid.can_place(side, size, nx, ny) {
                     first[Grid::idx(nx, ny)] = (-2, -2);
                     continue;
@@ -845,9 +861,16 @@ impl Battle {
                 queue.push_back((nx, ny, depth + 1));
             }
         }
+        for &k in &touched {
+            aim[k] = u8::MAX;
+            hold[k] = u8::MAX;
+            first[k] = (-1, -1);
+        }
         self.aim = aim;
         self.hold = hold;
         self.first = first;
+        self.touched = touched;
+        self.ways = queue;
         best.map(|b| b.1)
     }
 

@@ -332,4 +332,14 @@ impl Defense {
         }
         self.broken
     }
+
+    /// As `play_bot`, stopping once the defense is won (Сход broken) — what the balance is measured by; the waves
+    /// after it, the record's, are the dearest to play (three times the time of the fifteen before).
+    pub fn play_bot_to_win(&mut self, waves: u32, max_rounds: u32) -> u32 {
+        while !self.over && !self.won && self.bt.round < max_rounds && self.broken < waves {
+            self.bot();
+            self.step();
+        }
+        self.broken
+    }
 }

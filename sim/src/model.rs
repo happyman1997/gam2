@@ -85,8 +85,10 @@ impl ArmorType {
     }
 }
 
-/// Passives and weaknesses that the battle rules know about.
+/// Passives and weaknesses that the battle rules know about. `repr(u8)`: its kind is its first byte
+/// (`Trait::kind`), which `Traits` keeps a mask of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
 pub enum Trait {
     /// Adjacent enemies must hit this unit first (Страж).
     Zaslon,
@@ -1227,7 +1229,7 @@ pub struct Template {
     pub range: u32,
     pub armor_type: ArmorType,
     pub golem: bool,
-    pub traits: Vec<Trait>,
+    pub traits: Traits,
     pub abilities: Vec<Ability>,
     /// The modules put on it (finds.ron keys) with their levels I–III: only for the picture (its modules shown on it
     /// in battle); what they give is already in the numbers, traits and abilities above.
@@ -1235,7 +1237,158 @@ pub struct Template {
     pub mods: Vec<(String, u8)>,
 }
 
+impl Trait {
+    /// Which kind of trait it is, whatever its numbers: the tag byte of a `repr(u8)` enum.
+    #[inline]
+    pub fn kind(&self) -> u8 {
+        // SAFETY: a `repr(u8)` enum, with fields or without, begins with its `u8` tag (the primitive representation)
+        unsafe { *(self as *const Self as *const u8) }
+    }
+}
+
+/// A body's traits, with a mask of the kinds among them: most lookups ask for a trait the body lacks, and the mask
+/// answers those without going through the list (a swarm body's copies of its mutations run to twenty and more; the
+/// lookups were a seventh of a defense's time). Reads as a slice; every change goes through its methods, which keep
+/// the mask.
+#[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Vec<Trait>", into = "Vec<Trait>")]
+pub struct Traits {
+    list: Vec<Trait>,
+    mask: [u64; 4],
+}
+
+impl Traits {
+    #[inline]
+    fn bit(t: &Trait) -> (usize, u64) {
+        let k = t.kind() as usize;
+        (k >> 6, 1 << (k & 63))
+    }
+
+    fn remask(&mut self) {
+        self.mask = [0; 4];
+        for t in &self.list {
+            let (w, b) = Self::bit(t);
+            self.mask[w] |= b;
+        }
+    }
+
+    #[inline]
+    pub fn contains(&self, t: &Trait) -> bool {
+        let (w, b) = Self::bit(t);
+        self.mask[w] & b != 0 && self.list.contains(t)
+    }
+
+    /// Whether one of this kind is among them, whatever its numbers.
+    #[inline]
+    pub fn has_kind(&self, t: &Trait) -> bool {
+        let (w, b) = Self::bit(t);
+        self.mask[w] & b != 0
+    }
+
+    pub fn push(&mut self, t: Trait) {
+        let (w, b) = Self::bit(&t);
+        self.mask[w] |= b;
+        self.list.push(t);
+    }
+
+    pub fn retain(&mut self, f: impl FnMut(&Trait) -> bool) {
+        self.list.retain(f);
+        self.remask();
+    }
+
+    pub fn clear(&mut self) {
+        self.list.clear();
+        self.mask = [0; 4];
+    }
+
+    /// Change the list as a `Vec` (the mask is made again after).
+    pub fn edit<R>(&mut self, f: impl FnOnce(&mut Vec<Trait>) -> R) -> R {
+        let r = f(&mut self.list);
+        self.remask();
+        r
+    }
+}
+
+/// Printed as the list alone (the data's snapshot, tests/data_snapshot.txt, reads it so).
+impl std::fmt::Debug for Traits {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.list.fmt(f)
+    }
+}
+
+impl std::ops::Deref for Traits {
+    type Target = [Trait];
+    fn deref(&self) -> &[Trait] {
+        &self.list
+    }
+}
+
+impl From<Vec<Trait>> for Traits {
+    fn from(list: Vec<Trait>) -> Self {
+        let mut t = Traits { list, mask: [0; 4] };
+        t.remask();
+        t
+    }
+}
+
+impl From<Traits> for Vec<Trait> {
+    fn from(t: Traits) -> Self {
+        t.list
+    }
+}
+
+impl<const N: usize> From<[Trait; N]> for Traits {
+    fn from(a: [Trait; N]) -> Self {
+        Vec::from(a).into()
+    }
+}
+
+impl FromIterator<Trait> for Traits {
+    fn from_iter<I: IntoIterator<Item = Trait>>(it: I) -> Self {
+        it.into_iter().collect::<Vec<_>>().into()
+    }
+}
+
+impl Extend<Trait> for Traits {
+    fn extend<I: IntoIterator<Item = Trait>>(&mut self, it: I) {
+        for t in it {
+            self.push(t);
+        }
+    }
+}
+
+impl<'a> Extend<&'a Trait> for Traits {
+    fn extend<I: IntoIterator<Item = &'a Trait>>(&mut self, it: I) {
+        for t in it {
+            self.push(*t);
+        }
+    }
+}
+
+impl<'a> IntoIterator for &'a Traits {
+    type Item = &'a Trait;
+    type IntoIter = std::slice::Iter<'a, Trait>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.list.iter()
+    }
+}
+
+impl IntoIterator for Traits {
+    type Item = Trait;
+    type IntoIter = std::vec::IntoIter<Trait>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.list.into_iter()
+    }
+}
+
+impl PartialEq<Vec<Trait>> for Traits {
+    fn eq(&self, o: &Vec<Trait>) -> bool {
+        &self.list == o
+    }
+}
+
 impl Template {
+    #[inline]
     pub fn has(&self, t: Trait) -> bool {
         self.traits.contains(&t)
     }

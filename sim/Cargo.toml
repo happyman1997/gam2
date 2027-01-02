@@ -11,3 +11,48 @@ ron = "0.8"
 
 [dev-dependencies]
 serde_json = "1"
+
+# the tools have no tests of their own: `cargo test` would build each a second time for nothing
+[[bin]]
+name = "balance"
+test = false
+
+[[bin]]
+name = "cost"
+test = false
+
+[[bin]]
+name = "defense"
+test = false
+
+[[bin]]
+name = "fit"
+test = false
+
+[[bin]]
+name = "genome"
+test = false
+
+[[bin]]
+name = "modules"
+test = false
+
+[[bin]]
+name = "snapshot"
+test = false
+
+[[bin]]
+name = "strategies"
+test = false
+
+[[bin]]
+name = "strength"
+test = false
+
+[[bin]]
+name = "swarm"
+test = false
+
+[[bin]]
+name = "trace"
+test = false

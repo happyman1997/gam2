@@ -187,9 +187,11 @@ impl Give {
     /// (a stronger venom) takes the place of the old one, the rest as `apply`.
     pub fn apply_over(&self, t: &mut Template) {
         for tr in &self.traits {
-            if let Some(old) = t.traits.iter_mut().find(|x| std::mem::discriminant(*x) == std::mem::discriminant(tr)) {
-                *old = *tr;
-            }
+            t.traits.edit(|l| {
+                if let Some(old) = l.iter_mut().find(|x| std::mem::discriminant(*x) == std::mem::discriminant(tr)) {
+                    *old = *tr;
+                }
+            });
         }
         self.apply(t);
     }
@@ -1331,7 +1333,7 @@ pub fn swarm(c: Caste, f: Form) -> Template {
         range: d.range.unwrap_or(1),
         armor_type: d.armor_type.unwrap_or(sw.armor_type),
         golem: false,
-        traits,
+        traits: traits.into(),
         abilities: if soldier { d.abilities.1.clone() } else { d.abilities.0.clone() },
         mods: vec![],
     }

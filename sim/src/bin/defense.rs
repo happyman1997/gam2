@@ -1,7 +1,10 @@
 //! The defense played by its bot (docs/DEFENSE.md), many times per leader: how many waves the base holds, where it
 //! falls (the wave, and the world's faction: О — the Order, П — the Graveyard, Ч — the Thicket), what it built and
 //! made, how long a defense takes to play.
-//! `cargo run --release --bin defense -- 8 [foundry|swarm|both] [cap]` — `cap` waves at most (40 by default);
+//! `cargo run --release --bin defense -- 8 [foundry|swarm|both] [cap]` — each defense stops once it is won (Сход
+//! broken: the balance is measured by the share won), `RECORD=1` — it plays on for the record, `cap` waves at most
+//! (40 by default); every defense of every leader goes to one pool of threads; the share won is printed with its 95 %
+//! interval (binomial: ±12 % at 64 defenses of a leader, ±6 % at 256 of a class);
 //! `WAVES=x` — the waves `x` times the curve (defense.ron); `GROWTH=g` — every wave `g` times the last instead of the
 //! curve's; `HEAT=n` — at that level of Heat; `CURSE=dear` — that burden of Heat alone on; `PLAN=stena,val` — the
 //! bot builds these (round and round) instead of its class's plan and its leader's own building; `ONLY=3` — that
@@ -88,7 +91,7 @@ fn play(class: Class, leader: usize, seed: u64, cap: u32) -> Out {
     if let Ok(f) = std::env::var("FACTION") {
         d.only_faction(&f);
     }
-    let broken = d.play_bot(cap, cap * 60);
+    let broken = if std::env::var("RECORD").is_ok() { d.play_bot(cap, cap * 60) } else { d.play_bot_to_win(cap, cap * 60) };
     let fell = d.over.then(|| {
         let act = ((d.wave.max(1) - 1) / 5) as usize;
         (d.wave, d.run.acts.get(act).map(|k| letter(k)).unwrap_or('?'))
@@ -143,11 +146,25 @@ fn main() {
         c("swarm").growth
     );
     let names = ["Отец колосса", "Изобретатель", "Маньяк", "Зодчий", "Матка", "Разум улья", "Пожиратель", "Чума"];
+    // every defense of every leader at once: leader by leader, the pool stood waiting on each one's longest defense
+    let only: Option<usize> = std::env::var("ONLY").ok().and_then(|s| s.parse().ok());
+    let jobs: Vec<(Class, usize, u64)> = classes
+        .iter()
+        .flat_map(|&c| (0..c.leaders().len()).filter(|&l| only.is_none_or(|o| o == l)).flat_map(move |l| (0..n).map(move |s| (c, l, s))))
+        .collect();
+    let mut played: Vec<(Class, usize, Out)> = jobs.into_par_iter().map(|(c, l, s)| (c, l, play(c, l, 1000 + s * 7919, cap))).collect();
+    let interval = |won: usize, n: usize| 196.0 * (won as f32 / n as f32 * (1.0 - won as f32 / n as f32) / n as f32).sqrt();
     for class in classes {
-        let only: Option<usize> = std::env::var("ONLY").ok().and_then(|s| s.parse().ok());
+        let mut won_class = (0, 0);
         for li in (0..class.leaders().len()).filter(|&l| only.is_none_or(|o| o == l)) {
             let name = names[li + if class == Class::Foundry { 0 } else { 4 }];
-            let outs: Vec<Out> = (0..n).into_par_iter().map(|s| play(class, li, 1000 + s * 7919, cap)).collect();
+            let outs: Vec<Out> = {
+                let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut played).into_iter().partition(|(c, l, _)| *c == class && *l == li);
+                played = rest;
+                mine.into_iter().map(|(_, _, o)| o).collect()
+            };
+            let won_n = outs.iter().filter(|o| o.won).count();
+            won_class = (won_class.0 + won_n, won_class.1 + outs.len());
             let mut waves: Vec<u32> = outs.iter().map(|o| o.broken).collect();
             waves.sort();
             let mean = waves.iter().sum::<u32>() as f32 / n as f32;
@@ -182,10 +199,11 @@ fn main() {
                 })
                 .collect();
             println!(
-                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; won: {held15:>3.0} % | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {} | trials {}",
+                "{name:<13} waves: mean {mean:>5.1}, median {:>3}, {}–{}; won: {held15:>3.0} % ±{:.0} | built {:.0}, cast {:.0}, hatched {:.0}, kills {:.0}, got away {:.0}, risen {:.0} | rounds {:.0}, bodies {:.0}, {:.1} s | fell at: {} | dealt: {} | income {:.0}: {} | trials {}",
                 waves[waves.len() / 2],
                 waves[0],
                 waves[waves.len() - 1],
+                interval(won_n, outs.len()),
                 avg(&|o| o.built as f32),
                 avg(&|o| o.cast as f32),
                 avg(&|o| o.hatched as f32),
@@ -201,6 +219,9 @@ fn main() {
                 income.join(", "),
                 trials.join(" / ")
             );
+        }
+        if won_class.1 > 0 && only.is_none() {
+            println!("{:<13} won: {:.0} % ±{:.0}", format!("{class:?}"), won_class.0 as f32 * 100.0 / won_class.1 as f32, interval(won_class.0, won_class.1));
         }
     }
 }

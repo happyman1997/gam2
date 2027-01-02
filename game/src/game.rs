@@ -136,8 +136,37 @@ impl Settings {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// A test's own folder for the player's things (`crate::appdata`).
+    static TEST_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A test's folder for the player's things, its thread's while it lives.
+#[cfg(test)]
+pub struct DataDirGuard(Option<PathBuf>);
+
+#[cfg(test)]
+impl DataDirGuard {
+    pub fn set(dir: &std::path::Path) -> DataDirGuard {
+        DataDirGuard(TEST_DIR.with(|d| d.replace(Some(dir.to_path_buf()))))
+    }
+}
+
+#[cfg(test)]
+impl Drop for DataDirGuard {
+    fn drop(&mut self) {
+        let old = self.0.take();
+        TEST_DIR.with(|d| *d.borrow_mut() = old);
+    }
+}
+
 /// Where the game keeps the player's things: %APPDATA%\gam2 on Windows (elsewhere ~/.local/share/gam2).
 pub fn data_dir() -> PathBuf {
+    #[cfg(test)]
+    if let Some(d) = TEST_DIR.with(|d| d.borrow().clone()) {
+        return d.join("gam2");
+    }
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
